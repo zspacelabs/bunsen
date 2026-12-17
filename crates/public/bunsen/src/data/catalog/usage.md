@@ -399,7 +399,7 @@ with the stage and why.
 ### Derived keys
 
 A derive step adds tags the catalog doesn't hold. A query reads a derived key `k` as the `$`
-word `$k`, so it can't collide with a catalog name. `SelectEnv::with_derive` refuses a key that
+word `$k`, so it can't collide with a catalog name. `SelectEnv::try_with_derive` refuses a key that
 is a `$` word the language defines.
 
 ```rust
@@ -434,7 +434,7 @@ let gigabytes = DeriveEach {
     },
 };
 let steps: Vec<&dyn DeriveTags> = vec![&gigabytes];
-let env = SelectEnv::with_derive(&stack, steps).unwrap();
+let env = SelectEnv::try_with_derive(&stack, steps).unwrap();
 let query = SelectQuery::from_yaml(
     "{kind: build, run: [{keep: {$gigabytes: {le: 2}}}, {order: {asc: $gigabytes}}]}",
 )

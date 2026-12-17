@@ -78,7 +78,7 @@ fn transcribe<E: AsrEngine>(
     samples: &[f32],
 ) -> Vec<(String, String)> {
     let mut ctx = driver
-        .new_context(StreamClock::uniform(16_000), level)
+        .try_new_context(StreamClock::uniform(16_000), level)
         .unwrap();
     let mut events = Vec::new();
     for piece in samples.chunks(16_000) {
@@ -150,7 +150,6 @@ mod sortformer_speakers {
     fn parakeet() {
         let (device, _memory) = guarded_performance_device();
         let construct = default_parakeet_factory()
-            .unwrap()
             .load_construct(
                 "fermion/phonon-2",
                 &weights_cache(),
@@ -158,12 +157,12 @@ mod sortformer_speakers {
                 bunsen::data::formats::LoadPolicy::min_precision(burn::tensor::FloatDType::F32),
             )
             .unwrap();
-        let driver = ParakeetStreamDriver::new(
-            ParakeetEngine::new(construct).unwrap(),
+        let driver = ParakeetStreamDriver::try_new(
+            ParakeetEngine::try_new(construct).unwrap(),
             EmissionPolicy::offline(),
         )
         .unwrap()
-        .with_speakers(diarizer(&device), Arc::new(MeanActivity::default()))
+        .try_with_speakers(diarizer(&device), Arc::new(MeanActivity::default()))
         .unwrap();
         score(
             "parakeet",
@@ -178,7 +177,6 @@ mod sortformer_speakers {
     fn qwen3_asr() {
         let (device, _memory) = guarded_performance_device();
         let construct = default_qwen3_asr_factory()
-            .unwrap()
             .load_construct(
                 "fermion/phonon-1",
                 &weights_cache(),
@@ -186,12 +184,12 @@ mod sortformer_speakers {
                 bunsen::data::formats::LoadPolicy::min_precision(burn::tensor::FloatDType::F32),
             )
             .unwrap();
-        let driver = Qwen3AsrStreamDriver::new(
-            Qwen3AsrEngine::new(construct).unwrap(),
+        let driver = Qwen3AsrStreamDriver::try_new(
+            Qwen3AsrEngine::try_new(construct).unwrap(),
             EmissionPolicy::offline(),
         )
         .unwrap()
-        .with_speakers(diarizer(&device), Arc::new(MeanActivity::default()))
+        .try_with_speakers(diarizer(&device), Arc::new(MeanActivity::default()))
         .unwrap();
         score(
             "qwen3-asr",
@@ -206,7 +204,6 @@ mod sortformer_speakers {
     fn whisper() {
         let (device, _memory) = guarded_performance_device();
         let construct = default_whisper_factory()
-            .unwrap()
             .load_construct(
                 "openai/base",
                 &weights_cache(),
@@ -217,9 +214,9 @@ mod sortformer_speakers {
         let driver = WhisperEngineConfig::new()
             .with_language(Some("en".to_string()))
             .try_init(construct, &device)
-            .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
+            .and_then(|engine| AsrStreamDriver::try_new(engine, EmissionPolicy::offline()))
             .unwrap()
-            .with_speakers(diarizer(&device), Arc::new(MeanActivity::default()))
+            .try_with_speakers(diarizer(&device), Arc::new(MeanActivity::default()))
             .unwrap();
         score(
             "whisper",

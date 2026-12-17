@@ -138,7 +138,6 @@ mod tests {
         };
         let zonos3 = spec(&["--patch", "{speaker_mode: Embedding}"]);
         let policy = default_zonos3_factory()
-            .unwrap()
             .resolve_presets(&zonos3, &Zonos3Policy::default())
             .unwrap()
             .config;
@@ -151,7 +150,6 @@ mod tests {
             "{placement: Interleaved}",
         ]);
         let policy = default_qwen3_tts_factory()
-            .unwrap()
             .resolve_presets(&qwen, &Qwen3TtsPolicy::default())
             .unwrap()
             .config;
@@ -159,7 +157,6 @@ mod tests {
 
         let zonos3 = spec(&["--model", "zonos3-mini{speaker_mode: Embedding}"]);
         let policy = default_zonos3_factory()
-            .unwrap()
             .resolve_presets(&zonos3, &Zonos3Policy::default())
             .unwrap()
             .config;
@@ -172,7 +169,6 @@ mod tests {
             "{placement: Upfront}",
         ]);
         let policy = default_qwen3_tts_factory()
-            .unwrap()
             .resolve_presets(&qwen, &Qwen3TtsPolicy::default())
             .unwrap()
             .config;

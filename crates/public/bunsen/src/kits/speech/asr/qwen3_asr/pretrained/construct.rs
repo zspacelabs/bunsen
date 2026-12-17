@@ -151,7 +151,7 @@ impl ConstructInit for Qwen3AsrConstructConfig {
             model,
             &ResolvedPresetSet::default(),
         )?;
-        let mut construct = Qwen3AsrConstruct::new(asr, vocab, device)?
+        let mut construct = Qwen3AsrConstruct::try_new(asr, vocab, device)?
             .with_policy(policy.config.clone(), policy.applied());
         // the front end the model's files describe; without one, the default
         // at the model's mel count
@@ -204,7 +204,7 @@ mod tests {
             pretrained::default_qwen3_asr_factory,
         };
 
-        let factory = default_qwen3_asr_factory().unwrap();
+        let factory = default_qwen3_asr_factory();
         let row = factory.ids()[0].clone();
         let policy = |spec: &str| factory.resolve_presets(spec, &Qwen3AsrPolicy::default());
         let default = policy(&row).unwrap();

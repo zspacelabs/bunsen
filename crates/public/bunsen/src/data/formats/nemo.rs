@@ -159,7 +159,7 @@ impl NemoArchive {
     /// directory cannot be made; as
     /// [`extract_weights`](Self::extract_weights), [`read_nemo_weights`],
     /// and `f`.
-    pub fn with_weights<R>(
+    pub fn try_with_weights<R>(
         &self,
         f: impl FnOnce(Vec<PackTensor>) -> BunsenResult<R>,
     ) -> BunsenResult<R> {

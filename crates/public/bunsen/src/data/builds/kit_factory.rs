@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn test_a_factory_is_a_kit_factory() {
         let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([
+            .try_with_providers([
                 toy_catalog(
                     "catalog",
                     &format!(

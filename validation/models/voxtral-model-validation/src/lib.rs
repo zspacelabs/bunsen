@@ -307,7 +307,6 @@ pub fn load_construct(
         default_voxtral_factory,
     };
     default_voxtral_factory()
-        .expect("the voxtral factory")
         .load_construct(
             DEFAULT_VOXTRAL_MODEL,
             &weights_cache(),

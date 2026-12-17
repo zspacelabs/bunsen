@@ -26,7 +26,6 @@ fn check_tokenizer(row: &str) {
     let fixture = tokenizer_reference();
     let cases = &fixture[row];
     let (_, pretrained) = default_olmoe_factory()
-        .expect("the OLMoE factory")
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     let mut map = ResourceSet::new(pretrained.resource_set().name.clone());

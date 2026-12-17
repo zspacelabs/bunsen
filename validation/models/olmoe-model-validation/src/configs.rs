@@ -19,7 +19,7 @@ use super::*;
 
 #[test]
 fn test_every_row_has_one_geometry() {
-    let factory = default_olmoe_factory().expect("the OLMoE factory");
+    let factory = default_olmoe_factory();
     let cache = weights_cache();
     let ids = factory.ids();
     assert_eq!(ids.len(), 6);

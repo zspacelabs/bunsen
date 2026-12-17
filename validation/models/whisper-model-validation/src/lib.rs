@@ -88,7 +88,6 @@ pub fn load_base(
     device: &Device
 ) -> std::sync::Arc<bunsen::kits::speech::asr::whisper::WhisperConstruct> {
     bunsen::kits::speech::asr::whisper::pretrained::default_whisper_factory()
-        .expect("the whisper factory")
         .load_construct(
             "openai/base",
             &weights_cache(),

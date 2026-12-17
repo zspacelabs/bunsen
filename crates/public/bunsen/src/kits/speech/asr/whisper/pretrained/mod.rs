@@ -29,7 +29,7 @@
 //!
 //! A caller with a provider of its own, a mirror say, adds it to the
 //! default factory with
-//! [`with_provider`](crate::data::builds::BuildFactory::with_provider);
+//! [`try_with_provider`](crate::data::builds::BuildFactory::try_with_provider);
 //! the hook stays the kit's, chosen by the row, never the caller's.
 //!
 //! # Rows, geometries and resources
@@ -80,7 +80,7 @@
 //!     },
 //! };
 //!
-//! let factory = default_whisper_factory()?;
+//! let factory = default_whisper_factory();
 //!
 //! // `large` is upstream's alias for `large-v3`, whose row states the
 //! // geometry its checkpoint carries.

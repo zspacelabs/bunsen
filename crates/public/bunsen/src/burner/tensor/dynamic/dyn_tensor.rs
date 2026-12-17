@@ -38,6 +38,7 @@ use crate::{
         ConstraintError,
         Rule,
         SlicingError,
+        WithOkOrPanic,
     },
     rust_ext::CloneBox,
     zspace::check_slices_bounds,
@@ -69,7 +70,7 @@ impl<T: Into<DynTensor>> ValuesArg for T {
         self,
         device: &Device,
     ) -> BunsenResult<DynTensor> {
-        self.into().to_device(device)
+        Ok(self.into().to_device(device))
     }
 }
 
@@ -78,11 +79,49 @@ impl ValuesArg for TensorData {
         self,
         device: &Device,
     ) -> BunsenResult<DynTensor> {
-        DynTensor::from_data(self, device)
+        DynTensor::try_from_data(self, device)
     }
 }
 
+/// The ranks a [`DynTensor`] holds: `1..=12`, the ranks [`RankHandler`]
+/// dispatches.
+const DYN_TENSOR_MAX_RANK: usize = 12;
+
+/// [`RankHandler::dyn_call`] at a [`DynTensor`]'s rank, for a handler whose
+/// [`call`](RankHandler::call) does not fail.
+///
+/// # Panics
+/// Never for a `DynTensor`'s rank, which [`DynTensor::new`] bounds to
+/// `1..=12` at compile time, when the tensor is wrapped.
+fn call_at_wrapped_rank<H: RankHandler>(
+    rank: usize,
+    handler: H,
+) -> H::Output {
+    handler.dyn_call(rank).unwrap_or_else(|err| {
+        unreachable!(
+            "a DynTensor's rank is in 1..={DYN_TENSOR_MAX_RANK}, bounded when the tensor is \
+             wrapped (`DynTensor::new`), and the handler does not fail: {err}"
+        )
+    })
+}
+
 /// A dynamic [`Tensor`] wrapper that can be sliced.
+///
+/// It holds a tensor of rank `1..=12`: [`new`](Self::new) (and so `From`)
+/// refuses any other rank at compile time, so the operations that only
+/// dispatch on the rank ([`flatten`](Self::flatten), [`cast`](Self::cast),
+/// [`to_device`](Self::to_device), [`into_data`](Self::into_data)) do not
+/// fail. Slicing and [`try_from_data`](Self::try_from_data) can: each is a
+/// `try_x` / `x` pair of the
+/// [errors convention](crate::errors#convention-try_x-and-x).
+///
+/// ```compile_fail,E0080
+/// use bunsen::burner::tensor::dynamic::DynTensor;
+/// use burn::Tensor;
+///
+/// // Rank 13 is past the ranks a `DynTensor` dispatches.
+/// let _wrap: fn(Tensor<13>) -> DynTensor = DynTensor::new;
+/// ```
 #[derive(Debug, Clone)]
 pub struct DynTensor {
     shape: Shape,
@@ -92,6 +131,8 @@ pub struct DynTensor {
     tensor: Box<dyn CloneBox>,
 }
 
+/// Wraps the tensor, as [`DynTensor::new`]: a rank outside `1..=12` does not
+/// compile.
 impl<const R: usize, K> From<Tensor<R, K>> for DynTensor
 where
     K: 'static + Basic,
@@ -120,11 +161,21 @@ impl HasDType for DynTensor {
 }
 
 impl DynTensor {
-    /// Create a new `TensorStub` from a tensor.
+    /// Wraps `tensor`.
+    ///
+    /// Its rank `R` must be in `1..=12`, the ranks a `DynTensor` dispatches;
+    /// any other rank is refused at compile time (`E0080`, when the call is
+    /// built).
     pub fn new<const R: usize, K>(tensor: Tensor<R, K>) -> Self
     where
         K: Basic + 'static,
     {
+        const {
+            assert!(
+                1 <= R && R <= DYN_TENSOR_MAX_RANK,
+                "a DynTensor's rank must be in 1..=12, the ranks its dispatch handles"
+            )
+        }
         Self {
             shape: tensor.shape(),
             dtype: tensor.dtype(),
@@ -224,7 +275,7 @@ impl DynTensor {
             .expect("downcast_clone failed")
     }
 
-    /// Slice the stub tensor.
+    /// Slices the tensor.
     ///
     /// # Arguments
     /// - `slices`: a `SliceArg<R>`.
@@ -234,10 +285,8 @@ impl DynTensor {
     ///
     /// # Errors
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
-    /// [`SlicingError`] cause, if the slices do not fit the shape;
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
-    /// outside `1..=12`.
-    pub fn slice<S>(
+    /// [`SlicingError`] cause, if the slices do not fit the shape.
+    pub fn try_slice<S>(
         self,
         slices: S,
     ) -> BunsenResult<Self>
@@ -279,7 +328,22 @@ impl DynTensor {
         SliceHandler { this: self, slices }.dyn_call(rank)
     }
 
-    /// A dynamic version of [`DynTensor::slice`].
+    /// Slices the tensor, or panics: [`try_slice`](Self::try_slice)'s
+    /// panicking twin.
+    ///
+    /// # Panics
+    /// If the slices do not fit the shape.
+    pub fn slice<S>(
+        self,
+        slices: S,
+    ) -> Self
+    where
+        S: SliceArg,
+    {
+        self.try_slice(slices).ok_or_panic()
+    }
+
+    /// A dynamic version of [`DynTensor::try_slice`].
     ///
     /// # Arguments
     /// - `slices`: a dynamic slice of `Slice`.
@@ -289,10 +353,8 @@ impl DynTensor {
     ///
     /// # Errors
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
-    /// [`SlicingError`] cause, if the slices do not fit the shape;
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
-    /// outside `1..=12`.
-    pub fn slice_dyn(
+    /// [`SlicingError`] cause, if the slices do not fit the shape.
+    pub fn try_slice_dyn(
         self,
         slices: &[Slice],
     ) -> BunsenResult<Self> {
@@ -324,6 +386,18 @@ impl DynTensor {
         SliceDynHandler { this: self, slices }.dyn_call(rank)
     }
 
+    /// Slices the tensor by runtime `Slice`s, or panics:
+    /// [`try_slice_dyn`](Self::try_slice_dyn)'s panicking twin.
+    ///
+    /// # Panics
+    /// If the slices do not fit the shape.
+    pub fn slice_dyn(
+        self,
+        slices: &[Slice],
+    ) -> Self {
+        self.try_slice_dyn(slices).ok_or_panic()
+    }
+
     /// Assign values to a slice.
     ///
     /// # Arguments
@@ -337,10 +411,9 @@ impl DynTensor {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`SlicingError`] cause, if the slices do not fit the shape or `R2` is
     /// not the tensor's rank; with a [`ConstraintError`] cause, if `values` has
-    /// a different rank than the tensor;
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
-    /// outside `1..=12`.
-    pub fn slice_assign<const R2: usize, S, V>(
+    /// a different rank than the tensor; as [`ValuesArg::into_values`], for
+    /// `TensorData` values of a rank outside `1..=12`.
+    pub fn try_slice_assign<const R2: usize, S, V>(
         self,
         slices: S,
         values: V,
@@ -376,7 +449,7 @@ impl DynTensor {
             .into());
         }
 
-        let values = values.cast(self.dtype())?;
+        let values = values.cast(self.dtype());
 
         // TODO: check that slices shape == source.shape
 
@@ -424,11 +497,30 @@ impl DynTensor {
         .dyn_call(rank)
     }
 
-    /// Dynamic slice rank version of [`DynTensor::slice_assign`].
+    /// Assigns values to a slice, or panics:
+    /// [`try_slice_assign`](Self::try_slice_assign)'s panicking twin.
+    ///
+    /// # Panics
+    /// If the slices do not fit the shape, `R2` is not the tensor's rank, or
+    /// `values` has a different rank than the tensor.
+    pub fn slice_assign<const R2: usize, S, V>(
+        self,
+        slices: S,
+        values: V,
+    ) -> Self
+    where
+        S: SliceArg,
+        V: ValuesArg,
+    {
+        self.try_slice_assign::<R2, S, V>(slices, values)
+            .ok_or_panic()
+    }
+
+    /// Dynamic slice rank version of [`DynTensor::try_slice_assign`].
     ///
     /// # Arguments
     /// - `slices`: a dynamic slice of `Slice`; missing trailing dimensions are
-    ///   taken in full, as in [`DynTensor::slice_dyn`].
+    ///   taken in full, as in [`DynTensor::try_slice_dyn`].
     /// - `values`: a coercible value; see [`ValuesArg`].
     ///
     /// # Returns
@@ -438,9 +530,9 @@ impl DynTensor {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`SlicingError`] cause, if the slices do not fit the shape; with a
     /// [`ConstraintError`] cause, if `values` has a different rank than the
-    /// tensor; [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for
-    /// a rank outside `1..=12`.
-    pub fn slice_assign_dyn<V>(
+    /// tensor; as [`ValuesArg::into_values`], for `TensorData` values of a
+    /// rank outside `1..=12`.
+    pub fn try_slice_assign_dyn<V>(
         self,
         slices: &[Slice],
         values: V,
@@ -458,7 +550,7 @@ impl DynTensor {
 
             fn call<const R: usize>(self) -> BunsenResult<Self::Output> {
                 self.this
-                    .slice_assign::<R, _, _>(self.slices.as_slice(), self.values)
+                    .try_slice_assign::<R, _, _>(self.slices.as_slice(), self.values)
             }
         }
         let rank = self.rank();
@@ -476,15 +568,28 @@ impl DynTensor {
         .dyn_call(rank)
     }
 
+    /// Assigns values to the slice runtime `Slice`s name, or panics:
+    /// [`try_slice_assign_dyn`](Self::try_slice_assign_dyn)'s panicking twin.
+    ///
+    /// # Panics
+    /// If the slices do not fit the shape, or `values` has a different rank
+    /// than the tensor.
+    pub fn slice_assign_dyn<V>(
+        self,
+        slices: &[Slice],
+        values: V,
+    ) -> Self
+    where
+        V: ValuesArg,
+    {
+        self.try_slice_assign_dyn(slices, values).ok_or_panic()
+    }
+
     /// Flatten the tensor.
     ///
     /// # Returns
-    /// - `Ok(DynTensor)`: a flattened (rank=1) tensor.
-    ///
-    /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
-    /// outside `1..=12`.
-    pub fn flatten(self) -> BunsenResult<Self> {
+    /// - a flattened (rank=1) tensor.
+    pub fn flatten(self) -> Self {
         struct FlattenHandler {
             tensor: DynTensor,
         }
@@ -512,7 +617,7 @@ impl DynTensor {
             }
         }
         let rank = self.rank();
-        FlattenHandler { tensor: self }.dyn_call(rank)
+        call_at_wrapped_rank(rank, FlattenHandler { tensor: self })
     }
 
     /// Cast the tensor.
@@ -523,15 +628,11 @@ impl DynTensor {
     /// - `dtype`: the target data type.
     ///
     /// # Returns
-    /// - `Ok(DynTensor)`: a converted tensor.
-    ///
-    /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
-    /// outside `1..=12`.
+    /// - a converted tensor.
     pub fn cast(
         self,
         dtype: DType,
-    ) -> BunsenResult<Self> {
+    ) -> Self {
         struct CastHandler {
             this: DynTensor,
             dtype: DType,
@@ -570,7 +671,7 @@ impl DynTensor {
             }
         }
         let rank = self.rank();
-        CastHandler { this: self, dtype }.dyn_call(rank)
+        call_at_wrapped_rank(rank, CastHandler { this: self, dtype })
     }
 
     /// Move the tensor to the given device.
@@ -581,17 +682,13 @@ impl DynTensor {
     /// - `device`: the target device.
     ///
     /// # Returns
-    /// - `Ok(DynTensor)`: the moved tensor.
-    ///
-    /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
-    /// outside `1..=12`.
+    /// - the moved tensor.
     pub fn to_device(
         self,
         device: &Device,
-    ) -> BunsenResult<Self> {
+    ) -> Self {
         if &self.device() == device {
-            return Ok(self);
+            return self;
         }
 
         struct ToDeviceHandler<'a> {
@@ -622,7 +719,7 @@ impl DynTensor {
             }
         }
         let rank = self.rank();
-        ToDeviceHandler { this: self, device }.dyn_call(rank)
+        call_at_wrapped_rank(rank, ToDeviceHandler { this: self, device })
     }
 
     /// Convert a [`TensorData`] to a [`DynTensor`].
@@ -642,7 +739,7 @@ impl DynTensor {
     /// # Errors
     /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
-    pub fn from_data(
+    pub fn try_from_data(
         data: TensorData,
         device: &Device,
     ) -> BunsenResult<Self> {
@@ -673,15 +770,23 @@ impl DynTensor {
         FromDataHandler { data, device }.dyn_call(rank)
     }
 
+    /// Converts a [`TensorData`] to a [`DynTensor`], or panics:
+    /// [`try_from_data`](Self::try_from_data)'s panicking twin.
+    ///
+    /// # Panics
+    /// For `data` of a rank outside `1..=12`.
+    pub fn from_data(
+        data: TensorData,
+        device: &Device,
+    ) -> Self {
+        Self::try_from_data(data, device).ok_or_panic()
+    }
+
     /// Convert the tensor to a [`TensorData`].
     ///
     /// # Returns
-    /// - `Ok(TensorData)`: the converted data.
-    ///
-    /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
-    /// outside `1..=12`.
-    pub fn into_data(self) -> BunsenResult<TensorData> {
+    /// - the converted data.
+    pub fn into_data(self) -> TensorData {
         struct ToDataHandler {
             this: DynTensor,
         }
@@ -697,18 +802,14 @@ impl DynTensor {
             }
         }
         let rank = self.rank();
-        ToDataHandler { this: self }.dyn_call(rank)
+        call_at_wrapped_rank(rank, ToDataHandler { this: self })
     }
 
     /// Convert the tensor to a [`TensorData`].
     ///
     /// # Returns
-    /// - `Ok(TensorData)`: the converted data.
-    ///
-    /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
-    /// outside `1..=12`.
-    pub fn to_data(&self) -> BunsenResult<TensorData> {
+    /// - the converted data.
+    pub fn to_data(&self) -> TensorData {
         self.clone().into_data()
     }
 }
@@ -751,6 +852,7 @@ mod tests {
             },
         },
         support::testing::{
+            cpu_device,
             guarded_performance_device,
             seeded_tensor,
         },
@@ -800,14 +902,12 @@ mod tests {
 
         stub.clone()
             .into_data()
-            .unwrap()
             .assert_eq(&source.clone().to_data(), true);
 
-        let flatten = stub.clone().flatten().unwrap();
+        let flatten = stub.clone().flatten();
         assert_eq!(flatten.shape(), [6].into());
         flatten
             .into_data()
-            .unwrap()
             .assert_eq(&source.clone().flatten::<1>(0, 1).to_data(), true);
     }
 
@@ -848,14 +948,12 @@ mod tests {
 
         stub.clone()
             .into_data()
-            .unwrap()
             .assert_eq(&source.clone().to_data(), true);
 
-        let flatten = stub.clone().flatten().unwrap();
+        let flatten = stub.clone().flatten();
         assert_eq!(flatten.shape(), [6].into());
         flatten
             .into_data()
-            .unwrap()
             .assert_eq(&source.clone().flatten::<1>(0, 1).to_data(), true);
     }
 
@@ -896,14 +994,12 @@ mod tests {
 
         stub.clone()
             .into_data()
-            .unwrap()
             .assert_eq(&source.clone().to_data(), true);
 
-        let flatten = stub.clone().flatten().unwrap();
+        let flatten = stub.clone().flatten();
         assert_eq!(flatten.shape(), [6].into());
         flatten
             .into_data()
-            .unwrap()
             .assert_eq(&source.clone().flatten::<1>(0, 1).to_data(), true);
     }
 
@@ -935,7 +1031,7 @@ mod tests {
 
         let stub = DynTensor::new(source.clone());
 
-        let slice = stub.slice(s![.., 1..]).unwrap();
+        let slice = stub.slice(s![.., 1..]);
         assert_eq!(slice.shape(), [2, 2].into());
         slice
             .downcast_clone::<2, Float>()
@@ -944,7 +1040,7 @@ mod tests {
             .assert_eq(&source.clone().slice(s![.., 1..]).to_data(), true);
     }
 
-    /// `slice_dyn` with runtime `Slice`s takes the source's slice.
+    /// `try_slice_dyn` with runtime `Slice`s takes the source's slice.
     #[test]
     #[serial]
     fn test_slice_dyn() {
@@ -955,7 +1051,7 @@ mod tests {
         let stub = DynTensor::new(source.clone());
 
         let slice = stub
-            .slice_dyn(&vec![Slice::new(0, None, 1), Slice::new(1, None, 1)])
+            .try_slice_dyn(&vec![Slice::new(0, None, 1), Slice::new(1, None, 1)])
             .unwrap();
         assert_eq!(slice.shape(), [2, 2].into());
         slice
@@ -977,11 +1073,9 @@ mod tests {
         let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<2> = Tensor::zeros([2, 1], &device);
-        let result = arange_2x3(&device)
-            .slice_assign::<2, _, _>(s![.., 1..2], values)
-            .unwrap();
+        let result = arange_2x3(&device).slice_assign::<2, _, _>(s![.., 1..2], values);
         assert_eq!(result.shape(), [2, 3].into());
-        result.into_data().unwrap().assert_eq(
+        result.into_data().assert_eq(
             &TensorData::from([[0.0f32, 0.0, 2.0], [3.0, 0.0, 5.0]]),
             true,
         );
@@ -996,16 +1090,16 @@ mod tests {
 
         let values: Tensor<2, Int> = Tensor::from_data([[9], [9]], &device);
         let result = arange_2x3(&device)
-            .slice_assign::<2, _, _>(s![.., 0..1], values)
+            .try_slice_assign::<2, _, _>(s![.., 0..1], values)
             .unwrap();
         assert_eq!(result.kind(), TensorKindDesc::Float);
-        result.into_data().unwrap().assert_eq(
+        result.into_data().assert_eq(
             &TensorData::from([[9.0f32, 1.0, 2.0], [9.0, 4.0, 5.0]]),
             true,
         );
     }
 
-    /// `from_data` keeps a float or int `data`'s dtype, not the device's
+    /// `try_from_data` keeps a float or int `data`'s dtype, not the device's
     /// default, and `into_data` gives it back; `TensorData`'s `into_values`
     /// does the same.
     #[test]
@@ -1017,9 +1111,9 @@ mod tests {
         let ints = TensorData::from([[1i64, 2], [3, 4]]).convert::<u8>();
         for data in [half, ints] {
             let dtype = data.dtype();
-            let tensor = DynTensor::from_data(data.clone(), &device).unwrap();
+            let tensor = DynTensor::try_from_data(data.clone(), &device).unwrap();
             assert_eq!(tensor.dtype(), dtype);
-            let back = tensor.into_data().unwrap();
+            let back = tensor.into_data();
             assert_eq!(back.dtype(), dtype);
             back.assert_eq(&data, true);
             assert_eq!(data.into_values(&device).unwrap().dtype(), dtype);
@@ -1033,9 +1127,8 @@ mod tests {
         let (device, _memory) = guarded_performance_device();
 
         let result: DynTensor = arange_2x3(&device)
-            .slice_assign::<2, _, _>(s![0..1, ..], TensorData::from([[7.0f32, 7.0, 7.0]]))
-            .unwrap();
-        result.into_data().unwrap().assert_eq(
+            .slice_assign::<2, _, _>(s![0..1, ..], TensorData::from([[7.0f32, 7.0, 7.0]]));
+        result.into_data().assert_eq(
             &TensorData::from([[7.0f32, 7.0, 7.0], [3.0, 4.0, 5.0]]),
             true,
         );
@@ -1050,10 +1143,9 @@ mod tests {
         let source: Tensor<1, Int> = Tensor::arange(0..4, &device);
         let values: Tensor<1, Int> = Tensor::from_data([8, 9], &device);
         DynTensor::new(source)
-            .slice_assign::<1, _, _>(s![1..3], values)
+            .try_slice_assign::<1, _, _>(s![1..3], values)
             .unwrap()
             .into_data()
-            .unwrap()
             .convert::<i64>()
             .assert_eq(&TensorData::from([0i64, 8, 9, 3]), false);
     }
@@ -1069,14 +1161,13 @@ mod tests {
 
         DynTensor::new(source)
             .slice_assign::<1, _, _>(s![2..3], values)
-            .unwrap()
             .into_data()
-            .unwrap()
             .assert_eq(&TensorData::from([false, false, true]), false);
     }
 
-    /// `slice_assign` refuses values of another rank as a `ConstraintError`,
-    /// and a slice of another rank as `SlicingError::InvalidRank`.
+    /// `try_slice_assign` refuses values of another rank as a
+    /// `ConstraintError`, and a slice of another rank as
+    /// `SlicingError::InvalidRank`.
     #[test]
     #[serial]
     fn test_slice_assign_rank_errors() {
@@ -1086,17 +1177,17 @@ mod tests {
         ErrorMatcher::constraint()
             .message_contains("values rank (1) must be == tensor rank (2)")
             .has_cause::<ConstraintError>()
-            .assert_err(&arange_2x3(&device).slice_assign::<2, _, _>(s![0..1, ..], values));
+            .assert_err(&arange_2x3(&device).try_slice_assign::<2, _, _>(s![0..1, ..], values));
 
         let values: Tensor<2> = Tensor::zeros([1, 3], &device);
         ErrorMatcher::constraint()
             .cause(predicate("InvalidRank", |e: &SlicingError| {
                 matches!(e, SlicingError::InvalidRank { .. })
             }))
-            .assert_err(&arange_2x3(&device).slice_assign::<1, _, _>(s![0..1], values));
+            .assert_err(&arange_2x3(&device).try_slice_assign::<1, _, _>(s![0..1], values));
     }
 
-    /// `slice_assign` refuses a slice past the tensor's bounds as
+    /// `try_slice_assign` refuses a slice past the tensor's bounds as
     /// `SlicingError::OutOfBounds`.
     #[test]
     #[serial]
@@ -1108,7 +1199,7 @@ mod tests {
             .cause(predicate("OutOfBounds", |e: &SlicingError| {
                 matches!(e, SlicingError::OutOfBounds { .. })
             }))
-            .assert_err(&arange_2x3(&device).slice_assign::<2, _, _>(s![5..6, ..], values));
+            .assert_err(&arange_2x3(&device).try_slice_assign::<2, _, _>(s![5..6, ..], values));
     }
 
     /// `slice_assign_dyn` writes values into the slice the runtime `Slice`s
@@ -1121,9 +1212,7 @@ mod tests {
         let values: Tensor<2> = Tensor::ones([1, 3], &device);
         arange_2x3(&device)
             .slice_assign_dyn(&[Slice::new(1, None, 1), Slice::full()], values)
-            .unwrap()
             .into_data()
-            .unwrap()
             .assert_eq(
                 &TensorData::from([[0.0f32, 1.0, 2.0], [1.0, 1.0, 1.0]]),
                 true,
@@ -1138,17 +1227,16 @@ mod tests {
 
         let values: Tensor<2> = Tensor::ones([1, 3], &device);
         arange_2x3(&device)
-            .slice_assign_dyn(&[Slice::new(0, Some(1), 1)], values)
+            .try_slice_assign_dyn(&[Slice::new(0, Some(1), 1)], values)
             .unwrap()
             .into_data()
-            .unwrap()
             .assert_eq(
                 &TensorData::from([[1.0f32, 1.0, 1.0], [3.0, 4.0, 5.0]]),
                 true,
             );
     }
 
-    /// `slice_assign_dyn` refuses more slices than axes as
+    /// `try_slice_assign_dyn` refuses more slices than axes as
     /// `SlicingError::InvalidRank`.
     #[test]
     #[serial]
@@ -1162,8 +1250,42 @@ mod tests {
             }))
             .assert_err(
                 &arange_2x3(&device)
-                    .slice_assign_dyn(&[Slice::full(), Slice::full(), Slice::full()], values),
+                    .try_slice_assign_dyn(&[Slice::full(), Slice::full(), Slice::full()], values),
             );
+    }
+
+    /// Data of a rank a `DynTensor` doesn't hold: a scalar, rank 0.
+    fn scalar_data() -> TensorData {
+        TensorData::new(vec![1.0f32], Shape::new([0usize; 0]))
+    }
+
+    /// `try_from_data` refuses data of a rank a `DynTensor` doesn't hold as
+    /// `Unsupported`.
+    #[test]
+    fn test_try_from_data_refuses_rank_zero() {
+        let device = cpu_device();
+
+        ErrorMatcher::unsupported()
+            .message_contains("rank 0 is not supported")
+            .assert_err(&DynTensor::try_from_data(scalar_data(), &device));
+    }
+
+    /// `from_data`, the panicking twin of `try_from_data`, panics on data of
+    /// a rank a `DynTensor` doesn't hold.
+    #[test]
+    #[should_panic(expected = "rank 0 is not supported")]
+    fn test_from_data_panics_on_rank_zero() {
+        DynTensor::from_data(scalar_data(), &cpu_device());
+    }
+
+    /// `slice`, the panicking twin of `try_slice`, panics on a slice past the
+    /// tensor's bounds.
+    #[test]
+    #[should_panic(expected = "slices out of bounds")]
+    fn test_slice_panics_out_of_bounds() {
+        let device = cpu_device();
+
+        arange_2x3(&device).slice(s![5..6, ..]);
     }
 
     /// A `TensorRankType` from a `DynTensor` of each kind carries its kind,

@@ -56,12 +56,13 @@ pub struct ChatModel {
 
 impl ChatModel {
     /// A chat over a loaded `transformers` checkpoint, from the tokenizer,
-    /// template and generation files it carries ([`LmChat::with_template`]).
+    /// template and generation files it carries
+    /// ([`LmChat::try_with_template`]).
     ///
     /// # Errors
-    /// As [`LmChat::with_template`].
-    pub fn with_template(model: Arc<dyn DynCachedLm>) -> BunsenResult<Self> {
-        Ok(Self::new(LmChat::with_template(model)?))
+    /// As [`LmChat::try_with_template`].
+    pub fn try_with_template(model: Arc<dyn DynCachedLm>) -> BunsenResult<Self> {
+        Ok(Self::new(LmChat::try_with_template(model)?))
     }
 
     /// A chat over `backend`.
@@ -463,7 +464,7 @@ mod tests {
             std::fs::write(&path, body).unwrap();
             bundle = bundle.with_file(key, path);
         }
-        Arc::new(ChatModel::with_template(Arc::new(bundle)).unwrap())
+        Arc::new(ChatModel::try_with_template(Arc::new(bundle)).unwrap())
     }
 
     /// Two turns: each reply streams as it is decoded, joins the

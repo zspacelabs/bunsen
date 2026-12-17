@@ -42,7 +42,6 @@ use crate::fixtures::{
 /// weights.
 fn release_files() -> (Zonos3Mirror, PathBuf) {
     let (_, pretrained) = default_zonos3_factory()
-        .expect("the zonos3 factory")
         .lookup(MODEL)
         .unwrap_or_else(|e| panic!("{MODEL}: {e}"));
     let mut map = ResourceSet::new(pretrained.resource_set().name.clone());

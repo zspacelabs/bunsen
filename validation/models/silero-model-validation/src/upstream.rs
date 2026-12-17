@@ -61,10 +61,7 @@ const FIXTURE: &str = concat!(
 /// Upstream's 16 kHz safetensors: `silero/vad-16k`'s checkpoint, fetched
 /// into the weights cache.
 fn upstream_file() -> std::path::PathBuf {
-    let (_, row) = default_silero_factory()
-        .unwrap()
-        .lookup("silero/vad-16k")
-        .unwrap();
+    let (_, row) = default_silero_factory().lookup("silero/vad-16k").unwrap();
     let mut map = ResourceSet::new(row.resource_set().name.clone());
     map.insert(row.resource_set().try_get(CHECKPOINT).unwrap().clone());
     crate::weights_cache()
@@ -87,7 +84,7 @@ fn upstream(device: &burn::tensor::Device) -> SileroVad {
 /// A cache rooted at the bundle's directory, offline.
 #[cfg(feature = "reference")]
 fn bundled_cache() -> ResourceCache {
-    ResourceCache::new(
+    ResourceCache::try_new(
         ResourceCacheOptions::default()
             .with_disk(
                 BunsenDiskCacheOptions::default()
@@ -193,7 +190,6 @@ mod vad_16k {
     fn test_the_bundled_cache_resolves_upstream_offline() {
         let device = cpu_device();
         let loaded = default_silero_factory()
-            .unwrap()
             .load(
                 "silero/vad-16k",
                 &bundled_cache(),

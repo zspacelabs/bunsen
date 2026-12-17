@@ -43,7 +43,6 @@ fn check_slice(row: &str) {
     let record = &transformers_slice_reference()[row];
     let cache = weights_cache();
     let map = default_qwen3_5_factory()
-        .unwrap()
         .resolve(row, &cache)
         .unwrap()
         .plan(&cache)

@@ -71,12 +71,12 @@ use crate::{
 /// Set the language, task, timestamps, search and fallback ladder here, then
 /// build the engine over a loaded [`WhisperConstruct`](crate::kits::speech::asr::whisper::WhisperConstruct) with
 /// [`try_init`](Self::try_init), and the driver over the engine and an
-/// [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy) with [`AsrStreamDriver::new`](crate::kits::speech::asr::driver::AsrStreamDriver::new), as for every ASR engine.
+/// [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy) with [`AsrStreamDriver::try_new`](crate::kits::speech::asr::driver::AsrStreamDriver::try_new), as for every ASR engine.
 /// A bare model is a construct through [`WhisperConstruct::from_model`](crate::kits::speech::asr::whisper::WhisperConstruct::from_model), or
 /// [`WhisperConstruct::new`](crate::kits::speech::asr::whisper::WhisperConstruct::new) with an explicit token layout. The engine keeps
 /// a copy of this config; the driver opens a
 /// [`WhisperStreamContext`](super::WhisperStreamContext) per stream with
-/// [`new_context`](super::WhisperStreamDriver::new_context).
+/// [`try_new_context`](super::WhisperStreamDriver::try_new_context).
 #[derive(Config, Debug)]
 pub struct WhisperEngineConfig {
     /// The language of the speech, as a
@@ -680,7 +680,7 @@ impl AsrEngine for WhisperEngine {
         1
     }
 
-    fn new_features(&self) -> BunsenResult<LogMelFeatures> {
+    fn try_new_features(&self) -> BunsenResult<LogMelFeatures> {
         Ok(LogMelFeatures::new(
             self.audio_converter.clone(),
             self.devices()[0].clone(),

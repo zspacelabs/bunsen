@@ -28,7 +28,6 @@ use super::*;
 /// cache, without its weights.
 fn tokenizer_files(row: &str) -> (PathBuf, PathBuf) {
     let (_, pretrained) = default_qwen3_factory()
-        .expect("the qwen3 factory")
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     let mut map = ResourceSet::new(pretrained.resource_set().name.clone());

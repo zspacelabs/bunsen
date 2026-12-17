@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::support::pretrained::timm_providers,
 };
 
@@ -34,11 +34,13 @@ pub fn default_deit_providers() -> Vec<Arc<dyn BuildProvider>> {
 
 /// `DeiT`'s factory: [`default_deit_providers`] behind [`DeiTConstructConfig`](super::DeiTConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_deit_factory() -> BunsenResult<BuildFactory<super::DeiTConstructConfig>> {
-    BuildFactory::new().with_providers(default_deit_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_deit_factory() -> BuildFactory<super::DeiTConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_deit_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -62,7 +64,7 @@ mod tests {
         // `bunsen-catalog/catalog/deit.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit deit`.
         assert_timm_rows::<DeiTContractConfig>(
-            &super::super::default_deit_factory().unwrap(),
+            &super::super::default_deit_factory(),
             24,
             LabelRule::Counts(&[("imagenet/synsets-1k", 24)]),
         );
@@ -71,6 +73,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        assert_timm_defaults_register(&default_deit_factory().unwrap());
+        assert_timm_defaults_register(&default_deit_factory());
     }
 }

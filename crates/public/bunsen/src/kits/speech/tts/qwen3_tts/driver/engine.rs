@@ -75,11 +75,11 @@ pub type Qwen3TtsDriver<T> = TtsDriver<Qwen3TtsEngine<T>>;
 /// it: the release has no normalizer.
 ///
 /// # Errors
-/// As [`TtsDriver::new`].
+/// As [`TtsDriver::try_new`].
 pub fn qwen3_tts_driver<T: Tokenizer + Send + Sync>(
     engine: Qwen3TtsEngine<T>
 ) -> BunsenResult<Qwen3TtsDriver<T>> {
-    TtsDriver::new(engine, TtsDriverConfig::new())
+    TtsDriver::try_new(engine, TtsDriverConfig::new())
 }
 
 /// Config for [`Qwen3TtsEngine`]; its defaults are upstream's
@@ -161,7 +161,7 @@ impl<T: Tokenizer> Qwen3TtsEngine<T> {
     /// or language the model does not have;
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a decode
     /// chunk of no frames.
-    pub fn new(
+    pub fn try_new(
         construct: Arc<Qwen3TtsConstruct>,
         tokenizer: T,
         config: Qwen3TtsEngineConfig,

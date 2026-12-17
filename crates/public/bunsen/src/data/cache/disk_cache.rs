@@ -134,7 +134,7 @@ impl BunsenDiskCacheOptions {
 /// Disk cache for downloaded files: a cache directory, a data directory,
 /// and the observers every transfer reports to.
 ///
-/// [`new`](Self::new) resolves both directories from the
+/// [`try_new`](Self::try_new) resolves both directories from the
 /// [`BunsenDiskCacheOptions`], then the environment, then the platform,
 /// through [`BUNSEN_CACHE_CONFIG`](super::BUNSEN_CACHE_CONFIG), a
 /// [`PathResolver`](super::PathResolver). Every transfer is reported to
@@ -163,7 +163,7 @@ pub struct BunsenDiskCache {
 
 impl Default for BunsenDiskCache {
     fn default() -> Self {
-        Self::new(BunsenDiskCacheOptions::default()).unwrap()
+        Self::try_new(BunsenDiskCacheOptions::default()).unwrap()
     }
 }
 
@@ -174,7 +174,7 @@ impl BunsenDiskCache {
     /// [`Refused`](crate::errors::BunsenErrorCategory::Refused) when a directory
     /// cannot be resolved: no option, no environment variable, and no
     /// platform default. Setting either of the first two fixes it.
-    pub fn new(options: BunsenDiskCacheOptions) -> BunsenResult<Self> {
+    pub fn try_new(options: BunsenDiskCacheOptions) -> BunsenResult<Self> {
         let cache_dir = BUNSEN_CACHE_CONFIG
             .resolve_cache_dir(options.cache_dir)
             .ok_or_else(|| {
@@ -570,7 +570,7 @@ mod tests {
             env::remove_var(BUNSEN_DATA_DIR);
         }
 
-        let cache = BunsenDiskCache::new(
+        let cache = BunsenDiskCache::try_new(
             BunsenDiskCacheOptions::default()
                 .with_cache_dir(Some(user_cache_dir.clone()))
                 .with_data_dir(Some(user_data_dir.clone())),
@@ -579,7 +579,7 @@ mod tests {
         assert_eq!(&cache.cache_dir(), &user_cache_dir);
         assert_eq!(&cache.data_dir(), &user_data_dir);
 
-        let cache = BunsenDiskCache::new(BunsenDiskCacheOptions::default()).unwrap();
+        let cache = BunsenDiskCache::try_new(BunsenDiskCacheOptions::default()).unwrap();
         assert_eq!(&cache.cache_dir(), &pds.cache_dir().to_path_buf());
         assert_eq!(&cache.data_dir(), &pds.data_dir().to_path_buf());
 
@@ -589,7 +589,7 @@ mod tests {
             env::set_var(BUNSEN_DATA_DIR, env_data_dir.to_str().unwrap());
         }
 
-        let cache = BunsenDiskCache::new(
+        let cache = BunsenDiskCache::try_new(
             BunsenDiskCacheOptions::default()
                 .with_cache_dir(Some(user_cache_dir.clone()))
                 .with_data_dir(Some(user_data_dir.clone())),
@@ -598,7 +598,7 @@ mod tests {
         assert_eq!(&cache.cache_dir(), &user_cache_dir);
         assert_eq!(&cache.data_dir(), &user_data_dir);
 
-        let cache = BunsenDiskCache::new(BunsenDiskCacheOptions::default()).unwrap();
+        let cache = BunsenDiskCache::try_new(BunsenDiskCacheOptions::default()).unwrap();
         assert_eq!(&cache.cache_dir(), &env_cache_dir);
         assert_eq!(&cache.data_dir(), &env_data_dir);
 
@@ -616,7 +616,7 @@ mod tests {
     /// `data_path` joins the prefix parts and the file name under the data dir.
     #[test]
     fn test_data_path() {
-        let cache = BunsenDiskCache::new(BunsenDiskCacheOptions::default()).unwrap();
+        let cache = BunsenDiskCache::try_new(BunsenDiskCacheOptions::default()).unwrap();
         let path = cache.data_path(&["prefix"], "file.txt");
         assert_eq!(path, cache.data_dir.join("prefix").join("file.txt"));
     }
@@ -625,7 +625,7 @@ mod tests {
     /// dir.
     #[test]
     fn test_cache_path() {
-        let cache = BunsenDiskCache::new(BunsenDiskCacheOptions::default()).unwrap();
+        let cache = BunsenDiskCache::try_new(BunsenDiskCacheOptions::default()).unwrap();
         let path = cache.cache_path(&["prefix"], "file.txt");
         assert_eq!(path, cache.cache_dir.join("prefix").join("file.txt"));
     }
@@ -665,7 +665,7 @@ mod tests {
         assert!(Arc::ptr_eq(&options.transfer_observers[0], &a));
         assert!(Arc::ptr_eq(&options.transfer_observers[1], &b));
 
-        let cache = BunsenDiskCache::new(options).unwrap();
+        let cache = BunsenDiskCache::try_new(options).unwrap();
         assert_eq!(cache.transfer_observers().len(), 2);
         assert!(Arc::ptr_eq(&cache.transfer_observers()[0], &a));
         assert!(Arc::ptr_eq(&cache.transfer_observers()[1], &b));
@@ -702,7 +702,7 @@ mod tests {
         fn test_load_cached_path_reports_the_transfer() {
             let dir = tempfile::tempdir().unwrap();
             let observer = Arc::new(RecordingObserver::default());
-            let cache = BunsenDiskCache::new(
+            let cache = BunsenDiskCache::try_new(
                 BunsenDiskCacheOptions::default()
                     .with_cache_dir(Some(dir.path().join("cache")))
                     .without_transfer_observers()
@@ -740,7 +740,7 @@ mod tests {
         fn test_fetch_verified_reports_through_the_cache_observers() {
             let dir = tempfile::tempdir().unwrap();
             let observer = Arc::new(RecordingObserver::default());
-            let cache = BunsenDiskCache::new(
+            let cache = BunsenDiskCache::try_new(
                 BunsenDiskCacheOptions::default()
                     .with_cache_dir(Some(dir.path().join("cache")))
                     .without_transfer_observers()
@@ -766,7 +766,7 @@ mod tests {
         #[test]
         fn test_load_paths_root_at_their_own_dirs() {
             let dir = tempfile::tempdir().unwrap();
-            let cache = BunsenDiskCache::new(
+            let cache = BunsenDiskCache::try_new(
                 BunsenDiskCacheOptions::default()
                     .with_cache_dir(Some(dir.path().join("cache")))
                     .with_data_dir(Some(dir.path().join("data"))),
@@ -813,7 +813,7 @@ mod tests {
             dir: &Path,
             observer: &Arc<RecordingObserver>,
         ) -> BunsenDiskCache {
-            BunsenDiskCache::new(
+            BunsenDiskCache::try_new(
                 BunsenDiskCacheOptions::default()
                     .with_cache_dir(Some(dir.join("cache")))
                     .without_transfer_observers()

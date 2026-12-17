@@ -27,7 +27,7 @@ fn check_row(row: &str) {
     let device = performance_device();
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = chat_replies_reference();
-    let chat = Arc::new(ChatModel::with_template(load_construct(row, &device)).unwrap());
+    let chat = Arc::new(ChatModel::try_with_template(load_construct(row, &device)).unwrap());
 
     for session_record in &fixture[row] {
         let config = ChatSessionConfig::new()

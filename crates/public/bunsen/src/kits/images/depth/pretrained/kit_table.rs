@@ -20,7 +20,7 @@ use crate::{
 /// # Errors
 /// When a kit's factory doesn't build.
 pub fn depth_kit_factories() -> BunsenResult<Vec<Box<dyn DensePredictorKitFactory>>> {
-    Ok(vec![Box::new(default_yolo_depth_factory()?)])
+    Ok(vec![Box::new(default_yolo_depth_factory())])
 }
 
 #[cfg(test)]

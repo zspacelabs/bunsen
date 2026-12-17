@@ -23,7 +23,7 @@ pub fn regnet_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<RegNetContractConfig> {
     let contract: RegNetContractConfig = timm_architecture(config, "regnet-classifier")?;
-    with_regnet_timm_config(contract, config)
+    try_with_regnet_timm_config(contract, config)
 }
 
 /// `contract`, an architecture's geometry, with a timm `config.json`'s
@@ -33,7 +33,7 @@ pub fn regnet_contract_config(
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
-pub fn with_regnet_timm_config(
+pub fn try_with_regnet_timm_config(
     mut contract: RegNetContractConfig,
     config: &TimmModelConfigMirror,
 ) -> BunsenResult<RegNetContractConfig> {

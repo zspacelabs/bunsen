@@ -29,7 +29,7 @@ pub const BUNSEN_CACHE_CONFIG: PathResolver = PathResolver {
 /// variable, or platform default.
 ///
 /// [`BUNSEN_CACHE_CONFIG`] is bunsen's, and
-/// [`BunsenDiskCache::new`](super::BunsenDiskCache::new) resolves through
+/// [`BunsenDiskCache::try_new`](super::BunsenDiskCache::try_new) resolves through
 /// it.
 pub struct PathResolver {
     /// The qualifier for [`ProjectDirs`].

@@ -8,7 +8,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The ZONOS3 kit's name: its rows' `kit` tag.
@@ -55,11 +55,13 @@ pub fn default_zonos3_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// ZONOS3's factory: [`default_zonos3_providers`] behind
 /// [`Zonos3ConstructConfig`].
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_zonos3_factory() -> BunsenResult<BuildFactory<Zonos3ConstructConfig>> {
-    BuildFactory::new().with_providers(default_zonos3_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_zonos3_factory() -> BuildFactory<Zonos3ConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_zonos3_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -72,7 +74,7 @@ mod tests {
     /// one URL on Zyphra's `-hf` repo at its revision.
     #[test]
     fn test_the_row_is_pinned_and_named() {
-        let factory = default_zonos3_factory().unwrap();
+        let factory = default_zonos3_factory();
         assert_eq!(factory.kit(), ZONOS3_KIT);
         assert_eq!(factory.ids(), ["catalog:zyphra/zonos3/zonos3-mini"]);
         for spec in [

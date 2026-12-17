@@ -15,7 +15,7 @@ use crate::{
             interop::timm::{
                 beit_contract_config,
                 load_beit,
-                with_beit_timm_config,
+                try_with_beit_timm_config,
             },
             pretrained::BEIT_KIT,
         },
@@ -59,11 +59,11 @@ impl ImageKitContract for BEiTContractConfig {
         beit_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_beit_timm_config(self, config)
+        try_with_beit_timm_config(self, config)
     }
 
     fn load(

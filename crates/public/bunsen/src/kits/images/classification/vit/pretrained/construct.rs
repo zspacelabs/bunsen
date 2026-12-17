@@ -14,8 +14,8 @@ use crate::{
             ViTContractConfig,
             interop::timm::{
                 load_vit,
+                try_with_timm_config,
                 vit_contract_config,
-                with_timm_config,
             },
             pretrained::VIT_KIT,
         },
@@ -59,11 +59,11 @@ impl ImageKitContract for ViTContractConfig {
         vit_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_timm_config(self, config)
+        try_with_timm_config(self, config)
     }
 
     fn load(

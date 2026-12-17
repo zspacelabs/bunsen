@@ -454,7 +454,6 @@ pub fn load_construct_with(
     policy: LoadPolicy,
 ) -> std::sync::Arc<Qwen3Construct> {
     bunsen::kits::language::generation::qwen3::pretrained::default_qwen3_factory()
-        .expect("the qwen3 factory")
         .load_construct(name, &weights_cache(), device, policy)
         .unwrap_or_else(|e| panic!("load {name}: {e}"))
 }

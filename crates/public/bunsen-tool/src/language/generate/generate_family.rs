@@ -134,7 +134,7 @@ pub fn text_model(model: Arc<dyn DynCachedLm>) -> BunsenResult<Arc<ChatModel>> {
         renderer: Arc::new(PlainText),
         generation: model.policy().generation.clone(),
     };
-    Ok(Arc::new(ChatModel::new(LmChat::new(model, parts)?)))
+    Ok(Arc::new(ChatModel::new(LmChat::try_new(model, parts)?)))
 }
 
 #[cfg(test)]

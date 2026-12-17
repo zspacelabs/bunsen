@@ -70,7 +70,7 @@ use crate::{
     },
 };
 
-/// Options for [`ResourceCache`], which [`ResourceCache::new`] opens a
+/// Options for [`ResourceCache`], which [`ResourceCache::try_new`] opens a
 /// cache with.
 ///
 /// The default is online, with the disk cache's default directories and
@@ -438,10 +438,10 @@ impl ResourceCache {
     /// Opens the cache.
     ///
     /// # Errors
-    /// As [`BunsenDiskCache::new`].
-    pub fn new(options: ResourceCacheOptions) -> BunsenResult<Self> {
+    /// As [`BunsenDiskCache::try_new`].
+    pub fn try_new(options: ResourceCacheOptions) -> BunsenResult<Self> {
         Ok(Self {
-            disk: BunsenDiskCache::new(options.disk)?,
+            disk: BunsenDiskCache::try_new(options.disk)?,
             offline: options.offline,
             local_dirs: options.local_dirs,
             verify_local_dirs: options.verify_local_dirs,
@@ -1090,7 +1090,7 @@ mod tests {
         dir: &Path,
         offline: bool,
     ) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -1458,7 +1458,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (upstream, r) = upstream_abc(dir.path());
 
-        let verifying = ResourceCache::new(
+        let verifying = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -1489,7 +1489,7 @@ mod tests {
         let elsewhere = dir.path().join("elsewhere");
         fs::create_dir_all(&elsewhere).unwrap();
         fs::write(elsewhere.join("abc.bin"), b"abc").unwrap();
-        let overridden = ResourceCache::new(
+        let overridden = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -1738,7 +1738,7 @@ mod tests {
     #[test]
     fn test_load_names_the_key_that_did_not_land() {
         let dir = tempfile::tempdir().unwrap();
-        let cache = ResourceCache::new(
+        let cache = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()

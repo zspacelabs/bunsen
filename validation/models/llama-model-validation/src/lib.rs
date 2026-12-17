@@ -348,7 +348,6 @@ pub fn load_construct_with(
     policy: LoadPolicy,
 ) -> std::sync::Arc<LlamaConstruct> {
     bunsen::kits::language::generation::llama::pretrained::default_llama_factory()
-        .expect("the llama factory")
         .load_construct(name, &weights_cache(), device, policy)
         .unwrap_or_else(|e| panic!("load {name}: {e}"))
 }
@@ -621,7 +620,6 @@ pub fn load_vision_construct(
     policy: LoadPolicy,
 ) -> std::sync::Arc<MllamaConstruct> {
     bunsen::kits::language::generation::mllama::pretrained::default_mllama_factory()
-        .expect("the mllama factory")
         .load_construct(name, &weights_cache(), device, policy)
         .unwrap_or_else(|e| panic!("load {name}: {e}"))
 }

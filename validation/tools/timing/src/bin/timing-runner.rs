@@ -207,7 +207,7 @@ fn main() {
     let args = Args::parse();
     WALL_ONLY.store(args.wall_only, std::sync::atomic::Ordering::Relaxed);
     let device = performance_device();
-    let cache = ResourceCache::new(
+    let cache = ResourceCache::try_new(
         ResourceCacheOptions::default()
             .with_offline(std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some()),
     )
@@ -254,7 +254,6 @@ fn time_row(
     let (krate, model) = row
         .split_once(':')
         .ok_or_else(|| format!("a row is `crate:model`, not `{row}`"))?;
-    let lm = |e: bunsen::errors::BunsenError| e.to_string();
     fn lm_model<M>(c: &LmConstruct<M>) -> &M {
         &c.model
     }
@@ -262,7 +261,7 @@ fn time_row(
         "qwen3" => time_built(
             krate,
             model,
-            &default_qwen3_factory().map_err(lm)?,
+            &default_qwen3_factory(),
             lm_model,
             args,
             cache,
@@ -271,7 +270,7 @@ fn time_row(
         "qwen3-5" => time_built(
             krate,
             model,
-            &default_qwen3_5_factory().map_err(lm)?,
+            &default_qwen3_5_factory(),
             lm_model,
             args,
             cache,
@@ -280,7 +279,7 @@ fn time_row(
         "gemma" => time_built(
             krate,
             model,
-            &default_gemma_factory().map_err(lm)?,
+            &default_gemma_factory(),
             lm_model,
             args,
             cache,
@@ -289,7 +288,7 @@ fn time_row(
         "nanochat" => time_built(
             krate,
             model,
-            &default_nanochat_factory().map_err(lm)?,
+            &default_nanochat_factory(),
             lm_model,
             args,
             cache,
@@ -298,7 +297,7 @@ fn time_row(
         "whisper" => time_built(
             krate,
             model,
-            &default_whisper_factory().map_err(lm)?,
+            &default_whisper_factory(),
             |c| &c.model,
             args,
             cache,
@@ -307,7 +306,7 @@ fn time_row(
         "voxtral" => time_built(
             krate,
             model,
-            &default_voxtral_factory().map_err(lm)?,
+            &default_voxtral_factory(),
             |c| &c.model,
             args,
             cache,
@@ -316,7 +315,7 @@ fn time_row(
         "zonos3" => time_built(
             krate,
             model,
-            &default_zonos3_factory().map_err(lm)?,
+            &default_zonos3_factory(),
             |c| &c.lm,
             args,
             cache,
@@ -325,7 +324,7 @@ fn time_row(
         "qwen3-tts" => time_built(
             krate,
             model,
-            &default_qwen3_tts_factory().map_err(lm)?,
+            &default_qwen3_tts_factory(),
             |c| &c.model,
             args,
             cache,

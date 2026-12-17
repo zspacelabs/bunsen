@@ -18,7 +18,7 @@ use crate::{
 /// # Errors
 /// When a kit's factory doesn't build.
 pub fn diarizer_kit_factories() -> BunsenResult<Vec<Box<dyn KitFactory>>> {
-    Ok(vec![Box::new(default_sortformer_factory()?)])
+    Ok(vec![Box::new(default_sortformer_factory())])
 }
 
 #[cfg(test)]

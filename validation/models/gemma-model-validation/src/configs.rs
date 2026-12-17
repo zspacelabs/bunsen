@@ -19,7 +19,7 @@ use super::*;
 
 #[test]
 fn test_every_rows_config_reads() {
-    let factory = default_gemma_factory().expect("the gemma factory");
+    let factory = default_gemma_factory();
     let cache = weights_cache();
     let ids = factory.ids();
     assert_eq!(ids.len(), 14);

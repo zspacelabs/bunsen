@@ -15,7 +15,7 @@ use crate::{
             interop::timm::{
                 deit_contract_config,
                 load_deit,
-                with_deit_timm_config,
+                try_with_deit_timm_config,
             },
             pretrained::DEIT_KIT,
         },
@@ -59,11 +59,11 @@ impl ImageKitContract for DeiTContractConfig {
         deit_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_deit_timm_config(self, config)
+        try_with_deit_timm_config(self, config)
     }
 
     fn load(

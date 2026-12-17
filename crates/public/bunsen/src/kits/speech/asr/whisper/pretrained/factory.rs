@@ -15,7 +15,10 @@ use crate::{
             ResourceCache,
         },
     },
-    errors::BunsenResult,
+    errors::{
+        BunsenResult,
+        WithOkOrPanic,
+    },
     kits::speech::asr::whisper::{
         WhisperApiConfig,
         WhisperConstruct,
@@ -38,13 +41,15 @@ use crate::{
 /// checkpoint on disk is not the factory's: it is a given map through
 /// [`DeferredBuild::from_resource_set`], which gets its hook the same way. A
 /// caller with a provider of its own, a mirror say, adds it with
-/// [`with_provider`](BuildFactory::with_provider).
+/// [`try_with_provider`](BuildFactory::try_with_provider).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_whisper_factory() -> BunsenResult<BuildFactory<WhisperConstructConfig>> {
-    BuildFactory::new().with_providers(default_whisper_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_whisper_factory() -> BuildFactory<WhisperConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_whisper_providers())
+        .ok_or_panic()
 }
 
 impl DeferredBuild<WhisperConstructConfig> {
@@ -105,7 +110,7 @@ mod tests {
 
     /// An offline cache under `dir`: nothing fetched, nothing reported.
     fn offline_cache_in(dir: &std::path::Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -121,7 +126,7 @@ mod tests {
     /// every id qualified and upstream's aliases honoured.
     #[test]
     fn test_the_defaults_register() {
-        let factory = default_whisper_factory().unwrap();
+        let factory = default_whisper_factory();
         assert_eq!(factory.kit(), WHISPER_KIT);
         assert_eq!(factory.providers()[0].name(), "catalog");
         assert_eq!(factory.provider(CATALOG).unwrap().name(), "catalog");
@@ -147,7 +152,7 @@ mod tests {
     /// factory knows, and becomes a deferred model on its own.
     #[test]
     fn test_resolve_names_and_aliases() {
-        let factory = default_whisper_factory().unwrap();
+        let factory = default_whisper_factory();
         let dir = tempfile::tempdir().unwrap();
         let cache = offline_cache_in(dir.path());
 
@@ -202,10 +207,7 @@ mod tests {
             ),
         );
         let defaults = default_whisper_providers().len();
-        let factory = default_whisper_factory()
-            .unwrap()
-            .with_provider(mine)
-            .unwrap();
+        let factory = default_whisper_factory().try_with_provider(mine).unwrap();
         assert_eq!(factory.providers().len(), defaults + 1);
         assert_eq!(factory.ids().len(), 13);
 
@@ -219,10 +221,7 @@ mod tests {
     /// Registering the defaults twice is the error a duplicate name is.
     #[test]
     fn test_the_defaults_have_no_duplicate() {
-        ErrorMatcher::constraint().assert_err(
-            &default_whisper_factory()
-                .unwrap()
-                .with_providers(default_whisper_providers()),
-        );
+        ErrorMatcher::constraint()
+            .assert_err(&default_whisper_factory().try_with_providers(default_whisper_providers()));
     }
 }

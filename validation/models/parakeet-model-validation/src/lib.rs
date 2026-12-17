@@ -240,7 +240,6 @@ pub fn load_construct(
     device: &Device,
 ) -> std::sync::Arc<bunsen::kits::speech::asr::parakeet::ParakeetConstruct> {
     bunsen::kits::speech::asr::parakeet::pretrained::default_parakeet_factory()
-        .expect("the parakeet factory")
         .load_construct(
             name,
             &weights_cache(),

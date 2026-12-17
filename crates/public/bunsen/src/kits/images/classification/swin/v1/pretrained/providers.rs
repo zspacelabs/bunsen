@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::support::pretrained::timm_providers,
 };
 
@@ -35,11 +35,13 @@ pub fn default_swin_v1_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// Swin V1's factory: [`default_swin_v1_providers`] behind
 /// [`SwinV1ConstructConfig`](super::SwinV1ConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_swin_v1_factory() -> BunsenResult<BuildFactory<super::SwinV1ConstructConfig>> {
-    BuildFactory::new().with_providers(default_swin_v1_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_swin_v1_factory() -> BuildFactory<super::SwinV1ConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_swin_v1_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -67,7 +69,7 @@ mod tests {
         // `bunsen-catalog/catalog/swin-v1.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit swin-v1`.
         let rows = assert_timm_rows::<SwinV1ContractConfig>(
-            &super::super::default_swin_v1_factory().unwrap(),
+            &super::super::default_swin_v1_factory(),
             19,
             LabelRule::Any,
         );
@@ -80,6 +82,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        assert_timm_defaults_register(&default_swin_v1_factory().unwrap());
+        assert_timm_defaults_register(&default_swin_v1_factory());
     }
 }

@@ -23,7 +23,6 @@ fn tekken_json() -> String {
         },
     };
     let (_, row) = default_voxtral_factory()
-        .expect("the voxtral factory")
         .lookup(DEFAULT_VOXTRAL_MODEL)
         .expect("the published row");
     let mut map = ResourceSet::new(row.resource_set().name.clone());

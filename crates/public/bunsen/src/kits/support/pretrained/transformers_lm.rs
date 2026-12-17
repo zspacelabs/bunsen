@@ -63,6 +63,7 @@ use crate::{
         BunsenResult,
         ForeignResultExt,
         ResultContext,
+        WithOkOrPanic,
     },
     kits::support::{
         construct::{
@@ -351,11 +352,13 @@ pub fn default_lm_providers<K: TransformersLmKit>() -> Vec<Arc<dyn BuildProvider
 /// [`LmConstruct`]; [`DEFAULT_MODEL`](TransformersLmKit::DEFAULT_MODEL) is
 /// the row a caller that names none loads.
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which each kit's tests pin they do not.
-pub fn default_lm_factory<K: TransformersLmKit>() -> BunsenResult<BuildFactory<K>> {
-    BuildFactory::new().with_providers(default_lm_providers::<K>())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which each kit's tests
+/// rule out.
+pub fn default_lm_factory<K: TransformersLmKit>() -> BuildFactory<K> {
+    BuildFactory::new()
+        .try_with_providers(default_lm_providers::<K>())
+        .ok_or_panic()
 }
 
 /// What loading `map`'s checkpoint into the kit `K`'s model would do,

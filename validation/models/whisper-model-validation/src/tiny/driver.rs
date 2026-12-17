@@ -35,7 +35,6 @@ use crate::base::audio::{
 /// `openai/tiny`, through the factory and the weights cache, in f32.
 fn tiny_model(device: &Device) -> Whisper {
     let construct = default_whisper_factory()
-        .expect("the whisper factory")
         .load_construct(
             "openai/tiny",
             &crate::weights_cache(),
@@ -82,7 +81,7 @@ fn stream_matches_one_shot() {
             &device,
         )
         .and_then(|engine| {
-            bunsen::kits::speech::asr::driver::AsrStreamDriver::new(
+            bunsen::kits::speech::asr::driver::AsrStreamDriver::try_new(
                 engine,
                 bunsen::kits::speech::asr::driver::EmissionPolicy::offline(),
             )
@@ -92,7 +91,7 @@ fn stream_matches_one_shot() {
     for fixture in FIXTURES {
         let one_shot = model.decode_chunked(clip_mels(fixture.name, &device), &config);
         let mut stream = driver
-            .new_context(StreamClock::uniform(SAMPLE_RATE), LevelPolicy::Running)
+            .try_new_context(StreamClock::uniform(SAMPLE_RATE), LevelPolicy::Running)
             .expect("a stream at the model's rate");
         let mut emissions = stream
             .write_read(&samples(fixture.name))

@@ -241,7 +241,7 @@ mod tests {
     };
 
     fn cache(dir: &std::path::Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default().with_disk(
                 BunsenDiskCacheOptions::default().with_cache_dir(Some(dir.to_path_buf())),
             ),

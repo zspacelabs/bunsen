@@ -20,7 +20,7 @@ use bunsen::data::resources::{
 /// When the cache does not open.
 pub fn weights_cache() -> ResourceCache {
     let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
+    ResourceCache::try_new(ResourceCacheOptions::default().with_offline(offline))
         .expect("open the resource cache")
 }
 

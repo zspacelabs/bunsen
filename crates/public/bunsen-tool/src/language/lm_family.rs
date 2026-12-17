@@ -236,7 +236,7 @@ impl LmFamily {
         let (model, summary) = kit.load(name, cache, device, policy)?;
         let parts = self.chat_parts(model.as_ref())?;
         Ok((
-            Arc::new(ChatModel::new(LmChat::new(model, parts)?)),
+            Arc::new(ChatModel::new(LmChat::try_new(model, parts)?)),
             summary,
         ))
     }
@@ -312,19 +312,19 @@ mod tests {
     /// anything is fetched.
     #[test]
     fn test_require_template() {
-        let gemma = default_gemma_factory().unwrap();
+        let gemma = default_gemma_factory();
         for id in gemma.ids() {
             require_template(&gemma, &id).unwrap_or_else(|e| panic!("{id}: {e}"));
         }
-        let qwen3 = default_qwen3_factory().unwrap();
+        let qwen3 = default_qwen3_factory();
         for id in qwen3.ids() {
             require_template(&qwen3, &id).unwrap_or_else(|e| panic!("{id}: {e}"));
         }
-        let qwen3_5 = default_qwen3_5_factory().unwrap();
+        let qwen3_5 = default_qwen3_5_factory();
         for id in qwen3_5.ids() {
             require_template(&qwen3_5, &id).unwrap_or_else(|e| panic!("{id}: {e}"));
         }
-        let llama = default_llama_factory().unwrap();
+        let llama = default_llama_factory();
         for id in llama.ids() {
             // The chat, instruct and guard rows; not the pretrained models.
             let tuned = ["-chat", "-instruct", "guard-"]
@@ -332,7 +332,7 @@ mod tests {
                 .any(|t| id.contains(t));
             assert_eq!(require_template(&llama, &id).is_ok(), tuned, "{id}");
         }
-        let olmoe = default_olmoe_factory().unwrap();
+        let olmoe = default_olmoe_factory();
         for id in olmoe.ids() {
             // The SFT, DPO and Instruct rows; not the base models.
             let tuned = ["-sft", "-dpo", "-instruct"].iter().any(|t| id.contains(t));
@@ -340,7 +340,7 @@ mod tests {
         }
         assert!(require_template(&olmoe, DEFAULT_OLMOE_MODEL).is_ok());
         // Olmicro's rows are base models: none chats.
-        let olmicro = default_olmicro_factory().unwrap();
+        let olmicro = default_olmicro_factory();
         for id in olmicro.ids() {
             assert!(require_template(&olmicro, &id).is_err(), "{id}");
         }

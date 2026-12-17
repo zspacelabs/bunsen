@@ -139,7 +139,7 @@ mod tests {
             support::model_config::SamplingPolicy,
         };
 
-        let factory = default_qwen3_factory().unwrap();
+        let factory = default_qwen3_factory();
         let policy = |spec: &str| factory.resolve_presets(spec, &LmPolicy::default());
 
         let thinking = policy("qwen/qwen3-0.6b").unwrap();

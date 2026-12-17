@@ -184,7 +184,7 @@ impl BunsenCatalogStack {
         path: Option<PathBuf>,
         document: BunsenCatalog,
     ) -> BunsenResult<()> {
-        let layer = BunsenCatalogLayer::new(label, path, document)?;
+        let layer = BunsenCatalogLayer::try_new(label, path, document)?;
         let label = layer.label().to_string();
         let declares_contracts = layer.document().contracts.is_some();
         let refusal = match (self.layers.is_empty(), declares_contracts) {

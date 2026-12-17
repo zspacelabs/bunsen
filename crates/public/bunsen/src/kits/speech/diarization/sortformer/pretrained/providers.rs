@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Sortformer kit's name: its rows' `kit` tag.
@@ -49,11 +49,13 @@ pub fn default_sortformer_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`SortformerConstruct`](crate::kits::speech::diarization::sortformer::SortformerConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_sortformer_factory() -> BunsenResult<BuildFactory<SortformerConstructConfig>> {
-    BuildFactory::new().with_providers(default_sortformer_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_sortformer_factory() -> BuildFactory<SortformerConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_sortformer_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -83,7 +85,7 @@ mod tests {
             assert_eq!(checkpoint.format.as_deref(), Some(kind), "{name}");
         }
 
-        let factory = default_sortformer_factory().unwrap();
+        let factory = default_sortformer_factory();
         assert_eq!(
             factory.ids(),
             [

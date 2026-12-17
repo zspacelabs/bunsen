@@ -98,7 +98,7 @@ pub type Zonos3Driver<T> = TtsDriver<Zonos3Engine<T>>;
 pub fn zonos3_driver<T: Tokenizer + Send + Sync>(
     engine: Zonos3Engine<T>
 ) -> BunsenResult<Zonos3Driver<T>> {
-    TtsDriver::new(
+    TtsDriver::try_new(
         engine,
         TtsDriverConfig::new().with_normalization(zonos3_release_normalization()),
     )
@@ -289,7 +289,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
     /// ([`Zonos3Construct::language_tag`]);
     /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a default voice
     /// that is not a stock voice, or a condition the release does not have.
-    pub fn new(
+    pub fn try_new(
         construct: Arc<Zonos3Construct>,
         tokenizer: T,
         config: Zonos3EngineConfig,

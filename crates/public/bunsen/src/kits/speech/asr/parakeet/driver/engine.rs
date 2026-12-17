@@ -52,7 +52,7 @@ pub type ParakeetStreamContext = AsrStreamContext<ParakeetEngine>;
 ///   [`PerWindow`](crate::kits::speech::asr::driver::LevelPolicy::PerWindow) a
 ///   window that is the whole clip is the one-shot extractor's features. A
 ///   window is at most [`window_frames`](AsrEngine::window_frames), 60 s by
-///   default ([`with_window_seconds`](Self::with_window_seconds)).
+///   default ([`try_with_window_seconds`](Self::try_with_window_seconds)).
 /// - **Decode:** the encoder and the greedy transducer decode, batched across
 ///   requests. The tokens carry their encoder frames, and each word is a
 ///   segment, timed from the frame its first token is emitted on. A window the
@@ -74,9 +74,9 @@ impl ParakeetEngine {
     /// most its policy's [`window_seconds`](crate::kits::speech::asr::parakeet::ParakeetPolicy::window_seconds).
     ///
     /// # Errors
-    /// As [`with_window_seconds`](Self::with_window_seconds), for the
+    /// As [`try_with_window_seconds`](Self::try_with_window_seconds), for the
     /// policy's window.
-    pub fn new(construct: Arc<ParakeetConstruct>) -> BunsenResult<Self> {
+    pub fn try_new(construct: Arc<ParakeetConstruct>) -> BunsenResult<Self> {
         let device = construct.model.devices()[0].clone();
         let seconds = construct.policy.window_seconds;
         let window_frames = Self::window_frames_for(&construct, seconds)?;
@@ -94,7 +94,7 @@ impl ParakeetEngine {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError) cause, if that is
     /// under one encoder frame.
-    pub fn with_window_seconds(
+    pub fn try_with_window_seconds(
         mut self,
         seconds: f64,
     ) -> BunsenResult<Self> {
@@ -106,14 +106,14 @@ impl ParakeetEngine {
     /// frames.
     ///
     /// # Errors
-    /// As [`with_window_seconds`](Self::with_window_seconds).
+    /// As [`try_with_window_seconds`](Self::try_with_window_seconds).
     fn window_frames_for(
         construct: &ParakeetConstruct,
         seconds: f64,
     ) -> BunsenResult<usize> {
         let front_end = &construct.front_end;
         window_frames_in(
-            "ParakeetEngine::with_window_seconds",
+            "ParakeetEngine::try_with_window_seconds",
             seconds,
             front_end.sample_rate(),
             front_end.hop(),
@@ -242,7 +242,7 @@ impl AsrEngine for ParakeetEngine {
         1
     }
 
-    fn new_features(&self) -> BunsenResult<ParakeetFeatures> {
+    fn try_new_features(&self) -> BunsenResult<ParakeetFeatures> {
         Ok(ParakeetFeatures::new(
             self.construct.front_end.clone(),
             self.device.clone(),
@@ -436,8 +436,8 @@ mod tests {
     /// The toy engine on a 2 s window: 200 encoder frames, cut on a grid of
     /// 8.
     fn lay_out_engine(device: &Device) -> ParakeetEngine {
-        let engine = ParakeetEngine::new(Arc::new(toy_construct(device)))
-            .and_then(|e| e.with_window_seconds(2.0))
+        let engine = ParakeetEngine::try_new(Arc::new(toy_construct(device)))
+            .and_then(|e| e.try_with_window_seconds(2.0))
             .unwrap();
         assert_eq!(engine.window_frames(), 200);
         assert_eq!(engine.grid_frames(), 8);
@@ -593,10 +593,10 @@ mod tests {
     #[serial]
     fn test_streams_through_the_core() {
         let (device, _memory) = guarded_performance_device();
-        let engine = ParakeetEngine::new(Arc::new(toy_construct(&device)))
-            .and_then(|e| e.with_window_seconds(1.0))
+        let engine = ParakeetEngine::try_new(Arc::new(toy_construct(&device)))
+            .and_then(|e| e.try_with_window_seconds(1.0))
             .unwrap();
-        let driver = ParakeetStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
+        let driver = ParakeetStreamDriver::try_new(engine, EmissionPolicy::offline()).unwrap();
         assert_streams_through_the_core(&driver, &ToneConfig::Samples(40_000).build(), 1_600);
     }
 }

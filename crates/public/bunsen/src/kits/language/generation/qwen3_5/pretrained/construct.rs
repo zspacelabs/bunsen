@@ -135,7 +135,7 @@ mod tests {
     /// `thinking-mode` axis switches either.
     #[test]
     fn test_the_generation_presets() {
-        let factory = default_qwen3_5_factory().unwrap();
+        let factory = default_qwen3_5_factory();
         let resolve = |spec: &str| {
             factory
                 .resolve_presets(spec, &LmPolicy::default())

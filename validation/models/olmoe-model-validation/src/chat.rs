@@ -35,7 +35,6 @@ use super::*;
 /// A row's tokenizer files from the weights cache, without its weights.
 fn tokenizer_files(row: &str) -> (PathBuf, PathBuf) {
     let (_, pretrained) = default_olmoe_factory()
-        .expect("the OLMoE factory")
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     let mut map = ResourceSet::new(pretrained.resource_set().name.clone());
@@ -59,7 +58,6 @@ fn check_template(row: &str) {
     let (tokenizer, config) = tokenizer_files(row);
     let tok = BunsenTokenizer::from_files(&tokenizer, Some(&config)).unwrap();
     let generation = default_olmoe_factory()
-        .unwrap()
         .resolve_presets(row, &LmPolicy::default())
         .unwrap()
         .config

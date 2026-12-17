@@ -30,8 +30,8 @@
 //!   [`Slice`](burn::tensor::Slice)s against a shape before slicing, and says
 //!   what is wrong with a [`SlicingError`], a `Constraint` cause (also at
 //!   `bunsen::errors::SlicingError`).
-//!   [`DynTensor`](crate::burner::tensor::dynamic::DynTensor)'s slicing calls
-//!   it.
+//!   [`DynTensor`](crate::burner::tensor::dynamic::DynTensor)'s slicing
+//!   (`try_slice` and its kin) calls it.
 //! - **Raveling.** [`ravel_dims`] and [`ravel_shape`] turn a coordinate tuple
 //!   into a row-major offset.
 

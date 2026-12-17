@@ -21,7 +21,6 @@ fn check_load(row: &str) {
     let bundle = load_construct(row, &device);
     let model = &bundle.model;
     let config = bunsen::kits::language::generation::qwen3::pretrained::default_qwen3_factory()
-        .unwrap()
         .lookup(row)
         .unwrap();
     eprintln!("{row}: loaded {}", config.1.name);

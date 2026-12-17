@@ -217,12 +217,12 @@ mod driver {
         let (device, _memory) = guarded_performance_device();
         let construct = load_construct("fermion/phonon-1-micro", &device);
         let rate = construct.front_end.sample_rate();
-        let engine = Qwen3AsrEngine::new(construct.clone())
+        let engine = Qwen3AsrEngine::try_new(construct.clone())
             .unwrap()
             .with_quiet_cut(false);
-        let driver = Qwen3AsrStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
+        let driver = Qwen3AsrStreamDriver::try_new(engine, EmissionPolicy::offline()).unwrap();
         let mut stream = driver
-            .new_context(StreamClock::uniform(rate), LevelPolicy::PerWindow)
+            .try_new_context(StreamClock::uniform(rate), LevelPolicy::PerWindow)
             .unwrap();
         let samples = speech_clip(CLIP);
         let mut events = Vec::new();
@@ -288,12 +288,12 @@ mod stream_driver_transcribes_like_transformers {
         let rate = construct.front_end.sample_rate();
         // Without the quiet cut, a full window is decoded whole: the fixture's
         // windows.
-        let engine = Qwen3AsrEngine::new(construct)
+        let engine = Qwen3AsrEngine::try_new(construct)
             .unwrap()
             .with_quiet_cut(false);
-        let driver = Qwen3AsrStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
+        let driver = Qwen3AsrStreamDriver::try_new(engine, EmissionPolicy::offline()).unwrap();
         let mut stream = driver
-            .new_context(StreamClock::uniform(rate), LevelPolicy::PerWindow)
+            .try_new_context(StreamClock::uniform(rate), LevelPolicy::PerWindow)
             .unwrap();
 
         let samples = speech_clip(CLIP);
@@ -358,10 +358,10 @@ fn stream_quiet_cut(name: &str) -> String {
     let _memory = DeviceMemoryGuard::new(&device);
     let construct = load_construct(name, &device);
     let rate = construct.front_end.sample_rate();
-    let engine = Qwen3AsrEngine::new(construct).unwrap();
-    let driver = Qwen3AsrStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
+    let engine = Qwen3AsrEngine::try_new(construct).unwrap();
+    let driver = Qwen3AsrStreamDriver::try_new(engine, EmissionPolicy::offline()).unwrap();
     let mut stream = driver
-        .new_context(StreamClock::uniform(rate), LevelPolicy::PerWindow)
+        .try_new_context(StreamClock::uniform(rate), LevelPolicy::PerWindow)
         .unwrap();
     let samples = speech_clip(CLIP);
     let mut events = Vec::new();

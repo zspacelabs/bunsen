@@ -209,7 +209,7 @@ mod tests {
             silero_vad::pretrained::default_silero_factory,
         };
 
-        let factory = default_silero_factory().unwrap();
+        let factory = default_silero_factory();
         let policy = |spec: &str| {
             factory
                 .resolve_presets(spec, &SileroPolicy::default())

@@ -10,7 +10,6 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
     kits::support::pretrained::{
         default_lm_factory,
         default_lm_providers,
@@ -54,10 +53,10 @@ pub fn default_olmicro_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// building through [`OlmicroConstructConfig`]: [`default_lm_factory`] of
 /// it.
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_olmicro_factory() -> BunsenResult<BuildFactory<OlmicroConstructConfig>> {
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_olmicro_factory() -> BuildFactory<OlmicroConstructConfig> {
     default_lm_factory::<OlmicroConstructConfig>()
 }
 
@@ -80,10 +79,10 @@ pub fn default_olmoe_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// The `OLMo` kit's `OLMoE` factory over [`default_olmoe_providers`],
 /// building through [`OlmoeConstructConfig`]: [`default_lm_factory`] of it.
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_olmoe_factory() -> BunsenResult<BuildFactory<OlmoeConstructConfig>> {
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_olmoe_factory() -> BuildFactory<OlmoeConstructConfig> {
     default_lm_factory::<OlmoeConstructConfig>()
 }
 
@@ -122,7 +121,7 @@ mod tests {
         // The builds of the built-in catalog's `olmo.yml` (from
         // `validation/catalog_builder/probe_contracts/olmo.yml`).
         assert_lm_rows(
-            &default_olmicro_factory().unwrap(),
+            &default_olmicro_factory(),
             "allenai/olmicro",
             &[
                 "olmicro-275m-base",
@@ -142,7 +141,7 @@ mod tests {
     #[test]
     fn test_olmoe_rows_are_pinned() {
         assert_lm_rows(
-            &default_olmoe_factory().unwrap(),
+            &default_olmoe_factory(),
             "allenai/olmoe",
             &[
                 "olmoe-1b-7b-0924",

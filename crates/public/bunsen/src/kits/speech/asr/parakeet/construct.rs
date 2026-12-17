@@ -140,7 +140,7 @@ impl ParakeetConstruct {
     ///
     /// # Errors
     /// As [`ParakeetFrontEndConfig`]'s `try_init`.
-    pub fn new(
+    pub fn try_new(
         model: ParakeetTdt,
         vocab: ParakeetVocabulary,
         device: &Device,

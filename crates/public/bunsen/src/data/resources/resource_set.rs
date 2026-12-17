@@ -324,7 +324,7 @@ impl ResourceSet {
     /// As [`try_get`](Self::try_get) for a key the resource set lacks;
     /// [`Constraint`](BunsenErrorCategory::Constraint), under a frame naming the resource
     /// set, when a path's file name is not the resource's.
-    pub fn with_local_files(
+    pub fn try_with_local_files(
         mut self,
         name: &str,
         files: &[(&str, &Path)],
@@ -363,14 +363,14 @@ mod tests {
         },
     };
 
-    /// `with_local_files` serves the named resources in place, keeping
+    /// `try_with_local_files` serves the named resources in place, keeping
     /// their digests and namespaces, and leaves the others untouched.
     #[test]
     fn test_with_local_files_replaces_sources() {
         let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
         let bundled = map
             .clone()
-            .with_local_files(
+            .try_with_local_files(
                 "bundled",
                 &[("checkpoint", Path::new("/build/out/tiny.en.pt"))],
             )
@@ -392,7 +392,7 @@ mod tests {
         );
     }
 
-    /// `with_local_files` refuses a file whose name is not the resource's,
+    /// `try_with_local_files` refuses a file whose name is not the resource's,
     /// naming both, and a key the set does not hold.
     #[test]
     fn test_with_local_files_checks_names() {
@@ -402,12 +402,12 @@ mod tests {
             .message_contains("other.pt")
             .assert_err(
                 &map.clone()
-                    .with_local_files("bundled", &[("checkpoint", Path::new("/x/other.pt"))]),
+                    .try_with_local_files("bundled", &[("checkpoint", Path::new("/x/other.pt"))]),
             );
         ErrorMatcher::absent()
             .has_cause::<LookupError>()
             .assert_err(
-                &map.with_local_files("bundled", &[("config", Path::new("/x/config.json"))]),
+                &map.try_with_local_files("bundled", &[("config", Path::new("/x/config.json"))]),
             );
     }
     use crate::data::resources::GIVEN_NAMESPACE;

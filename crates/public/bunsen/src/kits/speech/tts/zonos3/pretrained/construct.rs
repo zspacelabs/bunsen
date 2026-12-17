@@ -207,7 +207,7 @@ mod tests {
             pretrained::default_zonos3_factory,
         };
 
-        let factory = default_zonos3_factory().unwrap();
+        let factory = default_zonos3_factory();
         let row = factory.ids()[0].clone();
         let policy = |spec: &str| factory.resolve_presets(spec, &Zonos3Policy::default());
         let default = policy(&row).unwrap();

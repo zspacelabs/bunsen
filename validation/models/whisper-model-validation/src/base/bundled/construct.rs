@@ -50,7 +50,7 @@ use super::{
 };
 
 fn resolve_model(spec: &str) -> BunsenResult<BuildRef> {
-    Ok(default_whisper_factory()?
+    Ok(default_whisper_factory()
         .resolve(spec, &offline_cache())?
         .model)
 }
@@ -74,7 +74,6 @@ fn geometry_of(name: &str) -> WhisperGeometry {
 fn test_the_factory_builds_the_construct() {
     let cache = offline_cache();
     let loaded = default_whisper_factory()
-        .unwrap()
         .load(
             "openai/base",
             &cache,
@@ -130,7 +129,7 @@ fn test_plan_checks_a_declared_vocabulary() {
         .assert_err(&WhisperConstructConfig::new().plan(&BuildRef::from(wrong), &cache));
 
     let overridden = BuildRef::from(base_checkpoint())
-        .with_overlay(ResourceSet::given(
+        .try_with_overlay(ResourceSet::given(
             "--vocab",
             VOCABULARY,
             bind_whisper_onnx::gpt2_tiktoken(),

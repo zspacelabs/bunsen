@@ -47,7 +47,7 @@
 //!   │ BuildRef::Named                            │ BuildRef::Given
 //!   ▼                                            ▼
 //! DeferredBuild<H>: the ref, and the hook H::for_resource_set(its files) picks
-//!   │ [with_overlay(resource set)]: the caller's resources win, by slot
+//!   │ [try_with_overlay(resource set)]: the caller's resources win, by slot
 //!   │ load(&cache, &device):
 //!   │   H::plan(ref, cache)              -> the completed ResourceSet
 //!   │   ResourceCache::load(KIT, resource set)  -> LoadedResourceSet
@@ -65,10 +65,10 @@
 //!   files in the loader's form are a [`ResourceSet`] of [`Resource`]s. A path
 //!   or a manifest skips this step, since it is a resource set already.
 //! - **Build to deferred model.** The build, or the given resource set, becomes
-//!   a [`BuildRef`]. [`DeferredBuild::new`] or
+//!   a [`BuildRef`]. [`DeferredBuild::try_new`] or
 //!   [`DeferredBuild::from_resource_set`] pairs it with the kit's hook, chosen
 //!   by [`ConstructInit::for_resource_set`] from the resources' `format`s.
-//!   [`DeferredBuild::with_overlay`] lays the caller's resources over the
+//!   [`DeferredBuild::try_with_overlay`] lays the caller's resources over the
 //!   build's.
 //! - **Deferred to loaded.** [`DeferredBuild::load`] runs the hook's
 //!   [`plan`](crate::data::builds::ConstructInit::plan), then
@@ -121,8 +121,8 @@
 //! [`DeferredBuild`]: crate::data::builds::DeferredBuild
 //! [`DeferredBuild::from_resource_set`]: crate::data::builds::DeferredBuild::from_resource_set
 //! [`DeferredBuild::load`]: crate::data::builds::DeferredBuild::load
-//! [`DeferredBuild::new`]: crate::data::builds::DeferredBuild::new
-//! [`DeferredBuild::with_overlay`]: crate::data::builds::DeferredBuild::with_overlay
+//! [`DeferredBuild::try_new`]: crate::data::builds::DeferredBuild::try_new
+//! [`DeferredBuild::try_with_overlay`]: crate::data::builds::DeferredBuild::try_with_overlay
 //! [`Loaded`]: crate::data::builds::Loaded
 //! [`LoadedResourceSet`]: resources::LoadedResourceSet
 //! [`ResourceCache`]: resources::ResourceCache

@@ -23,7 +23,6 @@ use super::*;
 fn check_row_header(row: &str) {
     let cache = weights_cache();
     let map = default_qwen3_factory()
-        .expect("the factory")
         .resolve(row, &cache)
         .unwrap_or_else(|e| panic!("{row}: {e}"))
         .model

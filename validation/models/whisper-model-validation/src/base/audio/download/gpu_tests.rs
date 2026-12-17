@@ -541,7 +541,7 @@ fn test_bunsen_driver_transcribes_like_openai() {
             &device,
         )
         .and_then(|engine| {
-            bunsen::kits::speech::asr::driver::AsrStreamDriver::new(
+            bunsen::kits::speech::asr::driver::AsrStreamDriver::try_new(
                 engine,
                 bunsen::kits::speech::asr::driver::EmissionPolicy::offline(),
             )
@@ -552,7 +552,7 @@ fn test_bunsen_driver_transcribes_like_openai() {
     for fixture in FIXTURES {
         let reference = Reference::load(fixture.name);
         let mut ctx = driver
-            .new_context(StreamClock::uniform(SAMPLE_RATE), LevelPolicy::Running)
+            .try_new_context(StreamClock::uniform(SAMPLE_RATE), LevelPolicy::Running)
             .expect("a stream at the model's rate");
         let mut emissions = ctx
             .write_read(&samples(fixture.name))

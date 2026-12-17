@@ -45,7 +45,7 @@ fn check_row(row: &str) {
         renderer: Arc::new(template),
         ..parts
     };
-    let chat = Arc::new(ChatModel::new(LmChat::new(bundle, parts).unwrap()));
+    let chat = Arc::new(ChatModel::new(LmChat::try_new(bundle, parts).unwrap()));
 
     for session_record in &fixture[row] {
         let config = ChatSessionConfig::new()

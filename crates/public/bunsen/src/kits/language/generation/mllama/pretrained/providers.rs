@@ -7,7 +7,6 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
     kits::support::pretrained::{
         default_lm_factory,
         default_lm_providers,
@@ -44,10 +43,10 @@ pub fn default_mllama_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// Mllama's factory over [`default_mllama_providers`], building through
 /// [`MllamaConstructConfig`]: [`default_lm_factory`] of it.
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_mllama_factory() -> BunsenResult<BuildFactory<MllamaConstructConfig>> {
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_mllama_factory() -> BuildFactory<MllamaConstructConfig> {
     default_lm_factory::<MllamaConstructConfig>()
 }
 
@@ -98,7 +97,7 @@ mod tests {
     #[test]
     fn test_rows_are_pinned() {
         assert_lm_rows(
-            &default_mllama_factory().unwrap(),
+            &default_mllama_factory(),
             "meta/llama",
             &NAMES,
             &[
@@ -116,11 +115,7 @@ mod tests {
     /// row's digest, is the pinned one and reads as the kit's config.
     #[test]
     fn test_the_committed_configs_are_the_pinned_ones() {
-        assert_committed_configs(
-            &default_mllama_factory().unwrap(),
-            &NAMES,
-            &testdata!("mllama"),
-        );
+        assert_committed_configs(&default_mllama_factory(), &NAMES, &testdata!("mllama"));
     }
 
     /// `contract.yml` loads as a base catalog's contracts, and its slots are

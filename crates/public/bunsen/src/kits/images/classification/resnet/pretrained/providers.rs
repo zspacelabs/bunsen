@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::support::pretrained::timm_providers,
 };
 
@@ -35,11 +35,13 @@ pub fn default_resnet_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `ResNet`'s factory: [`default_resnet_providers`] behind
 /// [`ResNetConstructConfig`](super::ResNetConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_resnet_factory() -> BunsenResult<BuildFactory<super::ResNetConstructConfig>> {
-    BuildFactory::new().with_providers(default_resnet_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_resnet_factory() -> BuildFactory<super::ResNetConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_resnet_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -80,7 +82,7 @@ mod tests {
     /// Every row binds its head's `ImageNet` labels and pins its checkpoint.
     #[test]
     fn test_every_row_binds_labels_and_a_pinned_checkpoint() {
-        let factory = super::super::default_resnet_factory().unwrap();
+        let factory = super::super::default_resnet_factory();
         for (_, row) in &factory.list() {
             let name = &row.name;
             let map = &row.resource_set();
@@ -112,7 +114,7 @@ mod tests {
     /// digits the tag in its name.
     #[test]
     fn test_a_torchvision_row_is_a_tagged_architecture_pth() {
-        let factory = super::super::default_resnet_factory().unwrap();
+        let factory = super::super::default_resnet_factory();
         for (_, row) in &factory.list() {
             let name = &row.name;
             if name.segments()[0] != "torchvision" {
@@ -153,7 +155,7 @@ mod tests {
     /// settings over it.
     #[test]
     fn test_a_timm_row_is_a_hub_repo_of_an_architecture() {
-        let factory = super::super::default_resnet_factory().unwrap();
+        let factory = super::super::default_resnet_factory();
         for (_, row) in &factory.list() {
             let name = &row.name;
             if name.segments()[0] != "timm" {
@@ -192,7 +194,7 @@ mod tests {
     /// classes.
     #[test]
     fn test_the_row_counts() {
-        let factory = super::super::default_resnet_factory().unwrap();
+        let factory = super::super::default_resnet_factory();
         let rows = factory.list();
         let in_namespace = |namespace: &str| {
             rows.iter()
@@ -220,7 +222,7 @@ mod tests {
     /// bare name both namespaces have is ambiguous.
     #[test]
     fn test_the_factory_lists_its_refs() {
-        let factory = super::super::default_resnet_factory().unwrap();
+        let factory = super::super::default_resnet_factory();
         let ids = factory.ids();
         // Every row of `test_the_row_counts`: 5 + 140.
         assert_eq!(ids.len(), 145);
@@ -292,7 +294,7 @@ mod tests {
     /// timm row takes it from its architecture's class.
     #[test]
     fn test_the_defaults_register() {
-        let factory = default_resnet_factory().unwrap();
+        let factory = default_resnet_factory();
         assert_eq!(factory.kit(), RESNET_KIT);
         assert_eq!(factory.providers().len(), 1);
         assert_eq!(factory.ids().len(), 145);
@@ -325,9 +327,9 @@ mod tests {
             .has_cause::<LookupError>()
             .assert_err(
                 &BuildFactory::<super::super::ResNetConstructConfig>::new()
-                    .with_providers(default_resnet_providers())
+                    .try_with_providers(default_resnet_providers())
                     .unwrap()
-                    .with_providers(default_resnet_providers()),
+                    .try_with_providers(default_resnet_providers()),
             );
     }
 }

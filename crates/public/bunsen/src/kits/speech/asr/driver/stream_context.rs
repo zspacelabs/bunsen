@@ -133,7 +133,7 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
 
 /// One stream: the only stateful type of the driver.
 ///
-/// Opened by [`AsrStreamDriver::new_context`], with the stream's
+/// Opened by [`AsrStreamDriver::try_new_context`], with the stream's
 /// [`StreamClock`] and its [`LevelPolicy`]; it holds a clone of the driver,
 /// so a driver opens as many as it has streams. Samples go in through
 /// [`write_read`](Self::write_read), or [`write`](Self::write) and
@@ -251,19 +251,19 @@ struct Due {
 impl<E: AsrEngine> AsrStreamContext<E> {
     /// Initialize a new context.
     ///
-    /// [`AsrStreamDriver::new_context`] is the way in: it checks that the
+    /// [`AsrStreamDriver::try_new_context`] is the way in: it checks that the
     /// clock runs at the engine's rate and that a policy wanting endpoints
     /// has a voice-activity model, which this does not.
     ///
     /// # Errors
-    /// As the engine's [`new_features`](AsrEngine::new_features).
+    /// As the engine's [`try_new_features`](AsrEngine::try_new_features).
     pub fn try_init(
         driver: AsrStreamDriver<E>,
         clock: StreamClock,
         level: LevelPolicy,
     ) -> BunsenResult<Self> {
         let engine = driver.engine();
-        let features = engine.new_features()?;
+        let features = engine.try_new_features()?;
         let state = engine.new_stream_state();
 
         let vad = match (driver.vad(), driver.va_filter_config()) {
@@ -284,7 +284,7 @@ impl<E: AsrEngine> AsrStreamContext<E> {
 
         let speakers = match driver.speakers() {
             Some(attachment) => Some(SpeakerTimeline {
-                stream: attachment.model.new_stream()?,
+                stream: attachment.model.try_new_stream()?,
                 attribution: attachment.attribution.clone(),
                 activity: SpeakerActivity::empty(
                     0,
@@ -1124,7 +1124,7 @@ mod tests {
             2
         }
 
-        fn new_features(&self) -> BunsenResult<ToyFeatures> {
+        fn try_new_features(&self) -> BunsenResult<ToyFeatures> {
             Ok(ToyFeatures {
                 staging: Vec::new(),
                 device: self.device.clone(),
@@ -1253,9 +1253,9 @@ mod tests {
         engine: ToyEngine,
         emission: EmissionPolicy,
     ) -> AsrStreamDriver<ToyEngine> {
-        let driver = AsrStreamDriver::new(engine, emission).unwrap();
+        let driver = AsrStreamDriver::try_new(engine, emission).unwrap();
         if driver.emission().triggers.endpoint {
-            driver.with_vad(Arc::new(EnergyVad), gate()).unwrap()
+            driver.try_with_vad(Arc::new(EnergyVad), gate()).unwrap()
         } else {
             driver
         }
@@ -1263,7 +1263,7 @@ mod tests {
 
     fn open(driver: &AsrStreamDriver<ToyEngine>) -> AsrStreamContext<ToyEngine> {
         driver
-            .new_context(StreamClock::uniform(RATE), LevelPolicy::PerWindow)
+            .try_new_context(StreamClock::uniform(RATE), LevelPolicy::PerWindow)
             .unwrap()
     }
 
@@ -1476,7 +1476,7 @@ mod tests {
 
         let level = |policy| {
             let mut ctx = driver
-                .new_context(StreamClock::uniform(RATE), policy)
+                .try_new_context(StreamClock::uniform(RATE), policy)
                 .unwrap();
             run(&mut ctx, &samples, &[samples.len()]);
             ctx.engine_state().last_level.unwrap()
@@ -1493,7 +1493,7 @@ mod tests {
         switch: usize,
     ) -> AsrStreamDriver<ToyEngine> {
         driver
-            .with_speakers(
+            .try_with_speakers(
                 Arc::new(ScriptedDiarizer {
                     sample_rate: RATE,
                     frame_samples: FRAME,
@@ -1687,8 +1687,8 @@ mod tests {
         );
     }
 
-    /// `with_speakers` refuses a speaker model at another sample rate than the
-    /// engine's as `Constraint`, naming `sample_rate`.
+    /// `try_with_speakers` refuses a speaker model at another sample rate than
+    /// the engine's as `Constraint`, naming `sample_rate`.
     #[test]
     fn test_speakers_must_share_the_rate() {
         #[derive(Debug)]
@@ -1706,14 +1706,14 @@ mod tests {
                 2
             }
 
-            fn new_stream(&self) -> BunsenResult<Box<dyn SpeakerActivityStream>> {
+            fn try_new_stream(&self) -> BunsenResult<Box<dyn SpeakerActivityStream>> {
                 unreachable!()
             }
         }
         let driver = driver(ToyEngine::new(None), EmissionPolicy::offline());
         ErrorMatcher::constraint()
             .message_contains("sample_rate")
-            .assert_err(&driver.with_speakers(
+            .assert_err(&driver.try_with_speakers(
                 Arc::new(Elsewhere),
                 Arc::new(crate::kits::speech::asr::driver::MeanActivity::default()),
             ));
@@ -1785,7 +1785,7 @@ mod tests {
         };
         ErrorMatcher::constraint()
             .message_contains("nothing would ever decode")
-            .assert_err(&AsrStreamDriver::new(engine.clone(), never));
+            .assert_err(&AsrStreamDriver::try_new(engine.clone(), never));
 
         let zero = EmissionPolicy {
             triggers: DecodeTriggers::new()
@@ -1793,7 +1793,7 @@ mod tests {
                 .with_interval(Some(Duration::ZERO)),
             ..EmissionPolicy::conservative()
         };
-        ErrorMatcher::constraint().assert_err(&AsrStreamDriver::new(engine.clone(), zero));
+        ErrorMatcher::constraint().assert_err(&AsrStreamDriver::try_new(engine.clone(), zero));
 
         let ungated = EmissionPolicy {
             triggers: DecodeTriggers::new().with_interval(Some(Duration::from_millis(60))),
@@ -1801,7 +1801,7 @@ mod tests {
         };
         ErrorMatcher::constraint()
             .message_contains("endpoint")
-            .assert_err(&AsrStreamDriver::new(engine.clone(), ungated));
+            .assert_err(&AsrStreamDriver::try_new(engine.clone(), ungated));
 
         let agreement = EmissionPolicy {
             commit: CommitRule::Agreement { runs: 2 },
@@ -1809,25 +1809,26 @@ mod tests {
         };
         ErrorMatcher::unsupported()
             .message_contains("not implemented")
-            .assert_err(&AsrStreamDriver::new(engine.clone(), agreement));
+            .assert_err(&AsrStreamDriver::try_new(engine.clone(), agreement));
 
         // Endpoints without a VAD; a clock at another rate.
-        let bare = AsrStreamDriver::new(engine.clone(), EmissionPolicy::conservative()).unwrap();
+        let bare =
+            AsrStreamDriver::try_new(engine.clone(), EmissionPolicy::conservative()).unwrap();
         ErrorMatcher::constraint()
-            .message_contains("with_vad")
-            .assert_err(&bare.new_context(StreamClock::uniform(RATE), LevelPolicy::PerWindow));
-        let offline = AsrStreamDriver::new(engine.clone(), EmissionPolicy::offline()).unwrap();
+            .message_contains("try_with_vad")
+            .assert_err(&bare.try_new_context(StreamClock::uniform(RATE), LevelPolicy::PerWindow));
+        let offline = AsrStreamDriver::try_new(engine.clone(), EmissionPolicy::offline()).unwrap();
         ErrorMatcher::constraint().assert_err(
-            &offline.new_context(StreamClock::uniform(RATE * 2), LevelPolicy::PerWindow),
+            &offline.try_new_context(StreamClock::uniform(RATE * 2), LevelPolicy::PerWindow),
         );
 
         // A filter at another rate, or another chunk.
         ErrorMatcher::constraint().assert_err(
             &offline
                 .clone()
-                .with_vad(Arc::new(EnergyVad), gate().with_sample_rate(RATE * 2)),
+                .try_with_vad(Arc::new(EnergyVad), gate().with_sample_rate(RATE * 2)),
         );
-        ErrorMatcher::constraint().assert_err(&offline.clone().with_vad(
+        ErrorMatcher::constraint().assert_err(&offline.clone().try_with_vad(
             Arc::new(EnergyVad),
             gate().with_samples_per_chunk(CHUNK * 2),
         ));

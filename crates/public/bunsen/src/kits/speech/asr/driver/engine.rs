@@ -87,7 +87,7 @@ pub trait AsrEngine: Clone + Debug + Send + Sync {
     ///
     /// # Errors
     /// As the front end's construction.
-    fn new_features(&self) -> BunsenResult<Self::Features>;
+    fn try_new_features(&self) -> BunsenResult<Self::Features>;
 
     /// A new stream's carry.
     fn new_stream_state(&self) -> Self::StreamState;
@@ -166,7 +166,7 @@ pub fn token_ids(
 }
 
 /// The frames in a window of `seconds`, rounded down to whole multiples of
-/// `grid`: what an engine's `with_window_seconds` keeps.
+/// `grid`: what an engine's `try_with_window_seconds` keeps.
 ///
 /// # Arguments
 /// * `owner` - the function the window was given to, for the error.

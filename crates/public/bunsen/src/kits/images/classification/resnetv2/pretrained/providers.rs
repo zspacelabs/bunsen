@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::support::pretrained::timm_providers,
 };
 
@@ -35,11 +35,13 @@ pub fn default_resnetv2_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `ResNetV2`'s factory: [`default_resnetv2_providers`] behind
 /// [`ResNetV2ConstructConfig`](super::ResNetV2ConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_resnetv2_factory() -> BunsenResult<BuildFactory<super::ResNetV2ConstructConfig>> {
-    BuildFactory::new().with_providers(default_resnetv2_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_resnetv2_factory() -> BuildFactory<super::ResNetV2ConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_resnetv2_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -64,7 +66,7 @@ mod tests {
         // `bunsen-catalog/catalog/resnetv2.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit resnetv2`.
         assert_timm_rows::<ResNetV2ContractConfig>(
-            &super::super::default_resnetv2_factory().unwrap(),
+            &super::super::default_resnetv2_factory(),
             24,
             LabelRule::Counts(&[
                 ("imagenet/synsets-1k", 18),
@@ -76,6 +78,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        assert_timm_defaults_register(&default_resnetv2_factory().unwrap());
+        assert_timm_defaults_register(&default_resnetv2_factory());
     }
 }

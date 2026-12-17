@@ -43,14 +43,14 @@ use crate::{
 /// What a name resolved to. [`BuildFactory::resolve`] hands one back
 /// from a spec; a resource set from elsewhere, a checkpoint on disk say,
 /// becomes one through [`from_resource_set`](Self::from_resource_set),
-/// and any [`BuildRef`] through [`new`](Self::new). Either way the hook is
+/// and any [`BuildRef`] through [`try_new`](Self::try_new). Either way the hook is
 /// [`ConstructInit::for_resource_set`]'s choice, made from what the resource
 /// set says about its resources (their `format`s): different providers' rows
 /// may be read by different mechanisms, and the hook attached is the one for
 /// this resource set.
 ///
 /// Before loading, a caller may lay its own resources over the model's
-/// ([`with_overlay`](Self::with_overlay)), ask where each resource stands
+/// ([`try_with_overlay`](Self::try_with_overlay)), ask where each resource stands
 /// ([`status`](Self::status)), or adjust the public `hook`. Loading needs
 /// nothing more: [`load`](Self::load) runs the hook's plan, the
 /// [`ResourceCache`]'s load, and the hook's construct, and returns a
@@ -74,7 +74,7 @@ impl<H: ConstructInit> DeferredBuild<H> {
     /// # Errors
     /// As [`ConstructInit::for_resource_set`]: a resource of a kind the kit
     /// cannot read.
-    pub fn new(model: BuildRef) -> BunsenResult<Self> {
+    pub fn try_new(model: BuildRef) -> BunsenResult<Self> {
         let config = H::for_resource_set(&model.to_resource_set())?;
         Ok(Self { model, config })
     }
@@ -83,9 +83,9 @@ impl<H: ConstructInit> DeferredBuild<H> {
     /// deferred model.
     ///
     /// # Errors
-    /// As [`new`](Self::new).
+    /// As [`try_new`](Self::try_new).
     pub fn from_resource_set(map: ResourceSet) -> BunsenResult<Self> {
-        Self::new(BuildRef::from(map))
+        Self::try_new(BuildRef::from(map))
     }
 
     /// The qualified id, or the given resource set's name.
@@ -102,13 +102,13 @@ impl<H: ConstructInit> DeferredBuild<H> {
     /// row. The hook stays; it was chosen for the model's own resources.
     ///
     /// # Errors
-    /// As [`BuildRef::with_overlay`].
-    pub fn with_overlay(
+    /// As [`BuildRef::try_with_overlay`].
+    pub fn try_with_overlay(
         self,
         map: ResourceSet,
     ) -> BunsenResult<Self> {
         Ok(Self {
-            model: self.model.with_overlay(map)?,
+            model: self.model.try_with_overlay(map)?,
             config: self.config,
         })
     }
@@ -413,7 +413,7 @@ mod tests {
     };
 
     fn offline_cache(dir: &std::path::Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -477,7 +477,7 @@ mod tests {
         );
         assert!(format!("{given:?}").contains("CheckpointPath"));
 
-        let named = DeferredBuild::<CheckpointPath>::new(named()).unwrap();
+        let named = DeferredBuild::<CheckpointPath>::try_new(named()).unwrap();
         assert_eq!(named.id(), "catalog:a/small");
         assert_eq!(named.status(&cache)["checkpoint"], CacheStatus::Remote);
         ErrorMatcher::refused()
@@ -590,7 +590,7 @@ mod tests {
         let policy = crate::data::formats::LoadPolicy::load_as_stored();
         let device = cpu_device();
         let off = offline_cache(dir.path());
-        let on = ResourceCache::new(
+        let on = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -601,7 +601,7 @@ mod tests {
                 .with_converted_weights(crate::data::resources::ConvertedWeights::Keep),
         )
         .unwrap();
-        let model = DeferredBuild::<Converting>::new(pinned_in(&on, "w1")).unwrap();
+        let model = DeferredBuild::<Converting>::try_new(pinned_in(&on, "w1")).unwrap();
 
         let load = |cache: &ResourceCache| {
             model
@@ -683,9 +683,9 @@ mod tests {
         let other = dir.path().join("other.pt");
         fs::write(&other, b"y").unwrap();
 
-        let model = DeferredBuild::<CheckpointPath>::new(named())
+        let model = DeferredBuild::<CheckpointPath>::try_new(named())
             .unwrap()
-            .with_overlay(ResourceSet::given("mine", "checkpoint", &other))
+            .try_with_overlay(ResourceSet::given("mine", "checkpoint", &other))
             .unwrap();
         assert_eq!(model.id(), "catalog:a/small");
         assert_eq!(
@@ -717,7 +717,7 @@ mod tests {
         let policy = crate::data::formats::LoadPolicy::load_as_stored();
         let device = cpu_device();
         let cache = |offline: bool| {
-            ResourceCache::new(
+            ResourceCache::try_new(
                 ResourceCacheOptions::default()
                     .with_disk(
                         BunsenDiskCacheOptions::default()
@@ -740,7 +740,7 @@ mod tests {
 
         let live = serve_once("w.bin", b"w2");
         let served =
-            DeferredBuild::<Converting>::new(served_build("a/served", &live, "w2")).unwrap();
+            DeferredBuild::<Converting>::try_new(served_build("a/served", &live, "w2")).unwrap();
         let online = cache(false);
         let load = |model: &DeferredBuild<Converting>, cache: &ResourceCache| {
             model
@@ -755,7 +755,7 @@ mod tests {
         );
         assert_eq!(load(&served, &cache(true)).unwrap(), "converted: w2");
 
-        let held = DeferredBuild::<Converting>::new(pinned_in(&online, "w1")).unwrap();
+        let held = DeferredBuild::<Converting>::try_new(pinned_in(&online, "w1")).unwrap();
         assert_eq!(load(&held, &online).unwrap(), "files: w1");
         assert_eq!(
             listed(&online, "a/pinned"),

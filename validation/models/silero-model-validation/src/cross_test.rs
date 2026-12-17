@@ -251,7 +251,7 @@ mod vad_16k {
         };
 
         let (device, _memory) = guarded_performance_device();
-        let cache = ResourceCache::new(
+        let cache = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -259,7 +259,7 @@ mod vad_16k {
                 )
                 .with_offline(true),
         )?;
-        let upstream = default_silero_factory()?
+        let upstream = default_silero_factory()
             .load(
                 "silero/vad-16k",
                 &cache,

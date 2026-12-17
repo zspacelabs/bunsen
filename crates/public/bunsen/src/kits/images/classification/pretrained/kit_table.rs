@@ -105,20 +105,20 @@ pub const DEFAULT_IMAGE_CLASSIFIER_MODEL: &str = "timm/resnet50.a1_in1k";
 /// When a kit's factory doesn't build.
 pub fn image_kit_factories() -> BunsenResult<Vec<Box<dyn ImageKitFactory>>> {
     Ok(vec![
-        Box::new(default_resnet_factory()?),
-        Box::new(default_resnetv2_factory()?),
-        Box::new(default_res2net_factory()?),
-        Box::new(default_resnest_factory()?),
-        Box::new(default_sknet_factory()?),
-        Box::new(default_regnet_factory()?),
-        Box::new(default_yolo_cls_factory()?),
-        Box::new(default_vit_factory()?),
-        Box::new(default_deit_factory()?),
-        Box::new(default_beit_factory()?),
-        Box::new(default_cait_factory()?),
-        Box::new(default_xcit_factory()?),
-        Box::new(default_swin_v1_factory()?),
-        Box::new(default_swin_v2_factory()?),
+        Box::new(default_resnet_factory()),
+        Box::new(default_resnetv2_factory()),
+        Box::new(default_res2net_factory()),
+        Box::new(default_resnest_factory()),
+        Box::new(default_sknet_factory()),
+        Box::new(default_regnet_factory()),
+        Box::new(default_yolo_cls_factory()),
+        Box::new(default_vit_factory()),
+        Box::new(default_deit_factory()),
+        Box::new(default_beit_factory()),
+        Box::new(default_cait_factory()),
+        Box::new(default_xcit_factory()),
+        Box::new(default_swin_v1_factory()),
+        Box::new(default_swin_v2_factory()),
     ])
 }
 

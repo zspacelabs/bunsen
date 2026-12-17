@@ -109,7 +109,7 @@ impl WhisperSpecialIds {
     ///
     /// # Errors
     /// As it.
-    pub fn new(
+    pub fn try_new(
         n_base: usize,
         num_languages: usize,
     ) -> BunsenResult<Self> {
@@ -703,7 +703,7 @@ mod tests {
     #[test]
     fn test_layout_matches_upstream() {
         for e in &EXPECTED {
-            let ids = WhisperSpecialIds::new(e.n_base, e.num_languages).unwrap();
+            let ids = WhisperSpecialIds::try_new(e.n_base, e.num_languages).unwrap();
             let policy = WhisperTokenLayout::new(ids);
             let label = format!("n_base={} num_languages={}", e.n_base, e.num_languages);
 
@@ -738,12 +738,12 @@ mod tests {
         }
     }
 
-    /// `WhisperSpecialIds::new` refuses no languages, and more than
+    /// `WhisperSpecialIds::try_new` refuses no languages, and more than
     /// `WHISPER_LANGUAGES` holds, as `Constraint`.
     #[test]
     fn test_new_rejects_bad_language_counts() {
-        ErrorMatcher::constraint().assert_err(&WhisperSpecialIds::new(50257, 0));
-        ErrorMatcher::constraint().assert_err(&WhisperSpecialIds::new(50257, 101));
+        ErrorMatcher::constraint().assert_err(&WhisperSpecialIds::try_new(50257, 0));
+        ErrorMatcher::constraint().assert_err(&WhisperSpecialIds::try_new(50257, 101));
     }
 
     /// The checkpoint's vocabulary size alone picks the layout.
@@ -759,7 +759,7 @@ mod tests {
             let ids = WhisperSpecialIds::from_vocab_size(e.n_vocab).unwrap();
             assert_eq!(
                 ids,
-                WhisperSpecialIds::new(e.n_base, e.num_languages).unwrap()
+                WhisperSpecialIds::try_new(e.n_base, e.num_languages).unwrap()
             );
         }
 
@@ -815,8 +815,9 @@ mod tests {
     #[test]
     fn test_special_names() {
         for e in &EXPECTED {
-            let policy =
-                WhisperTokenLayout::new(WhisperSpecialIds::new(e.n_base, e.num_languages).unwrap());
+            let policy = WhisperTokenLayout::new(
+                WhisperSpecialIds::try_new(e.n_base, e.num_languages).unwrap(),
+            );
             let ids = *policy.ids();
             let names: Vec<String> = policy.special_names().collect();
             let at = |id: i64| &names[(id - ids.eot) as usize];
@@ -992,7 +993,7 @@ mod tests {
     /// Five base ranks, including an empty one, laid out with two languages.
     fn tiny() -> (TiktokenRanks, WhisperTokenLayout) {
         let ranks = TiktokenRanks::parse("b2s= 0\nIPCfjg== 1\niQ== 2\nIGRvbmU= 3\n= 4\n").unwrap();
-        let policy = WhisperTokenLayout::new(WhisperSpecialIds::new(5, 2).unwrap());
+        let policy = WhisperTokenLayout::new(WhisperSpecialIds::try_new(5, 2).unwrap());
         (ranks, policy)
     }
 
@@ -1019,7 +1020,7 @@ mod tests {
     #[test]
     fn test_token_spans_rejects_a_mismatched_layout() {
         let (ranks, _) = tiny();
-        let wrong = WhisperTokenLayout::new(WhisperSpecialIds::new(4, 2).unwrap());
+        let wrong = WhisperTokenLayout::new(WhisperSpecialIds::try_new(4, 2).unwrap());
 
         ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()

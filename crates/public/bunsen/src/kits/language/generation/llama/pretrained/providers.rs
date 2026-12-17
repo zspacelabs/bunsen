@@ -7,7 +7,6 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
     kits::support::pretrained::{
         default_lm_factory,
         default_lm_providers,
@@ -56,10 +55,10 @@ pub fn default_llama_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`LlamaConstruct`](crate::kits::language::generation::llama::LlamaConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_llama_factory() -> BunsenResult<BuildFactory<LlamaConstructConfig>> {
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_llama_factory() -> BuildFactory<LlamaConstructConfig> {
     default_lm_factory::<LlamaConstructConfig>()
 }
 
@@ -115,7 +114,7 @@ mod tests {
     #[test]
     fn test_rows_are_pinned() {
         assert_lm_rows(
-            &default_llama_factory().unwrap(),
+            &default_llama_factory(),
             "meta/llama",
             &NAMES,
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, GENERATION_CONFIG],
@@ -127,11 +126,7 @@ mod tests {
     /// row's digest, is the pinned one and reads as the kit's config.
     #[test]
     fn test_the_committed_configs_are_the_pinned_ones() {
-        assert_committed_configs(
-            &default_llama_factory().unwrap(),
-            &NAMES,
-            &testdata!("llama"),
-        );
+        assert_committed_configs(&default_llama_factory(), &NAMES, &testdata!("llama"));
     }
 
     /// `contract.yml` loads as a base catalog's contracts, and its slots are

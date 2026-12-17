@@ -182,7 +182,7 @@ impl AsrFamily {
         Ok(match self {
             AsrFamily::Parakeet => split(
                 load_logged(
-                    default_parakeet_factory()?.resolve(spec, cache)?,
+                    default_parakeet_factory().resolve(spec, cache)?,
                     cache,
                     device,
                     policy,
@@ -191,7 +191,7 @@ impl AsrFamily {
             ),
             AsrFamily::Qwen3Asr => split(
                 load_logged(
-                    default_qwen3_asr_factory()?.resolve(spec, cache)?,
+                    default_qwen3_asr_factory().resolve(spec, cache)?,
                     cache,
                     device,
                     policy,
@@ -200,7 +200,7 @@ impl AsrFamily {
             ),
             AsrFamily::Voxtral => split(
                 load_logged(
-                    default_voxtral_factory()?.resolve(spec, cache)?,
+                    default_voxtral_factory().resolve(spec, cache)?,
                     cache,
                     device,
                     policy,

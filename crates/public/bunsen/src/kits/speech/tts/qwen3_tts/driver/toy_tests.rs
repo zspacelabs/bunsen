@@ -119,7 +119,7 @@ fn construct(
 }
 
 fn engine(config: Qwen3TtsEngineConfig) -> Qwen3TtsEngine<ToyTokenizer> {
-    Qwen3TtsEngine::new(
+    Qwen3TtsEngine::try_new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
         WORDS_TOKENIZER,
         config,
@@ -324,7 +324,7 @@ fn test_refusals() {
         })),
         BunsenErrorCategory::Unsupported
     );
-    let stripping = TtsDriver::new(
+    let stripping = TtsDriver::try_new(
         engine(Qwen3TtsEngineConfig::new()),
         TtsDriverConfig::new().with_strip_instruction(true),
     )
@@ -334,7 +334,7 @@ fn test_refusals() {
         .unwrap();
     assert_eq!(speech.notes.len(), 1);
 
-    let error = Qwen3TtsEngine::new(
+    let error = Qwen3TtsEngine::try_new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
         WORDS_TOKENIZER,
         Qwen3TtsEngineConfig::new().with_default_voice(Some("nobody".into())),
@@ -342,7 +342,7 @@ fn test_refusals() {
     .unwrap_err();
     ErrorMatcher::absent().assert(&error);
 
-    let error = Qwen3TtsEngine::new(
+    let error = Qwen3TtsEngine::try_new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
         WORDS_TOKENIZER,
         Qwen3TtsEngineConfig::new().with_decode(Some(Qwen3TtsDecodeConfig::new().with_chunk(0))),
@@ -358,7 +358,7 @@ fn test_refusals() {
 fn test_instruction() {
     let (_device, _memory) = guarded_performance_device();
     let instructed = qwen3_tts_driver(
-        Qwen3TtsEngine::new(
+        Qwen3TtsEngine::try_new(
             construct(Qwen3TtsModelKind::CustomVoice, true),
             WORDS_TOKENIZER,
             Qwen3TtsEngineConfig::new().with_default_voice(Some("ryan".into())),
@@ -378,7 +378,7 @@ fn test_instruction() {
 #[serial]
 fn test_voice_design() {
     let (_device, _memory) = guarded_performance_device();
-    let design = Qwen3TtsEngine::new(
+    let design = Qwen3TtsEngine::try_new(
         construct(Qwen3TtsModelKind::VoiceDesign, false),
         WORDS_TOKENIZER,
         Qwen3TtsEngineConfig::new(),

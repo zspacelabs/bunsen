@@ -386,7 +386,7 @@ mod tests {
     /// A small layout for the timestamp grammar: eot 5, no_timestamps 13,
     /// timestamps from 14; a vocabulary of 20 leaves six timestamp ids.
     fn layout() -> WhisperSpecialIds {
-        WhisperSpecialIds::new(5, 1).unwrap()
+        WhisperSpecialIds::try_new(5, 1).unwrap()
     }
 
     const NEG: f32 = f32::NEG_INFINITY;
@@ -504,7 +504,7 @@ mod tests {
     fn test_restrict_to_languages() {
         let device = cpu_device();
 
-        let ids = WhisperSpecialIds::new(5, 3).unwrap();
+        let ids = WhisperSpecialIds::try_new(5, 3).unwrap();
         let filter = RestrictToLanguages::new(&ids);
         let vocab = ids.n_vocab();
         let row: Vec<f32> = (0..vocab).map(|i| i as f32).collect();

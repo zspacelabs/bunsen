@@ -82,7 +82,6 @@ pub fn load_construct_with(
     policy: LoadPolicy,
 ) -> Arc<Qwen3TtsConstruct> {
     bunsen::kits::speech::tts::qwen3_tts::pretrained::default_qwen3_tts_factory()
-        .expect("the qwen3_tts factory")
         .load_construct(MODEL, &weights_cache(), device, policy)
         .unwrap_or_else(|e| panic!("load {MODEL}: {e}"))
 }

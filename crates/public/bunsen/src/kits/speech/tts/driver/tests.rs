@@ -226,7 +226,7 @@ fn driver(
     instruction: bool,
     config: TtsDriverConfig,
 ) -> TtsDriver<Scripted> {
-    TtsDriver::new(Scripted::new(instruction), config).unwrap()
+    TtsDriver::try_new(Scripted::new(instruction), config).unwrap()
 }
 
 /// A request reaches the engine whole: its voice resolved, its language,
@@ -410,7 +410,7 @@ fn test_takes() {
         TtsDriverConfig::new().with_take_gap_seconds(-1.0),
     ] {
         ErrorMatcher::constraint()
-            .assert_err(&TtsDriver::new(Scripted::new(false), bad).map(|_| ()));
+            .assert_err(&TtsDriver::try_new(Scripted::new(false), bad).map(|_| ()));
     }
 }
 
@@ -503,7 +503,7 @@ fn test_clone_mode() {
 /// An engine that clones none refuses to make a voice.
 #[test]
 fn test_build_voice_unsupported() {
-    let driver = TtsDriver::new(Scripted::new(false), TtsDriverConfig::new()).unwrap();
+    let driver = TtsDriver::try_new(Scripted::new(false), TtsDriverConfig::new()).unwrap();
     let err = TtsSynthesizer::build_voice(&driver, &reference(None), None).unwrap_err();
     ErrorMatcher::unsupported().assert(&err);
 }
@@ -542,7 +542,7 @@ fn test_stream_is_the_synthesis() {
         } else {
             Scripted::new(false)
         };
-        let driver = TtsDriver::new(engine, config.clone()).unwrap();
+        let driver = TtsDriver::try_new(engine, config.clone()).unwrap();
         let request = TtsRequest::new(text).with_seed(10);
         let whole = driver.synthesize(&request).unwrap();
         let mut stream = driver.stream(&request, TtsChunkPolicy::new()).unwrap();
@@ -556,7 +556,7 @@ fn test_stream_is_the_synthesis() {
         assert_eq!(seeds[..3], seeds[3..]);
     }
 
-    let driver = TtsDriver::new(Scripted::stepped(false), config).unwrap();
+    let driver = TtsDriver::try_new(Scripted::stepped(false), config).unwrap();
     let mut stream = driver
         .stream(&TtsRequest::new(text), TtsChunkPolicy::new())
         .unwrap();
@@ -587,7 +587,7 @@ fn test_stream_is_the_synthesis() {
 /// a stripped instruction's note comes first.
 #[test]
 fn test_synthesizer_stream() {
-    let driver = TtsDriver::new(
+    let driver = TtsDriver::try_new(
         Scripted::stepped(false),
         TtsDriverConfig::new().with_strip_instruction(true),
     )

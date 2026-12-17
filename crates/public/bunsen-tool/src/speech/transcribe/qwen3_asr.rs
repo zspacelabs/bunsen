@@ -39,10 +39,10 @@ pub fn driver(
     construct: Arc<Qwen3AsrConstruct>,
     emission: Emission,
 ) -> BunsenResult<Qwen3AsrStreamDriver> {
-    let engine = Qwen3AsrEngine::new(construct)
+    let engine = Qwen3AsrEngine::try_new(construct)
         .context("the model policy's window_seconds")
         .blame_passed(BunsenBlame::User)?;
-    let driver = Qwen3AsrStreamDriver::new(engine, emission.into())?;
+    let driver = Qwen3AsrStreamDriver::try_new(engine, emission.into())?;
     Ok(driver)
 }
 

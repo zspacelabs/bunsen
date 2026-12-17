@@ -248,7 +248,6 @@ pub fn load_construct(
     device: &Device,
 ) -> std::sync::Arc<bunsen::kits::speech::asr::qwen3_asr::Qwen3AsrConstruct> {
     bunsen::kits::speech::asr::qwen3_asr::pretrained::default_qwen3_asr_factory()
-        .expect("the qwen3-asr factory")
         .load_construct(
             name,
             &weights_cache(),

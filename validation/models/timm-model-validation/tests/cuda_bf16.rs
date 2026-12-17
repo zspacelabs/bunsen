@@ -90,7 +90,6 @@ fn check_f16_row(row: &str) {
     let fixture = read_fixture(row);
     let cache = weights_cache();
     let construct = default_yolo_cls_factory()
-        .unwrap()
         .load_construct(row, &cache, &device, LoadPolicy::performance())
         .unwrap_or_else(|e| panic!("load {row}: {e:#}"));
     let model = &construct.model;

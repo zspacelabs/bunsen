@@ -505,7 +505,7 @@ mod tests {
     fn policy(
         spec: &str
     ) -> BunsenResult<crate::kits::support::model_config::ResolvedPresets<WhisperPolicy>> {
-        default_whisper_factory()?.resolve_presets(spec, &WhisperPolicy::default())
+        default_whisper_factory().resolve_presets(spec, &WhisperPolicy::default())
     }
 
     /// The multilingual rows transcribe by default and translate by name;

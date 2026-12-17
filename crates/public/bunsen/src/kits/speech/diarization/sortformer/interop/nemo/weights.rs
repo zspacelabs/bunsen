@@ -64,6 +64,6 @@ pub fn load_sortformer_v2(
     let structure = config.sortformer_structure_config().map_err(in_path)?;
     let front_end = config.mel_front_end_config().map_err(in_path)?;
     let mut model: Sortformer = structure.try_init(device)?;
-    archive.with_weights(|tensors| load_sortformer_v2_tensors(&mut model, tensors))?;
+    archive.try_with_weights(|tensors| load_sortformer_v2_tensors(&mut model, tensors))?;
     Ok((policy.place(model, device, |_| true)?, front_end))
 }

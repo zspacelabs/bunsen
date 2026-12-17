@@ -29,7 +29,7 @@ const HYBRID: &[&str] = &[
 /// rendering differently. Fetches each row's `tokenizer_config.json` alone.
 #[test]
 fn test_the_default_thinking_mode_is_the_templates() {
-    let factory = default_qwen3_factory().unwrap();
+    let factory = default_qwen3_factory();
     let cache = weights_cache();
     let messages = [ChatMessage::user("Why is the sky blue?")];
     for row in HYBRID {

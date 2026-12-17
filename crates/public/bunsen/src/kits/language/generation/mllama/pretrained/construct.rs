@@ -132,7 +132,7 @@ mod tests {
                 SamplingPolicy,
             },
         };
-        let factory = default_mllama_factory().unwrap();
+        let factory = default_mllama_factory();
         let sampled = Some(SamplingPolicy {
             temperature: 0.6,
             top_k: None,

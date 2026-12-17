@@ -68,10 +68,14 @@
 //!
 //! ## Dynamic Tensors
 //!
-//! [`dynamic`] wraps a `Tensor<R, K>` of any rank and kind as a
-//! [`DynTensor`](dynamic::DynTensor), which can be sliced, cast, and moved
-//! between devices without naming its rank or kind, then unwrapped back to a
-//! typed tensor.
+//! [`dynamic`] wraps a `Tensor<R, K>` of rank `1..=12` (a bound checked at
+//! compile time) and any kind as a [`DynTensor`](dynamic::DynTensor), which
+//! can be sliced, cast, and moved between devices without naming its rank or
+//! kind, then unwrapped back to a typed tensor. Casting, moving, flattening
+//! and reading its data do not fail; slicing and building one from
+//! `TensorData` come as `try_x` / `x` pairs
+//! ([`try_slice`](dynamic::DynTensor::try_slice) /
+//! [`slice`](dynamic::DynTensor::slice)).
 //! [`DynTensorEnv`](dynamic::DynTensorEnv) is a shared map of named
 //! `DynTensor` bindings.
 

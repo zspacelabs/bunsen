@@ -430,7 +430,7 @@ mod tests {
     };
 
     fn cache_in(dir: &Path) -> BunsenDiskCache {
-        BunsenDiskCache::new(
+        BunsenDiskCache::try_new(
             BunsenDiskCacheOptions::default()
                 .with_cache_dir(Some(dir.join("cache")))
                 .without_transfer_observers(),

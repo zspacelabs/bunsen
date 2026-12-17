@@ -514,6 +514,11 @@
 //! `try_` and what it finds (`try_path`, `try_bytes`); an `expect_x` is only
 //! ever a panicking twin.
 //!
+//! A constructor that returns a [`BunsenResult`] is `try_new`, and a builder
+//! step that does is `try_with_x`; a panicking `new` / `with_x` twin is added
+//! only where a caller wants one. A conversion `from_x` and a `build` keep
+//! their names: a `Result` is expected of them.
+//!
 //! # Testing errors
 //!
 //! `testing` (feature `testing`) holds `ErrorMatcher`, a googletest matcher

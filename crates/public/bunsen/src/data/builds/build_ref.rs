@@ -39,7 +39,7 @@ use crate::{
 /// A ref is plain data: the build and the resource set are values, and the
 /// provider is held by name, so a ref outlives the factory that made it.
 /// The caller's resources ride on it through
-/// [`with_overlay`](Self::with_overlay), so a hook sees one thing.
+/// [`try_with_overlay`](Self::try_with_overlay), so a hook sees one thing.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BuildRef {
     /// A build a provider answered with.
@@ -53,7 +53,7 @@ pub enum BuildRef {
         /// named, and its patch.
         selection: PresetSelection,
         /// The caller's resources, laid over the build's by slot
-        /// ([`with_overlay`](Self::with_overlay)).
+        /// ([`try_with_overlay`](Self::try_with_overlay)).
         overlay: Option<ResourceSet>,
     },
 
@@ -164,7 +164,7 @@ impl BuildRef {
     ///
     /// # Errors
     /// As [`ResourceSet::fuse`], which does not fail under an overlay.
-    pub fn with_overlay(
+    pub fn try_with_overlay(
         self,
         map: ResourceSet,
     ) -> BunsenResult<Self> {
@@ -298,7 +298,7 @@ mod tests {
     fn test_with_overlay_replaces_by_slot_on_both_variants() {
         let vocab = ResourceSet::given("--vocab", "vocabulary", "/mine/gpt2.tiktoken");
 
-        let model = named().with_overlay(vocab.clone()).unwrap();
+        let model = named().try_with_overlay(vocab.clone()).unwrap();
         assert_eq!(model.id(), "catalog:a/small");
         let map = model.to_resource_set();
         assert_eq!(map.name, "catalog:a/small");
@@ -314,7 +314,7 @@ mod tests {
         );
 
         let given = BuildRef::from(ResourceSet::given("mine", "checkpoint", "/m/ckpt.pt"))
-            .with_overlay(vocab)
+            .try_with_overlay(vocab)
             .unwrap();
         assert_eq!(given.id(), "mine");
         assert_eq!(given.to_resource_set().keys(), ["checkpoint", "vocabulary"]);

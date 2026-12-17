@@ -15,7 +15,7 @@ use crate::{
             interop::timm::{
                 cait_contract_config,
                 load_cait,
-                with_cait_timm_config,
+                try_with_cait_timm_config,
             },
             pretrained::CAIT_KIT,
         },
@@ -59,11 +59,11 @@ impl ImageKitContract for CaiTContractConfig {
         cait_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_cait_timm_config(self, config)
+        try_with_cait_timm_config(self, config)
     }
 
     fn load(

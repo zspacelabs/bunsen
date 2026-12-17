@@ -142,7 +142,7 @@
 //!     let schema = Arc::new(schema);
 //!
 //!     // A `SequentialBatchExecutor` runs every build plan in dependency order.
-//!     let executor = SequentialBatchExecutor::new(schema.clone(), env.clone())?;
+//!     let executor = SequentialBatchExecutor::try_new(schema.clone(), env.clone())?;
 //!
 //!     // Fill a batch with the base columns; the executor derives `result`.
 //!     let mut batch = FirehoseRowBatch::new_with_size(schema.clone(), 2);

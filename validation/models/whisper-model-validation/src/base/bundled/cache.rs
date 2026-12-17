@@ -104,7 +104,6 @@ fn test_the_bundle_layer_serves_openai_base_in_place() {
     assert!(!dir.path().join("cache").exists(), "nothing was written");
 
     let without = default_whisper_factory()
-        .unwrap()
         .resolve("openai/base", &cache)
         .unwrap();
     let without = without.to_resource_set();
@@ -122,7 +121,7 @@ fn test_the_bundle_layer_serves_openai_base_in_place() {
 #[test]
 fn test_the_bundle_serves_openai_base() {
     let cache = offline_cache();
-    let factory = default_whisper_factory().unwrap();
+    let factory = default_whisper_factory();
     let model = factory.resolve("openai/base", &cache).unwrap();
     assert_eq!(model.id(), "catalog:openai/whisper/base");
     let status = model.status(&cache);

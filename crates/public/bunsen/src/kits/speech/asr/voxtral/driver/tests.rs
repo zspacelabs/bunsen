@@ -83,7 +83,7 @@ fn toy_construct(device: &Device) -> VoxtralConstruct {
         .with_delay_ms(160)
         .with_right_buffer_positions(2)
         .init();
-    VoxtralConstruct::new(
+    VoxtralConstruct::try_new(
         model,
         TekkenMirror::from_json(&json)
             .and_then(|m| m.tekken_vocabulary())
@@ -112,12 +112,12 @@ fn base64(bytes: &[u8]) -> String {
 #[serial]
 fn test_streams_through_the_core() {
     let (device, _memory) = guarded_performance_device();
-    let engine = VoxtralEngine::new(Arc::new(toy_construct(&device)))
-        .and_then(|e| e.with_window_seconds(1.0))
+    let engine = VoxtralEngine::try_new(Arc::new(toy_construct(&device)))
+        .and_then(|e| e.try_with_window_seconds(1.0))
         .unwrap();
     assert_eq!(engine.window_frames(), 96);
     assert_eq!(engine.grid_frames(), 8);
-    let driver = VoxtralStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
+    let driver = VoxtralStreamDriver::try_new(engine, EmissionPolicy::offline()).unwrap();
     assert_streams_through_the_core(&driver, &ToneConfig::Samples(40_000).build(), 1_600);
 }
 
@@ -127,7 +127,7 @@ fn test_streams_through_the_core() {
 #[serial]
 fn test_text() {
     let (device, _memory) = guarded_performance_device();
-    let engine = VoxtralEngine::new(Arc::new(toy_construct(&device))).unwrap();
+    let engine = VoxtralEngine::try_new(Arc::new(toy_construct(&device))).unwrap();
     assert_eq!(engine.text(&[4, 8, 3, 9]).unwrap().as_deref(), Some(" a b"));
     ErrorMatcher::malformed().assert_err(&engine.text(&[-1]));
     ErrorMatcher::malformed().assert_err(&engine.text(&[45]));

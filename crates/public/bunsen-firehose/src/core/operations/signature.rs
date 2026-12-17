@@ -201,7 +201,7 @@ impl FirehoseOperatorSignature {
     ///   added.
     /// * `Err(String)`: An error message if the input parameter name already
     ///   exists in the signature.
-    pub fn with_input_result(
+    pub fn try_with_input(
         self,
         spec: ParameterSpec,
     ) -> BunsenResult<Self> {
@@ -230,7 +230,7 @@ impl FirehoseOperatorSignature {
         self,
         spec: ParameterSpec,
     ) -> Self {
-        self.with_input_result(spec).ok_or_panic()
+        self.try_with_input(spec).ok_or_panic()
     }
 
     /// Extends the operator specification with an output parameter.
@@ -246,7 +246,7 @@ impl FirehoseOperatorSignature {
     ///   parameter added.
     /// * `Err(String)`: An error message if the output parameter name already
     ///   exists in the signature.
-    pub fn with_output_result(
+    pub fn try_with_output(
         self,
         spec: ParameterSpec,
     ) -> BunsenResult<Self> {
@@ -276,7 +276,7 @@ impl FirehoseOperatorSignature {
         self,
         spec: ParameterSpec,
     ) -> Self {
-        self.with_output_result(spec).ok_or_panic()
+        self.try_with_output(spec).ok_or_panic()
     }
 
     /// Generates a map of output column schemas for the given build plan.

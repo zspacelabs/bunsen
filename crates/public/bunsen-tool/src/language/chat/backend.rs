@@ -225,7 +225,7 @@ impl LmChat {
     /// # Errors
     /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// when the generation policy names no stop token.
-    pub fn new(
+    pub fn try_new(
         model: Arc<dyn DynCachedLm>,
         parts: ChatParts,
     ) -> BunsenResult<Self> {
@@ -250,10 +250,10 @@ impl LmChat {
     /// parts ([`template_chat_parts`]).
     ///
     /// # Errors
-    /// As [`template_chat_parts`] and [`new`](Self::new).
-    pub fn with_template(model: Arc<dyn DynCachedLm>) -> BunsenResult<Self> {
+    /// As [`template_chat_parts`] and [`try_new`](Self::try_new).
+    pub fn try_with_template(model: Arc<dyn DynCachedLm>) -> BunsenResult<Self> {
         let parts = template_chat_parts(model.as_ref())?;
-        Self::new(model, parts)
+        Self::try_new(model, parts)
     }
 
     /// The tokenizer.

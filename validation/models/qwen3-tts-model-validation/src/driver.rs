@@ -121,8 +121,8 @@ fn timed_stream(
 fn driver(device: &Device) -> Qwen3TtsDriver<BunsenTokenizer> {
     let construct = load_construct(device);
     let tokenizer = construct.tokenizer.load().expect("the release's tokenizer");
-    let engine =
-        Qwen3TtsEngine::new(construct, tokenizer, Qwen3TtsEngineConfig::new()).expect("the engine");
+    let engine = Qwen3TtsEngine::try_new(construct, tokenizer, Qwen3TtsEngineConfig::new())
+        .expect("the engine");
     qwen3_tts_driver(engine).expect("the driver")
 }
 
@@ -216,7 +216,6 @@ mod qwen3_tts_12hz_0_6b_customvoice {
         let (device, _memory) = guarded_performance_device();
         let tts = driver(&device);
         let whisper = default_whisper_factory()
-            .unwrap()
             .load_construct(
                 "openai/base",
                 &weights_cache(),
@@ -228,7 +227,7 @@ mod qwen3_tts_12hz_0_6b_customvoice {
             .with_language(Some("en".to_string()))
             .try_init(whisper, &device)
             .and_then(|engine| {
-                bunsen::kits::speech::asr::driver::AsrStreamDriver::new(
+                bunsen::kits::speech::asr::driver::AsrStreamDriver::try_new(
                     engine,
                     bunsen::kits::speech::asr::driver::EmissionPolicy::offline(),
                 )
@@ -241,7 +240,7 @@ mod qwen3_tts_12hz_0_6b_customvoice {
             16_000,
             |samples| {
                 let mut ctx =
-                    asr.new_context(StreamClock::uniform(16_000), LevelPolicy::Running)?;
+                    asr.try_new_context(StreamClock::uniform(16_000), LevelPolicy::Running)?;
                 let mut events = ctx.write_read(samples)?;
                 events.extend(ctx.end_read()?);
                 Ok(events

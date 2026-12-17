@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Parakeet kit's name: its rows' `kit` tag.
@@ -55,11 +55,13 @@ pub fn default_parakeet_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`ParakeetConstruct`](crate::kits::speech::asr::parakeet::ParakeetConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_parakeet_factory() -> BunsenResult<BuildFactory<ParakeetConstructConfig>> {
-    BuildFactory::new().with_providers(default_parakeet_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_parakeet_factory() -> BuildFactory<ParakeetConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_parakeet_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -72,7 +74,7 @@ mod tests {
     /// names.
     #[test]
     fn test_rows_are_pinned_and_named() {
-        let factory = default_parakeet_factory().unwrap();
+        let factory = default_parakeet_factory();
         crate::kits::support::pretrained::testing::assert_rows_pinned(&factory, &[], None);
         assert_eq!(
             factory.ids(),

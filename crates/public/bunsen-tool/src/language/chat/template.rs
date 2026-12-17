@@ -249,7 +249,7 @@ impl ChatTemplate {
         let json = std::fs::read_to_string(tokenizer_config_json)
             .map_err(sys_at("read", tokenizer_config_json))?;
         let value = Self::parse_config(&json)?;
-        Ok(Self::new(&source)
+        Ok(Self::try_new(&source)
             .map_err(|e| e.context(template.display()))?
             .with_special_tokens(special_tokens(&value)))
     }
@@ -284,7 +284,7 @@ impl ChatTemplate {
             ChatTemplateSource::Inline(source) => {
                 let json = std::fs::read_to_string(tokenizer_config_json)
                     .map_err(sys_at("read", tokenizer_config_json))?;
-                Ok(Self::new(source)?
+                Ok(Self::try_new(source)?
                     .with_special_tokens(special_tokens(&Self::parse_config(&json)?)))
             }
         }
@@ -309,7 +309,7 @@ impl ChatTemplate {
             .ok_or_else(|| {
                 BunsenError::malformed("a tokenizer_config.json without a chat_template")
             })?;
-        Ok(Self::new(source)?.with_special_tokens(special_tokens(&value)))
+        Ok(Self::try_new(source)?.with_special_tokens(special_tokens(&value)))
     }
 
     /// This template, seeing `special_tokens` (`bos_token` and its kin) by
@@ -351,7 +351,7 @@ impl ChatTemplate {
     /// # Errors
     /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// when it does not compile.
-    pub fn new(source: &str) -> BunsenResult<Self> {
+    pub fn try_new(source: &str) -> BunsenResult<Self> {
         let mut env = Environment::new();
         env.set_trim_blocks(true);
         env.set_lstrip_blocks(true);
@@ -446,7 +446,7 @@ mod tests {
 
     #[test]
     fn test_render() {
-        let template = ChatTemplate::new(TOY).unwrap();
+        let template = ChatTemplate::try_new(TOY).unwrap();
         let messages = [
             ChatMessage::user("hi"),
             ChatMessage::assistant("<think>\nhm\n</think>\n\nhello"),
@@ -510,9 +510,10 @@ mod tests {
     /// Llama Guard 3's categories, `S1` to `S13`, not `S1`, `S10`, ...
     #[test]
     fn test_maps_keep_their_order() {
-        let template =
-            ChatTemplate::new("{% for k in {'S1': 1, 'S2': 2, 'S10': 3} %}{{ k }} {% endfor %}")
-                .unwrap();
+        let template = ChatTemplate::try_new(
+            "{% for k in {'S1': 1, 'S2': 2, 'S10': 3} %}{{ k }} {% endfor %}",
+        )
+        .unwrap();
         assert_eq!(template.render(&[], false, None).unwrap(), "S1 S2 S10 ");
     }
 
@@ -523,7 +524,7 @@ mod tests {
     fn test_content_parts() {
         const PARTS: &str = "{% for m in messages %}{% for c in m['content'] | selectattr('type', 'equalto', 'text') %}{{ m['role'] }}: {{ c['text'] }}\n{% endfor %}{% endfor %}";
         let messages = [ChatMessage::user("hi"), ChatMessage::assistant("hello")];
-        let template = ChatTemplate::new(PARTS).unwrap();
+        let template = ChatTemplate::try_new(PARTS).unwrap();
         assert_eq!(template.render(&messages, false, None).unwrap(), "");
         let template = template.with_message_content(MessageContent::Parts);
         assert_eq!(
@@ -563,7 +564,7 @@ mod tests {
     /// `with_now` fixes.
     #[test]
     fn test_strftime_now() {
-        let template = ChatTemplate::new("{{ strftime_now('%d %b %Y') }}").unwrap();
+        let template = ChatTemplate::try_new("{{ strftime_now('%d %b %Y') }}").unwrap();
         let today = strftime(OffsetDateTime::now_utc(), "%d %b %Y").unwrap();
         let rendered = template.render(&[], false, None).unwrap();
         // Unless the day turned between the two reads.

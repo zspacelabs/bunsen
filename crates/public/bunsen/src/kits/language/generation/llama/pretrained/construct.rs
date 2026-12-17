@@ -128,7 +128,7 @@ mod tests {
             },
         };
 
-        let factory = default_llama_factory().unwrap();
+        let factory = default_llama_factory();
         let policy = |spec: &str| factory.resolve_presets(spec, &LmPolicy::default());
         let sampled = Some(SamplingPolicy {
             temperature: 0.6,

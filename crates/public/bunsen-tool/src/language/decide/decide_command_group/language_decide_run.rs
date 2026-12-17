@@ -93,7 +93,7 @@ impl LanguageDecideRunCommand {
                 self.choose.fit(&device, policy),
             )?
             .spec;
-        let construct = default_laya_factory()?.load_construct(&model, &cache, &device, policy)?;
+        let construct = default_laya_factory().load_construct(&model, &cache, &device, policy)?;
         let answers = decide(&construct, &request, &device)?;
         print!("{}", self.format.render(&answers, "the results")?);
         Ok(())

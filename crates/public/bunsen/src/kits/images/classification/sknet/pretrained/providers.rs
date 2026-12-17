@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::support::pretrained::timm_providers,
 };
 
@@ -35,11 +35,13 @@ pub fn default_sknet_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `SKNet`'s factory: [`default_sknet_providers`] behind
 /// [`SKNetConstructConfig`](super::SKNetConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_sknet_factory() -> BunsenResult<BuildFactory<super::SKNetConstructConfig>> {
-    BuildFactory::new().with_providers(default_sknet_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_sknet_factory() -> BuildFactory<super::SKNetConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_sknet_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -63,7 +65,7 @@ mod tests {
         // `bunsen-catalog/catalog/sknet.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit sknet`.
         assert_timm_rows::<SKNetContractConfig>(
-            &super::super::default_sknet_factory().unwrap(),
+            &super::super::default_sknet_factory(),
             3,
             LabelRule::Counts(&[("imagenet/synsets-1k", 3)]),
         );
@@ -72,6 +74,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        assert_timm_defaults_register(&default_sknet_factory().unwrap());
+        assert_timm_defaults_register(&default_sknet_factory());
     }
 }

@@ -133,13 +133,13 @@ pub fn resolve(
         DeferredBuild::from_resource_set(ResourceSet::given(spec, CHECKPOINT, path))
             .blame_passed(BunsenBlame::User)?
     } else {
-        default_whisper_factory()?
+        default_whisper_factory()
             .resolve(spec, cache)
             .blame_passed(BunsenBlame::User)?
     };
     if let Some(vocab) = flags.and_then(|f| f.vocab.as_ref()) {
         model = model
-            .with_overlay(ResourceSet::given("--vocab", VOCABULARY, vocab))
+            .try_with_overlay(ResourceSet::given("--vocab", VOCABULARY, vocab))
             .blame_passed(BunsenBlame::User)?;
     }
     Ok(model)
@@ -164,7 +164,7 @@ pub fn driver(
         .with_policy(&policy)
         .try_init(construct, device)
         .blame_passed(BunsenBlame::User)?;
-    bunsen::kits::speech::asr::driver::AsrStreamDriver::new(engine, emission.into())
+    bunsen::kits::speech::asr::driver::AsrStreamDriver::try_new(engine, emission.into())
         .blame_passed(BunsenBlame::User)
 }
 

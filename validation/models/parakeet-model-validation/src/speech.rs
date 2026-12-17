@@ -238,12 +238,12 @@ fn stream(
     };
 
     let rate = construct.front_end.sample_rate();
-    let engine = ParakeetEngine::new(construct)
-        .and_then(|e| e.with_window_seconds(window_seconds))
+    let engine = ParakeetEngine::try_new(construct)
+        .and_then(|e| e.try_with_window_seconds(window_seconds))
         .unwrap();
-    let driver = ParakeetStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
+    let driver = ParakeetStreamDriver::try_new(engine, EmissionPolicy::offline()).unwrap();
     let mut stream = driver
-        .new_context(StreamClock::uniform(rate), LevelPolicy::PerWindow)
+        .try_new_context(StreamClock::uniform(rate), LevelPolicy::PerWindow)
         .unwrap();
     let samples = speech_clip(CLIP);
     let mut events = Vec::new();

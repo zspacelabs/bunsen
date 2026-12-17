@@ -62,28 +62,32 @@ impl Driver {
         policy: LoadPolicy,
     ) -> BunsenResult<Self> {
         Ok(match loaded {
-            AsrConstructWrapper::Parakeet(construct) => Driver::Parakeet(stream::with_speakers(
-                stream::with_vad(
-                    parakeet::driver(construct, emission)?,
-                    vad,
-                    cache,
-                    device,
-                    policy,
-                )?,
-                speakers,
-            )?),
-            AsrConstructWrapper::Qwen3Asr(construct) => Driver::Qwen3Asr(stream::with_speakers(
-                stream::with_vad(
-                    qwen3_asr::driver(construct, emission)?,
-                    vad,
-                    cache,
-                    device,
-                    policy,
-                )?,
-                speakers,
-            )?),
-            AsrConstructWrapper::Voxtral(construct) => Driver::Voxtral(stream::with_speakers(
-                stream::with_vad(
+            AsrConstructWrapper::Parakeet(construct) => {
+                Driver::Parakeet(stream::try_with_speakers(
+                    stream::try_with_vad(
+                        parakeet::driver(construct, emission)?,
+                        vad,
+                        cache,
+                        device,
+                        policy,
+                    )?,
+                    speakers,
+                )?)
+            }
+            AsrConstructWrapper::Qwen3Asr(construct) => {
+                Driver::Qwen3Asr(stream::try_with_speakers(
+                    stream::try_with_vad(
+                        qwen3_asr::driver(construct, emission)?,
+                        vad,
+                        cache,
+                        device,
+                        policy,
+                    )?,
+                    speakers,
+                )?)
+            }
+            AsrConstructWrapper::Voxtral(construct) => Driver::Voxtral(stream::try_with_speakers(
+                stream::try_with_vad(
                     voxtral::driver(construct, emission)?,
                     vad,
                     cache,
@@ -93,8 +97,8 @@ impl Driver {
                 speakers,
             )?),
             AsrConstructWrapper::Whisper(construct) => {
-                Driver::Whisper(Box::new(stream::with_speakers(
-                    stream::with_vad(
+                Driver::Whisper(Box::new(stream::try_with_speakers(
+                    stream::try_with_vad(
                         whisper::driver(construct, emission, device)?,
                         vad,
                         cache,

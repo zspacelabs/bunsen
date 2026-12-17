@@ -48,7 +48,13 @@
 //! - [`ShapeContract::try_unpack_shape`] / `unpack_shape`, and
 //!   `try_assert_shape` / `assert_shape`;
 //! - [`try_probability`] / [`expect_probability`];
-//! - [`try_point_bounds_check`] / [`expect_point_bounds_check`].
+//! - [`try_point_bounds_check`] / [`expect_point_bounds_check`];
+//! - [`DynTensor::try_slice`] / `slice`, and the same pairs for `slice_dyn`,
+//!   `slice_assign`, `slice_assign_dyn` and `from_data`.
+//!
+//! Fallible constructors and builder steps are `try_new` and `try_with_x`
+//! ([`AsrStreamDriver::try_new`], [`DeferredBuild::try_with_overlay`]); the
+//! `default_x_factory` functions do not fail, and panic on a bunsen bug.
 //!
 //! A `check_x` returns a [`BunsenResult`]
 //! ([`TransformersConfigJson::check_eq`]); an `assert_x` panics (the toy
@@ -71,6 +77,9 @@
 //! [`try_point_bounds_check`]: crate::zspace::try_point_bounds_check
 //! [`expect_point_bounds_check`]: crate::zspace::expect_point_bounds_check
 //! [`TransformersConfigJson::check_eq`]: crate::kits::support::transformers::interop::TransformersConfigJson::check_eq
+//! [`DynTensor::try_slice`]: crate::burner::tensor::dynamic::DynTensor::try_slice
+//! [`AsrStreamDriver::try_new`]: crate::kits::speech::asr::driver::AsrStreamDriver::try_new
+//! [`DeferredBuild::try_with_overlay`]: crate::data::builds::DeferredBuild::try_with_overlay
 
 pub use bunsen_errors::*;
 
