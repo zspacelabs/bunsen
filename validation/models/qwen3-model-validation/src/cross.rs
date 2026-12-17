@@ -4,7 +4,12 @@
 
 use bunsen::burner::module::ModuleInit;
 #[cfg(feature = "reference")]
-use bunsen::support::testing::NamedBound;
+use bunsen::{
+    ops::transformers::attention::testing::KV_CACHE_STORAGES,
+    support::testing::NamedBound,
+};
+#[cfg(feature = "reference")]
+use validation_support::argmax;
 
 use super::*;
 
@@ -91,7 +96,7 @@ mod qwen3_0_6b {
         drop(cache);
         drop(reference);
 
-        for storage in STORAGES {
+        for storage in KV_CACHE_STORAGES {
             let actual = bunsen_decode(&bundle, &fixture.ids, &fed, storage, &device);
             for (step, (a, e)) in actual.iter().zip(&expected).enumerate() {
                 let worst = (a.clone() - e.clone()).abs().max().into_scalar::<f32>();

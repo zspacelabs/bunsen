@@ -3,9 +3,12 @@
 //! the backend the validation schedule pins it to (the CPU, `flex`: 27.7 GB
 //! of float32 weights, past a card).
 
-use bunsen::support::testing::{
-    DeviceMemoryGuard,
-    performance_device,
+use bunsen::{
+    ops::transformers::attention::testing::KV_CACHE_STORAGES,
+    support::testing::{
+        DeviceMemoryGuard,
+        performance_device,
+    },
 };
 
 use super::*;
@@ -19,7 +22,7 @@ fn check_row(row: &str) {
     let fixture = transformers_reference();
     let record = &fixture[row];
     let bundle = load_construct(row, &device);
-    for storage in STORAGES {
+    for storage in KV_CACHE_STORAGES {
         let steps = bunsen_decode(
             &bundle,
             &record.prompt_ids,

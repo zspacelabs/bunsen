@@ -91,7 +91,6 @@ serde_json = "1.0.151"
 serial_test = "4.0.1"
 # The catalog builder's `version` tag check.
 semver = "1.0.28"
-sha2 = "0.11.0"
 tempfile = "3.27.0"
 # A fixed date for a chat template's `strftime_now` (Llama 3.2's).
 time = "0.3.55"

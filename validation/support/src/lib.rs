@@ -4,11 +4,28 @@
 //! through. A crate re-exports it, so its tests and helpers call it as their
 //! own. [`config_key`], the key of a config's derived fixtures (an eval
 //! transform's preprocessed inputs).
+//!
+//! [`segment`], a row's name in a test path and an image row's fixture
+//! name, as `cargo validate` selects the row's tests by it. [`argmax`], an
+//! LM's greedy token; [`top1`], a classifier's top classes.
+//!
+//! What bunsen has, the crates take from it: a tensor's values on the host
+//! from `bunsen::support::testing::tensor_to_vec_as`, the SHA-256 of a
+//! fixture's bytes from [`bunsen_fetch::sha256_of_bytes`], the KV cache
+//! storages a decode runs through from
+//! `bunsen::ops::transformers::attention::testing::KV_CACHE_STORAGES` (both
+//! under bunsen's `testing` feature).
+
+mod logits;
+mod rows;
 
 use bunsen::data::resources::{
     ResourceCache,
     ResourceCacheOptions,
 };
+use bunsen_fetch::sha256_of_bytes;
+pub use logits::*;
+pub use rows::*;
 
 /// The weights cache the tests load the checkpoints through: bunsen's own
 /// (`BUNSEN_CACHE_DIR`, or the user's cache directory), which fetches a
@@ -35,19 +52,11 @@ pub fn weights_cache() -> ResourceCache {
 /// # Panics
 /// When `config` does not serialize to a JSON object.
 pub fn config_key<T: serde::Serialize>(config: &T) -> String {
-    use sha2::{
-        Digest,
-        Sha256,
-    };
     let json = without_null_fields(
         &serde_json::to_string(config).expect("a config serializes"),
         &serde_json::to_value(config).expect("a config serializes"),
     );
-    Sha256::digest(json.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>()[..16]
-        .to_string()
+    sha256_of_bytes(json.as_bytes())[..16].to_string()
 }
 
 /// `json`, an object serialized in its fields' order, with each top-level
@@ -73,7 +82,50 @@ fn without_null_fields(
 
 #[cfg(test)]
 mod tests {
+    use bunsen::support::testing::{
+        cpu_device,
+        tensor_to_vec_as,
+    };
+    use burn::{
+        Tensor,
+        tensor::{
+            DType,
+            TensorData,
+        },
+    };
+
     use super::*;
+
+    /// A half-float tensor read with `tensor_to_vec_as::<f32, _>` is the read
+    /// of its cast to f32 on the device: both widen exactly, the one on the
+    /// host, the other on the device.
+    #[test]
+    fn test_tensor_to_vec_as_reads_half_floats_as_a_device_cast() {
+        let device = cpu_device();
+        let values: Vec<f32> = (-60..60)
+            .flat_map(|e| [1.0f32, -1.37, 1.9921875].map(|m| m * 2f32.powi(e / 4)))
+            .chain([0.0, -0.0, 65504.0, 6.0e-8, 1.0e5])
+            .collect();
+        let n = values.len();
+        let f32s = Tensor::<1>::from_data(TensorData::new(values, [n]), &device);
+        for dtype in [DType::F16, DType::BF16] {
+            let half = f32s.clone().cast(dtype);
+            let host: Vec<u32> = tensor_to_vec_as::<f32, _>(&half)
+                .iter()
+                .map(|v| v.to_bits())
+                .collect();
+            let device_cast: Vec<u32> = half
+                .cast(DType::F32)
+                .into_data()
+                .convert::<f32>()
+                .try_into_vec::<f32>()
+                .unwrap()
+                .iter()
+                .map(|v| v.to_bits())
+                .collect();
+            assert_eq!(host, device_cast, "{dtype:?}");
+        }
+    }
 
     #[derive(serde::Serialize)]
     struct Before {
@@ -109,6 +161,8 @@ mod tests {
             config_key(&after(None, Some(vec![0.4]))),
             config_key(&before)
         );
-        assert_eq!(config_key(&before).len(), 16);
+        // The first 16 hex digits of the SHA-256 of
+        // `{"size":[224,224],"mean":[0.5]}`.
+        assert_eq!(config_key(&before), "10b6ab9b82b4b1ae");
     }
 }

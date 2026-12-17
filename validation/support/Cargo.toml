@@ -1,6 +1,6 @@
 [package]
 name = "validation-support"
-description = "What the validation crates share: the weights cache their checkpoints load through."
+description = "What the validation crates share: the weights cache their checkpoints load through, a row's test-path segment, and the top index of a model's scores."
 publish = false
 
 authors.workspace = true
@@ -16,6 +16,12 @@ workspace = true
 [dependencies]
 # The full default stack, as every validation crate takes it.
 bunsen = { path = "../../crates/public/bunsen" }
+# A config key's digest.
+bunsen-fetch = { path = "../../crates/public/bunsen-fetch" }
+burn = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
+
+[dev-dependencies]
+# `cpu_device`, and the host read the crates take from `testing`.
+bunsen = { path = "../../crates/public/bunsen", features = ["testing"] }

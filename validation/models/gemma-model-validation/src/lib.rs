@@ -69,6 +69,7 @@ use burn::{
     tensor::FloatDType,
 };
 use serde::Deserialize;
+use validation_support::argmax;
 
 /// The rows `testdata/transformers.json` holds, in the order the tests run
 /// them: [`WINDOW_ROWS`], then the instruction-tuned [`CHAT_ROWS`].
@@ -105,14 +106,6 @@ pub const LONG_F32_ROWS: [&str; 2] = ["gemma-3-1b-it", "gemma-2-2b-it"];
 
 /// The fewest positions the long conversation renders to.
 pub const LONG_MIN_POSITIONS: usize = 2048;
-
-/// Every [`KVCacheStorage`], [`Auto`](KVCacheStorage::Auto) first.
-pub const STORAGES: [KVCacheStorage; 4] = [
-    KVCacheStorage::Auto,
-    KVCacheStorage::Concat,
-    KVCacheStorage::PerLayer,
-    KVCacheStorage::MultiLayer,
-];
 
 /// The positions a validation cache allocates up front, and grows by: small,
 /// so that every decode here grows its cache several times.
@@ -369,11 +362,6 @@ pub fn bunsen_decode(
     }
     assert_eq!(cache.pos(), total);
     (out, cache.retained_from())
-}
-
-/// The greedy token of `[1, vocab]` logits.
-pub fn argmax(logits: &Tensor<2>) -> i64 {
-    logits.clone().argmax(1).into_scalar::<i64>()
 }
 
 /// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the

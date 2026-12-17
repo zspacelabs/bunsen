@@ -17,7 +17,10 @@
 
 use bunsen::{
     data::formats::LoadPolicy,
-    ops::transformers::attention::KVCacheStorage,
+    ops::transformers::attention::{
+        KVCacheStorage,
+        testing::KV_CACHE_STORAGES,
+    },
     support::testing::NamedTolerance,
 };
 use burn::{
@@ -26,14 +29,13 @@ use burn::{
 };
 use gemma_model_validation::{
     BF16_NEAR_TIE,
-    STORAGES,
-    argmax,
     bunsen_decode,
     check_decode,
     load_construct_with,
     transformers_bf16_reference,
     transformers_long_reference,
 };
+use validation_support::argmax;
 
 fn check_row(row: &str) {
     let device = Device::cuda(0);
@@ -46,7 +48,7 @@ fn check_row(row: &str) {
         DType::BF16,
         "{row}: performance() keeps bf16 where CUDA accelerates it"
     );
-    for storage in STORAGES {
+    for storage in KV_CACHE_STORAGES {
         let (steps, _) = bunsen_decode(
             &bundle,
             &record.prompt_ids,

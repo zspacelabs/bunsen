@@ -9,9 +9,12 @@
 //! (`tests/cuda_bf16.rs`, `long_bf16::`) are measured against the same
 //! fixture.
 
-use bunsen::support::testing::{
-    DeviceMemoryGuard,
-    performance_device,
+use bunsen::{
+    ops::transformers::attention::testing::KV_CACHE_STORAGES,
+    support::testing::{
+        DeviceMemoryGuard,
+        performance_device,
+    },
 };
 
 use super::*;
@@ -27,7 +30,7 @@ fn check_row(row: &str) {
     let reference = &record.f32;
     let bundle = load_construct(row, &device);
 
-    for storage in STORAGES {
+    for storage in KV_CACHE_STORAGES {
         let (steps, _) = bunsen_decode(
             &bundle,
             &record.prompt_ids,

@@ -52,10 +52,8 @@ use std::path::{
 };
 
 use bunsen::kits::images::support::transform::ImageEvalTransformConfig;
-use sha2::{
-    Digest,
-    Sha256,
-};
+use bunsen_fetch::sha256_of_bytes;
+use validation_support::segment;
 
 /// The rows with committed fixtures, by bunsen's row name.
 pub const ROWS: &[&str] = &[
@@ -165,17 +163,6 @@ pub const ROWS: &[&str] = &[
 /// How many validation images a fixture covers: the first of the shard.
 pub const IMAGES: usize = 8;
 
-/// A row's segment in a test path and its fixture's name: its last `/`
-/// part, `-` and `.` as `_` (`timm/resnet50.a1_in1k` is `resnet50_a1_in1k`)
-/// and a revision's `@` as `__`, as `cargo validate` maps a model id.
-pub fn segment(row: &str) -> String {
-    row.rsplit('/')
-        .next()
-        .unwrap_or(row)
-        .replace('@', "__")
-        .replace(['-', '.'], "_")
-}
-
 /// A row's committed fixture.
 pub fn fixture_path(row: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -189,11 +176,6 @@ pub fn fixture_path(row: &str) -> PathBuf {
 /// share inputs.
 pub fn input_key(transform: &ImageEvalTransformConfig) -> String {
     validation_support::config_key(transform)
-}
-
-/// Lowercase hex.
-pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Where the preprocessed inputs of `key` are kept, in the cache's data
@@ -317,7 +299,7 @@ pub fn read_inputs(path: &Path) -> (Vec<f32>, [usize; 4], String) {
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let view = file.tensor("inputs").expect("an inputs tensor");
     let shape: [usize; 4] = view.shape().try_into().expect("a 4D batch");
-    let sha = hex(&Sha256::digest(view.data()));
+    let sha = sha256_of_bytes(view.data());
     let (values, _) = f32_tensor(&file, "inputs", path);
     (values, shape, sha)
 }

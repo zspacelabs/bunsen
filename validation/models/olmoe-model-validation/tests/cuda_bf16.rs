@@ -12,6 +12,7 @@
 
 use bunsen::{
     data::formats::LoadPolicy,
+    ops::transformers::attention::testing::KV_CACHE_STORAGES,
     support::testing::NamedTolerance,
 };
 use burn::{
@@ -20,7 +21,6 @@ use burn::{
 };
 use olmoe_model_validation::{
     BF16_NEAR_TIE,
-    STORAGES,
     bunsen_decode,
     check_decode,
     load_construct_with,
@@ -38,7 +38,7 @@ fn check_row(row: &str) {
         DType::BF16,
         "{row}: performance() keeps bf16 where CUDA accelerates it"
     );
-    for storage in STORAGES {
+    for storage in KV_CACHE_STORAGES {
         let steps = bunsen_decode(
             &bundle,
             &record.prompt_ids,

@@ -114,14 +114,6 @@ pub const ROWS: [&str; 4] = [
     "qwen3-4b-instruct-2507",
 ];
 
-/// Every [`KVCacheStorage`], [`Auto`](KVCacheStorage::Auto) first.
-pub const STORAGES: [KVCacheStorage; 4] = [
-    KVCacheStorage::Auto,
-    KVCacheStorage::Concat,
-    KVCacheStorage::PerLayer,
-    KVCacheStorage::MultiLayer,
-];
-
 /// The positions a validation cache allocates up front, and grows by: small,
 /// so that every decode here grows its cache several times.
 pub const CACHE_CHUNK: usize = 8;
@@ -496,11 +488,6 @@ pub fn bunsen_decode(
     }
     assert_eq!(cache.pos(), total);
     out
-}
-
-/// The greedy token of `[1, vocab]` logits.
-pub fn argmax(logits: &Tensor<2>) -> i64 {
-    logits.clone().argmax(1).into_scalar::<i64>()
 }
 
 /// The generated model against onnxruntime's run of the published graph.

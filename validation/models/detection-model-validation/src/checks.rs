@@ -20,7 +20,10 @@ use bunsen::{
         try_decode_boxes,
         try_select_boxes,
     },
-    support::testing::TestBackend,
+    support::testing::{
+        TestBackend,
+        tensor_to_vec_as,
+    },
 };
 use burn::{
     Tensor,
@@ -180,15 +183,6 @@ pub fn f32_tolerances(device: &Device) -> Tolerances {
 /// photo, 0.0157 (4 levels of 255) at most; every input the reference's
 /// size. The bounds are about three times the mean and six levels.
 pub const PREPROCESS: (f32, f32) = (5e-3, 0.025);
-
-/// A tensor's values as `f32`s.
-pub fn host<const D: usize>(x: Tensor<D>) -> Vec<f32> {
-    x.cast(DType::F32)
-        .into_data()
-        .convert::<f32>()
-        .try_into_vec::<f32>()
-        .unwrap()
-}
 
 /// The worst `|a - e|` of `actual` against `expected`, and how many are out
 /// of `tolerance`.
@@ -469,12 +463,12 @@ pub fn check_photo(
         1,
     );
     let (w1, m1) = compare(
-        &host(raw.clone().mean_dim(2)),
+        &tensor_to_vec_as::<f32, _>(&raw.clone().mean_dim(2)),
         &photo.raw_mean,
         tol.raw_mean,
     );
     let (w2, m2) = compare(
-        &host(raw.abs().mean_dim(2)),
+        &tensor_to_vec_as::<f32, _>(&raw.abs().mean_dim(2)),
         &photo.raw_mean_abs,
         tol.raw_mean,
     );
@@ -507,22 +501,22 @@ pub fn check_photo(
         for (name, actual, expected) in [
             (
                 "coefficient means",
-                host(coefficients.clone().mean_dim(2)),
+                tensor_to_vec_as::<f32, _>(&coefficients.clone().mean_dim(2)),
                 &stats.coefficient_mean,
             ),
             (
                 "coefficient mean magnitudes",
-                host(coefficients.abs().mean_dim(2)),
+                tensor_to_vec_as::<f32, _>(&coefficients.abs().mean_dim(2)),
                 &stats.coefficient_mean_abs,
             ),
             (
                 "prototype means",
-                host(prototypes.clone().mean_dim(2)),
+                tensor_to_vec_as::<f32, _>(&prototypes.clone().mean_dim(2)),
                 &stats.prototype_mean,
             ),
             (
                 "prototype mean magnitudes",
-                host(prototypes.abs().mean_dim(2)),
+                tensor_to_vec_as::<f32, _>(&prototypes.abs().mean_dim(2)),
                 &stats.prototype_mean_abs,
             ),
         ] {
@@ -555,7 +549,7 @@ pub fn check_photo(
     )
     .squeeze_dim::<2>(0)
     .transpose();
-    let decoded = host(decoded);
+    let decoded = tensor_to_vec_as::<f32, _>(&decoded);
     let classes = fixture.classes();
     let (corners, ref_corners): (Vec<f32>, Vec<f32>) = decoded
         .chunks_exact(4 + classes)

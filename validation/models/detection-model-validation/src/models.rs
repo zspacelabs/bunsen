@@ -5,7 +5,10 @@ use bunsen::{
     kits::images::support::eval::try_eval_input_with_geometry,
     support::{
         images::try_open_image,
-        testing::guarded_performance_device,
+        testing::{
+            guarded_performance_device,
+            tensor_to_vec_as,
+        },
     },
 };
 use burn::tensor::FloatDType;
@@ -49,7 +52,10 @@ fn check_row(row: &str) {
             try_eval_input_with_geometry(&card.transform, &image, &device).expect("the input");
         assert_eq!(geometry.source, fixture_photo.source_hw, "{what}");
         assert_eq!(ours.dims()[1..], input.dims()[2..], "{what}: input size");
-        let (ours, theirs) = (host(ours), host(input.clone()));
+        let (ours, theirs) = (
+            tensor_to_vec_as::<f32, _>(&ours),
+            tensor_to_vec_as::<f32, _>(&input),
+        );
         let diffs: Vec<f32> = ours
             .iter()
             .zip(&theirs)

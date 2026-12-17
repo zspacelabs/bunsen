@@ -100,6 +100,7 @@ use burn::{
 };
 use serde::Deserialize;
 use time::OffsetDateTime;
+use validation_support::argmax;
 
 /// The rows `testdata/transformers.json` holds.
 pub const ROWS: [&str; 5] = [
@@ -170,14 +171,6 @@ pub fn now() -> OffsetDateTime {
         .unwrap()
         .assume_utc()
 }
-
-/// Every [`KVCacheStorage`], [`Auto`](KVCacheStorage::Auto) first.
-pub const STORAGES: [KVCacheStorage; 4] = [
-    KVCacheStorage::Auto,
-    KVCacheStorage::Concat,
-    KVCacheStorage::PerLayer,
-    KVCacheStorage::MultiLayer,
-];
 
 /// The positions a validation cache allocates up front, and grows by: small,
 /// so that every decode here grows its cache several times.
@@ -390,11 +383,6 @@ pub fn bunsen_decode(
     }
     assert_eq!(cache.pos(), total);
     out
-}
-
-/// The greedy token of `[1, vocab]` logits.
-pub fn argmax(logits: &Tensor<2>) -> i64 {
-    logits.clone().argmax(1).into_scalar::<i64>()
 }
 
 /// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the

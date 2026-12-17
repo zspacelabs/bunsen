@@ -96,10 +96,10 @@ use validate::{
     schedule::{
         Dtype,
         ValidationSchedule,
-        segment,
     },
     validation_dir,
 };
+use validation_support::segment;
 
 use crate::{
     progress::{

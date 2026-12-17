@@ -183,8 +183,10 @@ tests of no model; `--nextest` runs one invocation per backend.
 ### Tests carry their model
 
 Every test of a model has the model's id in its path, as
-a whole segment: `qwen3-0.6b` (or `org/qwen3-0.6b`) is `qwen3_0_6b`, as in
-`greedy::qwen3_0_6b` or `cross::qwen3_0_6b::tracks_the_reference`. A profile's
+a whole segment: `qwen3-0.6b` (or `org/qwen3-0.6b`) is `qwen3_0_6b`, and a row
+at a revision, `m-base@stage1-step1`, is `m_base__stage1_step1`, as in
+`greedy::qwen3_0_6b` or `cross::qwen3_0_6b::tracks_the_reference`. The tool and
+the crates take the one mapping, `validation_support::segment`. A profile's
 run drops the tests of every model it does not choose; without `bf16`, the
 `cuda_bf16` test binaries; and without `f32`, every other test of a model, so
 `--dtypes bf16` runs the bf16 checks alone. A test of no model (a fixture

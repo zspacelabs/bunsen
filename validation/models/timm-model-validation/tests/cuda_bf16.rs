@@ -22,6 +22,7 @@ use bunsen::{
         },
         support::encoder::ImagePooledEncoder,
     },
+    support::testing::tensor_to_vec_as,
 };
 use burn::{
     Tensor,
@@ -38,6 +39,7 @@ use timm_model_validation::{
     read_inputs,
     weights_cache,
 };
+use validation_support::top1;
 
 /// How far a row's f16 logits may be from the reference's float64 ones, per
 /// value: `|bunsen - reference| <= absolute + relative * |reference|`, as
@@ -55,32 +57,6 @@ use timm_model_validation::{
 /// sums in f16, put the same rows at 0.11 to 0.41
 /// (`crates/dev/burn_bug_repro/src/half_conv.rs`).
 const F16_LOGITS: (f32, f32) = (0.0, 0.05);
-
-/// The values of `x` as `f32`s.
-fn host<const D: usize>(x: Tensor<D>) -> Vec<f32> {
-    x.cast(DType::F32)
-        .into_data()
-        .convert::<f32>()
-        .try_into_vec::<f32>()
-        .unwrap()
-}
-
-/// The top class of each row of `[n, classes]` values.
-fn top1(
-    values: &[f32],
-    classes: usize,
-) -> Vec<usize> {
-    values
-        .chunks_exact(classes)
-        .map(|row| {
-            row.iter()
-                .enumerate()
-                .max_by(|a, b| a.1.total_cmp(b.1))
-                .unwrap()
-                .0
-        })
-        .collect()
-}
 
 /// `row` loaded under [`LoadPolicy::performance`] on CUDA holds f16 weights,
 /// and its logits on the fixture's input are the reference's within
@@ -104,7 +80,7 @@ fn check_f16_row(row: &str) {
     assert_eq!(sha, fixture.input_sha256, "{row}: the fixture's inputs");
     let images = Tensor::<4>::from_data(TensorData::new(inputs, shape), &device);
 
-    let logits = host(model.forward_logits(images));
+    let logits = tensor_to_vec_as::<f32, _>(&model.forward_logits(images));
     let (rel, abs) = F16_LOGITS;
     let mut worst = 0f32;
     let mut misses = 0;

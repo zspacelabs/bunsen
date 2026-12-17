@@ -71,6 +71,7 @@ use burn::{
     tensor::FloatDType,
 };
 use serde::Deserialize;
+use validation_support::argmax;
 
 /// The rows `testdata/transformers.json` holds: the float32 decodes, on the
 /// CPU.
@@ -100,14 +101,6 @@ pub const HEADER_ROWS: [&str; 3] = [
     "olmoe-1b-7b-0924-sft",
     "olmoe-1b-7b-0924-instruct",
     "olmoe-1b-7b-0125-dpo",
-];
-
-/// Every [`KVCacheStorage`], [`Auto`](KVCacheStorage::Auto) first.
-pub const STORAGES: [KVCacheStorage; 4] = [
-    KVCacheStorage::Auto,
-    KVCacheStorage::Concat,
-    KVCacheStorage::PerLayer,
-    KVCacheStorage::MultiLayer,
 ];
 
 /// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
@@ -284,11 +277,6 @@ pub fn bunsen_decode(
     }
     assert_eq!(state.cache.pos(), total);
     out
-}
-
-/// The greedy token of `[1, vocab]` logits.
-pub fn argmax(logits: &Tensor<2>) -> i64 {
-    logits.clone().argmax(1).into_scalar::<i64>()
 }
 
 /// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the

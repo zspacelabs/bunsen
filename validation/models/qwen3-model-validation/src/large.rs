@@ -10,6 +10,7 @@ use bunsen::{
     blocks::transformers::models::language_decoder::LmDecoderMeta,
     support::testing::performance_device,
 };
+use validation_support::argmax;
 
 use super::*;
 

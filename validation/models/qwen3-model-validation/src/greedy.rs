@@ -1,10 +1,14 @@
 //! bunsen's greedy decodes against `transformers`', for every row, through
 //! every [`KVCacheStorage`].
 
-use bunsen::support::testing::{
-    DeviceMemoryGuard,
-    performance_device,
+use bunsen::{
+    ops::transformers::attention::testing::KV_CACHE_STORAGES,
+    support::testing::{
+        DeviceMemoryGuard,
+        performance_device,
+    },
 };
+use validation_support::argmax;
 
 use super::*;
 
@@ -18,7 +22,7 @@ fn check_row(row: &str) {
     let record = &fixture[row];
     let bundle = load_construct(row, &device);
 
-    for storage in STORAGES {
+    for storage in KV_CACHE_STORAGES {
         let steps = bunsen_decode(
             &bundle,
             &record.prompt_ids,

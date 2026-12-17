@@ -15,7 +15,10 @@
 
 use bunsen::{
     data::formats::LoadPolicy,
-    ops::transformers::attention::KVCacheStorage,
+    ops::transformers::attention::{
+        KVCacheStorage,
+        testing::KV_CACHE_STORAGES,
+    },
 };
 use burn::{
     prelude::*,
@@ -24,13 +27,12 @@ use burn::{
 use qwen3_model_validation::{
     BF16_LOGITS,
     BF16_NEAR_TIE,
-    STORAGES,
-    argmax,
     bunsen_decode,
     load_construct_with,
     transformers_bf16_reference,
     transformers_long_reference,
 };
+use validation_support::argmax;
 
 /// The CUDA device, its default float f32: the weights' dtype is the load
 /// policy's.
@@ -57,7 +59,7 @@ fn check_row(row: &str) {
         "{row}: the head is its own"
     );
 
-    for storage in STORAGES {
+    for storage in KV_CACHE_STORAGES {
         let steps = bunsen_decode(
             &bundle,
             &record.prompt_ids,

@@ -12,6 +12,7 @@ use bunsen::{
             NamedTolerance,
             TestBackend,
             guarded_performance_device,
+            tensor_to_vec_as,
         },
     },
 };
@@ -24,6 +25,7 @@ use burn::{
         TensorData,
     },
 };
+use validation_support::top1;
 
 use super::*;
 
@@ -83,31 +85,6 @@ fn compare(
     );
 }
 
-/// The top class of each row of `[n, classes]` values.
-fn top1(
-    values: &[f32],
-    classes: usize,
-) -> Vec<usize> {
-    values
-        .chunks_exact(classes)
-        .map(|row| {
-            row.iter()
-                .enumerate()
-                .max_by(|a, b| a.1.total_cmp(b.1))
-                .unwrap()
-                .0
-        })
-        .collect()
-}
-
-/// A tensor's values as `f32`s.
-fn host<const D: usize>(x: Tensor<D>) -> Vec<f32> {
-    x.into_data()
-        .convert::<f32>()
-        .try_into_vec::<f32>()
-        .unwrap()
-}
-
 /// `row`'s model, its weights loaded in f32 at least, against its fixture.
 fn check_row(row: &str) {
     let (device, _memory) = guarded_performance_device();
@@ -133,11 +110,11 @@ fn check_row(row: &str) {
     );
     let images = Tensor::<4>::from_data(TensorData::new(inputs.clone(), shape), &device);
 
-    let logits = host(model.forward_logits(images.clone()));
+    let logits = tensor_to_vec_as::<f32, _>(&model.forward_logits(images.clone()));
     compare(&format!("{row} logits"), &logits, &fixture.logits, &device);
     compare(
         &format!("{row} pre-logits"),
-        &host(model.forward_pooled(images)),
+        &tensor_to_vec_as::<f32, _>(&model.forward_pooled(images)),
         &fixture.pre_logits,
         &device,
     );
@@ -173,7 +150,7 @@ fn check_row(row: &str) {
             try_eval_input(&card.transform, &image, &device).expect("bunsen's eval input")
         })
         .collect();
-    let ours = host(Tensor::stack::<4>(ours, 0).cast(DType::F32));
+    let ours = tensor_to_vec_as::<f32, _>(&Tensor::stack::<4>(ours, 0).cast(DType::F32));
     let mean_abs = ours
         .iter()
         .zip(&inputs)
