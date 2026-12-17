@@ -6,6 +6,10 @@ use bunsen::support::testing::{
     DeviceMemoryGuard,
     performance_device,
 };
+use validation_support::lm::{
+    NEAR_TIE,
+    assert_decode,
+};
 
 use super::*;
 
@@ -33,7 +37,7 @@ fn check_row(row: &str) {
             total - (window - 1),
             "{row} {storage:?}: the sliding layers keep their window"
         );
-        check_decode(
+        assert_decode(
             &format!(
                 "{row} {storage:?}, {} positions past a window of {window}",
                 total

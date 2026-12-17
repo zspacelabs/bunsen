@@ -8,7 +8,10 @@ use bunsen::{
         performance_device,
     },
 };
-use validation_support::argmax;
+use validation_support::lm::{
+    NEAR_TIE,
+    assert_decode,
+};
 
 use super::*;
 
@@ -30,29 +33,12 @@ fn check_row(row: &str) {
             storage,
             &device,
         );
-        record.last_logits.assert_matches(
-            &format!("{row} {storage:?} prefill logits"),
-            steps[0].clone(),
+        assert_decode(
+            &format!("{row} {storage:?}"),
+            record,
+            &steps,
             TRANSFORMERS_LOGITS,
-        );
-        let mut ties = 0;
-        for (k, logits) in steps.iter().enumerate() {
-            let got = argmax(logits);
-            if got != record.ids[k] {
-                assert!(
-                    record.margins[k] < NEAR_TIE,
-                    "{row} {storage:?}, step {k}: {got}, transformers {} by a margin of {}",
-                    record.ids[k],
-                    record.margins[k]
-                );
-                ties += 1;
-            }
-        }
-        eprintln!(
-            "{row} {storage:?}: {} of {} tokens agree ({ties} near-ties): {:?}",
-            steps.len() - ties,
-            steps.len(),
-            record.text
+            NEAR_TIE,
         );
     }
 }

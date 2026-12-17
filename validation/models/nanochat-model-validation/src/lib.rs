@@ -46,7 +46,11 @@
 use std::collections::BTreeMap;
 
 use bunsen::{
-    kits::language::generation::nanochat::NanoChatConstruct,
+    data::formats::LoadPolicy,
+    kits::language::generation::nanochat::{
+        NanoChatConstruct,
+        pretrained::default_nanochat_factory,
+    },
     ops::transformers::attention::KVCacheStorage,
     support::testing::{
         NamedTolerance,
@@ -54,9 +58,17 @@ use bunsen::{
         TestBackend,
     },
 };
-use burn::prelude::*;
+use burn::{
+    prelude::*,
+    tensor::FloatDType,
+};
 use serde::Deserialize;
-use validation_support::concat_rows;
+use validation_support::{
+    concat_rows,
+    lm::decode_through_state,
+    load_cached_construct,
+    read_testdata,
+};
 
 /// The `test => "row"` pairs of [`D20_ROWS`]: `d20_rows!(check)` writes a
 /// test of each row ([`validation_support::row_tests!`]).
@@ -105,19 +117,12 @@ pub fn n_vocab(row: &str) -> usize {
     }
 }
 
-/// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
-/// implementations may pick either token, and their decodes part there.
-pub const NEAR_TIE: f64 = 0.02;
-
-/// The bf16 counterpart of [`NEAR_TIE`]. Upstream's own bf16 and float32
-/// prefill logits differ by up to 0.22 on these rows; two bf16
-/// implementations can each be that far from float32, in opposite
-/// directions, so a step whose margin is under twice it may go either way.
-pub const BF16_NEAR_TIE: f64 = 0.5;
-
 /// The tolerance of a bf16 prefill's logits against the reference's bf16
 /// logits, on cuda alone: relative `5e-2`, absolute `0.5`, within
-/// [`BF16_NEAR_TIE`]'s reach of two bf16 implementations.
+/// [`BF16_NEAR_TIE`](validation_support::lm::BF16_NEAR_TIE)'s reach of two
+/// bf16 implementations. Upstream's own bf16 and float32 prefill logits
+/// differ by up to 0.22 on these rows; two bf16 implementations can each be
+/// that far from float32, in opposite directions.
 pub const BF16_LOGITS: NamedTolerance = NamedTolerance::new("bf16 logits", 5e-2, 0.5);
 
 /// One row's upstream decode: upstream's code on the row's files.
@@ -148,18 +153,19 @@ pub struct UpstreamBf16 {
     pub rows: BTreeMap<String, UpstreamRecord>,
 }
 
+/// The crate's committed fixture `testdata/{name}`.
+fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
+    read_testdata(env!("CARGO_MANIFEST_DIR"), name)
+}
+
 /// Reads `testdata/upstream.json`, by row: the float32 decodes.
 pub fn upstream_reference() -> BTreeMap<String, UpstreamRecord> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/upstream.json");
-    let text = std::fs::read_to_string(path).expect("read the upstream fixture");
-    serde_json::from_str(&text).expect("parse the upstream fixture")
+    read("upstream.json")
 }
 
 /// Reads `testdata/upstream_bf16.json`: the bf16 decodes.
 pub fn upstream_bf16_reference() -> UpstreamBf16 {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/upstream_bf16.json");
-    let text = std::fs::read_to_string(path).expect("read the upstream bf16 fixture");
-    serde_json::from_str(&text).expect("parse the upstream bf16 fixture")
+    read("upstream_bf16.json")
 }
 
 /// One tokenizer's entry in `testdata/chat.json`: upstream's tokenizer on
@@ -208,9 +214,7 @@ pub struct EncodeCase {
 /// Reads `testdata/chat.json`, by tokenizer: `2025` (`nanochat-students`'
 /// rows) and `2026` (`nitishpandey04`'s).
 pub fn chat_reference() -> BTreeMap<String, ChatRecord> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/chat.json");
-    let text = std::fs::read_to_string(path).expect("read the chat fixture");
-    serde_json::from_str(&text).expect("parse the chat fixture")
+    read("chat.json")
 }
 
 /// The row whose tokenizer is `generation`'s: `2025` or `2026`.
@@ -245,9 +249,7 @@ pub struct ReplyRecord {
 /// Reads `testdata/chat_replies.json`: by row, a list of chats, each a list
 /// of turns.
 pub fn chat_replies_reference() -> BTreeMap<String, Vec<Vec<ReplyRecord>>> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/chat_replies.json");
-    let text = std::fs::read_to_string(path).expect("read the chat replies fixture");
-    serde_json::from_str(&text).expect("parse the chat replies fixture")
+    read("chat_replies.json")
 }
 
 /// `row`'s file under `key`, fetched into [`weights_cache`] alone, without
@@ -256,7 +258,6 @@ pub fn row_file(
     row: &str,
     key: &str,
 ) -> std::path::PathBuf {
-    use bunsen::kits::language::generation::nanochat::pretrained::default_nanochat_factory;
     let (_, found) = default_nanochat_factory()
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
@@ -295,24 +296,17 @@ pub fn load_construct(
     name: &str,
     device: &Device,
 ) -> std::sync::Arc<NanoChatConstruct> {
-    load_construct_with(
-        name,
-        device,
-        bunsen::data::formats::LoadPolicy::min_precision(burn::tensor::FloatDType::F32),
-    )
+    load_construct_with(name, device, LoadPolicy::min_precision(FloatDType::F32))
 }
 
 /// A nanochat pretrained by name under `policy`: the bf16 checks load with
-/// [`LoadPolicy::performance`](bunsen::data::formats::LoadPolicy::performance),
-/// bf16 on a device that accelerates it.
+/// [`LoadPolicy::performance`], bf16 on a device that accelerates it.
 pub fn load_construct_with(
     name: &str,
     device: &Device,
-    policy: bunsen::data::formats::LoadPolicy,
+    policy: LoadPolicy,
 ) -> std::sync::Arc<NanoChatConstruct> {
-    bunsen::kits::language::generation::nanochat::pretrained::default_nanochat_factory()
-        .load_construct(name, &weights_cache(), device, policy)
-        .unwrap_or_else(|e| panic!("load {name}: {e}"))
+    load_cached_construct(&default_nanochat_factory(), name, device, policy)
 }
 
 /// A bunsen cached decode: a prefill of `prompt`, then one step per token of
@@ -328,18 +322,7 @@ pub fn bunsen_decode(
     storage: KVCacheStorage,
     device: &Device,
 ) -> Vec<Tensor<2>> {
-    let model = &bundle.model;
-    let total = prompt.len() + fed.len();
-    let mut state = model.decode_state(1, total, storage, device);
-    let ids = |ids: &[i64]| {
-        Tensor::<2, Int>::from_data(TensorData::new(ids.to_vec(), [1, ids.len()]), device)
-    };
-    let mut out = vec![model.prefill(ids(prompt), &mut state)];
-    for &id in fed {
-        out.push(model.prefill(ids(&[id]), &mut state));
-    }
-    assert_eq!(state.cache.pos(), total);
-    out
+    decode_through_state(&bundle.model, prompt, fed, storage, device)
 }
 
 /// `bunsen_tool::language::chat`'s nanochat tokenizer against upstream's. Reads

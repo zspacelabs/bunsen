@@ -10,6 +10,10 @@ use bunsen::{
         performance_device,
     },
 };
+use validation_support::lm::{
+    NEAR_TIE,
+    assert_decode,
+};
 
 use super::*;
 
@@ -30,7 +34,7 @@ fn check_row(row: &str) {
             storage,
             &device,
         );
-        check_decode(
+        assert_decode(
             &format!("{row} {storage:?}"),
             record,
             &steps,

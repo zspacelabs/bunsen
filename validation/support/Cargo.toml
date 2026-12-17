@@ -1,6 +1,6 @@
 [package]
 name = "validation-support"
-description = "What the validation crates share: the weights cache their checkpoints load through, a row's test-path segment, the row lists and row tests written from one list, the top index of a model's scores, and the image crates' photo fixtures."
+description = "What the validation crates share: the weights cache their checkpoints load through, a crate's fixtures read and its checkpoints loaded, a row's test-path segment, the row lists and row tests written from one list, the top index of a model's scores, the LM crates' greedy decode checks, and the image crates' photo fixtures."
 publish = false
 
 authors.workspace = true
@@ -15,6 +15,14 @@ workspace = true
 
 [features]
 default = []
+
+## The LM crates' greedy decode checks, `lm`: the greedy record, the
+## near-tie margins and the bf16 tolerance, a decode held to its record,
+## and bunsen's decodes through a model's decode state or a flat KV cache.
+##
+## **Off by default**, so the crates that decode no LM do not take
+## bunsen's `testing`.
+lm = ["bunsen/testing"]
 
 ## The image crates' photo fixtures, `photos`: the safetensors reader, the
 ## committed photos and what a fixture states of each, the reference's

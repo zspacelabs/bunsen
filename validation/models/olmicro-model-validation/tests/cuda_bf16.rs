@@ -8,56 +8,35 @@
 //! suites stay off CUDA. Needs `checkpoints`, `gpu-tests` and `cuda`.
 #![cfg(all(feature = "checkpoints", feature = "gpu-tests", feature = "cuda"))]
 
-use bunsen::{
-    data::formats::LoadPolicy,
-    ops::transformers::attention::testing::KV_CACHE_STORAGES,
-    support::testing::NamedTolerance,
-};
-use burn::{
-    prelude::*,
-    tensor::DType,
-};
+use bunsen::data::formats::LoadPolicy;
+use burn::prelude::*;
 use olmicro_model_validation::{
-    BF16_NEAR_TIE,
     bunsen_decode,
-    check_decode,
     load_construct_with,
     rows,
     transformers_bf16_reference,
 };
+use validation_support::lm::assert_bf16_row;
 
 fn check_row(row: &str) {
     let device = Device::cuda(0);
     let fixture = transformers_bf16_reference();
     let record = &fixture[row];
-    let own = record.f32_last_logits_max_abs.expect("bf16's own error");
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
-    assert_eq!(
+    assert_bf16_row(
+        row,
+        record,
         bundle.model.embedding.weight.dtype(),
-        DType::BF16,
-        "{row}: performance() keeps bf16 where CUDA accelerates it"
+        |storage| {
+            bunsen_decode(
+                &bundle,
+                &record.prompt_ids,
+                &record.ids[..record.ids.len() - 1],
+                storage,
+                &device,
+            )
+        },
     );
-    for storage in KV_CACHE_STORAGES {
-        let steps = bunsen_decode(
-            &bundle,
-            &record.prompt_ids,
-            &record.ids[..record.ids.len() - 1],
-            storage,
-            &device,
-        );
-        assert_eq!(
-            steps[0].dtype(),
-            DType::F32,
-            "{row}: the logits leave in f32"
-        );
-        check_decode(
-            &format!("{row} {storage:?} bf16 (transformers' own bf16 error {own:.3})"),
-            record,
-            &steps,
-            NamedTolerance::new("bf16 logits", 5e-2, (2.0 * own).max(0.5)),
-            BF16_NEAR_TIE,
-        );
-    }
 }
 
 mod bf16 {

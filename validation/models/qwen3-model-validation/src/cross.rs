@@ -2,7 +2,11 @@
 //! and against the generated model step by step over a long decode, through
 //! every [`KVCacheStorage`].
 
-use bunsen::burner::module::ModuleInit;
+use bunsen::{
+    blocks::transformers::models::language_decoder::LmKvForwardHidden,
+    burner::module::ModuleInit,
+    ops::transformers::attention::KVCacheModel,
+};
 #[cfg(feature = "reference")]
 use bunsen::{
     ops::transformers::attention::testing::KV_CACHE_STORAGES,

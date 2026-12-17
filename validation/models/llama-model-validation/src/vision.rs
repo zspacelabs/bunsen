@@ -20,6 +20,10 @@ use bunsen::{
     blocks::transformers::models::language_decoder::LmDecoderMeta,
     support::testing::cpu_device,
 };
+use validation_support::lm::{
+    NEAR_TIE,
+    assert_decode,
+};
 
 use super::*;
 
@@ -43,7 +47,7 @@ fn check_row(row: &str) {
         KVCacheStorage::Auto,
         &device,
     );
-    check_decode(row, &record.f32, &steps, TRANSFORMERS_LOGITS, NEAR_TIE);
+    assert_decode(row, &record.f32, &steps, TRANSFORMERS_LOGITS, NEAR_TIE);
 }
 
 mod vision {

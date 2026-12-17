@@ -10,7 +10,10 @@ use bunsen::{
     blocks::transformers::models::language_decoder::LmDecoderMeta,
     support::testing::performance_device,
 };
-use validation_support::argmax;
+use validation_support::lm::{
+    NEAR_TIE,
+    assert_decode,
+};
 
 use super::*;
 
@@ -43,21 +46,7 @@ fn check_smoke(row: &str) {
         KVCacheStorage::Auto,
         &device,
     );
-    record.last_logits.assert_matches(
-        &format!("{row} prefill logits"),
-        steps[0].clone(),
-        TRANSFORMERS_LOGITS,
-    );
-    for (k, logits) in steps.iter().enumerate() {
-        let got = argmax(logits);
-        assert!(
-            got == record.ids[k] || record.margins[k] < NEAR_TIE,
-            "{row}, step {k}: {got}, transformers {} by a margin of {}",
-            record.ids[k],
-            record.margins[k]
-        );
-    }
-    eprintln!("{row}: {:?}", record.text);
+    assert_decode(row, record, &steps, TRANSFORMERS_LOGITS, NEAR_TIE);
 }
 
 mod load {

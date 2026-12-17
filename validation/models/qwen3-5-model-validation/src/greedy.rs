@@ -8,6 +8,10 @@ use bunsen::{
         performance_device,
     },
 };
+use validation_support::lm::{
+    NEAR_TIE,
+    assert_decode,
+};
 
 use super::*;
 
@@ -30,7 +34,7 @@ pub(crate) fn check_row_against(
             storage,
             &device,
         );
-        check_decode(
+        assert_decode(
             &format!("{row} {storage:?}"),
             record,
             &steps,

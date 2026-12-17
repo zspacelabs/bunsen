@@ -62,14 +62,12 @@
 use std::collections::BTreeMap;
 
 use bunsen::{
-    blocks::transformers::models::language_decoder::LmKvForwardHidden,
-    burner::module::ModuleInit,
     data::formats::LoadPolicy,
-    kits::language::generation::qwen3::Qwen3Construct,
-    ops::transformers::attention::{
-        KVCacheModel,
-        KVCacheStorage,
+    kits::language::generation::qwen3::{
+        Qwen3Construct,
+        pretrained::default_qwen3_factory,
     },
+    ops::transformers::attention::KVCacheStorage,
     support::testing::{
         NamedTolerance,
         TensorRecord,
@@ -81,6 +79,14 @@ use burn::{
     tensor::FloatDType,
 };
 use serde::Deserialize;
+use validation_support::{
+    lm::{
+        GreedyRecord,
+        decode_through_kv_cache,
+    },
+    load_cached_construct,
+    read_testdata,
+};
 
 /// The reference model, generated from the rewritten export.
 #[cfg(feature = "reference")]
@@ -127,11 +133,6 @@ rows!(
 /// so that every decode here grows its cache several times.
 pub const CACHE_CHUNK: usize = 8;
 
-/// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
-/// float32 implementations may pick either token, and their decodes part
-/// there.
-pub const NEAR_TIE: f64 = 0.02;
-
 /// The `test => "row"` pairs of [`BF16_ROWS`]: `bf16_rows!(check)` writes a
 /// test of each row ([`validation_support::row_tests!`]).
 #[macro_export]
@@ -165,15 +166,12 @@ smoke_rows!(
     pub const SMOKE_ROWS
 );
 
-/// The bf16 counterpart of [`NEAR_TIE`]. `transformers`' own bf16 and
-/// float32 prefill logits differ by up to 0.16 on [`BF16_ROWS`]; two bf16
-/// implementations can each be that far from float32, in opposite
-/// directions, so a step whose margin is under this may go either way.
-pub const BF16_NEAR_TIE: f64 = 0.5;
-
 /// The tolerance of a bf16 prefill's logits against the reference's bf16
 /// logits, on cuda alone: relative `5e-2`, absolute `0.5`, within
-/// [`BF16_NEAR_TIE`]'s reach of two bf16 implementations.
+/// [`BF16_NEAR_TIE`](validation_support::lm::BF16_NEAR_TIE)'s reach of two
+/// bf16 implementations. `transformers`' own bf16 and float32 prefill logits
+/// differ by up to 0.16 on [`BF16_ROWS`]; two bf16 implementations can each
+/// be that far from float32, in opposite directions.
 pub const BF16_LOGITS: NamedTolerance = NamedTolerance::new("bf16 logits", 5e-2, 0.5);
 
 /// The `test => "row"` pairs of [`LONG_ROWS`]: `long_rows!(check)` writes a
@@ -237,69 +235,31 @@ pub struct OnnxReference {
     pub step_key_27: TensorRecord,
 }
 
-/// Reads `testdata/onnx_reference.json`.
-pub fn onnx_reference() -> OnnxReference {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/onnx_reference.json");
-    let text = std::fs::read_to_string(path).expect("read the onnx reference fixture");
-    serde_json::from_str(&text).expect("parse the onnx reference fixture")
+/// The crate's committed fixture `testdata/{name}`.
+fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
+    read_testdata(env!("CARGO_MANIFEST_DIR"), name)
 }
 
-/// One row's entry in `testdata/transformers.json`: `transformers`' greedy
-/// decode, through its own KV cache, in float32.
-#[derive(Debug, Deserialize)]
-pub struct GreedyRecord {
-    /// The prompt, no chat template.
-    pub prompt: String,
-    /// The prompt as the row's tokenizer encodes it.
-    pub prompt_ids: Vec<i64>,
-    /// The generated ids.
-    pub ids: Vec<i64>,
-    /// The generated text.
-    pub text: String,
-    /// Each step's top-1 minus top-2 logit.
-    pub margins: Vec<f64>,
-    /// The prefill's last-position logits, `[1, vocab]`.
-    pub last_logits: TensorRecord,
-    /// How far the `lm_head.weight` the checkpoint carries is from its
-    /// `embed_tokens`, where the fixture measured it: `Qwen3-0.6B`'s is a
-    /// copy, which a tied loader may drop.
-    #[serde(default)]
-    pub lm_head_vs_embed_max_abs: Option<f64>,
-
-    /// For a bf16 record, how far `transformers`' float32 prefill logits are
-    /// from its bf16 ones: bf16's own error, which bunsen's is measured
-    /// against.
-    #[serde(default)]
-    pub f32_last_logits_max_abs: Option<f64>,
+/// Reads `testdata/onnx_reference.json`.
+pub fn onnx_reference() -> OnnxReference {
+    read("onnx_reference.json")
 }
 
 /// Reads `testdata/transformers.json`, by row.
 pub fn transformers_reference() -> BTreeMap<String, GreedyRecord> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/transformers.json");
-    let text = std::fs::read_to_string(path).expect("read the transformers fixture");
-    serde_json::from_str(&text).expect("parse the transformers fixture")
+    read("transformers.json")
 }
 
 /// Reads `testdata/transformers_smoke.json`, by row: `transformers`' short
 /// greedy decodes in float32 on the CPU, of [`SMOKE_ROWS`].
 pub fn transformers_smoke_reference() -> BTreeMap<String, GreedyRecord> {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/testdata/transformers_smoke.json"
-    );
-    let text = std::fs::read_to_string(path).expect("read the transformers smoke fixture");
-    serde_json::from_str(&text).expect("parse the transformers smoke fixture")
+    read("transformers_smoke.json")
 }
 
 /// Reads `testdata/transformers_bf16.json`, by row: `transformers`' greedy
 /// decodes in bf16, of [`BF16_ROWS`].
 pub fn transformers_bf16_reference() -> BTreeMap<String, GreedyRecord> {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/testdata/transformers_bf16.json"
-    );
-    let text = std::fs::read_to_string(path).expect("read the transformers bf16 fixture");
-    serde_json::from_str(&text).expect("parse the transformers bf16 fixture")
+    read("transformers_bf16.json")
 }
 
 /// `testdata/transformers_long.json`: one long conversation, and each row's
@@ -348,12 +308,7 @@ pub struct DecodeRecord {
 
 /// Reads `testdata/transformers_long.json`.
 pub fn transformers_long_reference() -> LongReference {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/testdata/transformers_long.json"
-    );
-    let text = std::fs::read_to_string(path).expect("read the long transformers fixture");
-    serde_json::from_str(&text).expect("parse the long transformers fixture")
+    read("transformers_long.json")
 }
 
 /// `testdata/chat.json`, by row: `transformers`' tokenizer and chat template
@@ -406,9 +361,7 @@ pub struct MessageCase {
 
 /// Reads `testdata/chat.json`, by row.
 pub fn chat_reference() -> BTreeMap<String, ChatRecord> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/chat.json");
-    let text = std::fs::read_to_string(path).expect("read the chat fixture");
-    serde_json::from_str(&text).expect("parse the chat fixture")
+    read("chat.json")
 }
 
 /// One session of `testdata/chat_replies.json`.
@@ -441,9 +394,7 @@ pub struct ReplyRecord {
 
 /// Reads `testdata/chat_replies.json`, by row.
 pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/chat_replies.json");
-    let text = std::fs::read_to_string(path).expect("read the chat replies fixture");
-    serde_json::from_str(&text).expect("parse the chat replies fixture")
+    read("chat_replies.json")
 }
 
 /// The tolerance of bunsen's and the generated model's logits, against
@@ -506,9 +457,7 @@ pub fn load_construct_with(
     device: &Device,
     policy: LoadPolicy,
 ) -> std::sync::Arc<Qwen3Construct> {
-    bunsen::kits::language::generation::qwen3::pretrained::default_qwen3_factory()
-        .load_construct(name, &weights_cache(), device, policy)
-        .unwrap_or_else(|e| panic!("load {name}: {e}"))
+    load_cached_construct(&default_qwen3_factory(), name, device, policy)
 }
 
 /// A bunsen cached decode: a prefill of `prompt`, then one step per token
@@ -525,30 +474,7 @@ pub fn bunsen_decode(
     storage: KVCacheStorage,
     device: &Device,
 ) -> Vec<Tensor<2>> {
-    let model = &bundle.model;
-    let total = prompt.len() + fed.len();
-    let r_emb = model.rotary(total, device);
-    let mut cache = model
-        .kv_cache_config()
-        .with_seq_len(CACHE_CHUNK)
-        .with_chunk_size(CACHE_CHUNK)
-        .with_storage(storage)
-        .init(device);
-    let last = |ids: &[i64], cache: &mut _| {
-        let tokens =
-            Tensor::<2, Int>::from_data(TensorData::new(ids.to_vec(), [1, ids.len()]), device);
-        let hidden = model.forward_hidden(model.embed(tokens), &r_emb, Some(cache));
-        let n = hidden.dims()[1];
-        model
-            .logits(hidden.slice_dim(1, n - 1..n))
-            .squeeze_dim::<2>(1)
-    };
-    let mut out = vec![last(prompt, &mut cache)];
-    for &id in fed {
-        out.push(last(&[id], &mut cache));
-    }
-    assert_eq!(cache.pos(), total);
-    out
+    decode_through_kv_cache(&bundle.model, prompt, fed, storage, CACHE_CHUNK, device).0
 }
 
 /// The generated model against onnxruntime's run of the published graph.
@@ -597,6 +523,8 @@ mod headers;
 
 #[cfg(test)]
 mod tests {
+    use validation_support::lm::BF16_NEAR_TIE;
+
     use super::*;
 
     /// The fixtures are self-consistent: every record's samples cover its

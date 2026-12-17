@@ -50,14 +50,12 @@
 use std::collections::BTreeMap;
 
 use bunsen::{
-    blocks::transformers::models::language_decoder::LmKvForwardHidden,
-    burner::module::ModuleInit,
     data::formats::LoadPolicy,
-    kits::language::generation::gemma::GemmaConstruct,
-    ops::transformers::attention::{
-        KVCacheModel,
-        KVCacheStorage,
+    kits::language::generation::gemma::{
+        GemmaConstruct,
+        pretrained::default_gemma_factory,
     },
+    ops::transformers::attention::KVCacheStorage,
     support::testing::{
         NamedTolerance,
         TensorRecord,
@@ -69,7 +67,14 @@ use burn::{
     tensor::FloatDType,
 };
 use serde::Deserialize;
-use validation_support::argmax;
+use validation_support::{
+    lm::{
+        GreedyRecord,
+        decode_through_kv_cache,
+    },
+    load_cached_construct,
+    read_testdata,
+};
 
 /// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
 /// test of each row ([`validation_support::row_tests!`]).
@@ -181,40 +186,9 @@ pub const LONG_MIN_POSITIONS: usize = 2048;
 /// so that every decode here grows its cache several times.
 pub const CACHE_CHUNK: usize = 64;
 
-/// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
-/// float32 implementations may pick either token there.
-pub const NEAR_TIE: f64 = 0.02;
-
-/// The bf16 counterpart of [`NEAR_TIE`]: two bf16 implementations can each
-/// be bf16's own error from float32, in opposite directions.
-pub const BF16_NEAR_TIE: f64 = 0.5;
-
-/// One greedy decode, through `transformers`' own KV cache.
-#[derive(Debug, Deserialize)]
-pub struct GreedyRecord {
-    /// The prompt's ids, `<bos>` first.
-    pub prompt_ids: Vec<i64>,
-    /// The generated ids.
-    pub ids: Vec<i64>,
-    /// The generated text.
-    pub text: String,
-    /// Each step's top-1 minus top-2 logit.
-    pub margins: Vec<f64>,
-    /// The prefill's last-position logits, `[1, vocab]`.
-    pub last_logits: TensorRecord,
-    /// The row's sliding window, for a window record.
-    #[serde(default)]
-    pub window: Option<usize>,
-    /// For a bf16 record, how far `transformers`' float32 prefill logits are
-    /// from its bf16 ones: bf16's own error.
-    #[serde(default)]
-    pub f32_last_logits_max_abs: Option<f64>,
-}
-
+/// The crate's committed fixture `testdata/{name}`.
 fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
-    let path = format!("{}/testdata/{name}", env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
-    serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse {path}: {e}"))
+    read_testdata(env!("CARGO_MANIFEST_DIR"), name)
 }
 
 /// Reads `testdata/transformers.json`, by row.
@@ -387,9 +361,7 @@ pub fn load_construct_with(
     device: &Device,
     policy: LoadPolicy,
 ) -> std::sync::Arc<GemmaConstruct> {
-    bunsen::kits::language::generation::gemma::pretrained::default_gemma_factory()
-        .load_construct(name, &weights_cache(), device, policy)
-        .unwrap_or_else(|e| panic!("load {name}: {e}"))
+    load_cached_construct(&default_gemma_factory(), name, device, policy)
 }
 
 /// A bunsen cached decode: a prefill of `prompt`, then one step per token
@@ -408,68 +380,9 @@ pub fn bunsen_decode(
     storage: KVCacheStorage,
     device: &Device,
 ) -> (Vec<Tensor<2>>, usize) {
-    let model = &bundle.model;
-    let total = prompt.len() + fed.len();
-    let r_emb = model.rotary(total, device);
-    let mut cache = model
-        .kv_cache_config()
-        .with_seq_len(CACHE_CHUNK)
-        .with_chunk_size(CACHE_CHUNK)
-        .with_storage(storage)
-        .init(device);
-    let last = |ids: &[i64], cache: &mut _| {
-        let tokens =
-            Tensor::<2, Int>::from_data(TensorData::new(ids.to_vec(), [1, ids.len()]), device);
-        let hidden = model.forward_hidden(model.embed(tokens), &r_emb, Some(cache));
-        let n = hidden.dims()[1];
-        model
-            .logits(hidden.slice_dim(1, n - 1..n))
-            .squeeze_dim::<2>(1)
-    };
-    let mut out = vec![last(prompt, &mut cache)];
-    for &id in fed {
-        out.push(last(&[id], &mut cache));
-    }
-    assert_eq!(cache.pos(), total);
+    let (out, cache) =
+        decode_through_kv_cache(&bundle.model, prompt, fed, storage, CACHE_CHUNK, device);
     (out, cache.retained_from())
-}
-
-/// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the
-/// prefill's logits within `tolerance` of `transformers`', and each step's
-/// argmax its token, but where `transformers`' margin is under `near_tie`.
-/// Returns how many near-ties parted them.
-pub fn check_decode(
-    what: &str,
-    record: &GreedyRecord,
-    steps: &[Tensor<2>],
-    tolerance: NamedTolerance,
-    near_tie: f64,
-) -> usize {
-    let error = record.last_logits.assert_matches(
-        &format!("{what} prefill logits"),
-        steps[0].clone(),
-        tolerance,
-    );
-    let mut ties = 0;
-    for (k, logits) in steps.iter().enumerate() {
-        let got = argmax(logits);
-        if got != record.ids[k] {
-            assert!(
-                record.margins[k] < near_tie,
-                "{what}, step {k}: {got}, transformers {} by a margin of {}",
-                record.ids[k],
-                record.margins[k]
-            );
-            ties += 1;
-        }
-    }
-    eprintln!(
-        "{what}: prefill logits within {error}; {} of {} tokens agree ({ties} near-ties): {:?}",
-        steps.len() - ties,
-        steps.len(),
-        record.text
-    );
-    ties
 }
 
 /// Each row's checkpoint `config.json`. Fetches the configs alone.
@@ -502,6 +415,8 @@ mod long;
 
 #[cfg(test)]
 mod tests {
+    use validation_support::lm::BF16_NEAR_TIE;
+
     use super::*;
 
     /// The fixtures are self-consistent: every record's samples cover its
