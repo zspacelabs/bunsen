@@ -1,9 +1,11 @@
-//! The validation schedule, `models.yml`: every model a crate checks.
+//! The validation schedule, `models.yml`: every model a crate checks, by its
+//! family.
 
 use std::path::Path;
 
 use indexmap::IndexMap;
 use serde::Deserialize;
+use validation_support::segment;
 
 use crate::profile::{
     Backend,
@@ -14,12 +16,13 @@ use crate::profile::{
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ValidationSchedule {
-    /// Each crate, by its name in the validation schedule (`qwen3`, `whisper`).
+    /// Each crate, by its name in the validation schedule, the problem it
+    /// validates (`generation`, `asr`).
     pub crates: IndexMap<String, CrateSpec>,
 }
 
-/// One validation crate.
-#[derive(Debug, Deserialize)]
+/// One validation crate: a problem's families.
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CrateSpec {
     /// Its package.
@@ -29,8 +32,19 @@ pub struct CrateSpec {
     #[serde(default)]
     pub features: Vec<String>,
 
-    /// The feature that builds its ONNX reference, turned on when a chosen
-    /// model's model checks need it.
+    /// Its families, in the file's order, each by its test path in the crate
+    /// ([`FamilyPath`]): `group::family` (`lm_decoder::qwen3`), or
+    /// `group::family::suite` for a family whose checks are suites of their
+    /// own (`lm_decoder::olmo::olmicro`).
+    pub families: IndexMap<String, FamilySpec>,
+}
+
+/// One family of a crate: the models its tests check, under its test path.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FamilySpec {
+    /// The feature that builds the family's ONNX reference, turned on when a
+    /// chosen model's model checks need it.
     #[serde(default)]
     pub reference: Option<String>,
 
@@ -38,8 +52,82 @@ pub struct CrateSpec {
     pub models: IndexMap<String, ModelSpec>,
 }
 
+impl CrateSpec {
+    /// Every model, with its family's test path, in the file's order.
+    pub fn models(&self) -> impl Iterator<Item = (&str, &str, &ModelSpec)> {
+        self.families.iter().flat_map(|(family, f)| {
+            f.models
+                .iter()
+                .map(move |(model, m)| (family.as_str(), model.as_str(), m))
+        })
+    }
+
+    /// Model `model`, with its family's test path.
+    pub fn model(
+        &self,
+        model: &str,
+    ) -> Option<(&str, &ModelSpec)> {
+        self.models()
+            .find(|(_, id, _)| *id == model)
+            .map(|(family, _, m)| (family, m))
+    }
+
+    /// The family whose test path `test` is under (`lm_decoder::qwen3` for
+    /// `lm_decoder::qwen3::greedy::qwen3_0_6b`), if any.
+    pub fn family_of_test(
+        &self,
+        test: &str,
+    ) -> Option<&str> {
+        self.families
+            .keys()
+            .find(|f| under(test, f))
+            .map(String::as_str)
+    }
+}
+
+impl CrateSpec {
+    /// The models test `test` is a test of: the models of the family whose
+    /// path it is under whose [`segment`] is a segment of its path below the
+    /// family's (`lm_decoder::qwen3::greedy::qwen3_0_6b` is `qwen3-0.6b`'s).
+    /// Below, not anywhere: a family's own levels may be a model's segment
+    /// (`laya::laya` and the row `laya`). A test under no family's path is
+    /// of no model.
+    pub fn models_of_test(
+        &self,
+        test: &str,
+    ) -> Vec<&str> {
+        let Some(family) = self.family_of_test(test) else {
+            return Vec::new();
+        };
+        let below: Vec<&str> = test[family.len()..]
+            .split("::")
+            .filter(|s| !s.is_empty())
+            .collect();
+        self.families[family]
+            .models
+            .keys()
+            .filter(|m| below.contains(&segment(m).as_str()))
+            .map(String::as_str)
+            .collect()
+    }
+}
+
+/// Whether test path `test` is `prefix` or under it, segment by segment
+/// (`lm_decoder::qwen3::greedy` is under `lm_decoder::qwen3`, not under
+/// `lm_decoder::qwen`).
+pub fn under(
+    test: &str,
+    prefix: &str,
+) -> bool {
+    prefix.is_empty()
+        || test == prefix
+        || test
+            .strip_prefix(prefix)
+            .is_some_and(|rest| rest.starts_with("::"))
+}
+
 /// One model.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelSpec {
     /// What it fetches, its reference included.
@@ -213,10 +301,28 @@ impl ValidationSchedule {
         let schedule: ValidationSchedule =
             serde_saphyr::from_str(text).map_err(|e| e.to_string())?;
         for (krate, spec) in &schedule.crates {
-            for (model, m) in &spec.models {
+            for family in spec.families.keys() {
+                let segments: Vec<&str> = family.split("::").collect();
+                let snake = |s: &str| {
+                    !s.is_empty()
+                        && s.chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                };
+                if segments.len() < 2 || !segments.iter().all(|s| snake(s)) {
+                    return Err(format!(
+                        "{krate}: family `{family}` is not a test path `group::family`"
+                    ));
+                }
+            }
+            let mut seen: Vec<&str> = Vec::new();
+            for (family, model, m) in spec.models() {
+                if seen.contains(&model) {
+                    return Err(format!("{krate}: two families list {model}"));
+                }
+                seen.push(model);
                 if m.backend == Some(Backend::Flex) && m.dtypes != [Dtype::F32] {
                     return Err(format!(
-                        "{krate} {model} is pinned to flex, the CPU, which checks f32 alone"
+                        "{krate} {family} {model} is pinned to flex, the CPU, which checks f32 alone"
                     ));
                 }
             }
@@ -227,8 +333,6 @@ impl ValidationSchedule {
 
 #[cfg(test)]
 mod tests {
-    use validation_support::segment;
-
     use super::*;
 
     /// The committed validation schedule reads, and its segments are distinct
@@ -237,9 +341,9 @@ mod tests {
     fn test_the_schedule_reads() {
         let schedule =
             ValidationSchedule::load(&crate::validation_dir().join("models.yml")).unwrap();
-        assert!(schedule.crates.contains_key("qwen3"));
+        assert!(schedule.crates.contains_key("generation"));
         for (name, spec) in &schedule.crates {
-            let mut segments: Vec<String> = spec.models.keys().map(|m| segment(m)).collect();
+            let mut segments: Vec<String> = spec.models().map(|(_, m, _)| segment(m)).collect();
             let n = segments.len();
             segments.sort();
             segments.dedup();
@@ -257,7 +361,7 @@ mod tests {
         }
         assert_eq!(Dtype::of_target("cuda_bf16"), Dtype::Bf16);
         assert_eq!(Dtype::of_target("cuda_f16"), Dtype::F16);
-        assert_eq!(Dtype::of_target("qwen3_model_validation"), Dtype::F32);
+        assert_eq!(Dtype::of_target("generation_model_validation"), Dtype::F32);
         assert_eq!(Dtype::F32.half_target(), None);
         assert_eq!(
             DtypeSelector::expand(&[DtypeSelector::F32, DtypeSelector::Half]),
@@ -275,14 +379,39 @@ mod tests {
     fn test_rows_list_real_dtypes() {
         let row = |dtypes: &str| {
             ValidationSchedule::parse(&format!(
-                "crates:\n  toy:\n    package: toy-model-validation\n    models:\n      \
+                "crates:\n  toy:\n    package: toy-model-validation\n    families:\n      \
+                 g::f:\n        models:\n          \
                  m: {{size: small, gb: 1, core: true, dtypes: {dtypes}, varies: base}}\n"
             ))
         };
         assert_eq!(
-            row("[f32, f16]").unwrap().crates["toy"].models["m"].dtypes,
+            row("[f32, f16]").unwrap().crates["toy"].families["g::f"].models["m"].dtypes,
             [Dtype::F32, Dtype::F16]
         );
         assert!(row("[f32, half]").is_err());
+    }
+
+    /// A test's models are its family's whose segment is below the family's
+    /// path: a family level that is a model's segment names no model.
+    #[test]
+    fn test_models_of_test() {
+        let schedule = ValidationSchedule::parse(
+            "crates:\n  d:\n    package: d-model-validation\n    families:\n      \
+             laya::laya:\n        models:\n          \
+             laya: {size: small, gb: 1, core: true, dtypes: [f32], varies: base}\n          \
+             laya-2: {size: small, gb: 1, core: false, dtypes: [f32], varies: size}\n",
+        )
+        .unwrap();
+        let spec = &schedule.crates["d"];
+        assert_eq!(
+            spec.models_of_test("laya::laya::upstream::laya_2"),
+            ["laya-2"]
+        );
+        assert_eq!(spec.models_of_test("laya::laya::upstream::laya"), ["laya"]);
+        assert!(
+            spec.models_of_test("laya::laya::support::tests::t")
+                .is_empty()
+        );
+        assert!(spec.models_of_test("laya_2::x").is_empty());
     }
 }

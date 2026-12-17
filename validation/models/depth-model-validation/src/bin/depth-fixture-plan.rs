@@ -9,7 +9,7 @@
 //!
 //! [`PhotoFixtureLayout::fixture_plan_main`]: validation_support::photos::PhotoFixtureLayout::fixture_plan_main
 
-use depth_model_validation::{
+use depth_model_validation::dense_prediction::yolo_depth::{
     FIXTURES,
     ROWS,
     resolve_row,

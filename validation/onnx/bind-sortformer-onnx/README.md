@@ -11,7 +11,7 @@ pinned SHA-256. Each asset is behind a feature, and none is on by default, so a 
 - `onnx_gen_v2_1`: `Scrybl`'s ONNX export of NVIDIA's streaming Sortformer v2.1, and the Rust model generated from it:
   the reference for the v2 family.
 
-The checkpoints are not fetched here: `sortformer-model-validation`'s tests load them through bunsen's own pinned rows,
+The checkpoints are not fetched here: `diarization-model-validation` (`sortformer::sortformer`)'s tests load them through bunsen's own pinned rows,
 at run time, into the weights cache.
 
 A build without the network can point the `SORTFORMER_ONNX_*` environment variables at local copies; the API docs list

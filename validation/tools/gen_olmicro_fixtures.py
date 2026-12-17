@@ -19,7 +19,7 @@ on the CPU with eager attention. The delta rule runs in its torch forms (`fla` i
 installed): the chunked one for a prefill, the recurrent one for each cached step. No Olmicro
 file is written here: only ids, texts and logits.
 
-Outputs, under `validation/models/olmicro-model-validation/testdata/`:
+Outputs, under `validation/models/generation-model-validation/testdata/lm_decoder/olmo/olmicro/`:
 
 `transformers.json`
     For each of `ROWS`: the row's tokenizer encoding `PROMPT` (no special tokens: the
@@ -63,7 +63,7 @@ from lm_fixture import (  # noqa: E402
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/olmicro-model-validation/testdata"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/olmo/olmicro"
 
 COMMITS = {
     "olmicro-275m-base": "04437a6ce781aa9fbd3063f74d372cf7e1999c06",

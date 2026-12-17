@@ -24,7 +24,7 @@ clock; passed as a template argument, the fixed one is used instead), as bunsen'
 under `ChatTemplate::with_now`. Llama Guard 3 1B's template reads each message's content as
 a list of typed parts (`CONTENT_PARTS`), as bunsen's row names it.
 
-Outputs, under `validation/models/llama-model-validation/testdata/`:
+Outputs, under `validation/models/generation-model-validation/testdata/lm_decoder/llama/`:
 
 `transformers.json`
     For each of `ROWS`: the row's tokenizer encoding `PROMPT` to `prompt_ids`,
@@ -77,7 +77,7 @@ from lm_fixture import (  # noqa: E402
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/llama-model-validation/testdata"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/llama"
 
 ROWS = ["llama-3.2-1b", "llama-3.2-1b-instruct", "llama-3.2-3b-instruct", "llama-guard-3-1b",
         "llama-2-7b-chat"]

@@ -4,7 +4,8 @@
 //! far too large to commit, so this crate *fetches* it under `onnx_gen`, pins
 //! each file to a SHA-256, keeps them in `OUT_DIR`, and generates the
 //! reference model from it: `onnx_gen::Qwen3OnnxModel`. The checkpoints are
-//! not here; `qwen3-model-validation` loads them through bunsen's pinned rows.
+//! not here; `generation-model-validation` (`lm_decoder::qwen3`) loads them
+//! through bunsen's pinned rows.
 //!
 //! `QWEN3_ONNX_MODEL` and `QWEN3_ONNX_MODEL_DATA` name local copies of the
 //! export's files instead. A file that is the pinned asset is put where the

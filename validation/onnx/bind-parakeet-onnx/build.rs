@@ -1,9 +1,9 @@
 //! Fetches the Parakeet TDT reference: under `onnx_gen`, the `istupakov`
 //! ONNX export of NVIDIA's `parakeet-tdt-0.6b-v3` that
-//! `parakeet-model-validation` compares bunsen against: its encoder graph and
-//! its prediction-and-joint graph. The checkpoints themselves are not fetched
-//! here: the validation crate's tests load them through bunsen's own pinned
-//! rows, at run time, into the weights cache.
+//! `asr-model-validation` (`parakeet::parakeet`) compares bunsen against: its
+//! encoder graph and its prediction-and-joint graph. The checkpoints themselves
+//! are not fetched here: the validation crate's tests load them through
+//! bunsen's own pinned rows, at run time, into the weights cache.
 //!
 //! The export's feature-extractor graph (`nemo128.onnx`) is not generated:
 //! `burn-onnx` 0.22 cannot infer its types (`ArgType::Shape has no DType`).

@@ -24,13 +24,13 @@ workspace = true
 
 [features]
 ## Nothing by default: building this crate as a workspace member fetches
-## nothing. `qwen3-asr-model-validation/reference` turns on `onnx_gen`.
+## nothing. `asr-model-validation/qwen3-asr-reference` turns on `onnx_gen`.
 default = []
 
 ## Fetch the `OpenVoiceOS/qwen3-asr-0.6b-onnx` export of `Qwen3-ASR-0.6B`
 ## (~3.8 GB) and generate Rust models from it, in `crate::onnx_gen`.
 ##
 ## This is the *reference implementation*: it exists so
-## `qwen3-asr-model-validation` has something with independent provenance to
+## `asr-model-validation` (`qwen3_asr::qwen3_asr`) has something with independent provenance to
 ## disagree with. The export carries Qwen's base weights.
 onnx_gen = ["dep:burn-onnx"]

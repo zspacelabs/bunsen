@@ -72,7 +72,7 @@ pub struct ToleranceReportEntry {
 
     /// The test binary's target name: its file name without cargo's hash
     /// suffix (`cuda_bf16`, or the package's library as
-    /// `qwen3_model_validation`).
+    /// `generation_model_validation`).
     pub binary: Option<String>,
 
     /// The name of the thread the check ran on: the test's path, under the
@@ -491,8 +491,8 @@ mod tests {
     fn test_binary_target() {
         assert_eq!(binary_target("cuda_bf16-0123456789abcdef"), "cuda_bf16");
         assert_eq!(
-            binary_target("qwen3_model_validation-fedcba9876543210"),
-            "qwen3_model_validation"
+            binary_target("generation_model_validation-fedcba9876543210"),
+            "generation_model_validation"
         );
         assert_eq!(binary_target("my-tool"), "my-tool");
         assert_eq!(binary_target("tool-0123"), "tool-0123");

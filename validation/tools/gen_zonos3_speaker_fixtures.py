@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate `zonos3-model-validation`'s speaker-encoder fixture: the `-hf` port's encoder.
+"""Generate `tts-model-validation` (`zonos3::zonos3`)'s speaker-encoder fixture: the `-hf` port's encoder.
 
 Run once; commit the output. Regenerating is not part of CI.
 
@@ -21,7 +21,7 @@ loads it) of `VOICES`' whole stock reference codes, at the codec's 44.1 kHz, so 
 resample to 16 kHz is exercised. The fixture holds no audio: a test renders the same codes with
 bunsen's codec, which `codec` checks against this one.
 
-Output, `validation/models/zonos3-model-validation/testdata/speaker.safetensors` (metadata
+Output, `validation/models/tts-model-validation/testdata/zonos3/zonos3/speaker.safetensors` (metadata
 `voices`, a JSON list, and the pins), for each voice under `<voice>.`:
 
 - `audio.stats` `[4]` (f64): the render's sample count, sum, absolute sum and RMS;
@@ -47,7 +47,7 @@ import torch  # noqa: E402
 import gen_zonos3_fixtures  # noqa: E402
 from gen_zonos3_fixtures import HF_FILES, load_hf_codec, sha256, write  # noqa: E402
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "models/zonos3-model-validation/testdata"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "models/tts-model-validation/testdata/zonos3/zonos3"
 
 HF_CONFIG = "1692a0e9b715d6c92cd9aa83e7caeab9ec4f5fb1185042cd969455b8b0fc3ecc"
 """`Zyphra/ZONOS3-Mini-hf` @ 73500c5a's `config.json`: bunsen's pinned row's."""

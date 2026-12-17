@@ -22,7 +22,7 @@ The delta rule runs in its reference forms (`flash-linear-attention` is not inst
 chunked one for a prefill, the recurrent one for each cached step. No Qwen3.5 file is written
 here: only ids, texts and logits.
 
-Outputs, under `validation/models/qwen3-5-model-validation/testdata/`:
+Outputs, under `validation/models/generation-model-validation/testdata/lm_decoder/qwen3_5/`:
 
 `transformers.json`
     For each of `ROWS`: the row's tokenizer encoding `PROMPT` (no special tokens: a Qwen
@@ -73,7 +73,7 @@ from lm_fixture import (  # noqa: E402
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/qwen3-5-model-validation/testdata"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/qwen3_5"
 
 ROWS = ["qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b"]
 BF16_ROWS = ["qwen3.5-9b"]

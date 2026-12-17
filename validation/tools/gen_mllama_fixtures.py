@@ -40,7 +40,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from lm_fixture import record, row_dirs  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/llama-model-validation/testdata"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/mllama/mllama"
 IMAGES = ROOT / "crates/dev/bunsen-test-images/testdata"
 
 IMAGE = "banana.jpg"

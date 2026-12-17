@@ -18,7 +18,7 @@ Run once; commit the output. Regenerating is not part of CI.
 Pinned versions used to produce the committed fixture:
     transformers 5.19.0, tokenizers 0.23.3, jinja2 3.1.6, torch 2.14.1+cpu
 
-Outputs, under `validation/models/qwen3-5-model-validation/testdata/`, by row:
+Outputs, under `validation/models/generation-model-validation/testdata/lm_decoder/qwen3_5/`, by row:
 
 `chat.json`
     - `encode`: `TEXTS`, each with the ids `transformers`' fast tokenizer gives it, no
@@ -45,8 +45,8 @@ import torch
 from transformers import AutoTokenizer, Qwen3_5ForConditionalGeneration
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/qwen3-5-model-validation/testdata/chat.json"
-REPLIES = ROOT / "validation/models/qwen3-5-model-validation/testdata/chat_replies.json"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/qwen3_5/chat.json"
+REPLIES = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/qwen3_5/chat_replies.json"
 
 ROWS = ["qwen3.5-0.8b", "qwen3.5-4b", "qwen3.5-0.8b-base"]
 CHAT_ROWS = ["qwen3.5-0.8b", "qwen3.5-4b"]

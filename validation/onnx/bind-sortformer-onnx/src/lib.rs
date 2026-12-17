@@ -4,9 +4,9 @@
 //! `Nemotron-3-Diarization` and streaming Sortformer v2.1 are 401 and 492 MB,
 //! far too large to commit, so this crate *fetches* them, pins each file to a
 //! SHA-256, keeps them in `OUT_DIR`, and generates the reference models from
-//! them. The checkpoints are not here; `sortformer-model-validation`'s tests
-//! load them through bunsen's pinned rows, at run time, into the weights
-//! cache.
+//! them. The checkpoints are not here; `diarization-model-validation`
+//! (`sortformer::sortformer`)'s tests load them through bunsen's pinned rows,
+//! at run time, into the weights cache.
 //!
 //! ## What it exposes
 //!

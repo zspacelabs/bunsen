@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate `zonos3-model-validation`'s fixtures: upstream's reference over ZONOS3-Mini.
+"""Generate `tts-model-validation` (`zonos3::zonos3`)'s fixtures: upstream's reference over ZONOS3-Mini.
 
 Run once; commit the outputs. Regenerating is not part of CI.
 
@@ -84,7 +84,7 @@ import types
 import torch
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/zonos3-model-validation/testdata"
+OUT = ROOT / "validation/models/tts-model-validation/testdata/zonos3/zonos3"
 UDHR = ROOT / "crates/dev/bunsen-test-audio/testdata"
 
 UPSTREAM_COMMIT = "b171b19149d29b8bcc31e0342d5e3b0063dc479b"

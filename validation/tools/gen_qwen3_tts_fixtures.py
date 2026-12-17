@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate `qwen3-tts-model-validation`'s fixtures: `qwen_tts` over Qwen3-TTS-12Hz-0.6B-CustomVoice.
+"""Generate `tts-model-validation` (`qwen3_tts::qwen3_tts`)'s fixtures: `qwen_tts` over Qwen3-TTS-12Hz-0.6B-CustomVoice.
 
 Run once; commit the outputs. Regenerating is not part of CI.
 
@@ -69,7 +69,7 @@ import sys
 import torch
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/qwen3-tts-model-validation/testdata"
+OUT = ROOT / "validation/models/tts-model-validation/testdata/qwen3_tts/qwen3_tts"
 AUDIO = ROOT / "crates/dev/bunsen-test-audio/testdata"
 
 PINS = {"qwen-tts": "0.1.1", "transformers": "4.57.3", "torch": "2.9.1+cpu"}

@@ -23,9 +23,9 @@
 //!   cache at all, for a binary that wants nothing else.
 //!
 //! The ONNX reference this was transliterated from, and the cross-checks
-//! against it, live in the `silero-model-validation` crate. There is
-//! *some* bug in the burn CUDA backend, which we see by model divergence
-//! from the golden tests on that backend alone.
+//! against it, live in the `vad-model-validation` (`silero_vad::silero_vad`)
+//! crate. There is *some* bug in the burn CUDA backend, which we see by model
+//! divergence from the golden tests on that backend alone.
 //!
 //! # Example
 //!

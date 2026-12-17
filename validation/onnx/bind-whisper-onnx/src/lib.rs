@@ -13,9 +13,9 @@
 //! bunsen's `data::resources::ResourceCache` roots a resource. A cache
 //! pointed at `cache_dir()`, offline, hits `openai/base` and both vocabularies
 //! without knowing they were bundled: bundling is a populated cache directory,
-//! not a kind of source. `whisper-model-validation` does exactly that, and also
-//! imports a catalog layer that adds the same files to `openai/whisper/base` as
-//! local-dir sources, served in place from here.
+//! not a kind of source. `asr-model-validation` (`whisper::whisper`) does
+//! exactly that, and also imports a catalog layer that adds the same files to
+//! `openai/whisper/base` as local-dir sources, served in place from here.
 //!
 //! ## What it exposes
 //!

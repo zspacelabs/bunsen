@@ -24,7 +24,7 @@ workspace = true
 
 [features]
 ## Nothing by default: building this crate as a workspace member fetches
-## nothing. `parakeet-model-validation/reference` turns on `onnx_gen`.
+## nothing. `asr-model-validation/parakeet-reference` turns on `onnx_gen`.
 default = []
 
 ## Fetch the `istupakov/parakeet-tdt-0.6b-v3-onnx` export of NVIDIA's
@@ -32,7 +32,7 @@ default = []
 ## `crate::onnx_gen`.
 ##
 ## This is the *reference implementation*: it exists so
-## `parakeet-model-validation` has something with independent provenance to
+## `asr-model-validation` (`parakeet::parakeet`) has something with independent provenance to
 ## disagree with. The export is a conversion of NVIDIA's NeMo checkpoint, so it
 ## carries NVIDIA's base weights, not a derivative's.
 onnx_gen = ["dep:burn-onnx"]

@@ -1,9 +1,10 @@
 //! Fetches the Qwen3-ASR reference: under `onnx_gen`, the `OpenVoiceOS` ONNX
-//! export of `Qwen3-ASR-0.6B` that `qwen3-asr-model-validation` compares
-//! bunsen against: its audio encoder, its token embedding, and its merged
-//! prefill-and-step text decoder. The checkpoints themselves are not fetched
-//! here: the validation crate's tests load them through bunsen's own pinned
-//! rows, at run time, into the weights cache.
+//! export of `Qwen3-ASR-0.6B` that `asr-model-validation`
+//! (`qwen3_asr::qwen3_asr`) compares bunsen against: its audio encoder, its
+//! token embedding, and its merged prefill-and-step text decoder. The
+//! checkpoints themselves are not fetched here: the validation crate's tests
+//! load them through bunsen's own pinned rows, at run time, into the weights
+//! cache.
 //!
 //! Fetching, pinning and the overrides (`QWEN3_ASR_ONNX_ENCODER`,
 //! `QWEN3_ASR_ONNX_EMBED`, `QWEN3_ASR_ONNX_DECODER`,

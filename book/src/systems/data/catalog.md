@@ -153,7 +153,7 @@ source to a resource the build declares.
 
 That is how a deployment ships its files: a layer that updates its builds'
 resources with local-dir sources, so the same name loads from the shipped
-files. `whisper-model-validation` builds its bundle's layer that way, and
+files. `asr-model-validation` (`whisper::whisper`) builds its bundle's layer that way, and
 loads `openai/whisper/base` through two factories, with the layer and
 without it.
 

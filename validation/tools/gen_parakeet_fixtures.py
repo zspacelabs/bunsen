@@ -18,7 +18,7 @@ Pinned versions used to produce the committed fixture:
 Everything runs on the CPU through onnxruntime, the export's own runtime, so
 the fixture says what the graphs compute independently of burn.
 
-One output, `validation/models/parakeet-model-validation/testdata/onnx_reference.json`:
+One output, `validation/models/asr-model-validation/testdata/parakeet/parakeet/onnx_reference.json`:
 
 `preprocessor`, `encoder`, `decoder_joint`
     Each graph run once on deterministic synthetic input that the Rust side
@@ -40,7 +40,7 @@ import onnxruntime as ort
 import soundfile as sf
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/parakeet-model-validation/testdata/onnx_reference.json"
+OUT = ROOT / "validation/models/asr-model-validation/testdata/parakeet/parakeet/onnx_reference.json"
 CLIP = ROOT / "crates/dev/bunsen-test-audio/testdata/jfk_moon.mp3"
 
 N_MELS = 128
@@ -71,7 +71,7 @@ def synthetic_waveform() -> np.ndarray:
 
 
 def synthetic_features() -> np.ndarray:
-    """`[1, N_MELS, N_FRAMES]`, the formula `whisper-model-validation` uses."""
+    """`[1, N_MELS, N_FRAMES]`, the formula `asr-model-validation` (`whisper::whisper`) uses."""
     m = np.arange(N_MELS)[:, None]
     f = np.arange(N_FRAMES)[None, :]
     return (((m * 7 + f * 13) % 211) / 105.0 - 1.0).astype(np.float32)[None]

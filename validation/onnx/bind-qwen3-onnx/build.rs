@@ -1,7 +1,8 @@
 //! Fetches the Qwen3 reference: under `onnx_gen`, `onnx-community`'s fp32
-//! ONNX export of `Qwen3-0.6B`, which `qwen3-model-validation` compares
-//! bunsen against. The checkpoints themselves are not fetched here: the
-//! validation crate's tests load them through bunsen's own pinned rows.
+//! ONNX export of `Qwen3-0.6B`, which `generation-model-validation`
+//! (`lm_decoder::qwen3`) compares bunsen against. The checkpoints themselves
+//! are not fetched here: the validation crate's tests load them through
+//! bunsen's own pinned rows.
 //!
 //! `burn-onnx` 0.22 cannot import the export as published, so the graph is
 //! rewritten first, by `rewrite_genai_onnx::rewrite_for_burn_onnx`.

@@ -23,7 +23,7 @@ Pinned versions used to produce the committed fixtures:
     onnxruntime 1.31.1, numpy 2.3.5, transformers 5.22.1, torch 2.15.0+cpu,
     mistral_common 1.13.0, soundfile 0.14.0
 
-Outputs, under `validation/models/voxtral-model-validation/testdata/`:
+Outputs, under `validation/models/asr-model-validation/testdata/voxtral/voxtral/`:
 
 `onnx_reference.json`
     The three published graphs, each run by onnxruntime (CPU, graph optimizations off) on
@@ -56,7 +56,7 @@ import numpy as np
 import onnxruntime as ort
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/voxtral-model-validation/testdata"
+OUT = ROOT / "validation/models/asr-model-validation/testdata/voxtral/voxtral"
 SOURCE = "onnx-community/Voxtral-Mini-4B-Realtime-2602-ONNX@db34633130c460bd650644fc18dc90710d9f3e38"
 
 N_RECORDED = 2048

@@ -3,20 +3,25 @@
 //!
 //! ```sh
 //! cd validation
-//! cargo validate list  [--profile P] [--crate C]...
-//! cargo validate run   [--profile P] [--crate C]... [--backend B] [--dtypes D,...] [--dry-run] [--nextest] [-- TEST_ARGS]
-//! cargo validate check [--crate C]... [--reference]
+//! cargo validate list  [--profile P] [--select S]...
+//! cargo validate run   [--profile P] [--select S]... [--backend B] [--dtypes D,...] [--dry-run] [--nextest] [-- TEST_ARGS]
+//! cargo validate check [--select S]... [--reference] [--cuda]
 //! ```
 //!
-//! `models.yml` is the validation schedule: every model a crate checks, with
-//! its size, whether it is a representative (`core`), what it varies, and the
-//! dtypes it is checked in. A profile (`profiles/<name>.yml`, or a path)
-//! chooses models from it:
+//! `models.yml` is the validation schedule: each crate (a problem:
+//! `generation`, `asr`), its families by their test path (`lm_decoder::qwen3`:
+//! the group, the model type the family's kit builds, then the family), and
+//! every model a family checks, with its size, whether it is a representative
+//! (`core`), what it varies, and the dtypes it is checked in. A test's path
+//! carries the levels (`lm_decoder::qwen3::greedy::qwen3_0_6b` in
+//! `generation`), and `--select` chooses by any prefix of them: a crate, a
+//! group, a family, or a row (`generation::lm_decoder::qwen3::qwen3_0_6b`). A
+//! profile (`profiles/<name>.yml`, or a path) chooses models from it:
 //!
 //! ```yaml
 //! extends: medium-core          # a profile, or a list of them, whose choice this adds to
-//! include: [{size: medium, core: true}, {crate: qwen3, model: qwen3-1.7b}]
-//! deny:    [{crate: voxtral}]   # removed from everything included, extended ones too
+//! include: [{size: medium, core: true}, {crate: generation, model: qwen3-1.7b}]
+//! deny:    [{family: voxtral}]  # removed from everything included, extended ones too
 //! dtypes:  [f32, half]          # of f32, bf16, f16, half (each row's); halves on cuda alone; default [f32]
 //! checks:  [driver]             # of `model`, `driver`, `load`, `smoke`, `header`; default [model, driver]
 //! backend: cuda                 # the default for --backend
@@ -29,8 +34,9 @@
 //! a run's `dtypes` may say `half`, each model's stored half precision: both
 //! `bf16` and `f16`, which a model's own `dtypes` narrows to its one.
 //!
-//! A selector matches a model when every key it has does: `crate`, `model`,
-//! `size` (one or a list), `core`, and `backend` (the model's pin). The
+//! A selector matches a model when every key it has does: `crate`, `group`,
+//! `family`, `model`, `size` (one or a list), `core`, and `backend` (the
+//! model's pin). The
 //! profile is `--profile`, else `BUNSEN_VALIDATE_PROFILE`, else `small-core`.
 //!
 //! A test's kind of check is a segment of its path: a *driver* check has a
@@ -54,11 +60,11 @@
 //!
 //! `run` builds each crate with a chosen model (`cargo test --no-run`,
 //! under the `validate` cargo profile: release's optimization, with debug
-//! assertions) with the crate's `features`, its `reference` feature when a
-//! chosen model's model checks need it, and the backend's; lists each test
-//! target's tests; and runs the chosen ones, one at a time, through
-//! `cargo test -- --exact`. A test of a model has the model's id in its path
-//! (`qwen3-0.6b` is the segment `qwen3_0_6b`); the run drops the tests of
+//! assertions) with the crate's `features`, a family's `reference` feature
+//! when a chosen model of it has model checks that need it, and the backend's;
+//! lists each test target's tests; and runs the chosen ones, one at a time,
+//! through `cargo test -- --exact`. A test of a model has the model's id in its
+//! path (`qwen3-0.6b` is the segment `qwen3_0_6b`); the run drops the tests of
 //! every model not chosen, the `cuda_bf16` targets without `bf16`, the
 //! `cuda_f16` targets without `f16`, and without `f32` every other test of
 //! a model: `--dtypes bf16` runs the bf16 checks alone, `--dtypes f16` the
@@ -76,7 +82,7 @@
 //! Every run asks the tests for a tolerance report and folds it into the
 //! tolerance ledger, `validation/tolerances.yml`, after each `cargo test`
 //! ([`validate::ledger`]): each named tolerance's worst measurement, by
-//! crate, name, and backend and dtype.
+//! family, name, and backend and dtype.
 //!
 //! The checkpoints are fetched by the tests into the weights cache
 //! (`BUNSEN_CACHE_DIR`, or the user's cache directory);
@@ -84,9 +90,11 @@
 //!
 //! `check` builds and lists the crates' tests (without their ONNX references
 //! unless `--reference`) and checks the validation schedule against them: every
-//! model has a test, and a model with a test in a half precision's target
-//! lists that half precision (with `--cuda`, which builds those targets, a
-//! model that lists one has a test there too). It then warns of the
+//! model has a test, every test of a model is under its family's test path,
+//! each family's path is its kit's group and name ([`validate::families`]),
+//! and a model with a test in a half precision's target lists that half
+//! precision (with `--cuda`, which builds those targets, a model that lists
+//! one has a test there too). It then warns of the
 //! tolerance ledger: a tolerance with no measurement, one more than ten
 //! times its worst, one measured over its bound, and a record of a
 //! tolerance no crate names.
@@ -109,6 +117,7 @@ use clap::{
 };
 use indexmap::IndexMap;
 use validate::{
+    families,
     ledger::{
         LEDGER_FILE,
         ToleranceInventory,
@@ -120,11 +129,14 @@ use validate::{
         Backend,
         Check,
         Profile,
+        Selection,
     },
     schedule::{
+        CrateSpec,
         Dtype,
         DtypeSelector,
         ValidationSchedule,
+        under,
     },
     validation_dir,
 };
@@ -191,9 +203,10 @@ enum Cmd {
     /// Checks the validation schedule against the crates' tests: every model
     /// has one; and warns of the tolerance ledger.
     Check {
-        /// Only this crate (repeatable).
-        #[arg(long = "crate")]
-        crates: Vec<String>,
+        /// Only what this test-path prefix selects: a crate, a group, a family
+        /// (repeatable).
+        #[arg(long = "select")]
+        selections: Vec<String>,
 
         /// Build the ONNX references too (Voxtral's export is 19.4 GB).
         #[arg(long)]
@@ -213,9 +226,33 @@ struct Select {
     #[arg(long, env = "BUNSEN_VALIDATE_PROFILE", default_value = "small-core")]
     profile: String,
 
-    /// Only this crate (repeatable).
-    #[arg(long = "crate")]
-    crates: Vec<String>,
+    /// Only what this test-path prefix selects: a crate, a group, a family
+    /// or a row, `generation::lm_decoder::qwen3::qwen3_0_6b` (repeatable).
+    #[arg(long = "select")]
+    selections: Vec<String>,
+}
+
+impl Select {
+    /// Its selections, read and checked against `schedule`.
+    fn selections(
+        &self,
+        schedule: &ValidationSchedule,
+    ) -> Result<Vec<Selection>, String> {
+        selections(&self.selections, schedule)
+    }
+}
+
+/// `texts` as selections, each checked against `schedule`.
+fn selections(
+    texts: &[String],
+    schedule: &ValidationSchedule,
+) -> Result<Vec<Selection>, String> {
+    let selections = texts
+        .iter()
+        .map(|t| Selection::parse(t))
+        .collect::<Result<Vec<_>, _>>()?;
+    Selection::check(&selections, schedule)?;
+    Ok(selections)
 }
 
 fn main() -> ExitCode {
@@ -234,8 +271,8 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     match cli.command {
         Cmd::List { select } => {
             let profile = profile::load(&select.profile, &validation.join("profiles"))?;
-            check_crates(&schedule, &select.crates)?;
-            list(&schedule, &profile, &select);
+            let selections = select.selections(&schedule)?;
+            list(&schedule, &profile, &select.profile, &selections);
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Run {
@@ -247,7 +284,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             test_args,
         } => {
             let profile = profile::load(&select.profile, &validation.join("profiles"))?;
-            check_crates(&schedule, &select.crates)?;
+            let selections = select.selections(&schedule)?;
             let backend = backend.or(profile.backend).unwrap_or(Backend::Wgpu);
             let mut dtypes = dtypes.map_or_else(|| profile.dtypes(), |d| DtypeSelector::expand(&d));
             if backend != Backend::Cuda && dtypes.iter().any(|d| d.is_half()) {
@@ -262,7 +299,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 );
                 dtypes.retain(|d| !d.is_half());
             }
-            let plan = Plan::new(&schedule, &profile, &select.crates, backend, &dtypes);
+            let plan = Plan::new(&schedule, &profile, &selections, backend, &dtypes);
             if plan.crates.is_empty() {
                 return Err("the profile chooses no model".into());
             }
@@ -274,27 +311,13 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
         }
         Cmd::Check {
-            crates,
+            selections: texts,
             reference,
             cuda,
         } => {
-            check_crates(&schedule, &crates)?;
-            check(&schedule, &validation, &crates, reference, cuda)
+            let selections = selections(&texts, &schedule)?;
+            check(&schedule, &validation, &selections, reference, cuda)
         }
-    }
-}
-
-/// Refuses a `--crate` the validation schedule does not have.
-fn check_crates(
-    schedule: &ValidationSchedule,
-    crates: &[String],
-) -> Result<(), String> {
-    match crates.iter().find(|c| !schedule.crates.contains_key(*c)) {
-        Some(c) => Err(format!(
-            "no crate {c:?} in models.yml: one of {:?}",
-            schedule.crates.keys().collect::<Vec<_>>()
-        )),
-        None => Ok(()),
     }
 }
 
@@ -308,12 +331,13 @@ fn check_names(checks: &[Check]) -> Vec<&'static str> {
 fn list(
     schedule: &ValidationSchedule,
     profile: &Profile,
-    select: &Select,
+    profile_name: &str,
+    selections: &[Selection],
 ) {
-    let chosen = profile::choose(schedule, profile, &select.crates, &profile.dtypes());
+    let chosen = profile::choose(schedule, profile, selections, &profile.dtypes());
     println!(
         "profile {}; dtypes {:?}; checks {:?}",
-        select.profile,
+        profile_name,
         profile
             .dtypes()
             .iter()
@@ -324,13 +348,20 @@ fn list(
     let mut total = 0.0;
     for (krate, models) in &chosen {
         println!("\n{krate}");
+        let mut last_family = "";
         for (model, keep) in models {
-            let m = &schedule.crates[krate].models[model];
+            let (family, m) = schedule.crates[krate]
+                .model(model)
+                .expect("a chosen model is the schedule's");
+            if family != last_family {
+                println!("  {family}");
+                last_family = family;
+            }
             if *keep {
                 total += m.gb;
             }
             println!(
-                "  {} {model:42} {:6} {} {:9} {:5.1} GB  {:5} {:13} {}",
+                "    {} {model:42} {:6} {} {:9} {:5.1} GB  {:5} {:13} {}",
                 if *keep { "+" } else { "-" },
                 m.size.name(),
                 if m.core { "core" } else { "    " },
@@ -351,6 +382,8 @@ fn list(
 
 /// One build of a crate in a run: its models checked on one backend.
 struct PlanCrate {
+    /// The crate's schedule: which models a test is of.
+    spec: CrateSpec,
     package: String,
     backend: Backend,
     features: Vec<String>,
@@ -359,6 +392,12 @@ struct PlanCrate {
     models: IndexMap<String, bool>,
     /// Whether this build runs the crate's tests of no model: its first.
     fixtures: bool,
+    /// The test paths it keeps, by prefix ([`Selection::prefixes`]); none
+    /// keeps every test.
+    prefixes: Vec<String>,
+    /// The crate's families with no model chosen (on any backend), whose
+    /// fixture checks it does not run.
+    idle_families: Vec<String>,
 }
 
 /// One `cargo test` of a run: a target of a build, its chosen tests alone.
@@ -397,19 +436,28 @@ impl Plan {
     fn new(
         schedule: &ValidationSchedule,
         profile: &Profile,
-        crates: &[String],
+        selections: &[Selection],
         backend: Backend,
         dtypes: &[Dtype],
     ) -> Plan {
         let checks = profile.checks();
         let mut builds = Vec::new();
-        for (krate, models) in profile::choose(schedule, profile, crates, dtypes) {
+        for (krate, models) in profile::choose(schedule, profile, selections, dtypes) {
             let spec = &schedule.crates[&krate];
+            let model = |m: &str| spec.model(m).expect("a chosen model is the schedule's");
+            // The families with no chosen model, on any backend: their fixture
+            // checks are not run.
+            let idle_families: Vec<String> = spec
+                .families
+                .iter()
+                .filter(|(_, f)| !f.models.keys().any(|m| models[m]))
+                .map(|(path, _)| path.clone())
+                .collect();
             // The backends its chosen models are checked on, the run's first.
             let mut backends: Vec<Backend> = models
                 .iter()
                 .filter(|(_, keep)| **keep)
-                .map(|(m, _)| spec.models[m].backend_in(backend))
+                .map(|(m, _)| model(m).1.backend_in(backend))
                 .collect();
             backends.sort_by_key(|b| *b != backend);
             backends.dedup();
@@ -418,25 +466,33 @@ impl Plan {
             for (i, &on) in backends.iter().enumerate() {
                 let models: IndexMap<String, bool> = models
                     .iter()
-                    .map(|(m, keep)| (m.clone(), *keep && spec.models[m].backend_in(backend) == on))
+                    .map(|(m, keep)| (m.clone(), *keep && model(m).1.backend_in(backend) == on))
                     .collect();
                 let mut features = spec.features.clone();
-                // Only a model check needs a reference.
-                let needs_reference = checks.contains(&Check::Model)
-                    && models
-                        .iter()
-                        .any(|(m, keep)| *keep && spec.models[m].reference);
-                if let (true, Some(reference)) = (needs_reference, &spec.reference) {
-                    features.push(reference.clone());
+                // Only a model check needs a reference: each family's whose
+                // chosen models need it.
+                if checks.contains(&Check::Model) {
+                    for (m, _) in models.iter().filter(|(_, keep)| **keep) {
+                        let (family, m) = model(m);
+                        if let (true, Some(reference)) =
+                            (m.reference, &spec.families[family].reference)
+                            && !features.contains(reference)
+                        {
+                            features.push(reference.clone());
+                        }
+                    }
                 }
                 // `flex` is the CPU, which every build has: no backend feature.
                 features.extend(on.feature().map(str::to_string));
                 builds.push(PlanCrate {
+                    spec: spec.clone(),
                     package: spec.package.clone(),
                     backend: on,
                     features,
                     models,
                     fixtures: i == 0,
+                    prefixes: Selection::prefixes(selections, &krate, spec),
+                    idle_families: idle_families.clone(),
                 });
             }
         }
@@ -474,10 +530,13 @@ impl Plan {
         for (i, c) in self.crates.iter().enumerate() {
             let dtypes = self.dtypes_on(c.backend);
             let choice = Choice {
+                spec: &c.spec,
                 models: &c.models,
                 checks: &self.checks,
                 dtypes: &dtypes,
                 fixtures: c.fixtures,
+                prefixes: &c.prefixes,
+                idle_families: &c.idle_families,
             };
             let build = Instant::now();
             let targets = run::build_and_list(validation, &c.package, &c.features)?;
@@ -579,9 +638,20 @@ impl Plan {
         &self,
         backend: Backend,
     ) -> String {
-        let segments = |models: Vec<&String>| {
-            let names: Vec<String> = models.iter().map(|m| segment(m)).collect();
-            format!("(^|::)({})(::|$)", names.join("|"))
+        // `models`' tests, by their segments below their families' paths
+        // ([`CrateSpec::models_of_test`]).
+        let segments = |spec: &CrateSpec, models: Vec<&String>| {
+            let mut by_family: IndexMap<&str, Vec<String>> = IndexMap::new();
+            for m in models {
+                if let Some((family, _)) = spec.model(m) {
+                    by_family.entry(family).or_default().push(segment(m));
+                }
+            }
+            let parts: Vec<String> = by_family
+                .iter()
+                .map(|(family, names)| format!("^{family}::(.*::)?({})(::|$)", names.join("|")))
+                .collect();
+            format!("({})", parts.join("|"))
         };
         let kinds: Vec<&str> = Check::SEGMENTED.iter().map(|k| k.name()).collect();
         let segmented = format!("(^|::)({})(::|$)", kinds.join("|"));
@@ -590,6 +660,12 @@ impl Plan {
             .filter(|c| c.backend == backend)
             .map(|c| {
                 let mut expr = format!("package({})", c.package);
+                if !c.prefixes.is_empty() {
+                    expr += &format!(" & test(/^({})(::|$)/)", c.prefixes.join("|"));
+                }
+                if !c.idle_families.is_empty() {
+                    expr += &format!(" - test(/^({})(::|$)/)", c.idle_families.join("|"));
+                }
                 let dropped: Vec<&String> = c
                     .models
                     .iter()
@@ -597,18 +673,18 @@ impl Plan {
                     .map(|(m, _)| m)
                     .collect();
                 if !dropped.is_empty() {
-                    expr += &format!(" - test(/{}/)", segments(dropped));
+                    expr += &format!(" - test(/{}/)", segments(&c.spec, dropped));
                 }
                 if !c.fixtures {
                     expr += &format!(
                         " - (all() - test(/{}/))",
-                        segments(c.models.keys().collect())
+                        segments(&c.spec, c.models.keys().collect())
                     );
                 }
                 if !self.checks.contains(&Check::Model) {
                     expr += &format!(
                         " - (test(/{}/) - test(/{segmented}/))",
-                        segments(c.models.keys().collect())
+                        segments(&c.spec, c.models.keys().collect())
                     );
                 }
                 for kind in Check::SEGMENTED {
@@ -625,7 +701,7 @@ impl Plan {
                         .collect();
                     expr += &format!(
                         " - (test(/{}/){halves})",
-                        segments(c.models.keys().collect())
+                        segments(&c.spec, c.models.keys().collect())
                     );
                 }
                 for half in Dtype::HALVES {
@@ -777,33 +853,54 @@ impl<'a> LedgerFold<'a> {
     }
 }
 
-/// Every scheduled model has a test; prints each crate's tests of no model;
-/// then warns of the tolerance ledger against the tolerances the crates name
-/// ([`ToleranceLedger::warnings`]).
+/// Every scheduled model has a test, under its family's test path, and each
+/// family's path is its kit's group and name ([`families::check_families`]);
+/// prints each crate's tests of no model; then warns of the tolerance ledger
+/// against the tolerances the crates name ([`ToleranceLedger::warnings`]).
 fn check(
     schedule: &ValidationSchedule,
     validation: &std::path::Path,
-    crates: &[String],
+    selections: &[Selection],
     reference: bool,
     cuda: bool,
 ) -> Result<ExitCode, String> {
     let mut failed = false;
+    let chosen = |krate: &str, family: &str, model: &str| {
+        selections.is_empty() || selections.iter().any(|s| s.chooses(krate, family, model))
+    };
+    let report = families::check_families(schedule)?;
+    for problem in &report.problems {
+        println!("{problem}");
+        failed = true;
+    }
+    for model in &report.unplaced {
+        println!("{model}: no kit's catalog names it; its family is the schedule's");
+    }
     for (krate, spec) in &schedule.crates {
-        if !crates.is_empty() && !crates.contains(krate) {
+        if !spec.models().any(|(f, m, _)| chosen(krate, f, m)) {
             continue;
         }
         let mut features = spec.features.clone();
         // A reference costs its export: only on asking.
-        if let (true, Some(r)) = (reference, &spec.reference) {
-            features.push(r.clone());
+        if reference {
+            for f in spec.families.values() {
+                if let Some(r) = &f.reference
+                    && !features.contains(r)
+                {
+                    features.push(r.clone());
+                }
+            }
         }
         if cuda {
             features.extend(Backend::Cuda.feature().map(str::to_string));
         }
         let targets = run::build_and_list(validation, &spec.package, &features)?;
         let tests: Vec<String> = targets.iter().flat_map(|t| t.tests.clone()).collect();
-        let segments: Vec<String> = spec.models.keys().map(|m| segment(m)).collect();
-        for ((model, m), seg) in spec.models.iter().zip(&segments) {
+        let segments: Vec<String> = spec.models().map(|(_, m, _)| segment(m)).collect();
+        for ((family, model, m), seg) in spec.models().zip(&segments) {
+            if !chosen(krate, family, model) {
+                continue;
+            }
             // A half precision's checks are its target's: a model with a test
             // there lists it; built with cuda, a model that lists it has one.
             for half in Dtype::HALVES {
@@ -812,7 +909,7 @@ fn check(
                     .iter()
                     .filter(|t| t.name == target)
                     .flat_map(|t| &t.tests)
-                    .any(|t| t.split("::").any(|s| s == seg));
+                    .any(|t| spec.models_of_test(t).contains(&model));
                 if has && !m.dtypes.contains(&half) {
                     println!(
                         "{krate}: {model} has a test in `{target}` and does not list `{}`",
@@ -828,10 +925,32 @@ fn check(
                     failed = true;
                 }
             }
-            let kinds: Vec<Check> = tests
+            let mine: Vec<&String> = tests
+                .iter()
+                .filter(|t| spec.models_of_test(t).contains(&model))
+                .collect();
+            // A model's tests carry its family's levels: its segment outside
+            // its family's path is a test misplaced, or a segment two
+            // families' tests share.
+            for t in tests
+                .iter()
+                .filter(|t| !under(t, family) && t.split("::").any(|s| s == seg))
+            {
+                if spec.family_of_test(t).is_none_or(|f| {
+                    !spec.families[f]
+                        .models
+                        .keys()
+                        .any(|m| t.split("::").any(|s| s == segment(m)))
+                }) {
+                    println!(
+                        "{krate}: {model}'s test `{t}` is not under its family's path `{family}`"
+                    );
+                    failed = true;
+                }
+            }
+            let kinds: Vec<Check> = mine
                 .iter()
                 .map(|t| t.split("::").collect::<Vec<_>>())
-                .filter(|parts| parts.contains(&seg.as_str()))
                 .map(|parts| Check::of(&parts))
                 .collect();
             if !kinds.is_empty() {
@@ -860,9 +979,11 @@ fn check(
             println!("{krate}: {model} has no test (no `{seg}` in a test path)");
             failed = true;
         }
+        let prefixes = Selection::prefixes(selections, krate, spec);
         let free: Vec<&String> = tests
             .iter()
-            .filter(|t| !t.split("::").any(|s| segments.iter().any(|seg| seg == s)))
+            .filter(|t| Selection::keeps_test(&prefixes, t))
+            .filter(|t| spec.models_of_test(t).is_empty())
             .collect();
         println!(
             "{krate}: {} tests; of no model, always run: {free:?}",
@@ -871,7 +992,8 @@ fn check(
     }
     let ledger = ToleranceLedger::load(&validation.join(LEDGER_FILE))?;
     let inventory = ToleranceInventory::scan(schedule, validation)?;
-    let warnings = ledger.warnings(&inventory, crates);
+    let scopes: Vec<String> = selections.iter().map(Selection::show).collect();
+    let warnings = ledger.warnings(&inventory, &scopes);
     for warning in &warnings {
         println!("warning: {warning}");
     }
@@ -887,8 +1009,8 @@ fn check(
 mod tests {
     use super::*;
 
-    /// `ci`'s plan: the four crates, no reference, no backend feature, and a
-    /// filterset that keeps driver checks alone.
+    /// `ci`'s plan: the two crates of its four families, no reference, no
+    /// backend feature, and a filterset that keeps driver checks alone.
     #[test]
     fn test_ci_plan() {
         let validation = validation_dir();
@@ -896,20 +1018,22 @@ mod tests {
         let profile = profile::load("ci", &validation.join("profiles")).unwrap();
         let plan = Plan::new(&schedule, &profile, &[], Backend::Flex, &[Dtype::F32]);
         let packages: Vec<&str> = plan.crates.iter().map(|c| c.package.as_str()).collect();
-        assert_eq!(
-            packages,
-            [
-                "silero-model-validation",
-                "whisper-model-validation",
-                "parakeet-model-validation",
-                "qwen3-asr-model-validation"
-            ]
-        );
+        assert_eq!(packages, ["asr-model-validation", "vad-model-validation"]);
         for c in &plan.crates {
             assert_eq!(c.features, ["checkpoints", "gpu-tests"], "{}", c.package);
         }
         let filter = plan.nextest_filter(Backend::Flex);
-        assert!(filter.contains("package(whisper-model-validation) - test(/(^|::)(base)(::|$)/)"));
+        // Voxtral has no model chosen: its fixture checks are left out too.
+        let asr = filter
+            .split(" | ")
+            .find(|part| {
+                part.starts_with(
+                    "(package(asr-model-validation) - test(/^(voxtral::voxtral)(::|$)/) \
+                     - test(/(^whisper::whisper::(.*::)?(base)(::|$)|",
+                )
+            })
+            .unwrap_or_else(|| panic!("{filter}"));
+        assert!(!asr.contains("& test("), "{asr}");
         assert!(filter.contains("- binary(cuda_bf16)"));
     }
 
@@ -923,19 +1047,29 @@ mod tests {
         let plan = Plan::new(
             &schedule,
             &profile,
-            &["qwen3".to_string()],
+            &[Selection::parse("generation::lm_decoder::qwen3").unwrap()],
             Backend::Cuda,
             &[Dtype::Bf16],
         );
         assert_eq!(plan.dtypes_on(Backend::Cuda), [Dtype::Bf16]);
         let filter = plan.nextest_filter(Backend::Cuda);
-        let all = "qwen3_0_6b|qwen3_1_7b|qwen3_4b|qwen3_4b_instruct_2507|qwen3_8b|qwen3_30b_a3b|\
-                   qwen3_235b_a22b|qwen3_coder_480b_a35b_instruct";
         assert!(
-            filter.ends_with(&format!(
-                " - (test(/(^|::)({all})(::|$)/) - binary(cuda_bf16) - binary(cuda_f16)) \
-                 - binary(cuda_f16))"
+            filter.starts_with(
+                "(package(generation-model-validation) & test(/^(lm_decoder::qwen3)(::|$)/)"
+            ),
+            "{filter}"
+        );
+        let qwen3 = "qwen3_0_6b|qwen3_1_7b|qwen3_4b|qwen3_4b_instruct_2507|qwen3_8b|qwen3_30b_a3b|\
+                     qwen3_235b_a22b|qwen3_coder_480b_a35b_instruct";
+        assert!(
+            filter.contains(&format!(
+                " - (test(/(^lm_decoder::qwen3::(.*::)?({qwen3})(::|$)|"
             )),
+            "{filter}"
+        );
+        assert!(
+            filter
+                .ends_with("(::|$))/) - binary(cuda_bf16) - binary(cuda_f16)) - binary(cuda_f16))"),
             "{filter}"
         );
     }
@@ -951,7 +1085,10 @@ mod tests {
         let plan = Plan::new(
             &schedule,
             &profile,
-            &["qwen3".to_string(), "detection".to_string()],
+            &[
+                Selection::parse("generation::lm_decoder::qwen3").unwrap(),
+                Selection::parse("detection").unwrap(),
+            ],
             Backend::Cuda,
             &DtypeSelector::expand(&[DtypeSelector::Half]),
         );
@@ -962,7 +1099,8 @@ mod tests {
                 .iter()
                 .any(|c| c.package == package && c.models[model])
         };
-        assert!(chosen("qwen3-model-validation", "qwen3-0.6b"));
+        assert!(chosen("generation-model-validation", "qwen3-0.6b"));
+        assert!(!chosen("generation-model-validation", "gemma-3-270m"));
         assert!(chosen("detection-model-validation", "ultralytics/yolo26n"));
         // Each build drops a model's tests outside the half targets, and no
         // half target.
@@ -980,16 +1118,18 @@ mod tests {
   toy:
     package: toy-model-validation
     features: [checkpoints]
-    models:
-      small: {size: small, gb: 1, core: true, dtypes: [f32], varies: base}
-      big:
-        size: large
-        gb: 60
-        core: true
-        dtypes: [f32]
-        varies: size
-        backend: flex
-        checks: [load, smoke]
+    families:
+      toy::toy:
+        models:
+          small: {size: small, gb: 1, core: true, dtypes: [f32], varies: base}
+          big:
+            size: large
+            gb: 60
+            core: true
+            dtypes: [f32]
+            varies: size
+            backend: flex
+            checks: [load, smoke]
 ";
 
     /// A model pinned to `flex` builds its crate a second time, without the
@@ -1041,17 +1181,20 @@ mod tests {
         );
         assert_eq!(plan.backends(), [Backend::Wgpu, Backend::Flex]);
         let cpu = plan.nextest_filter(Backend::Flex);
-        assert!(cpu.contains(" - test(/(^|::)(small)(::|$)/)"), "{cpu}");
         assert!(
-            cpu.contains(" - (all() - test(/(^|::)(small|big)(::|$)/))"),
+            cpu.contains(" - test(/(^toy::toy::(.*::)?(small)(::|$))/)"),
+            "{cpu}"
+        );
+        assert!(
+            cpu.contains(" - (all() - test(/(^toy::toy::(.*::)?(small|big)(::|$))/))"),
             "{cpu}"
         );
         assert!(!cpu.contains("load(::"), "{cpu}");
 
         // A flex pin with bf16 is refused.
         let bad = PINNED.replace(
-            "dtypes: [f32]\n        varies: size",
-            "dtypes: [f32, bf16]\n        varies: size",
+            "dtypes: [f32]\n            varies: size",
+            "dtypes: [f32, bf16]\n            varies: size",
         );
         assert!(
             ValidationSchedule::parse(&bad)
