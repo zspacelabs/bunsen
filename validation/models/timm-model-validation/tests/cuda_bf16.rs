@@ -47,20 +47,18 @@ use validation_support::{
 };
 
 /// How far a row's f16 logits may be from the reference's float64 ones, per
-/// value: `|bunsen - reference| <= absolute + relative * |reference|`, as
-/// `(relative, absolute)`.
-///
-/// Measured (2026-12-08, card 1): `YOLOv8` 0.027 to 0.032, on logits up to
-/// 33 in size, `YOLO11` 0.018 to 0.032 and `YOLO26` 0.021 to 0.030, every
-/// top class the reference's; the reference's own f16 (torch on the CPU) is
-/// 0.014 to 0.026 from its float64 on `YOLOv8`. The absolute bound is about
-/// 1.5 times the largest.
+/// value: `|bunsen - reference| <= absolute + relative * |reference|`: f16's
+/// rounding, of the order of the reference's own f16 (torch on the CPU)
+/// against its float64, with every top class the reference's.
 ///
 /// It holds because the f16 convs sum in f32
 /// ([`Conv2dVariantOptions::forward`](bunsen::ops::conv::Conv2dVariantOptions::forward)
 /// runs them as `unfold_conv2d` on CUDA): cubecl's direct conv kernel, which
-/// sums in f16, put the same rows at 0.11 to 0.41
+/// sums in f16, put the same rows several times past it
 /// (`crates/dev/burn_bug_repro/src/half_conv.rs`).
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`timm` / `timm f16 logits`).
 const F16_LOGITS: NamedTolerance = NamedTolerance::new("timm f16 logits", 0.0, 0.05);
 
 /// `row` loaded under [`LoadPolicy::performance`] on CUDA holds f16 weights,

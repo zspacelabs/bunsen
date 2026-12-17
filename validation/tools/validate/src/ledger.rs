@@ -992,7 +992,16 @@ mod tests {
         let schedule = ValidationSchedule::load(&validation.join("models.yml")).unwrap();
         let inventory = ToleranceInventory::scan(&schedule, &validation).unwrap();
         assert!(inventory.crates["qwen3"].contains(&"transformers logits".to_string()));
-        assert!(inventory.crates["timm"].contains(&"timm".to_string()));
+        for name in [
+            "timm conv net",
+            "timm vision encoder",
+            "timm staged vision encoder",
+        ] {
+            assert!(
+                inventory.crates["timm"].contains(&name.to_string()),
+                "{name}"
+            );
+        }
         for name in ["near tie", "bf16 near tie", "bf16 logits"] {
             assert!(inventory.shared.contains(&name.to_string()), "{name}");
         }

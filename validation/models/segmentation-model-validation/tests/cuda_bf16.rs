@@ -38,14 +38,15 @@ use segmentation_model_validation::{
     weights_cache,
 };
 
-/// How far a row's f16 values may be from the reference's float64 ones.
+/// How far a row's f16 values may be from the reference's float64 ones,
+/// each conv block's norm and activation in f32 (its f32 island, the norms
+/// placed in f32 at load). A class map's pixels off the near ties part from
+/// the reference's at region edges, where two logits cross within f16's
+/// error.
 ///
-/// Measured (2026-12-09, card 1), each conv block's norm and activation in
-/// f32 (its f32 island, the norms placed in f32 at load): at most 5.3e-3 on a
-/// class's logit mean (`yolo26n-sem`'s goldfish); at most 5.5e-4 of a class
-/// map's pixels off the near ties not the reference's (`yolo26m-sem`'s dog,
-/// about 95 pixels of 174,000: region edges where two logits cross within
-/// f16's error). The bounds are about three times the largest.
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml` (`segmentation` / `segmentation f16
+/// logit mean`, `segmentation f16 class map`).
 const F16: Tolerances = Tolerances {
     logit_mean: NamedTolerance::new("segmentation f16 logit mean", 0.0, 0.015),
     class_map: NamedBound::new("segmentation f16 class map", 1.5e-3),

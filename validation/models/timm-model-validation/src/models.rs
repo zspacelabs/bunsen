@@ -5,7 +5,10 @@ use bunsen::{
         datasets::try_read_webdataset,
         formats::LoadPolicy,
     },
-    kits::images::support::eval::try_eval_input,
+    kits::images::{
+        classification::pretrained::image_kit_factories,
+        support::eval::try_eval_input,
+    },
     support::{
         images::try_decode_image,
         testing::{
@@ -32,29 +35,15 @@ use validation_support::{
 
 use super::*;
 
-/// How far bunsen's float32 (on wgpu) may be from timm's float64, per
-/// value: `|bunsen - timm| <= absolute + relative * |timm|`. Measured on the
-/// rows (2026-11-26): at most 2.7e-4 on an `ImageNet`-1k logit
-/// (`beit3_base_patch16_224.in22k_ft_in1k`, where timm's own float32 is
-/// 1.2e-4 from its float64; a `ResNet`'s at most 3.4e-5) and 2.7e-4 on an
-/// `ImageNet`-12k one, whose logits are larger (`resnetaa50d.sw_in12k`);
-/// 1.9e-4 on a feature (`flexivit_small.1200ep_in1k`; a `ResNet`'s at most
-/// 2.6e-5). The absolute `2e-4` is twice timm's own float32 error there:
-/// timm's float32 is 9.3e-5 from its float64 on that row's features, on the
-/// CPU, and a GPU sums in another order; the relative is `1e-4`.
-///
-/// On CUDA, whose TF32 matmuls round differently: relative `1e-4` and
-/// absolute `2e-2`, about twice its largest error in validation's cuda f32
-/// pass (5.1e-3, a `ResNet`'s logit).
-const TIMM: NamedTolerance =
-    NamedTolerance::new("timm", 1e-4, 2e-4).on_backend(TestBackend::Cuda, 1e-4, 2e-2);
-
 /// How far bunsen's own preprocessing may be from timm's input, on average
 /// over every value, in normalised units: `image`'s resize against `PIL`'s.
-/// Measured on the rows (2026-11-24): 0.0028 to 0.0034.
+/// One bound on every backend: the gap is the resize's.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`timm` / `timm preprocess mean`).
 const PREPROCESS_MEAN_ABS: NamedBound = NamedBound::new("timm preprocess mean", 0.01_f32 as f64);
 
-/// The largest `|a - b|`, and whether every value is within [`TIMM`] on
+/// The largest `|a - b|`, and whether every value is within `tolerance` on
 /// `device`'s backend; a NaN on either side is a miss, and the largest
 /// difference infinite. The comparison goes into the tolerance report, when
 /// one is asked for ([`NamedTolerance::report_comparison`]).
@@ -63,12 +52,13 @@ fn compare(
     what: &str,
     actual: &[f32],
     expected: &[f32],
+    tolerance: &NamedTolerance,
     device: &Device,
 ) {
-    let (rel, abs) = TIMM.rel_abs_on(TestBackend::of(device));
+    let (rel, abs) = tolerance.rel_abs_on(TestBackend::of(device));
     let (rel, abs) = (rel as f32, abs as f32);
     assert_eq!(actual.len(), expected.len(), "{what}: lengths");
-    TIMM.report_comparison(actual, expected, device);
+    tolerance.report_comparison(actual, expected, device);
     let mut worst = 0f32;
     let mut misses = 0usize;
     for (a, e) in actual.iter().zip(expected) {
@@ -87,13 +77,19 @@ fn compare(
     assert_eq!(
         misses, 0,
         "{what}: {misses} values out of {} (max {worst:.3e})",
-        TIMM.name
+        tolerance.name
     );
 }
 
-/// `row`'s model, its weights loaded in f32 at least, against its fixture.
+/// `row`'s model, its weights loaded in f32 at least, against its fixture,
+/// within its block family's tolerance ([`TimmBlockFamily::tolerance`]).
 fn check_row(row: &str) {
     let (device, _memory) = guarded_performance_device();
+    let tolerance = TimmBlockFamily::of_row(
+        &image_kit_factories().expect("the image kits' factories"),
+        row,
+    )
+    .tolerance();
     let fixture = read_fixture(row);
     let cache = weights_cache();
     let (model, card) = load_row(
@@ -117,11 +113,18 @@ fn check_row(row: &str) {
     let images = inputs.to_tensor(&device);
 
     let logits = tensor_to_vec_as::<f32, _>(&model.forward_logits(images.clone()));
-    compare(&format!("{row} logits"), &logits, &fixture.logits, &device);
+    compare(
+        &format!("{row} logits"),
+        &logits,
+        &fixture.logits,
+        tolerance,
+        &device,
+    );
     compare(
         &format!("{row} pre-logits"),
         &tensor_to_vec_as::<f32, _>(&model.forward_pooled(images)),
         &fixture.pre_logits,
+        tolerance,
         &device,
     );
     let ours = top1(&logits, fixture.classes);

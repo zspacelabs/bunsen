@@ -153,22 +153,15 @@ impl Tolerances {
 /// `YOLO11` and `YOLO26` rows' attention runs through them (the `YOLOv8`
 /// rows, all convs, measure as on wgpu).
 ///
-/// Measured on the rows (2026-12-09, card 1): at most 1.7e-5 on a raw
-/// channel's mean, 2.2e-3 input pixels on a decoded corner (a point scoring
-/// under 0.01), 1.7e-4 on a class score (`yolo11x`'s goldfish, a point no
-/// selection keeps, scoring 0.35; the reference's own float32 is 6e-5 from its
-/// float64 there; every other row within 3e-5); 3.9e-4 source pixels on a
-/// selected detection's corner (`yolo26m`) and 1.2e-5 on its score
-/// (`yolo26l`'s person, 0.534), every detection the reference's. The
-/// segmenters' masks: at least 0.999992 `IoU` (`yolo26l-seg`), a few pixels
-/// of a mask. Each bound is about three or four times the largest.
+/// Every detection is the reference's, in each mode. A class score's worst
+/// can be at a point no selection keeps, where the reference's own float32
+/// is already off its float64; a mask parts from the reference's by a few
+/// pixels of its edge.
 ///
-/// On CUDA (2026-12-09, card 1): at most 2.6e-4 on a raw channel's mean
-/// (`yolo26n`), 0.26 input pixels on a decoded corner (`yolo26m`), 2.9e-3 on
-/// a class score (`yolo11x`); 0.05 source pixels on a selected detection's
-/// corner (`yolo26n`) and 9.5e-4 on its score (`yolo26l`), every detection
-/// the reference's; masks at least 0.99976 `IoU` (`yolo26l-seg`). Each bound
-/// is about three times the largest.
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml` (`detection` / `detection raw mean`,
+/// `detection decoded corner`, `detection class score`, `detection matched
+/// corner`, `detection matched score`, `detection mask IoU shortfall`).
 pub const F32: Tolerances = Tolerances {
     raw_mean: NamedTolerance::new("detection raw mean", 0.0, 5e-5).on_backend(
         TestBackend::Cuda,
@@ -198,11 +191,13 @@ pub const F32: Tolerances = Tolerances {
 /// the mean over every value, and the largest, in `[0, 1]` units. The two
 /// decode the JPEG with different libraries (`image` and `OpenCV`'s `libjpeg`)
 /// and resize in different arithmetic (float and `OpenCV`'s fixed point).
-/// The bounds are the f32 `5e-3` and `0.025`, widened, as the gap is f32.
+/// The bounds are the f32 `5e-3` and `0.025`, widened, as the gap is f32;
+/// every input is the reference's size. One bound on every backend: the gap
+/// is the decode's and the resize's.
 ///
-/// Measured on the photos (2026-12-09): 1.5e-3 on average on the worst
-/// photo, 0.0157 (4 levels of 255) at most; every input the reference's
-/// size. The bounds are about three times the mean and six levels.
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml` (`detection` / `detection preprocess
+/// mean`, `detection preprocess max`).
 pub const PREPROCESS: PreprocessBounds = PreprocessBounds {
     mean: NamedBound::new("detection preprocess mean", 5e-3_f32 as f64),
     max: NamedBound::new("detection preprocess max", 0.025_f32 as f64),

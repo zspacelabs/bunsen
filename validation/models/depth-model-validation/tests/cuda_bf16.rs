@@ -36,13 +36,13 @@ use depth_model_validation::{
 };
 
 /// How far a row's f16 depths may be from the reference's float64 ones,
-/// relatively: `0.06` on the map, `0.04` on the depth map.
+/// relatively, each conv block's norm and activation in f32 (its f32
+/// island, the norms placed in f32 at load). The relative error is largest
+/// where a depth is least: the worst rows are a near scene's.
 ///
-/// Measured (2026-12-10, card 1), each conv block's norm and activation in
-/// f32 (its f32 island, the norms placed in f32 at load): at most 2.2e-2 on
-/// the map and 1.4e-2 on the depth map (`yolo26l-depth`'s dog, its least
-/// depth 0.091 m against 0.089 m); every other row at most 5.2e-3. The bounds
-/// are about three times the largest.
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml` (`depth` / `depth f16 map`, `depth f16
+/// source map`).
 const F16: Tolerances = Tolerances {
     map: NamedTolerance::new("depth f16 map", 0.06, 0.0),
     source: NamedTolerance::new("depth f16 source map", 0.04, 0.0),

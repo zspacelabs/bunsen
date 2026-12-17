@@ -953,22 +953,22 @@ sortformer:
       test: speech::sortformer_v2_1::low_latency_diarizes_like_nemo
       date: "2026-12-17"
 timm:
-  timm:
+  timm conv net:
     Cuda f32:
-      used: 1.332
+      used: 0.2423
       relative: 0.0001
       absolute: 0.02
-      max_abs: 0.02695
-      row: timm/vit_base_patch16_224.augreg2_in21k_ft_in1k
-      test: models::timm::vit_base_patch16_224_augreg2_in21k_ft_in1k
+      max_abs: 0.005722
+      row: ultralytics/yolo26x-cls
+      test: models::ultralytics::yolo26x_cls
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.2013
+      used: 0.1036
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 0.00006151
-      row: timm/vit_base_patch16_224.augreg2_in21k_ft_in1k
-      test: models::timm::vit_base_patch16_224_augreg2_in21k_ft_in1k
+      max_abs: 0.00002539
+      row: timm/seresnextaa101d_32x8d.sw_in12k_ft_in1k_288
+      test: models::timm::seresnextaa101d_32x8d_sw_in12k_ft_in1k_288
       date: "2026-12-17"
   timm f16 logits:
     Cuda bf16:
@@ -984,15 +984,49 @@ timm:
       used: 0.3722
       bound: 0.01
       measured: 0.003722
-      row: timm/vit_small_patch14_reg4_dinov2.lvd142m
-      test: models::timm::vit_small_patch14_reg4_dinov2_lvd142m
+      row: timm/vit_giant_patch14_dinov2.lvd142m
+      test: models::timm::vit_giant_patch14_dinov2_lvd142m
       date: "2026-12-17"
     WgpuVulkan f32:
       used: 0.3722
       bound: 0.01
       measured: 0.003722
-      row: timm/vit_small_patch14_reg4_dinov2.lvd142m
-      test: models::timm::vit_small_patch14_reg4_dinov2_lvd142m
+      row: timm/vit_giant_patch14_dinov2.lvd142m
+      test: models::timm::vit_giant_patch14_dinov2_lvd142m
+      date: "2026-12-17"
+  timm staged vision encoder:
+    Cuda f32:
+      used: 0.5567
+      relative: 0.0001
+      absolute: 0.15
+      max_abs: 0.08352
+      row: timm/swinv2_base_window12to16_192to256.ms_in22k_ft_in1k
+      test: models::timm::swinv2_base_window12to16_192to256_ms_in22k_ft_in1k
+      date: "2026-12-17"
+    WgpuVulkan f32:
+      used: 0.07281
+      relative: 0.0001
+      absolute: 0.0002
+      max_abs: 0.00001967
+      row: timm/swinv2_tiny_window16_256.ms_in1k
+      test: models::timm::swinv2_tiny_window16_256_ms_in1k
+      date: "2026-12-17"
+  timm vision encoder:
+    Cuda f32:
+      used: 0.5206
+      relative: 0.0001
+      absolute: 0.15
+      max_abs: 0.07818
+      row: timm/flexivit_small.1200ep_in1k
+      test: models::timm::flexivit_small_1200ep_in1k
+      date: "2026-12-17"
+    WgpuVulkan f32:
+      used: 0.8014
+      relative: 0.0001
+      absolute: 0.0002
+      max_abs: 0.0002015
+      row: timm/flexivit_small.1200ep_in1k
+      test: models::timm::flexivit_small_1200ep_in1k
       date: "2026-12-17"
 zonos3:
   audio sample:

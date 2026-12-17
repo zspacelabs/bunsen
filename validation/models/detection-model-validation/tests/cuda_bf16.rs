@@ -39,23 +39,23 @@ use detection_model_validation::{
     weights_cache,
 };
 
-/// How far a row's f16 values may be from the reference's float64 ones.
+/// How far a row's f16 values may be from the reference's float64 ones,
+/// each conv block's norm and activation in f32 (its f32 island, the norms
+/// placed in f32 at load) and the grouped convs summing in f32.
 ///
-/// Measured (2026-12-09, card 1), each conv block's norm and activation in
-/// f32 (its f32 island, the norms placed in f32 at load) and the grouped
-/// convs summing in f32: at most 0.0094 on a raw channel's mean, 4.6 input
-/// pixels on a decoded corner (`yolo26n`) and 0.105 on a class score at a
-/// best point (`yolo11x`'s goldfish, scoring 0.35; the reference's own f16,
-/// torch on the CPU, is 0.069 there; every other row 0.031 or less). Every
-/// photo's detections are the reference's, in each mode, their scores within
-/// 0.0081 (`yolo26n`), their corners within 1.3 source pixels but one:
-/// `yolo11s`'s cat, a neighbouring point of a near-equal score winning the
-/// suppression, matched at `IoU` 0.957; and `yolo11x`'s banana scoring 0.2500,
-/// the threshold, which f16 drops. The segmenters' masks are at least 0.9959
-/// `IoU` with the reference's (`yolo26n-seg`'s dog; a mask's edge where its
-/// logits cross 0 within f16's error), every detection the reference's in
-/// each mode. The bounds are about twice the largest; the masks' about three
-/// times its shortfall.
+/// Every photo's detections are the reference's, in each mode, but where
+/// f16's rounding decides between two near-equal answers: a neighbouring
+/// point of a near-equal score can win the suppression, matched by `IoU`
+/// ([`Tolerances::detection_iou_shortfall`]), and a detection scoring at the
+/// threshold can drop. A class score's worst can be where the reference's
+/// own f16 (torch on the CPU) is already off its float64; a mask parts from
+/// the reference's at its edge, where its logits cross 0 within f16's error.
+///
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml` (`detection` / `detection f16 raw
+/// mean`, `detection f16 decoded corner`, `detection f16 class score`,
+/// `detection f16 matched corner`, `detection f16 matched score`, `detection
+/// f16 matched IoU shortfall`, `detection f16 mask IoU shortfall`).
 const F16: Tolerances = Tolerances {
     raw_mean: NamedTolerance::new("detection f16 raw mean", 0.0, 0.03),
     corner: NamedTolerance::new("detection f16 decoded corner", 0.0, 10.0),
