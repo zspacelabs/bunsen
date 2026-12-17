@@ -6,14 +6,16 @@ publish = false
 
 [dependencies]
 bunsen-app = { path = "../../crates/public/bunsen-app" }
-bunsen = { path = "../../crates/public/bunsen" }
+# burn's fusion, through bunsen's `fusion`, which registers bunsen's cube
+# kernels with it.
+bunsen = { path = "../../crates/public/bunsen", features = ["fusion"] }
 bunsen-arrow-dataloaders = { path = "../../crates/public/bunsen-arrow-dataloaders" }
 
 num-traits = { workspace = true }
 rand = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
 wordchipper = { workspace = true, features = ["client"] }
-burn = { workspace = true, features = ["train", "fusion", "autotune"] }
+burn = { workspace = true, features = ["train", "autotune"] }
 
 [features]
 default = ["tui"]

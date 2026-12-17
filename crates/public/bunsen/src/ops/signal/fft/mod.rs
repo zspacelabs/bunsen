@@ -9,9 +9,9 @@
 //!
 //! ## Kernels and the fallback
 //!
-//! Both are backend extensions (`FftOps`). A build with the opt-in
-//! `cube-kernels` feature and an accelerator feature (`cuda`, `metal`,
-//! `vulkan` or `wgpu`) carries mixed-radix `CubeCL` kernels for burn's cube
+//! Both are backend extensions (`FftOps`). A build with an accelerator feature
+//! (`cuda`, `metal`, `vulkan` or `wgpu`, each of which turns on
+//! `cube-kernels`) carries mixed-radix `CubeCL` kernels for burn's cube
 //! backends (the `kernel` module, public in a `cube-kernels` build); every
 //! other device, or a build without `cube-kernels`, computes the same transform
 //! as a DFT by matmul against tables built for the call ([`fallback`], public
@@ -212,12 +212,14 @@ pub fn fft_kernels_run(
 ///
 /// True for a device of one of burn's cube backends (CUDA, Metal, Vulkan,
 /// `wgpu` and the rest), with or without autodiff, in a build with
-/// `cube-kernels`. A cube device needs a cube backend in the build: one of
-/// bunsen's accelerator features, or a burn backend a dependent enables.
-/// Under burn's fusion the kernels also need bunsen's `fusion` feature, which
-/// registers them with it. Elsewhere [`rfft_rows`] and [`irfft_rows`] compute
-/// a DFT by matmul, as the kernels' own backend does on CUDA and at a length
-/// they do not run well ([`fft_kernels_run`]).
+/// `cube-kernels`, which each of bunsen's accelerator features turns on. A
+/// cube device needs a cube backend in the build: one of bunsen's accelerator
+/// features, or a burn backend a dependent enables. Under burn's fusion the
+/// kernels also need bunsen's `fusion` feature, which registers them with it:
+/// a dependent turns burn's fusion on through bunsen's. Elsewhere
+/// [`rfft_rows`] and [`irfft_rows`] compute a DFT by matmul, as the kernels'
+/// own backend does on CUDA and at a length they do not run well
+/// ([`fft_kernels_run`]).
 pub fn has_fft_kernels(device: &Device) -> bool {
     #[cfg(feature = "cube-kernels")]
     {
@@ -371,16 +373,13 @@ mod tests {
         }
     }
 
-    /// Whether the test device has the kernels: `cube-kernels` with an
-    /// accelerator feature, which makes `performance_device()` a cube device.
-    const KERNEL_BUILD: bool = cfg!(all(
-        feature = "cube-kernels",
-        any(
-            feature = "cuda",
-            feature = "metal",
-            feature = "vulkan",
-            feature = "wgpu"
-        )
+    /// Whether the test device has the kernels: an accelerator feature, which
+    /// turns on `cube-kernels` and makes `performance_device()` a cube device.
+    const KERNEL_BUILD: bool = cfg!(any(
+        feature = "cuda",
+        feature = "metal",
+        feature = "vulkan",
+        feature = "wgpu"
     ));
 
     /// Whether the kernels run on the test device: a kernel build's, unless

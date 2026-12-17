@@ -311,7 +311,8 @@ jobs:
       # `bunsen-tool`'s `speech` without `live` did. Not the backends: they
       # only pass through to burn, `cuda` pulls in an LLVM-based toolchain,
       # and `metal` builds only on macOS. Nor `cube-kernels`, which needs a
-      # cube runtime: the next step checks it with one.
+      # cube runtime: each accelerator feature turns it on, and the next step
+      # checks it with one.
       - name: Each feature alone.
         run: |
           for crate in bunsen bunsen-errors bunsen-tool; do
@@ -328,12 +329,16 @@ jobs:
             done
           done
 
-      # `cube-kernels` with the runtime it needs, alone and registered with
-      # burn's fusion.
+      # `cube-kernels`, which each accelerator feature turns on, with the
+      # runtime it needs: through `wgpu`, and through `vulkan` registered
+      # with burn's fusion (bunsen's `fusion`). The runner has no GPU, so no
+      # step here runs the kernels, and the test steps above don't compile
+      # them: nothing in the workspace turns on a bunsen accelerator feature
+      # unless asked.
       - name: The cube kernels.
         run: |
-          cargo check -p bunsen --no-default-features --features vulkan,cube-kernels
-          cargo check -p bunsen --no-default-features --features vulkan,cube-kernels,fusion
+          cargo check -p bunsen --no-default-features --features wgpu
+          cargo check -p bunsen --no-default-features --features vulkan,fusion
 
       # `cargo publish` verifies each crate outside the workspace, with only
       # its own dependencies. Every other step here builds several crates at

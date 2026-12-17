@@ -24,8 +24,9 @@ cuda = ["bunsen/cuda"]
 metal = ["bunsen/metal"]
 
 ## burn's fusion backend; off by default, as in `bunsen-tool` and the
-## validation crates.
-fusion = ["burn/fusion"]
+## validation crates. Through bunsen's `fusion`, which registers bunsen's
+## cube kernels with it.
+fusion = ["bunsen/fusion"]
 
 ## burn's autotune: the cubecl backends benchmark kernel choices on first
 ## use, keyed on shapes; each process tunes anew (its cold phases carry the

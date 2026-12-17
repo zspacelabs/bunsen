@@ -254,7 +254,16 @@ not:     wgpu = ["burn/wgpu"]                  (`performance_device()` is Flex)
 Only `bunsen/<backend>` moves `bunsen::support::testing::performance_device()`.
 Its `cfg_select!` falls through to `Flex`, a CPU backend, when no backend
 feature reaches `bunsen` — so a test written against `performance_device()`
-still compiles and still passes, having quietly measured the CPU.
+still compiles and still passes, having quietly measured the CPU. A
+`bunsen/<backend>` also turns on bunsen's cube kernels (`cube-kernels`).
+
+Burn's fusion is enabled through `bunsen` too, whose `fusion` registers those
+kernels with it:
+
+```text
+prefer:  bunsen = { ..., features = ["fusion"] }
+not:     burn = { ..., features = ["fusion"] }   (beside a bunsen backend: fails to build)
+```
 
 `flex` names that fallback rather than an accelerator, and is exempt from the
 prohibition above.

@@ -675,7 +675,7 @@ mod tests {
     /// [`DftMatmul`](InverseSpectrumImpl::DftMatmul) does, whole and streamed a
     /// frame at a time, at ZONOS3's codec head's sizes and at a prime length
     /// the kernels leave to the bases, on the performance device (the FFT
-    /// kernels with `cube-kernels` and an accelerator but CUDA).
+    /// kernels with an accelerator feature but `cuda`).
     #[test]
     #[serial]
     fn test_fft_matches_dft_matmul() {

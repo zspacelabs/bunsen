@@ -20,8 +20,10 @@ vulkan = ["bunsen-app/vulkan"]
 wgpu = ["bunsen-app/wgpu"]
 
 [dependencies]
-burn = { workspace = true, features = ["fusion", "autotune"] }
-bunsen = { path = "../../crates/public/bunsen" }
+burn = { workspace = true, features = ["autotune"] }
+# burn's fusion, through bunsen's `fusion`, which registers bunsen's cube
+# kernels with it.
+bunsen = { path = "../../crates/public/bunsen", features = ["fusion"] }
 
 log = { workspace = true }
 bunsen-app = { path = "../../crates/public/bunsen-app" }

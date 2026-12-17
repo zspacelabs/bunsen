@@ -20,8 +20,9 @@ metal = ["bunsen-app/metal"]
 vulkan = ["bunsen-app/vulkan"]
 ## Make `--device wgpu` available.
 wgpu = ["bunsen-app/wgpu"]
-## burn's fusion backend; off by default, as in `bunsen-tool`.
-fusion = ["burn/fusion"]
+## burn's fusion backend; off by default, as in `bunsen-tool`. Through
+## bunsen's `fusion`, which registers bunsen's cube kernels with it.
+fusion = ["bunsen/fusion"]
 
 [dependencies]
 burn = { workspace = true }
