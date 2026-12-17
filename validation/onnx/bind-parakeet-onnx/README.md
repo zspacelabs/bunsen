@@ -9,7 +9,7 @@ pinned SHA-256. The asset is behind a feature, off by default, so a plain build 
   FastConformer encoder, and the TDT prediction and joint networks), and the Rust models
   generated from it: the reference that bunsen's Parakeet implementation is validated against.
 
-The checkpoints are not fetched here: `parakeet-model-validation`'s tests load them through bunsen's own pinned rows, at
+The checkpoints are not fetched here: `asr-model-validation` (`parakeet::parakeet`)'s tests load them through bunsen's own pinned rows, at
 run time, into the weights cache.
 
 A build without the network can point the `PARAKEET_ONNX_*` environment variables at local copies; the API docs list

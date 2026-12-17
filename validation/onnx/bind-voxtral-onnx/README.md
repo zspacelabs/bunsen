@@ -1,7 +1,7 @@
 # bind-voxtral-onnx
 
 Voxtral Realtime validation assets for [`bunsen`](https://crates.io/crates/bunsen), fetched at build time. Not
-published: only `voxtral-model-validation` depends on it.
+published: only `asr-model-validation` (`voxtral::voxtral`) depends on it.
 
 **This crate hosts nothing.** Its build script downloads each asset into the build directory and checks it against a
 pinned SHA-256. The asset is behind a feature, off by default, so a plain build fetches nothing:
@@ -11,7 +11,7 @@ pinned SHA-256. The asset is behind a feature, off by default, so a plain build 
   [`rewrite-genai-onnx`](../rewrite-genai-onnx), and the Rust models generated from it: the reference that bunsen's
   Voxtral Realtime implementation is validated against.
 
-The checkpoint is not fetched here: `voxtral-model-validation`'s tests load it through bunsen's own pinned row, into
+The checkpoint is not fetched here: `asr-model-validation` (`voxtral::voxtral`)'s tests load it through bunsen's own pinned row, into
 the weights cache.
 
 A build without the network can point the per-file environment variables at local copies; the API docs list them.

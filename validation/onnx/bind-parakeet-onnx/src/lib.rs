@@ -5,8 +5,8 @@
 //! *fetches* it under `onnx_gen`, pins each file to a SHA-256, keeps them in
 //! `OUT_DIR`, and generates the reference models from it:
 //! `onnx_gen::{EncoderModel, DecoderJointModel}`. The checkpoints are not
-//! here; `parakeet-model-validation`'s tests load them through bunsen's
-//! pinned rows, at run time, into the weights cache.
+//! here; `asr-model-validation` (`parakeet::parakeet`)'s tests load them
+//! through bunsen's pinned rows, at run time, into the weights cache.
 //!
 //! ## Using local copies: the `PARAKEET_ONNX_*` variables
 //!

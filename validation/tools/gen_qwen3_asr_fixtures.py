@@ -21,7 +21,7 @@ Run once; commit the outputs. Regenerating is not part of CI.
 Pinned versions used to produce the committed fixtures:
     transformers 5.19.0, torch 2.14.1+cpu, onnxruntime 1.31.0, numpy 2.5.4, soundfile 0.14.0
 
-Outputs, under `validation/models/qwen3-asr-model-validation/testdata/`:
+Outputs, under `validation/models/asr-model-validation/testdata/qwen3_asr/qwen3_asr/`:
 
 `onnx_reference.json`
     The three graphs, each run once by onnxruntime on deterministic synthetic input the Rust
@@ -51,7 +51,7 @@ import torch
 from safetensors import safe_open
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/qwen3-asr-model-validation/testdata"
+OUT = ROOT / "validation/models/asr-model-validation/testdata/qwen3_asr/qwen3_asr"
 CLIP = ROOT / "crates/dev/bunsen-test-audio/testdata/jfk_moon.mp3"
 
 N_MELS = 128

@@ -5,8 +5,8 @@
 //! `onnx_gen`, pins each file to a SHA-256, keeps them in `OUT_DIR`, and
 //! generates the reference models from it: `onnx_gen::{EncoderModel,
 //! EmbedModel, DecoderModel}`. The checkpoints are not here;
-//! `qwen3-asr-model-validation`'s tests load them through bunsen's pinned
-//! rows, at run time, into the weights cache.
+//! `asr-model-validation` (`qwen3_asr::qwen3_asr`)'s tests load them through
+//! bunsen's pinned rows, at run time, into the weights cache.
 //!
 //! `QWEN3_ASR_ONNX_ENCODER`, `QWEN3_ASR_ONNX_EMBED`, `QWEN3_ASR_ONNX_DECODER`
 //! and `QWEN3_ASR_ONNX_DECODER_DATA` name local copies of the export's files

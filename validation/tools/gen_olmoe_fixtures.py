@@ -19,7 +19,7 @@ Pinned versions used to produce the committed fixtures:
 Every model is `transformers`' own `OlmoeForCausalLM` on the CPU, with eager attention and
 the experts' eager loop. No OLMoE file is written here: only ids, texts and logits.
 
-Outputs, under `validation/models/olmoe-model-validation/testdata/`:
+Outputs, under `validation/models/generation-model-validation/testdata/lm_decoder/olmo/olmoe/`:
 
 `transformers.json`
     For each of `F32_ROWS` (the 0125 base, f32 on disk): the row's tokenizer encoding
@@ -67,7 +67,7 @@ from lm_fixture import (  # noqa: E402
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/olmoe-model-validation/testdata"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/olmo/olmoe"
 
 COMMITS = {
     "olmoe-1b-7b-0924": "6d84c48581ece794365f2b8e9cfb043c68ade9c5",

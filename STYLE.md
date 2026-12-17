@@ -284,7 +284,7 @@ the expensive tests are built, a backend feature selects *which* accelerator
 runs them. Both are passed:
 
 ```text
-cargo test --release -p whisper-model-validation --features checkpoints,gpu-tests,wgpu
+cargo test --release -p asr-model-validation --features checkpoints,gpu-tests,wgpu
 ```
 
 Do **not** infer the intent from a backend feature:

@@ -42,9 +42,9 @@
 //! the row's architecture class is the policy, and the kit's hook builds the
 //! model and reads the checkpoint into it.
 //!
-//! Parity is checked: the `timm-model-validation` crate compares every kit's
-//! rows' logits and features with timm's on `ImageNet`'s validation images,
-//! and the kits' toy tests compare their models with timm's own on toy
+//! Parity is checked: the `classification-model-validation` crate compares
+//! every kit's rows' logits and features with timm's on `ImageNet`'s validation
+//! images, and the kits' toy tests compare their models with timm's own on toy
 //! fixtures.
 //! `examples/resnet_finetune`, `examples/resnet_tiny` and `examples/swin_tiny`
 //! train them.

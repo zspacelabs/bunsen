@@ -17,8 +17,8 @@ use crate::kits::speech::vad::{
 ///
 /// For tests of what a driver or a gate does with speech probabilities,
 /// without a model. [`silero_jfk_moon_4s`](Self::silero_jfk_moon_4s) is
-/// Silero's, over a real clip; `silero-model-validation` holds it to the
-/// model it was taken from.
+/// Silero's, over a real clip; `vad-model-validation`
+/// (`silero_vad::silero_vad`) holds it to the model it was taken from.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RecordedVoiceActivity {
     /// The sample rate, in Hz.

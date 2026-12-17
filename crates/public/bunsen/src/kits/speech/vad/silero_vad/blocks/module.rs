@@ -492,8 +492,9 @@ impl ModuleInit<SileroVad> for SileroVadStructureConfig {
 /// [`default_silero_factory`](crate::kits::speech::vad::silero_vad::pretrained::default_silero_factory).
 ///
 /// The cross-checks against the ONNX reference live in the
-/// `silero-model-validation` crate. On the burn CUDA backend alone the model
-/// diverges from those golden tests, which points at a backend bug.
+/// `vad-model-validation` (`silero_vad::silero_vad`) crate. On the burn CUDA
+/// backend alone the model diverges from those golden tests, which points at a
+/// backend bug.
 #[derive(Module, Debug)]
 pub struct SileroVad {
     sample_rate: usize,

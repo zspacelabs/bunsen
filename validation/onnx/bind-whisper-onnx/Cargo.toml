@@ -24,21 +24,21 @@ workspace = true
 
 [features]
 ## Nothing by default: building this crate as a workspace member fetches
-## nothing. `whisper-model-validation/weights` turns on `checkpoint` and
-## `vocab`; `whisper-model-validation/download` turns on `onnx_gen` too.
+## nothing. `asr-model-validation/weights` turns on `checkpoint` and
+## `vocab`; `asr-model-validation/download` turns on `onnx_gen` too.
 default = []
 
 ## Fetch `OpenAI`'s multilingual "base.pt", laid out under `cache_dir()`.
 ##
 ## A bunsen resource cache rooted at that directory resolves `openai/base`
-## from it, offline; `whisper-model-validation` checks the Whisper kit's
+## from it, offline; `asr-model-validation` (`whisper::whisper`) checks the Whisper kit's
 ## pretrained pathway on it.
 checkpoint = []
 
 ## Fetch `openai/whisper-base`'s `model.safetensors` (~290 MB):
 ## `transformers`' conversion of `base.pt`, behind `base_safetensors()`.
 ##
-## `whisper-model-validation` loads it through the kit's `transformers`
+## `asr-model-validation` (`whisper::whisper`) loads it through the kit's `transformers`
 ## loader and checks it against `base.pt`'s weights. Independent of
 ## `checkpoint`.
 hf_checkpoint = []
@@ -57,7 +57,7 @@ vocab = []
 ## from it, in `crate::onnx_gen`.
 ##
 ## This is the *reference implementation*, not the weights bunsen ships: it
-## exists so `whisper-model-validation` has something with independent
+## exists so `asr-model-validation` (`whisper::whisper`) has something with independent
 ## provenance to disagree with. Independent of `checkpoint` — they are
 ## different assets and neither implies the other.
 onnx_gen = ["dep:burn-onnx"]

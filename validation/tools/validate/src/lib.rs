@@ -6,6 +6,7 @@
 
 use std::path::PathBuf;
 
+pub mod families;
 pub mod ledger;
 pub mod profile;
 pub mod schedule;

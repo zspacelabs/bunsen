@@ -4,9 +4,9 @@
 //! `mistralai/Voxtral-Mini-4B-Realtime-2602` is 19 GB, far too large to commit,
 //! so this crate *fetches* it under `onnx_gen`, pins each file to a SHA-256,
 //! keeps them in `OUT_DIR`, and generates the reference models from it. Only
-//! `voxtral-model-validation` depends on it, and its tests load the
-//! checkpoint themselves, through bunsen's own pinned row, at run time, into
-//! the weights cache.
+//! `asr-model-validation` (`voxtral::voxtral`) depends on it, and its tests
+//! load the checkpoint themselves, through bunsen's own pinned row, at run
+//! time, into the weights cache.
 //!
 //! ## What it exposes
 //!

@@ -26,7 +26,7 @@ workspace = true
 
 [features]
 ## Nothing by default: building this crate as a workspace member fetches
-## nothing. `sortformer-model-validation/reference` turns on `onnx_gen` and
+## nothing. `diarization-model-validation/sortformer-reference` turns on `onnx_gen` and
 ## `onnx_gen_v2_1`.
 default = []
 
@@ -35,7 +35,7 @@ default = []
 ## cannot import, and generate a Rust model from it, in `crate::onnx_gen`.
 ##
 ## This is the *reference implementation*: it exists so
-## `sortformer-model-validation` has something with independent provenance to
+## `diarization-model-validation` (`sortformer::sortformer`) has something with independent provenance to
 ## disagree with. The export carries the weights of NVIDIA's checkpoint
 ## exactly.
 onnx_gen = ["dep:burn-onnx", "dep:hashbrown", "dep:onnx-ir"]

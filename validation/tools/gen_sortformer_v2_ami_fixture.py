@@ -31,7 +31,7 @@ cache of 188. Recorded per model and preset:
             post-processing gives without filtering (onset = offset = 0.5),
             against the RTTM, collar 0.25 s per side, overlap scored
 
-Output: `validation/models/sortformer-model-validation/testdata/ami_reference_v2.json`.
+Output: `validation/models/diarization-model-validation/testdata/sortformer/sortformer/ami_reference_v2.json`.
 """
 
 import json
@@ -46,7 +46,7 @@ from nemo.collections.asr.models import SortformerEncLabelModel
 from nemo.collections.asr.parts.utils.vad_utils import binarization_vectorized
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/sortformer-model-validation/testdata/ami_reference_v2.json"
+OUT = ROOT / "validation/models/diarization-model-validation/testdata/sortformer/sortformer/ami_reference_v2.json"
 
 MODELS = {
     "v2": "nvidia/diar_streaming_sortformer_4spk-v2@84edd514b8ef68004c10086918cd62f2148cbd59",

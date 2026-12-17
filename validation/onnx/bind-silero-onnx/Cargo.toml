@@ -24,8 +24,8 @@ workspace = true
 
 [features]
 ## Nothing by default: building this crate as a workspace member fetches
-## nothing. `silero-model-validation/weights` turns on `checkpoint`;
-## `silero-model-validation/download` turns on both.
+## nothing. `vad-model-validation/weights` turns on `checkpoint`;
+## `vad-model-validation/download` turns on both.
 default = []
 
 ## Fetch upstream's `silero_vad_16k.safetensors` (1.2 MB, the 16 kHz
@@ -37,6 +37,6 @@ checkpoint = ["dep:bunsen-fetch"]
 
 ## Fetch upstream's `silero_vad_op18_ifless.onnx` (2.8 MB, both sample-rate
 ## branches) and generate the Rust reference model and its burnpack from
-## it, in `crate::onnx_gen`. The reference `silero-model-validation` holds
+## it, in `crate::onnx_gen`. The reference `vad-model-validation` (`silero_vad::silero_vad`) holds
 ## bunsen's Silero VAD to; `SILERO_VAD_ONNX` names a local copy instead.
 onnx_gen = ["dep:burn-onnx", "dep:bunsen-fetch"]

@@ -22,7 +22,7 @@ Run once; commit the outputs. Regenerating is not part of CI.
 Pinned versions used to produce the committed fixtures:
     transformers 5.19.0, torch 2.14.1+cpu, onnxruntime 1.31.0, numpy 2.5.4, tokenizers 0.23.3
 
-Outputs, under `validation/models/qwen3-model-validation/testdata/`:
+Outputs, under `validation/models/generation-model-validation/testdata/lm_decoder/qwen3/`:
 
 `onnx_reference.json`
     The published graph run once by onnxruntime (CPU, graph optimizations off) on fixed ids:
@@ -90,7 +90,7 @@ from lm_fixture import (  # noqa: E402
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/qwen3-model-validation/testdata"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/qwen3"
 
 N_LAYERS = 28
 ONNX_IDS = [9707, 11, 1879, 0, 151643, 13, 576, 6722, 315, 9625, 374]

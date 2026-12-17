@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate `nanochat-model-validation`'s chat fixture: upstream's tokenizers and conversation layout.
+"""Generate `generation-model-validation` (`nanochat::nanochat`)'s chat fixture: upstream's tokenizers and conversation layout.
 
 Run once; commit the output. Regenerating is not part of CI.
 
@@ -20,7 +20,7 @@ one, `nitishpandey04`'s), upstream's own `RustBPETokenizer` at its generation's 
 - `conversations`: each of `CONVERSATIONS` as upstream's `render_for_completion` renders it for
   the assistant's next turn (an empty assistant turn appended, which it pops).
 
-Output: `validation/models/nanochat-model-validation/testdata/chat.json`, by tokenizer.
+Output: `validation/models/generation-model-validation/testdata/nanochat/nanochat/chat.json`, by tokenizer.
 """
 
 import json
@@ -29,7 +29,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/nanochat-model-validation/testdata/chat.json"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/nanochat/nanochat/chat.json"
 
 # Each tokenizer: its generation, and (namespace, sha256, path) of its `tokenizer.pkl`.
 TOKENIZERS = {

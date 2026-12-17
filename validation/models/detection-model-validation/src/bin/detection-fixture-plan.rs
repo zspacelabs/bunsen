@@ -9,7 +9,7 @@
 //!
 //! [`PhotoFixtureLayout::fixture_plan_main`]: validation_support::photos::PhotoFixtureLayout::fixture_plan_main
 
-use detection_model_validation::{
+use detection_model_validation::dense_prediction::yolo_det::{
     FIXTURES,
     ROWS,
     resolve_row,

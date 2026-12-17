@@ -1,0 +1,111 @@
+//! The image rows held in f16 on CUDA, against their float64 references.
+//!
+//! `f16::` holds the `yolo_cls` kit's rows: their release files store
+//! float16, and CUDA accelerates it, so [`LoadPolicy::performance`] keeps
+//! the weights in f16. Each row runs the path `bunsen-tool images classify`
+//! takes there: its f32 eval input into the f16 model. Its logits are held to
+//! the reference's within [`F16_LOGITS`], and its top class to the reference's
+//! on every image.
+//!
+//! The device is CUDA's, its default float f32. A test binary of its own, so
+//! the f32 suites stay off CUDA. Needs `checkpoints`, `gpu-tests` and
+//! `cuda`.
+#![cfg(all(feature = "checkpoints", feature = "gpu-tests", feature = "cuda"))]
+
+use bunsen::{
+    data::formats::LoadPolicy,
+    kits::images::{
+        classification::{
+            driver::ImageClassifier,
+            yolo::pretrained::default_yolo_cls_factory,
+        },
+        support::encoder::ImagePooledEncoder,
+    },
+    support::testing::{
+        NamedTolerance,
+        tensor_to_vec_as,
+    },
+};
+use burn::tensor::{
+    DType,
+    Device,
+};
+use classification_model_validation::{
+    read_fixture,
+    read_inputs,
+    ultralytics_rows,
+    weights_cache,
+};
+use validation_support::{
+    photos::{
+        Comparison,
+        compare,
+        input_key,
+    },
+    top1,
+};
+
+/// How far a row's f16 logits may be from the reference's float64 ones, per
+/// value: `|bunsen - reference| <= absolute + relative * |reference|`: f16's
+/// rounding, of the order of the reference's own f16 (torch on the CPU)
+/// against its float64, with every top class the reference's.
+///
+/// It holds because the f16 convs sum in f32
+/// ([`Conv2dVariantOptions::forward`](bunsen::ops::conv::Conv2dVariantOptions::forward)
+/// runs them as `unfold_conv2d` on CUDA): cubecl's direct conv kernel, which
+/// sums in f16, put the same rows several times past it
+/// (`crates/dev/burn_bug_repro/src/half_conv.rs`).
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`timm` / `timm f16 logits`).
+const F16_LOGITS: NamedTolerance = NamedTolerance::new("timm f16 logits", 0.0, 0.05);
+
+/// `row` loaded under [`LoadPolicy::performance`] on CUDA holds f16 weights,
+/// and its logits on the fixture's input are the reference's within
+/// [`F16_LOGITS`], its top classes the same.
+fn check_f16_row(row: &str) {
+    let device = Device::cuda(0);
+    let fixture = read_fixture(row);
+    let cache = weights_cache();
+    let construct = default_yolo_cls_factory()
+        .load_construct(row, &cache, &device, LoadPolicy::performance())
+        .unwrap_or_else(|e| panic!("load {row}: {e:#}"));
+    let model = &construct.model;
+    assert_eq!(
+        model.head.fc.as_ref().expect("a head").weight.val().dtype(),
+        DType::F16,
+        "{row}: performance() keeps the release file's f16 where CUDA accelerates it"
+    );
+    let key = input_key(&construct.card.transform);
+    assert_eq!(key, fixture.input_key, "{row}: the fixture's transform");
+    let inputs = read_inputs(&cache, &key);
+    assert_eq!(
+        inputs.sha256, fixture.input_sha256,
+        "{row}: the fixture's inputs"
+    );
+    let images = inputs.to_tensor(&device);
+
+    let logits = tensor_to_vec_as::<f32, _>(&model.forward_logits(images));
+    // A NaN is a miss: it is never within a tolerance.
+    let Comparison { worst, misses, .. } = compare(&logits, &fixture.logits, &F16_LOGITS, &device);
+    println!(
+        "{row} f16 logits: max |bunsen - reference| = {worst:.3e}, d_features {}",
+        model.d_features()
+    );
+    assert_eq!(
+        misses, 0,
+        "{row}: {misses} f16 logits out (max {worst:.3e})"
+    );
+    assert_eq!(
+        top1(&logits, fixture.classes),
+        top1(&fixture.logits, fixture.classes),
+        "{row}: f16 top-1"
+    );
+}
+
+/// The `yolo_cls` kit's rows, in f16.
+mod f16 {
+    use super::*;
+
+    ultralytics_rows!(check_f16_row);
+}

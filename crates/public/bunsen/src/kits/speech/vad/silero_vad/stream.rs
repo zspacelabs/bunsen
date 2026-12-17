@@ -95,8 +95,8 @@ mod tests {
 
     /// Streamed in two calls, Silero's probabilities are those of one call
     /// over the same chunks. A property of the stream, not of the weights,
-    /// so an untrained model shows it; `silero-model-validation` checks
-    /// upstream's.
+    /// so an untrained model shows it; `vad-model-validation`
+    /// (`silero_vad::silero_vad`) checks upstream's.
     #[test]
     #[serial]
     fn test_silero_streams_as_one_call() {

@@ -46,7 +46,7 @@ cache reads.
 
 An environment variable can point the build at a local file instead:
 `WHISPER_BASE_PT` and its siblings, listed in the Whisper validation
-[README](https://github.com/zspacelabs/bunsen/blob/main/validation/models/whisper-model-validation/README.md#running-it).
+[README](https://github.com/zspacelabs/bunsen/blob/main/validation/models/asr-model-validation/src/whisper/whisper/README.md#running-it).
 An override skips the pin, so use it for a copy you already trust.
 
 ## Why `OUT_DIR`
@@ -72,10 +72,10 @@ and none is published:
 
 - [`bind-whisper-onnx`](https://github.com/zspacelabs/bunsen/tree/main/validation/onnx/bind-whisper-onnx)
   fetches Whisper's `base` checkpoint, the vocabularies and the ONNX
-  reference, for `whisper-model-validation`.
+  reference, for `asr-model-validation` (`whisper::whisper`).
 - [`bind-silero-onnx`](https://github.com/zspacelabs/bunsen/tree/main/validation/onnx/bind-silero-onnx)
   fetches upstream's 16 kHz Silero VAD checkpoint and its ONNX graph, from
-  which the reference model is generated, for `silero-model-validation`.
+  which the reference model is generated, for `vad-model-validation` (`silero_vad::silero_vad`).
 - `bind-parakeet-onnx` and `bind-qwen3-asr-onnx` fetch the ONNX exports of
   the base models, for their validation crates.
 - `bind-sortformer-onnx` fetches ONNX exports of NVIDIA's

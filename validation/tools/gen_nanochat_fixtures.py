@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate `nanochat-model-validation`'s fixtures: upstream nanochat's own decodes of the rows.
+"""Generate `generation-model-validation` (`nanochat::nanochat`)'s fixtures: upstream nanochat's own decodes of the rows.
 
 Run once; commit the outputs. Regenerating is not part of CI.
 
@@ -49,7 +49,7 @@ Output: `chat_replies.json`, by row, a list of sessions, each a list of turns: t
 the `prompt_ids`, the reply's `ids` (its stop token last, when one ended it), its `text`, and each
 step's `margins`.
 
-Outputs, under `validation/models/nanochat-model-validation/testdata/`, `upstream.json` (fp32)
+Outputs, under `validation/models/generation-model-validation/testdata/nanochat/nanochat/`, `upstream.json` (fp32)
 or `upstream_bf16.json` (bf16): for each row, the `source`, the `prompt`, its `prompt_ids`, the
 generated `ids` and `text`, each step's `margins` (top-1 minus top-2 logit, so a reader can tell
 a near-tie from a disagreement), and the prefill's last-position logits, `last_logits`, recorded
@@ -63,7 +63,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/nanochat-model-validation/testdata"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/nanochat/nanochat"
 
 PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
 NEW_TOKENS = 32

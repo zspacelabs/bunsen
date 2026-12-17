@@ -1,0 +1,105 @@
+[package]
+name = "asr-model-validation"
+description = "Validates bunsen's speech recognition kits (Whisper, Parakeet, Qwen3-ASR, Voxtral Realtime) against Rust models generated from upstream's ONNX exports and against upstream's own decodes of real speech. Fetches its model assets; hosts none."
+publish = false
+
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+
+## Compile the tests against the pretrained checkpoints, which fetch them at
+## run time, through bunsen's pinned rows, into the weights cache
+## (`BUNSEN_CACHE_DIR`, or the user's cache directory).
+##
+## **Off by default**, so a plain `cargo test` here reaches no network.
+## Which models' tests run is the profile's (`validation/models.yml`,
+## `cargo validate`); this only compiles them.
+checkpoints = ["bunsen/fetch", "bunsen/store"]
+
+## Build Whisper's ONNX reference (fetched and generated at build time) and
+## compile its tests.
+whisper-reference = [
+    "dep:bind-whisper-onnx",
+    "bind-whisper-onnx/onnx_gen",
+    "bind-whisper-onnx/checkpoint",
+    "bind-whisper-onnx/vocab",
+    "bind-whisper-onnx/hf_checkpoint",
+]
+
+## Build Parakeet's ONNX reference (fetched and generated at build time) and
+## compile its tests.
+parakeet-reference = [
+    "dep:bind-parakeet-onnx",
+    "bind-parakeet-onnx/onnx_gen",
+]
+
+## Build Qwen3-ASR's ONNX reference (fetched and generated at build time) and
+## compile its tests.
+qwen3-asr-reference = [
+    "dep:bind-qwen3-asr-onnx",
+    "bind-qwen3-asr-onnx/onnx_gen",
+]
+
+## Build Voxtral Realtime's ONNX reference (fetched and generated at build time) and
+## compile its tests.
+voxtral-reference = [
+    "dep:bind-voxtral-onnx",
+    "bind-voxtral-onnx/onnx_gen",
+]
+
+## Compile the `checkpoints` tests that run a model on a backend.
+##
+## **Off by default**, and orthogonal to the backend features: this selects
+## *whether* those tests are built, a backend feature selects *which*
+## accelerator runs them, and both are passed.
+gpu-tests = []
+
+## Run the checks on `wgpu`. The usual choice.
+wgpu = ["bunsen/wgpu"]
+
+## Run the checks on Vulkan.
+vulkan = ["bunsen/vulkan"]
+
+## Run the checks on CUDA.
+cuda = ["bunsen/cuda"]
+
+## Run the checks on Metal.
+metal = ["bunsen/metal"]
+
+[dependencies]
+validation-support = { path = "../../support" }
+burn = { workspace = true }
+# `tokenizer`: Whisper's vocabulary; `store` and `cache`: the checkpoints.
+bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "tokenizer", "store", "cache"] }
+bunsen-test-audio = { path = "../../../crates/dev/bunsen-test-audio" }
+bind-whisper-onnx = {
+    path = "../../onnx/bind-whisper-onnx",
+    optional = true
+}
+bind-parakeet-onnx = {
+    path = "../../onnx/bind-parakeet-onnx",
+    optional = true
+}
+bind-qwen3-asr-onnx = {
+    path = "../../onnx/bind-qwen3-asr-onnx",
+    optional = true
+}
+bind-voxtral-onnx = {
+    path = "../../onnx/bind-voxtral-onnx",
+    optional = true
+}
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+serial_test = { workspace = true }
+tempfile = { workspace = true }

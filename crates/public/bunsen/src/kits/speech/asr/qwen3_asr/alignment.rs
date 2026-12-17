@@ -127,8 +127,8 @@ impl Qwen3AsrConstruct {
     /// monotonically, the attention times each token to within an encoder
     /// frame or two, a steady lag after the word starts. The heads are a
     /// property of the checkpoint, measured against a timed reference
-    /// (`qwen3-asr-model-validation`'s `alignment` tests, against Parakeet's
-    /// word times).
+    /// (`asr-model-validation` (`qwen3_asr::qwen3_asr`)'s `alignment` tests,
+    /// against Parakeet's word times).
     ///
     /// # Arguments
     /// * `features`, `valid` - as

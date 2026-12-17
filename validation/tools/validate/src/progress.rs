@@ -7,9 +7,9 @@
 //! and grepped (`^\[validate\] `):
 //!
 //! ```text
-//! [validate] build 1/2; qwen3-model-validation on wgpu ok in 3m10s; elapsed 3m10s
+//! [validate] build 1/2; generation-model-validation on wgpu ok in 3m10s; elapsed 3m10s
 //! [validate] 0/48 (0%); start: 7 targets; elapsed 4m01s; eta ~31m
-//! [validate] 12/48 (25%); target 3/7 qwen3-model-validation --lib on wgpu ok in 41s; elapsed 8m02s; eta ~23m
+//! [validate] 12/48 (25%); target 3/7 generation-model-validation --lib on wgpu ok in 41s; elapsed 8m02s; eta ~23m
 //! [validate] 48/48 (100%); done: 7 targets, 0 failed; elapsed 39m10s
 //! ```
 //!

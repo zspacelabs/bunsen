@@ -22,7 +22,7 @@ attention soft-cap). `gemma-3-4b-pt` is multimodal: `Gemma3ForConditionalGenerat
 text ids, as a text prompt runs through it. No Gemma file is written here: only ids, texts
 and logits.
 
-Outputs, under `validation/models/gemma-model-validation/testdata/`:
+Outputs, under `validation/models/generation-model-validation/testdata/lm_decoder/gemma/`:
 
 `transformers.json`
     For each of `ROWS` and `IT_ROWS`: the row's tokenizer encoding `PROMPT` (`<bos>` added, as Gemma is
@@ -91,7 +91,7 @@ from lm_fixture import (  # noqa: E402
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/gemma-model-validation/testdata"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/gemma"
 
 ROWS = ["gemma-3-270m", "gemma-3-1b-pt", "gemma-3-4b-pt", "gemma-2-2b"]
 IT_ROWS = ["gemma-3-1b-it", "gemma-2-2b-it"]

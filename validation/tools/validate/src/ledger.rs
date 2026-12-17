@@ -5,8 +5,10 @@
 //! ([`TOLERANCE_REPORT_ENV`](bunsen::support::testing::TOLERANCE_REPORT_ENV)),
 //! and folds what it reports into the ledger
 //! ([`ToleranceLedger::fold`]): each check of a named tolerance or bound
-//! ([`ToleranceReportEntry`]) is placed by its crate (its test binary's
-//! package, by `models.yml`), its tolerance's name, and its configuration,
+//! ([`ToleranceReportEntry`]) is placed by its scope (its test binary's
+//! package's crate, by `models.yml`, and the family whose test path its test
+//! is under: `generation::lm_decoder::qwen3`; the crate alone for a test under
+//! no family's path), its tolerance's name, and its configuration,
 //! the backend and dtype it ran in (`Cuda f32`, `WgpuVulkan f32`, `Cuda
 //! bf16`, `Cuda f16`: a check of a `cuda_bf16` target is `bf16`, of a
 //! `cuda_f16` target `f16`, [`Dtype::of_target`]). The record there is the
@@ -14,7 +16,7 @@
 //! ([`LedgerRecord`]):
 //!
 //! ```yaml
-//! qwen3:
+//! generation::lm_decoder::qwen3:
 //!   transformers logits:
 //!     Cuda f32:
 //!       used: 0.4821
@@ -22,13 +24,15 @@
 //!       absolute: 0.03
 //!       max_abs: 0.01446
 //!       row: qwen3-0.6b
-//!       test: greedy::qwen3_0_6b
+//!       test: lm_decoder::qwen3::greedy::qwen3_0_6b
 //!       date: 2026-12-16
 //! ```
 //!
-//! A tolerance is keyed by its crate and its name, as a crate's names are
-//! distinct and the same name in two crates (`transformers logits`) is two
-//! tolerances, with values of their own. The name is the one a failure
+//! A tolerance is keyed by its scope and its name, as a family's names are
+//! distinct and the same name in two families (`transformers logits`) is two
+//! tolerances, with values of their own; a tolerance a crate's shared code
+//! names for every family (timm's, in `classification`) is measured in each
+//! family that checks it. The name is the one a failure
 //! message and the tolerance's doc use, so a ledger key and the code read
 //! alike; renaming a tolerance strands its record (`cargo validate check`
 //! reports it).
@@ -45,10 +49,11 @@
 //! recorded as it was (the run failed on it) and reported.
 //!
 //! `cargo validate check` reads the ledger against the tolerances the crates
-//! name ([`ToleranceInventory`]) and warns ([`ToleranceLedger::warnings`]):
-//! on a tolerance with no measurement, a nonzero measurement more than
+//! name ([`ToleranceInventory`], each in the scope of the file that names
+//! it) and warns ([`ToleranceLedger::warnings`]): on a tolerance with no
+//! measurement in its scope, a nonzero measurement more than
 //! [`SLACK_WARNING`] times under its bound, a record over its bound, and a
-//! record whose tolerance no crate names.
+//! record whose tolerance its crate no longer names.
 
 use std::{
     collections::BTreeSet,
@@ -68,11 +73,12 @@ use serde::{
     Deserialize,
     Serialize,
 };
-use validation_support::segment;
 
 use crate::schedule::{
+    CrateSpec,
     Dtype,
     ValidationSchedule,
+    under,
 };
 
 /// The ledger's file, in the validation workspace.
@@ -82,13 +88,42 @@ pub const LEDGER_FILE: &str = "tolerances.yml";
 /// the bound is loose.
 pub const SLACK_WARNING: f64 = 10.0;
 
-/// The tolerance ledger: by crate (its name in `models.yml`), by tolerance
-/// name, by configuration (`{backend} {dtype}`), the worst record.
+/// The tolerance ledger: by scope ([`ledger_scope`]: a family,
+/// `generation::lm_decoder::qwen3`, or a crate), by tolerance name, by
+/// configuration (`{backend} {dtype}`), the worst record.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ToleranceLedger {
-    /// The records, sorted by crate, name and configuration.
-    pub crates: IndexMap<String, IndexMap<String, IndexMap<String, LedgerRecord>>>,
+    /// The records, sorted by scope, name and configuration.
+    pub scopes: IndexMap<String, IndexMap<String, IndexMap<String, LedgerRecord>>>,
+}
+
+/// The ledger scope of test `test` of crate `krate` (its name in
+/// `models.yml`): `krate::family`, the family whose test path it is under,
+/// or `krate` for a test under none.
+pub fn ledger_scope(
+    krate: &str,
+    spec: &CrateSpec,
+    test: &str,
+) -> String {
+    match spec.family_of_test(test) {
+        Some(family) => format!("{krate}::{family}"),
+        None => krate.to_string(),
+    }
+}
+
+/// The crate of ledger scope `scope`: its first level.
+fn scope_crate(scope: &str) -> &str {
+    scope.split("::").next().unwrap_or(scope)
+}
+
+/// Whether `scope` is chosen by `filters` (test-path prefixes, from the
+/// crate down; none chooses all): under one, or one under it.
+fn chosen_scope(
+    filters: &[String],
+    scope: &str,
+) -> bool {
+    filters.is_empty() || filters.iter().any(|f| under(scope, f) || under(f, scope))
 }
 
 /// A tolerance's worst measurement in one configuration.
@@ -231,10 +266,10 @@ pub struct FoldSummary {
     /// The entries of no crate in `models.yml` (or of no package).
     pub unplaced: usize,
 
-    /// The records the fold changed, as `crate / name / configuration`.
+    /// The records the fold changed, as `scope / name / configuration`.
     pub changed: Vec<String>,
 
-    /// The measurements over their bound, as `crate / name / configuration:
+    /// The measurements over their bound, as `scope / name / configuration:
     /// row, used`.
     pub over: Vec<String>,
 }
@@ -271,13 +306,13 @@ impl ToleranceLedger {
 
     /// The ledger as its file holds it: a header, then the records.
     pub fn to_yaml(&self) -> Result<String, String> {
-        let body = if self.crates.is_empty() {
+        let body = if self.scopes.is_empty() {
             String::new()
         } else {
             serde_saphyr::to_string(self).map_err(|e| e.to_string())?
         };
         Ok(format!(
-            "# Each named tolerance's worst observed measurement, by crate, name, and backend and\n\
+            "# Each named tolerance's worst observed measurement, by scope, name, and backend and\n\
              # dtype: written by `cargo validate run` (tools/validate/src/ledger.rs). Do not edit.\n\
              {body}"
         ))
@@ -295,8 +330,9 @@ impl ToleranceLedger {
     }
 
     /// Folds a run's tolerance report into the ledger, dated `date`: per
-    /// crate, tolerance and configuration, the run's worst replaces the
-    /// record when it is worse, or when the run measured the record's row.
+    /// scope ([`ledger_scope`]), tolerance and configuration, the run's worst
+    /// replaces the record when it is worse, or when the run measured the
+    /// record's row.
     pub fn fold(
         &mut self,
         schedule: &ValidationSchedule,
@@ -321,18 +357,16 @@ impl ToleranceLedger {
             summary.folded += 1;
             let dtype = Dtype::of_target(entry.binary.as_deref().unwrap_or_default());
             let config = format!("{} {}", entry.backend, dtype.name());
-            let row = entry.test.as_deref().and_then(|test| {
-                let segments: Vec<&str> = test.split("::").collect();
-                spec.models
-                    .keys()
-                    .find(|m| segments.contains(&segment(m).as_str()))
-                    .cloned()
-            });
+            let scope = ledger_scope(krate, spec, entry.test.as_deref().unwrap_or_default());
+            let row = entry
+                .test
+                .as_deref()
+                .and_then(|test| spec.models_of_test(test).first().map(|m| m.to_string()));
             let record =
                 LedgerRecord::of(&entry.measurement, row.clone(), entry.test.clone(), date);
             if record.used.is_some_and(|u| u > 1.0) {
                 summary.over.push(format!(
-                    "{krate} / {name} / {config}: {}, used {}",
+                    "{scope} / {name} / {config}: {}, used {}",
                     row.as_deref().unwrap_or("no row"),
                     record.used_or_zero()
                 ));
@@ -341,7 +375,7 @@ impl ToleranceLedger {
                 ToleranceMeasurement::NearTie { steps, parted, .. } => (steps, parted),
                 _ => (0, 0),
             };
-            let key = (krate.clone(), name.clone(), config);
+            let key = (scope, name.clone(), config);
             match run.get_mut(&key) {
                 Some(worst) => {
                     worst.rows.insert(row);
@@ -364,14 +398,14 @@ impl ToleranceLedger {
                 }
             }
         }
-        for ((krate, name, config), mut worst) in run {
+        for ((scope, name, config), mut worst) in run {
             if worst.record.is_near_tie() {
                 worst.record.steps = Some(worst.steps);
                 worst.record.parted = Some(worst.parted);
             }
             let slot = self
-                .crates
-                .entry(krate.clone())
+                .scopes
+                .entry(scope.clone())
                 .or_default()
                 .entry(name.clone())
                 .or_default();
@@ -390,7 +424,7 @@ impl ToleranceLedger {
                     } == worst.record
                 });
                 if !unchanged_but_date {
-                    summary.changed.push(format!("{krate} / {name} / {config}"));
+                    summary.changed.push(format!("{scope} / {name} / {config}"));
                     slot.insert(config, worst.record);
                 }
             }
@@ -399,10 +433,10 @@ impl ToleranceLedger {
         summary
     }
 
-    /// Sorts the records by crate, name and configuration.
+    /// Sorts the records by scope, name and configuration.
     fn sort(&mut self) {
-        self.crates.sort_keys();
-        for names in self.crates.values_mut() {
+        self.scopes.sort_keys();
+        for names in self.scopes.values_mut() {
             names.sort_keys();
             for configs in names.values_mut() {
                 configs.sort_keys();
@@ -411,50 +445,54 @@ impl ToleranceLedger {
     }
 
     /// What `check` warns of, against the tolerances the crates name: a
-    /// crate's tolerance with no record, a shared one (`validation-support`'s)
-    /// that no crate has a record of, a nonzero measurement [`SLACK_WARNING`]
-    /// times or more under a nonzero bound (a measurement of `0`, or a
-    /// near-tie record where nothing parted, says nothing of how loose the
-    /// bound is), a record over its bound, and a record whose
-    /// tolerance neither its crate nor the shared code names. Only the crates
-    /// in `crates` (every crate when empty).
+    /// tolerance with no record in its scope (a family's, or under a crate's
+    /// for its shared code's), a shared one (`validation-support`'s) that no
+    /// scope has a record of, a nonzero measurement [`SLACK_WARNING`] times
+    /// or more under a nonzero bound (a measurement of `0`, or a near-tie
+    /// record where nothing parted, says nothing of how loose the bound is),
+    /// a record over its bound, and a record whose tolerance neither its
+    /// crate nor the shared code names. Only the scopes `filters` choose
+    /// (test-path prefixes from the crate down; every scope when empty).
     pub fn warnings(
         &self,
         inventory: &ToleranceInventory,
-        crates: &[String],
+        filters: &[String],
     ) -> Vec<String> {
-        let chosen = |krate: &str| crates.is_empty() || crates.iter().any(|c| c == krate);
         let mut warnings = Vec::new();
-        for (krate, names) in &inventory.crates {
-            if !chosen(krate) {
+        for (scope, names) in &inventory.scopes {
+            if !chosen_scope(filters, scope) {
                 continue;
             }
             for name in names {
-                if !self.crates.get(krate).is_some_and(|n| n.contains_key(name)) {
-                    warnings.push(format!("{krate}: `{name}` has no measurement"));
+                let measured = self
+                    .scopes
+                    .iter()
+                    .any(|(key, n)| under(key, scope) && n.contains_key(name));
+                if !measured {
+                    warnings.push(format!("{scope}: `{name}` has no measurement"));
                 }
             }
         }
-        if crates.is_empty() {
+        if filters.is_empty() {
             for name in &inventory.shared {
-                if !self.crates.values().any(|n| n.contains_key(name)) {
+                if !self.scopes.values().any(|n| n.contains_key(name)) {
                     warnings.push(format!("validation-support: `{name}` has no measurement"));
                 }
             }
         }
-        for (krate, names) in &self.crates {
-            if !chosen(krate) {
+        for (scope, names) in &self.scopes {
+            if !chosen_scope(filters, scope) {
                 continue;
             }
             for (name, configs) in names {
                 let named = inventory
-                    .crates
-                    .get(krate)
-                    .is_some_and(|n| n.contains(name))
+                    .scopes
+                    .iter()
+                    .any(|(s, n)| scope_crate(s) == scope_crate(scope) && n.contains(name))
                     || inventory.shared.contains(name);
                 if !named {
                     warnings.push(format!(
-                        "{krate}: `{name}` is in the ledger, and no tolerance of the crate's has the name"
+                        "{scope}: `{name}` is in the ledger, and no tolerance of its crate has the name"
                     ));
                 }
                 for (config, record) in configs {
@@ -467,7 +505,7 @@ impl ToleranceLedger {
                     };
                     match record.used {
                         Some(used) if used > 1.0 => warnings.push(format!(
-                            "{krate}: `{name}` on {config} measured over its bound ({used} of it; {})",
+                            "{scope}: `{name}` on {config} measured over its bound ({used} of it; {})",
                             at()
                         )),
                         Some(used)
@@ -476,7 +514,7 @@ impl ToleranceLedger {
                                 && used * SLACK_WARNING < 1.0 =>
                         {
                             warnings.push(format!(
-                                "{krate}: `{name}` on {config} is more than {SLACK_WARNING}x its worst measurement ({used} of it; {})",
+                                "{scope}: `{name}` on {config} is more than {SLACK_WARNING}x its worst measurement ({used} of it; {})",
                                 at()
                             ));
                         }
@@ -492,12 +530,13 @@ impl ToleranceLedger {
 /// The tolerances the validation crates name: each `NamedTolerance::new` or
 /// `NamedBound::new` whose name is a string literal, in a crate's `src/` and
 /// `tests/` (a `#[cfg(test)] mod` left out: a test's own tolerance is not
-/// validation's), and the same in `validation-support`, whose tolerances the
-/// crates share.
+/// validation's), each in the scope of the file that names it (the family
+/// whose test path the file's module is under, else its crate), and the same
+/// in `validation-support`, whose tolerances the crates share.
 #[derive(Debug, Default, PartialEq)]
 pub struct ToleranceInventory {
-    /// Each crate's names, by its name in `models.yml`, sorted.
-    pub crates: IndexMap<String, Vec<String>>,
+    /// Each scope's names, by its ledger scope ([`ledger_scope`]), sorted.
+    pub scopes: IndexMap<String, Vec<String>>,
 
     /// `validation-support`'s, sorted.
     pub shared: Vec<String>,
@@ -513,15 +552,30 @@ impl ToleranceInventory {
         let mut inventory = Self::default();
         for (krate, spec) in &schedule.crates {
             let dir = validation.join("models").join(&spec.package);
-            let mut names = Vec::new();
-            for sub in ["src", "tests"] {
-                names.extend(names_under(&dir.join(sub))?);
+            for (file, names) in names_under(&dir.join("src"))?
+                .into_iter()
+                .chain(names_under(&dir.join("tests"))?)
+            {
+                let rel = file
+                    .strip_prefix(&dir)
+                    .map_err(|e| e.to_string())?
+                    .to_string_lossy()
+                    .into_owned();
+                let scope = ledger_scope(krate, spec, &module_path(&rel));
+                inventory.scopes.entry(scope).or_default().extend(names);
             }
+            inventory.scopes.entry(krate.clone()).or_default();
+        }
+        for names in inventory.scopes.values_mut() {
             names.sort();
             names.dedup();
-            inventory.crates.insert(krate.clone(), names);
         }
-        let mut shared = names_under(&validation.join("support/src"))?;
+        inventory.scopes.retain(|_, names| !names.is_empty());
+        inventory.scopes.sort_keys();
+        let mut shared: Vec<String> = names_under(&validation.join("support/src"))?
+            .into_iter()
+            .flat_map(|(_, names)| names)
+            .collect();
         shared.sort();
         shared.dedup();
         inventory.shared = shared;
@@ -529,8 +583,32 @@ impl ToleranceInventory {
     }
 }
 
-/// The names in every `.rs` file under `dir`; none for a missing `dir`.
-fn names_under(dir: &Path) -> Result<Vec<String>, String> {
+/// The module path of a crate's source file `rel` (from the crate's
+/// directory) in its target: `src/lm_decoder/qwen3/greedy.rs` is
+/// `lm_decoder::qwen3::greedy`, `tests/cuda_bf16/lm_decoder/qwen3.rs`
+/// `lm_decoder::qwen3`; a target's root (`lib.rs`, `main.rs`) and a `mod.rs`
+/// are their directory's.
+fn module_path(rel: &str) -> String {
+    let parts: Vec<&str> = rel.trim_end_matches(".rs").split('/').collect();
+    let inner = match parts.as_slice() {
+        ["src", "bin", ..] => &[][..],
+        ["src", rest @ ..] => rest,
+        ["tests", _target, rest @ ..] => rest,
+        _ => &[][..],
+    };
+    let mut path: Vec<&str> = inner.to_vec();
+    if path
+        .last()
+        .is_some_and(|l| matches!(*l, "mod" | "lib" | "main"))
+    {
+        path.pop();
+    }
+    path.join("::")
+}
+
+/// The names in each `.rs` file under `dir`, by file; none for a missing
+/// `dir`.
+fn names_under(dir: &Path) -> Result<Vec<(std::path::PathBuf, Vec<String>)>, String> {
     let mut names = Vec::new();
     if !dir.is_dir() {
         return Ok(names);
@@ -545,7 +623,7 @@ fn names_under(dir: &Path) -> Result<Vec<String>, String> {
             } else if path.extension().is_some_and(|e| e == "rs") {
                 let text = std::fs::read_to_string(&path)
                     .map_err(|e| format!("read {}: {e}", path.display()))?;
-                names.extend(tolerance_names(&text));
+                names.push((path.clone(), tolerance_names(&text)));
             }
         }
     }
@@ -613,17 +691,23 @@ fn civil_date(days: i64) -> String {
 mod tests {
     use super::*;
 
-    /// A schedule of two crates, `lm` with rows `a-1` and `b-2`, and `img`.
+    /// A schedule of two crates, `lm` with rows `a-1` and `b-2` in family
+    /// `g::lm`, and `img` with `c` in `g::img`. The tests below are under no
+    /// family's path, so in their crate's scope, but where a test says so.
     const SCHEDULE: &str = "crates:
   lm:
     package: lm-model-validation
-    models:
-      a-1: {size: small, gb: 1, core: true, dtypes: [f32, bf16], varies: base}
-      b-2: {size: small, gb: 1, core: false, dtypes: [f32], varies: size}
+    families:
+      g::lm:
+        models:
+          a-1: {size: small, gb: 1, core: true, dtypes: [f32, bf16], varies: base}
+          b-2: {size: small, gb: 1, core: false, dtypes: [f32], varies: size}
   img:
     package: img-model-validation
-    models:
-      c: {size: small, gb: 1, core: true, dtypes: [f32, f16], varies: base}
+    families:
+      g::img:
+        models:
+          c: {size: small, gb: 1, core: true, dtypes: [f32, f16], varies: base}
 ";
 
     fn schedule() -> ValidationSchedule {
@@ -708,7 +792,7 @@ mod tests {
         name: &str,
         config: &str,
     ) -> &'a LedgerRecord {
-        &ledger.crates[krate][name][config]
+        &ledger.scopes[krate][name][config]
     }
 
     /// Each entry is placed by its crate, its name and its backend and
@@ -730,13 +814,13 @@ mod tests {
         let summary = ledger.fold(
             &schedule(),
             &[
-                logits("greedy::a_1", "Cuda", 0.2),
-                logits("greedy::b_2", "Cuda", 0.5),
-                logits("greedy::a_1", "WgpuVulkan", 0.1),
+                logits("g::lm::greedy::a_1", "Cuda", 0.2),
+                logits("g::lm::greedy::b_2", "Cuda", 0.5),
+                logits("g::lm::greedy::a_1", "WgpuVulkan", 0.1),
                 entry(
                     "lm-model-validation",
                     "cuda_bf16",
-                    "bf16::a_1",
+                    "g::lm::bf16::a_1",
                     "Cuda",
                     Some("bf16 logits"),
                     values((5e-2, 0.5), 0.2, 0.4),
@@ -744,7 +828,7 @@ mod tests {
                 entry(
                     "img-model-validation",
                     "cuda_f16",
-                    "f16::c",
+                    "g::img::f16::c",
                     "Cuda",
                     Some("f16 map"),
                     values((0.0, 0.06), 0.03, 0.5),
@@ -769,23 +853,57 @@ mod tests {
             (5, 1, 1)
         );
         assert_eq!(summary.changed.len(), 4, "{summary:?}");
-        let cuda = record(&ledger, "lm", "logits", "Cuda f32");
+        let cuda = record(&ledger, "lm::g::lm", "logits", "Cuda f32");
         assert_eq!(cuda.row.as_deref(), Some("b-2"));
         assert_eq!(cuda.used, Some(0.5));
         assert_eq!((cuda.relative, cuda.absolute), (Some(1e-2), Some(5e-3)));
         assert_eq!(cuda.date, "2026-12-16");
         assert_eq!(
-            record(&ledger, "lm", "logits", "WgpuVulkan f32")
+            record(&ledger, "lm::g::lm", "logits", "WgpuVulkan f32")
                 .row
                 .as_deref(),
             Some("a-1")
         );
-        let bf16 = record(&ledger, "lm", "bf16 logits", "Cuda bf16");
+        let bf16 = record(&ledger, "lm::g::lm", "bf16 logits", "Cuda bf16");
         assert_eq!(bf16.row.as_deref(), Some("a-1"));
-        assert_eq!(bf16.test.as_deref(), Some("bf16::a_1"));
-        let f16 = record(&ledger, "img", "f16 map", "Cuda f16");
+        assert_eq!(bf16.test.as_deref(), Some("g::lm::bf16::a_1"));
+        let f16 = record(&ledger, "img::g::img", "f16 map", "Cuda f16");
         assert_eq!(f16.row.as_deref(), Some("c"));
-        assert_eq!(f16.test.as_deref(), Some("f16::c"));
+        assert_eq!(f16.test.as_deref(), Some("g::img::f16::c"));
+    }
+
+    /// A test under a family's path is in the family's scope, and a test
+    /// under none in its crate's, with no row: the same name in both is two
+    /// records.
+    #[test]
+    fn test_fold_places_by_family() {
+        let mut ledger = ToleranceLedger::default();
+        ledger.fold(
+            &schedule(),
+            &[
+                logits("g::lm::greedy::a_1", "Cuda", 0.3),
+                entry(
+                    "lm-model-validation",
+                    "lm",
+                    "tests::a_1",
+                    "Cuda",
+                    Some("logits"),
+                    values((1e-2, 5e-3), 1e-3, 0.2),
+                ),
+            ],
+            "d1",
+        );
+        assert_eq!(
+            ledger.scopes.keys().collect::<Vec<_>>(),
+            ["lm", "lm::g::lm"]
+        );
+        let family = record(&ledger, "lm::g::lm", "logits", "Cuda f32");
+        assert_eq!(family.row.as_deref(), Some("a-1"));
+        assert_eq!(record(&ledger, "lm", "logits", "Cuda f32").row, None);
+        assert_eq!(
+            ledger_scope("lm", &schedule().crates["lm"], "g::lmx::t"),
+            "lm"
+        );
     }
 
     /// A later run replaces a record when it is worse, or when it measured
@@ -793,23 +911,49 @@ mod tests {
     #[test]
     fn test_fold_replaces_worse_or_remeasured() {
         let mut ledger = ToleranceLedger::default();
-        ledger.fold(&schedule(), &[logits("greedy::b_2", "Cuda", 0.5)], "d1");
+        ledger.fold(
+            &schedule(),
+            &[logits("g::lm::greedy::b_2", "Cuda", 0.5)],
+            "d1",
+        );
         // Another row, better: kept.
-        let s = ledger.fold(&schedule(), &[logits("greedy::a_1", "Cuda", 0.3)], "d2");
+        let s = ledger.fold(
+            &schedule(),
+            &[logits("g::lm::greedy::a_1", "Cuda", 0.3)],
+            "d2",
+        );
         assert!(s.changed.is_empty());
-        assert_eq!(record(&ledger, "lm", "logits", "Cuda f32").date, "d1");
+        assert_eq!(
+            record(&ledger, "lm::g::lm", "logits", "Cuda f32").date,
+            "d1"
+        );
         // The same row, better: replaced.
-        ledger.fold(&schedule(), &[logits("greedy::b_2", "Cuda", 0.25)], "d3");
-        let r = record(&ledger, "lm", "logits", "Cuda f32");
+        ledger.fold(
+            &schedule(),
+            &[logits("g::lm::greedy::b_2", "Cuda", 0.25)],
+            "d3",
+        );
+        let r = record(&ledger, "lm::g::lm", "logits", "Cuda f32");
         assert_eq!((r.used, r.date.as_str()), (Some(0.25), "d3"));
         // Another row, worse: replaced.
-        ledger.fold(&schedule(), &[logits("greedy::a_1", "Cuda", 0.75)], "d4");
-        let r = record(&ledger, "lm", "logits", "Cuda f32");
+        ledger.fold(
+            &schedule(),
+            &[logits("g::lm::greedy::a_1", "Cuda", 0.75)],
+            "d4",
+        );
+        let r = record(&ledger, "lm::g::lm", "logits", "Cuda f32");
         assert_eq!((r.row.as_deref(), r.date.as_str()), (Some("a-1"), "d4"));
         // The same value again keeps its date.
-        let s = ledger.fold(&schedule(), &[logits("greedy::a_1", "Cuda", 0.75)], "d5");
+        let s = ledger.fold(
+            &schedule(),
+            &[logits("g::lm::greedy::a_1", "Cuda", 0.75)],
+            "d5",
+        );
         assert!(s.changed.is_empty());
-        assert_eq!(record(&ledger, "lm", "logits", "Cuda f32").date, "d4");
+        assert_eq!(
+            record(&ledger, "lm::g::lm", "logits", "Cuda f32").date,
+            "d4"
+        );
     }
 
     /// A near-tie record counts the run's steps and partings, and keeps the
@@ -821,13 +965,13 @@ mod tests {
         ledger.fold(
             &schedule(),
             &[
-                near_tie("greedy::a_1", 10, None),
-                near_tie("greedy::b_2", 12, Some(0.01)),
-                near_tie("long::a_1", 30, Some(0.005)),
+                near_tie("g::lm::greedy::a_1", 10, None),
+                near_tie("g::lm::greedy::b_2", 12, Some(0.01)),
+                near_tie("g::lm::long::a_1", 30, Some(0.005)),
             ],
             "d1",
         );
-        let r = record(&ledger, "lm", "near tie", "Cuda f32");
+        let r = record(&ledger, "lm::g::lm", "near tie", "Cuda f32");
         assert_eq!(
             (r.steps, r.parted, r.largest_parting_margin, r.used),
             (Some(52), Some(2), Some(0.01), Some(0.5))
@@ -835,8 +979,12 @@ mod tests {
         assert_eq!(r.row.as_deref(), Some("b-2"));
 
         let mut quiet = ToleranceLedger::default();
-        quiet.fold(&schedule(), &[near_tie("greedy::a_1", 10, None)], "d1");
-        let r = record(&quiet, "lm", "near tie", "Cuda f32");
+        quiet.fold(
+            &schedule(),
+            &[near_tie("g::lm::greedy::a_1", 10, None)],
+            "d1",
+        );
+        let r = record(&quiet, "lm::g::lm", "near tie", "Cuda f32");
         assert_eq!((r.used, r.row.as_deref(), r.parted), (None, None, Some(0)));
     }
 
@@ -844,9 +992,16 @@ mod tests {
     #[test]
     fn test_fold_reports_over_the_bound() {
         let mut ledger = ToleranceLedger::default();
-        let s = ledger.fold(&schedule(), &[logits("greedy::a_1", "Cuda", 1.5)], "d1");
-        assert_eq!(s.over, ["lm / logits / Cuda f32: a-1, used 1.5"]);
-        assert_eq!(record(&ledger, "lm", "logits", "Cuda f32").used, Some(1.5));
+        let s = ledger.fold(
+            &schedule(),
+            &[logits("g::lm::greedy::a_1", "Cuda", 1.5)],
+            "d1",
+        );
+        assert_eq!(s.over, ["lm::g::lm / logits / Cuda f32: a-1, used 1.5"]);
+        assert_eq!(
+            record(&ledger, "lm::g::lm", "logits", "Cuda f32").used,
+            Some(1.5)
+        );
     }
 
     /// The warnings: a named tolerance with no record, a shared one no crate
@@ -860,13 +1015,13 @@ mod tests {
         ledger.fold(
             &schedule(),
             &[
-                logits("greedy::a_1", "Cuda", 0.05),
-                logits("greedy::a_1", "WgpuVulkan", 1.2),
-                near_tie("greedy::a_1", 10, None),
+                logits("g::lm::greedy::a_1", "Cuda", 0.05),
+                logits("g::lm::greedy::a_1", "WgpuVulkan", 1.2),
+                near_tie("g::lm::greedy::a_1", 10, None),
                 entry(
                     "lm-model-validation",
                     "cuda_bf16",
-                    "bf16::a_1",
+                    "g::lm::bf16::a_1",
                     "Cuda",
                     Some("bf16 near tie"),
                     ToleranceMeasurement::NearTie {
@@ -879,7 +1034,7 @@ mod tests {
                 entry(
                     "lm-model-validation",
                     "lm",
-                    "greedy::a_1",
+                    "g::lm::greedy::a_1",
                     "Cuda",
                     Some("exact"),
                     ToleranceMeasurement::Bound {
@@ -890,7 +1045,7 @@ mod tests {
                 entry(
                     "lm-model-validation",
                     "lm",
-                    "greedy::a_1",
+                    "g::lm::greedy::a_1",
                     "Cuda",
                     Some("gone"),
                     ToleranceMeasurement::Bound {
@@ -901,7 +1056,7 @@ mod tests {
                 entry(
                     "img-model-validation",
                     "img",
-                    "photo::c",
+                    "g::img::photo::c",
                     "Cuda",
                     Some("photo"),
                     values((0.0, 1e-3), 5e-4, 0.5),
@@ -910,7 +1065,7 @@ mod tests {
             "d1",
         );
         let inventory = ToleranceInventory {
-            crates: IndexMap::from([
+            scopes: IndexMap::from([
                 (
                     "lm".to_string(),
                     vec![
@@ -933,9 +1088,9 @@ mod tests {
             [
                 "lm: `unmeasured` has no measurement",
                 "validation-support: `long logits` has no measurement",
-                "lm: `gone` is in the ledger, and no tolerance of the crate's has the name",
-                "lm: `logits` on Cuda f32 is more than 10x its worst measurement (0.05 of it; a-1 on d1)",
-                "lm: `logits` on WgpuVulkan f32 measured over its bound (1.2 of it; a-1 on d1)",
+                "lm::g::lm: `gone` is in the ledger, and no tolerance of its crate has the name",
+                "lm::g::lm: `logits` on Cuda f32 is more than 10x its worst measurement (0.05 of it; a-1 on d1)",
+                "lm::g::lm: `logits` on WgpuVulkan f32 measured over its bound (1.2 of it; a-1 on d1)",
             ]
         );
         // One crate: its own warnings alone.
@@ -953,15 +1108,15 @@ mod tests {
         ledger.fold(
             &schedule(),
             &[
-                logits("greedy::a_1", "Cuda", 0.123456),
-                near_tie("greedy::a_1", 10, Some(0.004)),
+                logits("g::lm::greedy::a_1", "Cuda", 0.123456),
+                near_tie("g::lm::greedy::a_1", 10, Some(0.004)),
             ],
             "2026-12-16",
         );
         let text = ledger.to_yaml().unwrap();
         assert_eq!(ToleranceLedger::parse(&text).unwrap(), ledger);
         assert_eq!(
-            record(&ledger, "lm", "logits", "Cuda f32").used,
+            record(&ledger, "lm::g::lm", "logits", "Cuda f32").used,
             Some(0.1235)
         );
     }
@@ -975,7 +1130,7 @@ mod tests {
         let ledger = ToleranceLedger::parse(&text).unwrap();
         assert_eq!(ledger.to_yaml().unwrap(), text);
         let dtypes = [Dtype::F32, Dtype::Bf16, Dtype::F16].map(Dtype::name);
-        for names in ledger.crates.values() {
+        for names in ledger.scopes.values() {
             for configs in names.values() {
                 for config in configs.keys() {
                     let dtype = config.rsplit_once(' ').map(|(_, d)| d);
@@ -1017,14 +1172,18 @@ mod tests {
         let validation = crate::validation_dir();
         let schedule = ValidationSchedule::load(&validation.join("models.yml")).unwrap();
         let inventory = ToleranceInventory::scan(&schedule, &validation).unwrap();
-        assert!(inventory.crates["qwen3"].contains(&"transformers logits".to_string()));
+        assert!(
+            inventory.scopes["generation::lm_decoder::qwen3"]
+                .contains(&"transformers logits".to_string())
+        );
+        assert!(inventory.scopes["generation::mllama::mllama"].contains(&"pixels".to_string()));
         for name in [
             "timm conv net",
             "timm vision encoder",
             "timm staged vision encoder",
         ] {
             assert!(
-                inventory.crates["timm"].contains(&name.to_string()),
+                inventory.scopes["classification"].contains(&name.to_string()),
                 "{name}"
             );
         }

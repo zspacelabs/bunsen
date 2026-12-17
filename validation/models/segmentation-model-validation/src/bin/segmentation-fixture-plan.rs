@@ -9,7 +9,7 @@
 //!
 //! [`PhotoFixtureLayout::fixture_plan_main`]: validation_support::photos::PhotoFixtureLayout::fixture_plan_main
 
-use segmentation_model_validation::{
+use segmentation_model_validation::dense_prediction::yolo_sem::{
     FIXTURES,
     ROWS,
     resolve_row,

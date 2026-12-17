@@ -26,7 +26,7 @@ its encoder through `transformers`' sdpa attention as upstream builds it. Every 
 its own batch of one, so no padding enters the reference. No Laya file is written here:
 only texts, ids and recorded tensors.
 
-Output, `validation/models/laya-model-validation/testdata/upstream.json`: for each row, its
+Output, `validation/models/decision-model-validation/testdata/laya/laya/upstream.json`: for each row, its
 `cases`, each a `state` and its `questions` (in bunsen's schema: `type`, `question`,
 `options`), and for each question what upstream computes:
 
@@ -49,7 +49,7 @@ import torch.nn as nn
 
 N_RECORDED = 256
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "models/laya-model-validation/testdata"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "models/decision-model-validation/testdata/laya/laya"
 
 REFUND = (
     "Customer: I ordered a kettle three weeks ago and it arrived with a cracked lid. "

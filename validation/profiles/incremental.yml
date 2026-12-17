@@ -9,13 +9,13 @@
 extends: medium-core
 deny:
   # The ×8 linear global rotary table and grouped-query heads.
-  - { crate: gemma, model: gemma-3-4b-pt }
+  - { crate: generation, model: gemma-3-4b-pt }
   # Gemma 2: soft-capping, its chat template, the 256k table.
-  - { crate: gemma, model: gemma-2-2b-it }
+  - { crate: generation, model: gemma-2-2b-it }
   # Linear value heads twice the key heads, two shards.
-  - { crate: qwen3-5, model: qwen3.5-4b }
+  - { crate: generation, model: qwen3.5-4b }
   # NVIDIA's base weights against the ONNX reference, stage by stage.
-  - { crate: parakeet, model: nvidia/parakeet-tdt-0.6b-v3 }
+  - { crate: asr, model: nvidia/parakeet-tdt-0.6b-v3 }
   # Qwen's base weights against the ONNX reference, stage by stage; the
   # alignment heads.
-  - { crate: qwen3-asr, model: qwen/qwen3-asr-0.6b }
+  - { crate: asr, model: qwen/qwen3-asr-0.6b }

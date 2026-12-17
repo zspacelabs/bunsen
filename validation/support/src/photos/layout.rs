@@ -46,35 +46,41 @@ pub fn input_key(transform: &ImageEvalTransformConfig) -> String {
     config_key(transform)
 }
 
-/// Where an image validation crate's fixtures are, and what makes them: each
-/// row's committed fixture, under the crate's `testdata/`; the reference's
-/// preprocessed inputs, local, under the cache's data directory; and the
-/// plan binary and generator that write both.
+/// Where an image validation family's fixtures are, and what makes them:
+/// each row's committed fixture, under the family's `testdata/` directory;
+/// the reference's preprocessed inputs, local, under the cache's data
+/// directory; and the plan binary and generator that write both.
 ///
-/// A crate states its layout once, as a const:
+/// A family states its layout once, as a const:
 ///
 /// ```
 /// use validation_support::photos::PhotoFixtureLayout;
 ///
 /// pub const FIXTURES: PhotoFixtureLayout = PhotoFixtureLayout {
-///     manifest_dir: env!("CARGO_MANIFEST_DIR"),
+///     testdata: concat!(
+///         env!("CARGO_MANIFEST_DIR"),
+///         "/testdata/dense_prediction/yolo_det"
+///     ),
 ///     area: "detection",
 ///     plan_bin: "detection-fixture-plan",
 ///     generator: "validation/tools/agpl/gen_ultralytics_det_fixtures.py",
 /// };
 /// assert!(
-///     FIXTURES
-///         .fixture_path("ultralytics/yolo26n")
-///         .ends_with("testdata/yolo26n.safetensors")
+///     FIXTURES.fixture_path("ultralytics/yolo26n").ends_with(
+///         "testdata/dense_prediction/yolo_det/yolo26n.safetensors"
+///     )
 /// );
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PhotoFixtureLayout {
-    /// The crate's manifest directory (`env!("CARGO_MANIFEST_DIR")`), whose
-    /// `testdata/` holds the fixtures.
-    pub manifest_dir: &'static str,
-    /// The crate's directory under the cache's `validation` data directory
-    /// (`detection`), which holds the inputs.
+    /// The directory of the family's fixtures, under its crate's
+    /// `testdata/` (`concat!(env!("CARGO_MANIFEST_DIR"),
+    /// "/testdata/dense_prediction/yolo_det")`).
+    pub testdata: &'static str,
+    /// The inputs' directory under the cache's `validation` data directory
+    /// (`detection`): the reference's, shared by the families that run it on
+    /// the same images (`timm` for every image classification family). A
+    /// local cache's key: renaming it strands the inputs made under it.
     pub area: &'static str,
     /// The crate's plan binary (`detection-fixture-plan`).
     pub plan_bin: &'static str,
@@ -94,15 +100,22 @@ pub struct FixturePlanRow {
 }
 
 impl PhotoFixtureLayout {
-    /// `row`'s committed fixture: `testdata/<segment>.safetensors`
+    /// The layout with its fixtures in `testdata` instead: a family's, of a
+    /// crate's layout whose inputs, plan and generator its families share.
+    pub const fn in_testdata(
+        self,
+        testdata: &'static str,
+    ) -> Self {
+        Self { testdata, ..self }
+    }
+
+    /// `row`'s committed fixture: `<testdata>/<segment>.safetensors`
     /// ([`segment`]).
     pub fn fixture_path(
         &self,
         row: &str,
     ) -> PathBuf {
-        PathBuf::from(self.manifest_dir)
-            .join("testdata")
-            .join(format!("{}.safetensors", segment(row)))
+        PathBuf::from(self.testdata).join(format!("{}.safetensors", segment(row)))
     }
 
     /// Where the preprocessed inputs of `key` ([`input_key`]) are kept, in
@@ -351,18 +364,25 @@ mod tests {
     use super::*;
 
     const FIXTURES: PhotoFixtureLayout = PhotoFixtureLayout {
-        manifest_dir: "/crate",
+        testdata: "/crate/testdata/dense_prediction/yolo_det",
         area: "detection",
         plan_bin: "detection-fixture-plan",
         generator: "validation/tools/agpl/gen_ultralytics_det_fixtures.py",
     };
 
-    /// A row's fixture is its segment's, under the crate's `testdata/`.
+    /// A row's fixture is its segment's, under the family's directory, or
+    /// another's the layout is moved to.
     #[test]
     fn test_fixture_path() {
         assert_eq!(
             FIXTURES.fixture_path("ultralytics/yolo26n-seg"),
-            PathBuf::from("/crate/testdata/yolo26n_seg.safetensors")
+            PathBuf::from("/crate/testdata/dense_prediction/yolo_det/yolo26n_seg.safetensors")
+        );
+        assert_eq!(
+            FIXTURES
+                .in_testdata("/crate/testdata/x/y")
+                .fixture_path("ultralytics/yolo26n"),
+            PathBuf::from("/crate/testdata/x/y/yolo26n.safetensors")
         );
     }
 

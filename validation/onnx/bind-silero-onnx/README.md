@@ -4,7 +4,7 @@ Silero VAD's files for [`bunsen`](https://crates.io/crates/bunsen)'s Silero voic
 build script fetches them from a pinned revision of [`snakers4/silero-vad`](https://github.com/snakers4/silero-vad)
 (MIT), checks each against a SHA-256, and keeps them in `OUT_DIR`, each behind a feature. `checkpoint` fetches upstream's
 16 kHz `silero_vad_16k.safetensors`, laid out as a resource cache that resolves `silero/vad-16k` offline;
-`silero-model-validation`'s `weights` feature turns it on. `onnx_gen` fetches upstream's ONNX graph and generates the Rust reference model
+`vad-model-validation` (`silero_vad::silero_vad`)'s `weights` feature turns it on. `onnx_gen` fetches upstream's ONNX graph and generates the Rust reference model
 that bunsen's Silero implementation is validated against.
 
 - [Assets, bundling and the network](https://zspacelabs.ai/bunsen/book/development/assets.html), in the bunsen book:

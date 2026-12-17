@@ -3,10 +3,10 @@
 
 This script imports the `ultralytics` package (AGPL-3.0), so it is AGPL-3.0 itself, and sits in
 `validation/tools/agpl/` beside that licence. Nothing in bunsen's crates imports or derives from
-it. It writes the fixtures `timm-model-validation` checks the `yolo-cls` kit's rows against, in
+it. It writes the fixtures `classification-model-validation` checks the `yolo-cls` kit's rows against, in
 the same form as `validation/tools/gen_timm_fixtures.py` writes the timm rows'.
 
-Reads the plan `timm-fixture-plan` writes for the rows (`timm-model-validation`'s docs), whose
+Reads the plan `classification-fixture-plan` writes for the rows (`classification-model-validation`'s docs), whose
 files are bunsen's cache's own: each row's release file, and the first shard of ImageNet's
 validation set (`timm/imagenet-1k-wds`, gated, pulled with the user's Hub token). Its first
 `images` samples, `.jpg` and `.cls`, are the images.
@@ -29,8 +29,8 @@ activations' kinds.
 
 Run from the repository root:
 
-    cargo run -q --manifest-path validation/Cargo.toml -p timm-model-validation \\
-        --features checkpoints --bin timm-fixture-plan \\
+    cargo run -q --manifest-path validation/Cargo.toml -p classification-model-validation \\
+        --features checkpoints --bin classification-fixture-plan \\
         ultralytics/yolov8n-cls ultralytics/yolov8s-cls ultralytics/yolov8m-cls \\
         ultralytics/yolov8l-cls ultralytics/yolov8x-cls \\
         ultralytics/yolo11n-cls ultralytics/yolo11s-cls ultralytics/yolo11m-cls \\

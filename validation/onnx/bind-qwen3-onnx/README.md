@@ -8,7 +8,7 @@ pinned SHA-256. The asset is behind a feature, off by default, so a plain build 
 - `onnx_gen`: `onnx-community`'s fp32 ONNX export of `Qwen3-0.6B`, its onnxruntime-only ops rewritten to standard
   ONNX, and the Rust model generated from it: the reference that bunsen's Qwen3 implementation is validated against.
 
-The checkpoints are not fetched here: `qwen3-model-validation`'s tests load them through bunsen's own pinned rows, into
+The checkpoints are not fetched here: `generation-model-validation` (`lm_decoder::qwen3`)'s tests load them through bunsen's own pinned rows, into
 the weights cache.
 
 A build without the network can point the per-file environment variables at local copies; the API docs list them.

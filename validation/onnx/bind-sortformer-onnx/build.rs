@@ -1,10 +1,10 @@
 //! Fetches the Sortformer references, each behind its own feature:
 //! `onnx_gen` is `altunenes/parakeet-rs`'s ONNX export of NVIDIA's
 //! `Nemotron-3-Diarization`, and `onnx_gen_v2_1` `Scrybl`'s of the streaming
-//! Sortformer v2.1, which `sortformer-model-validation` compares bunsen
-//! against. The checkpoints themselves are not fetched here: the validation
-//! crate's tests load them through bunsen's own pinned rows, at run time,
-//! into the weights cache.
+//! Sortformer v2.1, which `diarization-model-validation`
+//! (`sortformer::sortformer`) compares bunsen against. The checkpoints
+//! themselves are not fetched here: the validation crate's tests load them
+//! through bunsen's own pinned rows, at run time, into the weights cache.
 //!
 //! `burn-onnx` 0.22 cannot import the Nemotron export as published, so that
 //! graph is rewritten first ([`rewrite_for_burn_onnx`]); the rewrite changes

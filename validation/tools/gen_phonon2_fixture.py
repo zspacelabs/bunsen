@@ -23,7 +23,7 @@ This is Phonon-2's own reference path: the container expanded to float32 and
 loaded into `transformers`' `ParakeetForTDT`, then the greedy TDT `generate`
 behind `ParakeetProcessor`, on the CPU in float32.
 
-One output, `validation/models/parakeet-model-validation/testdata/phonon2_jfk_moon.json`:
+One output, `validation/models/asr-model-validation/testdata/parakeet/parakeet/phonon2_jfk_moon.json`:
 the `text`, the emitted token `ids` (blanks dropped), and the encoder `frames`
 each was emitted at, for `bunsen-test-audio`'s `jfk_moon.mp3`.
 """
@@ -39,7 +39,7 @@ import torch
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLIP = ROOT / "crates/dev/bunsen-test-audio/testdata/jfk_moon.mp3"
-OUT = ROOT / "validation/models/parakeet-model-validation/testdata/phonon2_jfk_moon.json"
+OUT = ROOT / "validation/models/asr-model-validation/testdata/parakeet/parakeet/phonon2_jfk_moon.json"
 
 
 def main(reference: pathlib.Path, container: pathlib.Path, base_dir: pathlib.Path) -> None:
