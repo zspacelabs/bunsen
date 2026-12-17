@@ -4,8 +4,9 @@
 //! through. A crate re-exports it, so its tests and helpers call it as their
 //! own. [`read_testdata`], a crate's committed fixture;
 //! [`load_cached_construct`], a checkpoint through a kit's factory and the
-//! weights cache. [`config_key`], the key of a config's derived fixtures (an
-//! eval transform's preprocessed inputs).
+//! weights cache; [`fetch_subset`], a few of a row's files (its
+//! [`resource_subset`]) without its weights. [`config_key`], the key of a
+//! config's derived fixtures (an eval transform's preprocessed inputs).
 //!
 //! [`segment`], a row's name in a test path and an image row's fixture
 //! name, as `cargo validate` selects the row's tests by it. [`row_tests!`],
@@ -14,9 +15,15 @@
 //! [`argmax`], an LM's greedy token; [`top1`], a classifier's top classes.
 //!
 //! `lm` (feature `lm`), what the LM crates share of their greedy decode
-//! checks: the greedy record, the near-tie margins and the bf16 tolerance,
-//! a decode held to its record, and bunsen's decodes through a model's
-//! decode state or a flat KV cache.
+//! and header checks: the greedy and encode records, the near-tie margins
+//! and the bf16 tolerance, a decode held to its record, bunsen's decodes
+//! through a model's decode state or a flat KV cache, and a row's
+//! checkpoint held to its kit's model from its shards' headers.
+//!
+//! `chat` (feature `chat`, which takes `lm`), what the LM crates share of
+//! their chat checks: a chat fixture's conversations, renders and sessions,
+//! and `bunsen_tool::language::chat`'s sessions held to the reference's
+//! greedy chat replies.
 //!
 //! `photos` (feature `photos`), what the image crates share of their
 //! fixtures: the safetensors reader, the committed photos and what a fixture
@@ -31,6 +38,8 @@
 //! `bunsen::ops::transformers::attention::testing::KV_CACHE_STORAGES` (both
 //! under bunsen's `testing` feature).
 
+#[cfg(feature = "chat")]
+pub mod chat;
 #[cfg(feature = "lm")]
 pub mod lm;
 mod load;

@@ -1,21 +1,19 @@
 //! bunsen's tokenizer (`BunsenTokenizer`) against `transformers`', each
 //! release's.
 
-use bunsen::{
-    data::resources::ResourceSet,
-    kits::{
-        language::generation::olmo::{
-            TOKENIZER,
-            TOKENIZER_CONFIG,
-            pretrained::default_olmoe_factory,
-        },
-        support::tokens::{
-            BunsenTokenizer,
-            Detokenizer,
-            Tokenizer,
-        },
+use bunsen::kits::{
+    language::generation::olmo::{
+        TOKENIZER,
+        TOKENIZER_CONFIG,
+        pretrained::default_olmoe_factory,
+    },
+    support::tokens::{
+        BunsenTokenizer,
+        Detokenizer,
+        Tokenizer,
     },
 };
+use validation_support::fetch_subset;
 
 use super::*;
 
@@ -28,11 +26,11 @@ fn check_tokenizer(row: &str) {
     let (_, pretrained) = default_olmoe_factory()
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
-    let mut map = ResourceSet::new(pretrained.resource_set().name.clone());
-    for key in [TOKENIZER, TOKENIZER_CONFIG] {
-        map.insert(pretrained.resource_set().try_get(key).unwrap().clone());
-    }
-    let loaded = weights_cache().load(&map).unwrap();
+    let loaded = fetch_subset(
+        &weights_cache(),
+        &pretrained.resource_set(),
+        &[TOKENIZER, TOKENIZER_CONFIG],
+    );
     let tok = BunsenTokenizer::from_files(
         loaded.try_path(TOKENIZER).unwrap(),
         Some(loaded.try_path(TOKENIZER_CONFIG).unwrap()),

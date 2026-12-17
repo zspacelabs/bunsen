@@ -3,32 +3,33 @@
 
 use std::path::PathBuf;
 
-use bunsen::{
-    data::resources::ResourceSet,
-    kits::{
-        language::generation::gemma::{
-            CHAT_TEMPLATE,
-            END_OF_TURN,
-            TOKENIZER,
-            TOKENIZER_CONFIG,
-            pretrained::{
-                GEMMA_TEMPLATE_CLASS,
-                default_gemma_factory,
-            },
+use bunsen::kits::{
+    language::generation::gemma::{
+        CHAT_TEMPLATE,
+        END_OF_TURN,
+        TOKENIZER,
+        TOKENIZER_CONFIG,
+        pretrained::{
+            GEMMA_TEMPLATE_CLASS,
+            default_gemma_factory,
         },
-        support::{
-            construct::LmPolicy,
-            tokens::{
-                BunsenTokenizer,
-                Detokenizer,
-                Tokenizer,
-            },
+    },
+    support::{
+        construct::LmPolicy,
+        tokens::{
+            BunsenTokenizer,
+            Detokenizer,
+            Tokenizer,
         },
     },
 };
 use bunsen_tool::language::chat::{
     ChatMessage,
     ChatTemplate,
+};
+use validation_support::{
+    chat::MessageCase,
+    fetch_subset,
 };
 
 use super::*;
@@ -39,15 +40,11 @@ fn tokenizer_files(row: &str) -> (PathBuf, PathBuf, Option<PathBuf>) {
     let (_, pretrained) = default_gemma_factory()
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
-    let mut map = ResourceSet::new(pretrained.resource_set().name.clone());
-    for key in [TOKENIZER, TOKENIZER_CONFIG, CHAT_TEMPLATE] {
-        if let Some(r) = pretrained.resource_set().get(key) {
-            map.insert(r.clone());
-        }
-    }
-    let loaded = weights_cache()
-        .load(&map)
-        .unwrap_or_else(|e| panic!("{row}: {e}"));
+    let loaded = fetch_subset(
+        &weights_cache(),
+        &pretrained.resource_set(),
+        &[TOKENIZER, TOKENIZER_CONFIG, CHAT_TEMPLATE],
+    );
     (
         loaded.try_path(TOKENIZER).unwrap().to_path_buf(),
         loaded.try_path(TOKENIZER_CONFIG).unwrap().to_path_buf(),
@@ -108,7 +105,7 @@ fn check_row(row: &str) {
         let messages: Vec<ChatMessage> = case
             .messages
             .iter()
-            .map(|m| ChatMessage::new(m.role.clone(), m.content.clone()))
+            .map(MessageCase::chat_message)
             .collect();
         let what = format!(
             "{row}: {} (generation prompt {})",

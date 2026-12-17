@@ -1,4 +1,4 @@
-//! One greedy decode of the reference, as a fixture records it.
+//! The greedy decodes and tokenizer encodes the LM fixtures record.
 
 use bunsen::support::testing::TensorRecord;
 use serde::Deserialize;
@@ -37,6 +37,19 @@ pub struct GreedyRecord {
     pub f32_last_logits_max_abs: Option<f64>,
 }
 
+/// One text, and the ids the reference's tokenizer encodes it to.
+#[derive(Debug, Deserialize)]
+pub struct EncodeCase {
+    /// The text.
+    pub text: String,
+    /// Its ids, no special tokens added.
+    pub ids: Vec<i64>,
+    /// The text the reference decodes the ids to, where the fixture records
+    /// it: not always the text (Llama 2's decoder strips one leading space).
+    #[serde(default)]
+    pub decoded: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,5 +81,16 @@ mod tests {
         assert_eq!(full.lm_head_vs_embed_max_abs, Some(0.0));
         assert_eq!(full.f32_last_logits_max_abs, Some(0.25));
         assert_eq!(full.last_logits.shape, [1, 2]);
+    }
+
+    /// An encode case reads its decoded text where the fixture records one.
+    #[test]
+    fn test_encode_case_decoded() {
+        let bare: EncodeCase = serde_json::from_str(r#"{"text": " a", "ids": [1]}"#).unwrap();
+        assert_eq!(bare.decoded, None);
+        let full: EncodeCase =
+            serde_json::from_str(r#"{"text": " a", "ids": [1], "decoded": "a"}"#).unwrap();
+        assert_eq!((full.text.as_str(), full.ids), (" a", vec![1]));
+        assert_eq!(full.decoded.as_deref(), Some("a"));
     }
 }

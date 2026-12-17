@@ -1,20 +1,18 @@
 //! bunsen's tokenizer (`BunsenTokenizer`) against `transformers`'.
 
-use bunsen::{
-    data::resources::ResourceSet,
-    kits::{
-        language::generation::olmo::{
-            TOKENIZER,
-            TOKENIZER_CONFIG,
-            pretrained::default_olmicro_factory,
-        },
-        support::tokens::{
-            BunsenTokenizer,
-            Detokenizer,
-            Tokenizer,
-        },
+use bunsen::kits::{
+    language::generation::olmo::{
+        TOKENIZER,
+        TOKENIZER_CONFIG,
+        pretrained::default_olmicro_factory,
+    },
+    support::tokens::{
+        BunsenTokenizer,
+        Detokenizer,
+        Tokenizer,
     },
 };
+use validation_support::fetch_subset;
 
 use super::*;
 
@@ -29,11 +27,11 @@ fn olmicro_275m_base() {
     let (_, pretrained) = factory
         .lookup(&fixture.row)
         .unwrap_or_else(|e| panic!("{}: {e}", fixture.row));
-    let mut map = ResourceSet::new(pretrained.resource_set().name.clone());
-    for key in [TOKENIZER, TOKENIZER_CONFIG] {
-        map.insert(pretrained.resource_set().try_get(key).unwrap().clone());
-    }
-    let loaded = weights_cache().load(&map).unwrap();
+    let loaded = fetch_subset(
+        &weights_cache(),
+        &pretrained.resource_set(),
+        &[TOKENIZER, TOKENIZER_CONFIG],
+    );
     let tok = BunsenTokenizer::from_files(
         loaded.try_path(TOKENIZER).unwrap(),
         Some(loaded.try_path(TOKENIZER_CONFIG).unwrap()),

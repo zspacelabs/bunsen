@@ -14,6 +14,7 @@ use bunsen_tool::language::chat::{
     ChatMessage,
     NanoChatLayout,
 };
+use validation_support::chat::MessageCase;
 
 use super::*;
 
@@ -34,7 +35,7 @@ fn check_tokenizer(generation: &str) {
         assert_eq!(ids, case.ids, "{generation}: {:?}", case.text);
         assert_eq!(
             tok.detokenize(&ids).unwrap(),
-            case.decoded,
+            case.decoded.as_deref().expect("upstream's decoded text"),
             "{generation}: {:?}",
             case.text
         );
@@ -58,7 +59,7 @@ fn check_conversations(generation: &str) {
         let messages: Vec<ChatMessage> = case
             .messages
             .iter()
-            .map(|m| ChatMessage::new(m.role.clone(), m.content.clone()))
+            .map(MessageCase::chat_message)
             .collect();
         assert_eq!(
             layout.render(&tok, &messages).unwrap(),

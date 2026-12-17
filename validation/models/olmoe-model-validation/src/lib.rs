@@ -66,7 +66,9 @@ use burn::{
 };
 use serde::Deserialize;
 use validation_support::{
+    chat::TemplateCase,
     lm::{
+        EncodeCase,
         GreedyRecord,
         decode_through_state,
     },
@@ -193,15 +195,6 @@ pub struct SliceRecord {
     pub hidden: TensorRecord,
 }
 
-/// One text and its ids.
-#[derive(Debug, Deserialize)]
-pub struct EncodeCase {
-    /// The text.
-    pub text: String,
-    /// Its ids, no special tokens added.
-    pub ids: Vec<i64>,
-}
-
 /// The crate's committed fixture `testdata/{name}`.
 fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
     read_testdata(env!("CARGO_MANIFEST_DIR"), name)
@@ -220,30 +213,6 @@ pub fn transformers_bf16_reference() -> BTreeMap<String, GreedyRecord> {
 /// Reads `testdata/transformers_slice.json`, by row.
 pub fn transformers_slice_reference() -> BTreeMap<String, SliceRecord> {
     read("transformers_slice.json")
-}
-
-/// One conversation, as a chat template renders it.
-#[derive(Debug, Deserialize)]
-pub struct TemplateCase {
-    /// The conversation's name.
-    pub name: String,
-    /// Its messages.
-    pub messages: Vec<MessageRecord>,
-    /// Whether the render ends with the assistant's turn opened.
-    pub add_generation_prompt: bool,
-    /// `transformers`' render.
-    pub text: String,
-    /// The ids the render encodes to, no special tokens added.
-    pub ids: Vec<i64>,
-}
-
-/// One message of a conversation.
-#[derive(Debug, Deserialize)]
-pub struct MessageRecord {
-    /// `system`, `user` or `assistant`.
-    pub role: String,
-    /// Its text.
-    pub content: String,
 }
 
 /// One row of `testdata/chat.json`.

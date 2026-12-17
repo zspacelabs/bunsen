@@ -64,8 +64,17 @@ use burn::{
 };
 use serde::Deserialize;
 use validation_support::{
+    chat::{
+        MessageCase,
+        ReplyRecord,
+        SessionRecord,
+    },
     concat_rows,
-    lm::decode_through_state,
+    fetch_subset,
+    lm::{
+        EncodeCase,
+        decode_through_state,
+    },
     load_cached_construct,
     read_testdata,
 };
@@ -191,26 +200,6 @@ pub struct ConversationCase {
     pub ids: Vec<i64>,
 }
 
-/// One turn of a [`ConversationCase`].
-#[derive(Debug, Deserialize)]
-pub struct MessageCase {
-    /// `system`, `user` or `assistant`.
-    pub role: String,
-    /// The turn's text.
-    pub content: String,
-}
-
-/// One text, encoded.
-#[derive(Debug, Deserialize)]
-pub struct EncodeCase {
-    /// The text.
-    pub text: String,
-    /// Upstream's ids for it.
-    pub ids: Vec<i64>,
-    /// Upstream's `decode` of them.
-    pub decoded: String,
-}
-
 /// Reads `testdata/chat.json`, by tokenizer: `2025` (`nanochat-students`'
 /// rows) and `2026` (`nitishpandey04`'s).
 pub fn chat_reference() -> BTreeMap<String, ChatRecord> {
@@ -229,27 +218,28 @@ pub fn tokenizer_row(generation: &str) -> &'static str {
 /// The reply budget `testdata/chat_replies.json` was recorded with.
 pub const REPLY_TOKENS: usize = 48;
 
-/// One turn of a chat in `testdata/chat_replies.json`: upstream's greedy
-/// reply to a user turn, the conversation before it rendered for the
-/// assistant's next turn.
-#[derive(Debug, Deserialize)]
-pub struct ReplyRecord {
-    /// The user's turn.
-    pub user: String,
-    /// The conversation, rendered.
-    pub prompt_ids: Vec<i64>,
-    /// The reply's ids, its stop token last when one ended it.
-    pub ids: Vec<i64>,
-    /// The reply's text, its stop token left out.
-    pub text: String,
-    /// Each step's top-1 minus top-2 logit.
-    pub margins: Vec<f64>,
-}
-
 /// Reads `testdata/chat_replies.json`: by row, a list of chats, each a list
-/// of turns.
-pub fn chat_replies_reference() -> BTreeMap<String, Vec<Vec<ReplyRecord>>> {
-    read("chat_replies.json")
+/// of upstream's greedy replies to a user turn, the conversation before it
+/// rendered for the assistant's next turn. Each chat is a session: the
+/// `n`th named `chat {n}`, its budget [`REPLY_TOKENS`], no thinking switch.
+pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
+    let chats: BTreeMap<String, Vec<Vec<ReplyRecord>>> = read("chat_replies.json");
+    chats
+        .into_iter()
+        .map(|(row, chats)| {
+            let sessions = chats
+                .into_iter()
+                .enumerate()
+                .map(|(n, replies)| SessionRecord {
+                    name: format!("chat {n}"),
+                    enable_thinking: None,
+                    budget: REPLY_TOKENS,
+                    replies,
+                })
+                .collect();
+            (row, sessions)
+        })
+        .collect()
 }
 
 /// `row`'s file under `key`, fetched into [`weights_cache`] alone, without
@@ -261,18 +251,7 @@ pub fn row_file(
     let (_, found) = default_nanochat_factory()
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
-    let mut map = bunsen::data::resources::ResourceSet::new(found.resource_set().name.clone());
-    map.insert(
-        found
-            .resource_set()
-            .try_get(key)
-            .expect("the resource")
-            .clone(),
-    );
-    let loaded = weights_cache()
-        .load(&map)
-        .unwrap_or_else(|e| panic!("{row}: {e}"));
-    loaded
+    fetch_subset(&weights_cache(), &found.resource_set(), &[key])
         .try_path(key)
         .expect("the fetched file")
         .to_path_buf()
@@ -383,9 +362,10 @@ mod tests {
                 "nitishpandey04/nanochat-d18-sft"
             ]
         );
-        for (row, chats) in &replies {
-            for turns in chats {
-                for turn in turns {
+        for (row, sessions) in &replies {
+            for session in sessions {
+                assert_eq!(session.budget, REPLY_TOKENS, "{row}");
+                for turn in &session.replies {
                     assert_eq!(turn.ids.len(), turn.margins.len(), "{row}");
                     assert!(turn.ids.len() <= REPLY_TOKENS, "{row}");
                     assert_eq!(
@@ -413,7 +393,12 @@ mod tests {
                 fp32[tokenizer_row(generation)].prompt_ids[0]
             );
             for case in &record.encode {
-                assert_eq!(case.decoded, case.text, "{generation}: {:?}", case.text);
+                assert_eq!(
+                    case.decoded.as_deref(),
+                    Some(case.text.as_str()),
+                    "{generation}: {:?}",
+                    case.text
+                );
             }
         }
     }
