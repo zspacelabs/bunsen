@@ -90,12 +90,4 @@ fn check_template(row: &str) {
     eprintln!("{row}: {} renders alike", fixture.templates.len());
 }
 
-#[test]
-fn template_0924() {
-    check_template("olmoe-1b-7b-0924-instruct");
-}
-
-#[test]
-fn template_0125() {
-    check_template("olmoe-1b-7b-0125-instruct");
-}
+chat_rows!(check_template);

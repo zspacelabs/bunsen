@@ -102,41 +102,94 @@ use serde::Deserialize;
 use time::OffsetDateTime;
 use validation_support::argmax;
 
-/// The rows `testdata/transformers.json` holds.
-pub const ROWS: [&str; 5] = [
-    "llama-3.2-1b",
-    "llama-3.2-1b-instruct",
-    "llama-3.2-3b-instruct",
-    "llama-guard-3-1b",
-    "llama-2-7b-chat",
-];
+/// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            llama_3_2_1b => "llama-3.2-1b",
+            llama_3_2_1b_instruct => "llama-3.2-1b-instruct",
+            llama_3_2_3b_instruct => "llama-3.2-3b-instruct",
+            llama_guard_3_1b => "llama-guard-3-1b",
+            /// Llama 2 7B on the CPU: stored in f16, it loads in f32 (27 GB), past a
+            /// 24 GB device.
+            llama_2_7b_chat => "llama-2-7b-chat",
+        );
+    };
+}
+rows!(
+    /// The rows `testdata/transformers.json` holds.
+    pub const ROWS
+);
 
-/// The rows `testdata/transformers_smoke.json` holds: those too large for a
-/// device in float32 and for bf16 (stored in f16, which bunsen widens), each
-/// checked on the CPU by a `load` and a `smoke` check (`large::`).
-pub const SMOKE_ROWS: [&str; 1] = ["llama-2-13b-chat"];
+/// The `test => "row"` pairs of [`SMOKE_ROWS`]: `smoke_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! smoke_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            llama_2_13b_chat => "llama-2-13b-chat",
+        );
+    };
+}
+smoke_rows!(
+    /// The rows `testdata/transformers_smoke.json` holds: those too large for a
+    /// device in float32 and for bf16 (stored in f16, which bunsen widens), each
+    /// checked on the CPU by a `load` and a `smoke` check (`large::`).
+    pub const SMOKE_ROWS
+);
 
-/// The rows held to `transformers` in bf16 on CUDA alone: those too large
-/// for a float32 run on a 24 GB device.
-pub const BF16_ROWS: [&str; 3] = [
-    "llama-3-8b-instruct",
-    "llama-3.1-8b-instruct",
-    "llama-guard-3-8b",
-];
+/// The `test => "row"` pairs of [`BF16_ROWS`]: `bf16_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! bf16_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            llama_3_8b_instruct => "llama-3-8b-instruct",
+            llama_3_1_8b_instruct => "llama-3.1-8b-instruct",
+            llama_guard_3_8b => "llama-guard-3-8b",
+        );
+    };
+}
+bf16_rows!(
+    /// The rows held to `transformers` in bf16 on CUDA alone: those too large
+    /// for a float32 run on a 24 GB device.
+    pub const BF16_ROWS
+);
 
-/// The rows `testdata/chat.json` holds: every chat template.
-pub const CHAT_ROWS: [&str; 6] = [
-    "llama-3.2-1b-instruct",
-    "llama-guard-3-1b",
-    "llama-3-8b-instruct",
-    "llama-3.1-8b-instruct",
-    "llama-guard-3-8b",
-    "llama-2-7b-chat",
-];
+/// The `test => "row"` pairs of [`CHAT_ROWS`]: `chat_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! chat_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            llama_3_2_1b_instruct => "llama-3.2-1b-instruct",
+            llama_guard_3_1b => "llama-guard-3-1b",
+            llama_3_8b_instruct => "llama-3-8b-instruct",
+            llama_3_1_8b_instruct => "llama-3.1-8b-instruct",
+            llama_guard_3_8b => "llama-guard-3-8b",
+            llama_2_7b_chat => "llama-2-7b-chat",
+        );
+    };
+}
+chat_rows!(
+    /// The rows `testdata/chat.json` holds: every chat template.
+    pub const CHAT_ROWS
+);
 
-/// The rows `testdata/chat_replies.json` holds: the chat rows a 24 GB device
-/// runs in float32.
-pub const SESSION_ROWS: [&str; 2] = ["llama-3.2-1b-instruct", "llama-guard-3-1b"];
+/// The `test => "row"` pairs of [`SESSION_ROWS`]: `session_rows!(check)` writes
+/// a test of each row ([`validation_support::row_tests!`]).
+macro_rules! session_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            llama_3_2_1b_instruct => "llama-3.2-1b-instruct",
+            llama_guard_3_1b => "llama-guard-3-1b",
+        );
+    };
+}
+session_rows!(
+    /// The rows `testdata/chat_replies.json` holds: the chat rows a 24 GB device
+    /// runs in float32.
+    pub const SESSION_ROWS
+);
 
 /// The id every prompt of `row` opens with: Llama 3's `<|begin_of_text|>`, or
 /// Llama 2's `<s>`.
@@ -423,8 +476,20 @@ pub fn check_decode(
     ties
 }
 
-/// The rows `testdata/transformers_vision.json` holds: Llama 3.2 Vision's.
-pub const VISION_ROWS: [&str; 1] = ["llama-3.2-11b-vision-instruct"];
+/// The `test => "row"` pairs of [`VISION_ROWS`]: `vision_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! vision_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            llama_3_2_11b_vision_instruct => "llama-3.2-11b-vision-instruct",
+        );
+    };
+}
+vision_rows!(
+    /// The rows `testdata/transformers_vision.json` holds: Llama 3.2 Vision's.
+    pub const VISION_ROWS
+);
 
 /// Llama 3.2 Vision's image token.
 pub const IMAGE_TOKEN: i64 = 128_256;

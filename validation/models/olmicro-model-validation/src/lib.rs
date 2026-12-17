@@ -67,25 +67,35 @@ use burn::{
 use serde::Deserialize;
 use validation_support::argmax;
 
-/// The rows the fixtures hold, in the order the tests run them: each size,
-/// then its training checkpoints, its revisions.
-pub const ROWS: [&str; 15] = [
-    "olmicro-275m-base",
-    "olmicro-450m-base",
-    "olmicro-810m-base",
-    "olmicro-1.4b-base",
-    "olmicro-2.7b-base",
-    "olmicro-275m-base@stage1-step0161186",
-    "olmicro-275m-base@stage2-step0038147",
-    "olmicro-450m-base@stage1-step0179814",
-    "olmicro-450m-base@stage2-step0038147",
-    "olmicro-810m-base@stage1-step0269926",
-    "olmicro-810m-base@stage2-step0023842",
-    "olmicro-1.4b-base@stage1-step0308433",
-    "olmicro-1.4b-base@stage2-step0011921",
-    "olmicro-2.7b-base@stage1-step0604266",
-    "olmicro-2.7b-base@stage2-step0011921",
-];
+/// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            olmicro_275m_base => "olmicro-275m-base",
+            olmicro_450m_base => "olmicro-450m-base",
+            olmicro_810m_base => "olmicro-810m-base",
+            olmicro_1_4b_base => "olmicro-1.4b-base",
+            olmicro_2_7b_base => "olmicro-2.7b-base",
+            olmicro_275m_base__stage1_step0161186 => "olmicro-275m-base@stage1-step0161186",
+            olmicro_275m_base__stage2_step0038147 => "olmicro-275m-base@stage2-step0038147",
+            olmicro_450m_base__stage1_step0179814 => "olmicro-450m-base@stage1-step0179814",
+            olmicro_450m_base__stage2_step0038147 => "olmicro-450m-base@stage2-step0038147",
+            olmicro_810m_base__stage1_step0269926 => "olmicro-810m-base@stage1-step0269926",
+            olmicro_810m_base__stage2_step0023842 => "olmicro-810m-base@stage2-step0023842",
+            olmicro_1_4b_base__stage1_step0308433 => "olmicro-1.4b-base@stage1-step0308433",
+            olmicro_1_4b_base__stage2_step0011921 => "olmicro-1.4b-base@stage2-step0011921",
+            olmicro_2_7b_base__stage1_step0604266 => "olmicro-2.7b-base@stage1-step0604266",
+            olmicro_2_7b_base__stage2_step0011921 => "olmicro-2.7b-base@stage2-step0011921",
+        );
+    };
+}
+rows!(
+    /// The rows the fixtures hold, in the order the tests run them: each size,
+    /// then its training checkpoints, its revisions.
+    pub const ROWS
+);
 
 /// The fewest positions the chunk checks' prompt has: several of the delta
 /// rule's chunks of 64.
@@ -253,41 +263,6 @@ pub fn check_decode(
         record.text
     );
     ties
-}
-
-/// One test per row, each named for the row's test-path segment (`-` and
-/// `.` as `_`, a revision's `@` as `__`), calling `$check` with the row.
-#[macro_export]
-macro_rules! row_tests {
-    ($check:path) => {
-        $crate::row_tests!(@ $check,
-            olmicro_275m_base => "olmicro-275m-base",
-            olmicro_450m_base => "olmicro-450m-base",
-            olmicro_810m_base => "olmicro-810m-base",
-            olmicro_1_4b_base => "olmicro-1.4b-base",
-            olmicro_2_7b_base => "olmicro-2.7b-base",
-            olmicro_275m_base__stage1_step0161186 => "olmicro-275m-base@stage1-step0161186",
-            olmicro_275m_base__stage2_step0038147 => "olmicro-275m-base@stage2-step0038147",
-            olmicro_450m_base__stage1_step0179814 => "olmicro-450m-base@stage1-step0179814",
-            olmicro_450m_base__stage2_step0038147 => "olmicro-450m-base@stage2-step0038147",
-            olmicro_810m_base__stage1_step0269926 => "olmicro-810m-base@stage1-step0269926",
-            olmicro_810m_base__stage2_step0023842 => "olmicro-810m-base@stage2-step0023842",
-            olmicro_1_4b_base__stage1_step0308433 => "olmicro-1.4b-base@stage1-step0308433",
-            olmicro_1_4b_base__stage2_step0011921 => "olmicro-1.4b-base@stage2-step0011921",
-            olmicro_2_7b_base__stage1_step0604266 => "olmicro-2.7b-base@stage1-step0604266",
-            olmicro_2_7b_base__stage2_step0011921 => "olmicro-2.7b-base@stage2-step0011921",
-        );
-    };
-    (@ $check:path, $($name:ident => $row:literal,)*) => {
-        $(
-            #[test]
-            #[serial_test::serial]
-            #[allow(non_snake_case)]
-            fn $name() {
-                $check($row);
-            }
-        )*
-    };
 }
 
 /// Each row's checkpoint `config.json`, and each revision's. Fetches the

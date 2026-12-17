@@ -46,26 +46,4 @@ fn check_row(row: &str) {
     }
 }
 
-#[test]
-#[serial_test::serial]
-fn gemma_3_270m() {
-    check_row("gemma-3-270m");
-}
-
-#[test]
-#[serial_test::serial]
-fn gemma_3_1b_pt() {
-    check_row("gemma-3-1b-pt");
-}
-
-#[test]
-#[serial_test::serial]
-fn gemma_3_4b_pt() {
-    check_row("gemma-3-4b-pt");
-}
-
-#[test]
-#[serial_test::serial]
-fn gemma_2_2b() {
-    check_row("gemma-2-2b");
-}
+window_rows!(check_row);

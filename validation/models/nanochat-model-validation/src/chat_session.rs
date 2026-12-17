@@ -17,6 +17,7 @@ use bunsen_tool::language::chat::{
     StopReason,
     nanochat_chat_parts,
 };
+use validation_support::row_tests;
 
 use super::*;
 
@@ -78,14 +79,7 @@ fn check_row(row: &str) {
     }
 }
 
-#[test]
-#[serial_test::serial]
-fn nanochat_d20_rl() {
-    check_row("nanochat-students/rl-d20");
-}
-
-#[test]
-#[serial_test::serial]
-fn nanochat_d18_sft() {
-    check_row("nitishpandey04/nanochat-d18-sft");
-}
+row_tests!(check_row;
+    nanochat_d20_rl => "nanochat-students/rl-d20",
+    nanochat_d18_sft => "nitishpandey04/nanochat-d18-sft",
+);

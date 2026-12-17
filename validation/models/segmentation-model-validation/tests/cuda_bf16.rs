@@ -31,6 +31,7 @@ use segmentation_model_validation::{
     },
     load_row,
     read_fixture,
+    rows,
     weights_cache,
 };
 
@@ -80,33 +81,5 @@ fn check_f16_row(row: &str) {
 mod f16 {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn yolo26n_sem() {
-        check_f16_row("ultralytics/yolo26n-sem");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26s_sem() {
-        check_f16_row("ultralytics/yolo26s-sem");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26m_sem() {
-        check_f16_row("ultralytics/yolo26m-sem");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26l_sem() {
-        check_f16_row("ultralytics/yolo26l-sem");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26x_sem() {
-        check_f16_row("ultralytics/yolo26x-sem");
-    }
+    rows!(check_f16_row);
 }

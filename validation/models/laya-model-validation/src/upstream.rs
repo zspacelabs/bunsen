@@ -205,20 +205,4 @@ fn check_row(row: &str) {
     );
 }
 
-#[test]
-#[serial_test::serial]
-fn laya() {
-    check_row("laya");
-}
-
-#[test]
-#[serial_test::serial]
-fn laya_multilingual() {
-    check_row("laya-multilingual");
-}
-
-#[test]
-#[serial_test::serial]
-fn laya_typed_decisions() {
-    check_row("laya-typed-decisions");
-}
+rows!(check_row);

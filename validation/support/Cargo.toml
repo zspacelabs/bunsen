@@ -1,6 +1,6 @@
 [package]
 name = "validation-support"
-description = "What the validation crates share: the weights cache their checkpoints load through, a row's test-path segment, and the top index of a model's scores."
+description = "What the validation crates share: the weights cache their checkpoints load through, a row's test-path segment, the row lists and row tests written from one list, and the top index of a model's scores."
 publish = false
 
 authors.workspace = true
@@ -25,3 +25,5 @@ serde_json = { workspace = true }
 [dev-dependencies]
 # `cpu_device`, and the host read the crates take from `testing`.
 bunsen = { path = "../../crates/public/bunsen", features = ["testing"] }
+# `row_tests!`'s own tests.
+serial_test = { workspace = true }

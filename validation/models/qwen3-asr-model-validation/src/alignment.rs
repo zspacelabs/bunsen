@@ -334,27 +334,15 @@ fn check_aligns_on_the_base_heads(name: &str) {
 }
 
 mod aligns_on_the_base_heads {
-    use serial_test::serial;
+    use validation_support::row_tests;
 
     use super::*;
 
-    #[test]
-    #[serial]
-    fn phonon_1() {
-        check_aligns_on_the_base_heads("fermion/phonon-1");
-    }
-
-    #[test]
-    #[serial]
-    fn phonon_1_micro() {
-        check_aligns_on_the_base_heads("fermion/phonon-1-micro");
-    }
-
-    #[test]
-    #[serial]
-    fn phonon_1_big() {
-        check_aligns_on_the_base_heads("fermion/phonon-1-big");
-    }
+    row_tests!(check_aligns_on_the_base_heads;
+        phonon_1 => "fermion/phonon-1",
+        phonon_1_micro => "fermion/phonon-1-micro",
+        phonon_1_big => "fermion/phonon-1-big",
+    );
 }
 
 #[test]

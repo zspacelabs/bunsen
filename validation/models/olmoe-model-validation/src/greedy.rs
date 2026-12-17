@@ -40,8 +40,4 @@ fn check_row(row: &str) {
     }
 }
 
-#[test]
-#[serial_test::serial]
-fn olmoe_1b_7b_0125() {
-    check_row("olmoe-1b-7b-0125");
-}
+f32_rows!(check_row);

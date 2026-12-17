@@ -27,8 +27,10 @@ use burn::{
 use qwen3_model_validation::{
     BF16_LOGITS,
     BF16_NEAR_TIE,
+    bf16_rows,
     bunsen_decode,
     load_construct_with,
+    long_rows,
     transformers_bf16_reference,
     transformers_long_reference,
 };
@@ -103,10 +105,7 @@ fn check_row(row: &str) {
 mod bf16 {
     use super::*;
 
-    #[test]
-    fn qwen3_8b() {
-        check_row("qwen3-8b");
-    }
+    bf16_rows!(check_row);
 }
 
 /// The tokens bunsen in bf16 may predict otherwise than `transformers` in
@@ -176,21 +175,5 @@ fn check_long(row: &str) {
 mod long_bf16 {
     use super::*;
 
-    #[test]
-    fn qwen3_0_6b() {
-        check_long("qwen3-0.6b");
-    }
-
-    #[test]
-    fn qwen3_4b() {
-        check_long("qwen3-4b");
-    }
-
-    /// The 8B's weights and a 2263-position prefill fill a 24 GB card: run
-    /// it on one nothing else uses (`CUDA_VISIBLE_DEVICES`), as a desktop's
-    /// 1.4 GB is enough to run it out of memory.
-    #[test]
-    fn qwen3_8b() {
-        check_long("qwen3-8b");
-    }
+    long_rows!(check_long);
 }

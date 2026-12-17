@@ -71,38 +71,108 @@ use burn::{
 use serde::Deserialize;
 use validation_support::argmax;
 
-/// The rows `testdata/transformers.json` holds, in the order the tests run
-/// them: [`WINDOW_ROWS`], then the instruction-tuned [`CHAT_ROWS`].
-pub const ROWS: [&str; 6] = [
-    "gemma-3-270m",
-    "gemma-3-1b-pt",
-    "gemma-3-4b-pt",
-    "gemma-2-2b",
-    "gemma-3-1b-it",
-    "gemma-2-2b-it",
-];
+/// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            gemma_3_270m => "gemma-3-270m",
+            gemma_3_1b_pt => "gemma-3-1b-pt",
+            gemma_3_4b_pt => "gemma-3-4b-pt",
+            gemma_2_2b => "gemma-2-2b",
+            gemma_3_1b_it => "gemma-3-1b-it",
+            gemma_2_2b_it => "gemma-2-2b-it",
+        );
+    };
+}
+rows!(
+    /// The rows `testdata/transformers.json` holds, in the order the tests run
+    /// them: [`WINDOW_ROWS`], then the instruction-tuned [`CHAT_ROWS`].
+    pub const ROWS
+);
 
-/// The rows `testdata/transformers_window.json` holds: one of each window.
-pub const WINDOW_ROWS: [&str; 4] = [
-    "gemma-3-270m",
-    "gemma-3-1b-pt",
-    "gemma-3-4b-pt",
-    "gemma-2-2b",
-];
+/// The `test => "row"` pairs of [`WINDOW_ROWS`]: `window_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! window_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            gemma_3_270m => "gemma-3-270m",
+            gemma_3_1b_pt => "gemma-3-1b-pt",
+            gemma_3_4b_pt => "gemma-3-4b-pt",
+            gemma_2_2b => "gemma-2-2b",
+        );
+    };
+}
+window_rows!(
+    /// The rows `testdata/transformers_window.json` holds: one of each window.
+    pub const WINDOW_ROWS
+);
 
-/// The rows held to `transformers` in bf16 on CUDA alone: those too large
-/// for a float32 run on a 24 GB device.
-pub const BF16_ROWS: [&str; 1] = ["gemma-2-9b"];
+/// The `test => "row"` pairs of [`BF16_ROWS`]: `bf16_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! bf16_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            gemma_2_9b => "gemma-2-9b",
+        );
+    };
+}
+bf16_rows!(
+    /// The rows held to `transformers` in bf16 on CUDA alone: those too large
+    /// for a float32 run on a 24 GB device.
+    pub const BF16_ROWS
+);
 
-/// The rows `testdata/chat.json` and `chat_replies.json` hold.
-pub const CHAT_ROWS: [&str; 2] = ["gemma-3-1b-it", "gemma-2-2b-it"];
+/// The `test => "row"` pairs of [`CHAT_ROWS`]: `chat_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! chat_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            gemma_3_1b_it => "gemma-3-1b-it",
+            gemma_2_2b_it => "gemma-2-2b-it",
+        );
+    };
+}
+chat_rows!(
+    /// The rows `testdata/chat.json` and `chat_replies.json` hold.
+    pub const CHAT_ROWS
+);
 
-/// The rows `testdata/transformers_long.json` holds.
-pub const LONG_ROWS: [&str; 3] = ["gemma-2-2b-it", "gemma-2-9b-it", "gemma-3-1b-it"];
+/// The `test => "row"` pairs of [`LONG_ROWS`]: `long_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! long_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            gemma_2_2b_it => "gemma-2-2b-it",
+            /// The 9B's bf16 weights and a 2048-position prefill nearly fill a 24 GB
+            /// card: run it on one nothing else uses (`CUDA_VISIBLE_DEVICES`).
+            gemma_2_9b_it => "gemma-2-9b-it",
+            gemma_3_1b_it => "gemma-3-1b-it",
+        );
+    };
+}
+long_rows!(
+    /// The rows `testdata/transformers_long.json` holds.
+    pub const LONG_ROWS
+);
 
-/// The [`LONG_ROWS`] held to `transformers` in float32: the rest fit a
-/// 24 GB device in bf16 alone.
-pub const LONG_F32_ROWS: [&str; 2] = ["gemma-3-1b-it", "gemma-2-2b-it"];
+/// The `test => "row"` pairs of [`LONG_F32_ROWS`]: `long_f32_rows!(check)`
+/// writes a test of each row ([`validation_support::row_tests!`]).
+macro_rules! long_f32_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            gemma_3_1b_it => "gemma-3-1b-it",
+            gemma_2_2b_it => "gemma-2-2b-it",
+        );
+    };
+}
+long_f32_rows!(
+    /// The [`LONG_ROWS`] held to `transformers` in float32: the rest fit a
+    /// 24 GB device in bf16 alone.
+    pub const LONG_F32_ROWS
+);
 
 /// The fewest positions the long conversation renders to.
 pub const LONG_MIN_POSITIONS: usize = 2048;

@@ -85,8 +85,4 @@ fn check_row(row: &str) {
     }
 }
 
-#[test]
-#[serial_test::serial]
-fn qwen3_5_0_8b() {
-    check_row("qwen3.5-0.8b");
-}
+session_rows!(check_row);

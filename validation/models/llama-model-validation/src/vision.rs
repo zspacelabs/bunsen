@@ -49,9 +49,8 @@ fn check_row(row: &str) {
 mod vision {
     use super::*;
 
-    #[test]
-    #[ignore = "43 GB in float32, on the CPU: models.yml checks the row in bf16 on cuda; run by name"]
-    fn llama_3_2_11b_vision_instruct() {
-        check_row("llama-3.2-11b-vision-instruct");
-    }
+    vision_rows!(
+        #[ignore = "43 GB in float32, on the CPU: models.yml checks the row in bf16 on cuda; run by name"]
+        check_row
+    );
 }

@@ -104,17 +104,4 @@ fn check_row(row: &str) {
     );
 }
 
-#[test]
-fn qwen3_5_0_8b() {
-    check_row("qwen3.5-0.8b");
-}
-
-#[test]
-fn qwen3_5_4b() {
-    check_row("qwen3.5-4b");
-}
-
-#[test]
-fn qwen3_5_0_8b_base() {
-    check_row("qwen3.5-0.8b-base");
-}
+chat_rows!(check_row);

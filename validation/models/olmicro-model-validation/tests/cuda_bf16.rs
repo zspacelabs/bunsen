@@ -22,6 +22,7 @@ use olmicro_model_validation::{
     bunsen_decode,
     check_decode,
     load_construct_with,
+    rows,
     transformers_bf16_reference,
 };
 
@@ -62,5 +63,5 @@ fn check_row(row: &str) {
 mod bf16 {
     use super::*;
 
-    olmicro_model_validation::row_tests!(check_row);
+    rows!(check_row);
 }

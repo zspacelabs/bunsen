@@ -9505,6 +9505,7 @@ dependencies = [
  "burn",
  "serde",
  "serde_json",
+ "serial_test",
 ]
 
 [[package]]

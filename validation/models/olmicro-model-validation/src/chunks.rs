@@ -8,4 +8,4 @@ fn check_row(row: &str) {
     crate::greedy::check_row_against(row, &transformers_chunks_reference());
 }
 
-crate::row_tests!(check_row);
+rows!(check_row);

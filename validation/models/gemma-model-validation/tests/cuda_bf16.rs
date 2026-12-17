@@ -29,9 +29,11 @@ use burn::{
 };
 use gemma_model_validation::{
     BF16_NEAR_TIE,
+    bf16_rows,
     bunsen_decode,
     check_decode,
     load_construct_with,
+    long_rows,
     transformers_bf16_reference,
     transformers_long_reference,
 };
@@ -75,11 +77,7 @@ fn check_row(row: &str) {
 mod bf16 {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn gemma_2_9b() {
-        check_row("gemma-2-9b");
-    }
+    bf16_rows!(check_row);
 }
 
 /// The tokens bunsen in bf16 may predict otherwise than `transformers` in
@@ -149,23 +147,5 @@ fn check_long(row: &str) {
 mod long_bf16 {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn gemma_3_1b_it() {
-        check_long("gemma-3-1b-it");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn gemma_2_2b_it() {
-        check_long("gemma-2-2b-it");
-    }
-
-    /// The 9B's bf16 weights and a 2048-position prefill nearly fill a 24 GB
-    /// card: run it on one nothing else uses (`CUDA_VISIBLE_DEVICES`).
-    #[test]
-    #[serial_test::serial]
-    fn gemma_2_9b_it() {
-        check_long("gemma-2-9b-it");
-    }
+    long_rows!(check_long);
 }

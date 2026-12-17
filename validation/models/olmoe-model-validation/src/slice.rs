@@ -76,8 +76,4 @@ fn check_slice(row: &str) {
     );
 }
 
-#[test]
-#[serial_test::serial]
-fn olmoe_1b_7b_0924() {
-    check_slice("olmoe-1b-7b-0924");
-}
+slice_rows!(check_slice);

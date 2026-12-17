@@ -53,112 +53,159 @@ use std::path::{
 
 use bunsen::kits::images::support::transform::ImageEvalTransformConfig;
 use bunsen_fetch::sha256_of_bytes;
-use validation_support::segment;
+use validation_support::{
+    concat_rows,
+    segment,
+};
 
-/// The rows with committed fixtures, by bunsen's row name.
-pub const ROWS: &[&str] = &[
-    "torchvision/resnet18",
-    "torchvision/resnet50",
-    "timm/resnet18.a1_in1k",
-    "timm/resnet26.bt_in1k",
-    "timm/resnet50.a1_in1k",
-    "timm/resnet101.tv2_in1k",
-    "timm/resnet50_gn.a1h_in1k",
-    "timm/resnext50_32x4d.a1h_in1k",
-    "timm/wide_resnet50_2.racm_in1k",
-    "timm/resnet50d.a1_in1k",
-    "timm/resnet26t.ra2_in1k",
-    "timm/resnet50s.gluon_in1k",
-    "timm/seresnet50.a1_in1k",
-    "timm/ecaresnet50d.miil_in1k",
-    "timm/resnetblur50.bt_in1k",
-    "timm/resnetaa50.a1h_in1k",
-    "timm/seresnextaa101d_32x8d.sw_in12k_ft_in1k_288",
-    "timm/resnetrs50.tf_in1k",
-    "timm/resnetaa50d.sw_in12k",
-    "timm/vit_base_patch16_224.augreg2_in21k_ft_in1k",
-    "timm/vit_small_patch16_224.augreg_in21k",
-    "timm/vit_base_patch16_224_miil.in21k",
-    "timm/vit_base_patch16_384.augreg_in21k_ft_in1k",
-    "timm/vit_base_patch32_clip_224.laion400m_e32",
-    "timm/vit_small_patch16_224.dino",
-    "timm/vit_base_patch32_clip_224.openai",
-    "timm/flexivit_small.1200ep_in1k",
-    "timm/vit_little_patch16_reg1_gap_256.sbb_in12k",
-    "timm/vit_small_patch14_reg4_dinov2.lvd142m",
-    "timm/vit_xsmall_patch16_clip_224.tinyclip_yfcc15m",
-    "timm/vit_base_patch32_siglip_gap_256.v2_webli",
-    "timm/vit_base_patch16_radio_v3.c_radio",
-    "timm/eva_large_patch14_196.in22k_ft_in1k",
-    "timm/vit_base_patch16_rpn_224.sw_in1k",
-    "timm/vit_base_patch16_siglip_224.webli",
-    "timm/vit_base_patch32_siglip_256.v2_webli",
-    "timm/aimv2_large_patch14_224.apple_pt",
-    "timm/vit_giant_patch14_dinov2.lvd142m",
-    "timm/beit3_base_patch16_224.in22k_ft_in1k",
-    "timm/vit_small_r26_s32_224.augreg_in21k_ft_in1k",
-    "timm/vit_base_r50_s16_384.orig_in21k_ft_in1k",
-    "timm/vit_tiny_r_s16_p8_224.augreg_in21k",
-    "timm/regnetx_002.pycls_in1k",
-    "timm/regnety_032.ra_in1k",
-    "timm/regnety_008_tv.tv2_in1k",
-    "timm/regnety_120.sw_in12k",
-    "timm/regnety_320.seer",
-    "timm/regnety_160.swag_ft_in1k",
-    "timm/regnetv_040.ra3_in1k",
-    "timm/regnetv_064.ra3_in1k",
-    "timm/regnetz_040.ra3_in1k",
-    "timm/regnetz_040_h.ra3_in1k",
-    "timm/resnetv2_50x1_bit.goog_in21k_ft_in1k",
-    "timm/resnetv2_50x1_bit.goog_in21k",
-    "timm/resnetv2_50.a1h_in1k",
-    "timm/resnetv2_18d.ra4_e3600_r224_in1k",
-    "timm/resnetv2_50d_gn.ah_in1k",
-    "timm/resnetv2_50d_evos.ah_in1k",
-    "timm/res2net50_26w_4s.in1k",
-    "timm/res2next50.in1k",
-    "timm/res2net50d.in1k",
-    "timm/resnest14d.gluon_in1k",
-    "timm/resnest50d.in1k",
-    "timm/resnest50d_4s2x40d.in1k",
-    "timm/resnest50d_1s4x24d.in1k",
-    "timm/skresnet18.ra_in1k",
-    "timm/skresnet34.ra_in1k",
-    "timm/skresnext50_32x4d.ra_in1k",
-    "timm/deit_small_patch16_224.fb_in1k",
-    "timm/deit_base_distilled_patch16_224.fb_in1k",
-    "timm/deit3_small_patch16_224.fb_in1k",
-    "timm/beit_base_patch16_224.in22k_ft_in22k_in1k",
-    "timm/beit_base_patch16_384.in22k_ft_in22k_in1k",
-    "timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k",
-    "timm/cait_xxs24_224.fb_dist_in1k",
-    "timm/cait_xs24_384.fb_dist_in1k",
-    "timm/cait_s24_224.fb_dist_in1k",
-    "timm/xcit_nano_12_p16_224.fb_in1k",
-    "timm/xcit_tiny_12_p8_224.fb_dist_in1k",
-    "timm/xcit_small_24_p16_384.fb_dist_in1k",
-    "timm/swin_tiny_patch4_window7_224.ms_in1k",
-    "timm/swin_base_patch4_window12_384.ms_in22k_ft_in1k",
-    "timm/swin_s3_tiny_224.ms_in1k",
-    "timm/swinv2_tiny_window8_256.ms_in1k",
-    "timm/swinv2_tiny_window16_256.ms_in1k",
-    "timm/swinv2_base_window12to16_192to256.ms_in22k_ft_in1k",
-    "ultralytics/yolov8n-cls",
-    "ultralytics/yolov8s-cls",
-    "ultralytics/yolov8m-cls",
-    "ultralytics/yolov8l-cls",
-    "ultralytics/yolov8x-cls",
-    "ultralytics/yolo11n-cls",
-    "ultralytics/yolo11s-cls",
-    "ultralytics/yolo11m-cls",
-    "ultralytics/yolo11l-cls",
-    "ultralytics/yolo11x-cls",
-    "ultralytics/yolo26n-cls",
-    "ultralytics/yolo26s-cls",
-    "ultralytics/yolo26m-cls",
-    "ultralytics/yolo26l-cls",
-    "ultralytics/yolo26x-cls",
-];
+/// The `test => "row"` pairs of [`TORCHVISION_ROWS`]:
+/// `torchvision_rows!(check)` writes a test of each row
+/// ([`validation_support::row_tests!`]).
+macro_rules! torchvision_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            resnet18 => "torchvision/resnet18",
+            resnet50 => "torchvision/resnet50",
+        );
+    };
+}
+torchvision_rows!(
+    /// The torchvision rows.
+    pub const TORCHVISION_ROWS
+);
+
+/// The `test => "row"` pairs of [`HUB_ROWS`]: `hub_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! hub_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            resnet18_a1_in1k => "timm/resnet18.a1_in1k",
+            resnet26_bt_in1k => "timm/resnet26.bt_in1k",
+            resnet50_a1_in1k => "timm/resnet50.a1_in1k",
+            resnet101_tv2_in1k => "timm/resnet101.tv2_in1k",
+            resnet50_gn_a1h_in1k => "timm/resnet50_gn.a1h_in1k",
+            resnext50_32x4d_a1h_in1k => "timm/resnext50_32x4d.a1h_in1k",
+            wide_resnet50_2_racm_in1k => "timm/wide_resnet50_2.racm_in1k",
+            resnet50d_a1_in1k => "timm/resnet50d.a1_in1k",
+            resnet26t_ra2_in1k => "timm/resnet26t.ra2_in1k",
+            resnet50s_gluon_in1k => "timm/resnet50s.gluon_in1k",
+            seresnet50_a1_in1k => "timm/seresnet50.a1_in1k",
+            ecaresnet50d_miil_in1k => "timm/ecaresnet50d.miil_in1k",
+            resnetblur50_bt_in1k => "timm/resnetblur50.bt_in1k",
+            resnetaa50_a1h_in1k => "timm/resnetaa50.a1h_in1k",
+            seresnextaa101d_32x8d_sw_in12k_ft_in1k_288 => "timm/seresnextaa101d_32x8d.sw_in12k_ft_in1k_288",
+            resnetrs50_tf_in1k => "timm/resnetrs50.tf_in1k",
+            resnetaa50d_sw_in12k => "timm/resnetaa50d.sw_in12k",
+            vit_base_patch16_224_augreg2_in21k_ft_in1k => "timm/vit_base_patch16_224.augreg2_in21k_ft_in1k",
+            vit_small_patch16_224_augreg_in21k => "timm/vit_small_patch16_224.augreg_in21k",
+            vit_base_patch16_224_miil_in21k => "timm/vit_base_patch16_224_miil.in21k",
+            vit_base_patch16_384_augreg_in21k_ft_in1k => "timm/vit_base_patch16_384.augreg_in21k_ft_in1k",
+            vit_base_patch32_clip_224_laion400m_e32 => "timm/vit_base_patch32_clip_224.laion400m_e32",
+            vit_small_patch16_224_dino => "timm/vit_small_patch16_224.dino",
+            vit_base_patch32_clip_224_openai => "timm/vit_base_patch32_clip_224.openai",
+            flexivit_small_1200ep_in1k => "timm/flexivit_small.1200ep_in1k",
+            vit_little_patch16_reg1_gap_256_sbb_in12k => "timm/vit_little_patch16_reg1_gap_256.sbb_in12k",
+            vit_small_patch14_reg4_dinov2_lvd142m => "timm/vit_small_patch14_reg4_dinov2.lvd142m",
+            vit_xsmall_patch16_clip_224_tinyclip_yfcc15m => "timm/vit_xsmall_patch16_clip_224.tinyclip_yfcc15m",
+            vit_base_patch32_siglip_gap_256_v2_webli => "timm/vit_base_patch32_siglip_gap_256.v2_webli",
+            vit_base_patch16_radio_v3_c_radio => "timm/vit_base_patch16_radio_v3.c_radio",
+            eva_large_patch14_196_in22k_ft_in1k => "timm/eva_large_patch14_196.in22k_ft_in1k",
+            vit_base_patch16_rpn_224_sw_in1k => "timm/vit_base_patch16_rpn_224.sw_in1k",
+            vit_base_patch16_siglip_224_webli => "timm/vit_base_patch16_siglip_224.webli",
+            vit_base_patch32_siglip_256_v2_webli => "timm/vit_base_patch32_siglip_256.v2_webli",
+            aimv2_large_patch14_224_apple_pt => "timm/aimv2_large_patch14_224.apple_pt",
+            vit_giant_patch14_dinov2_lvd142m => "timm/vit_giant_patch14_dinov2.lvd142m",
+            beit3_base_patch16_224_in22k_ft_in1k => "timm/beit3_base_patch16_224.in22k_ft_in1k",
+            vit_small_r26_s32_224_augreg_in21k_ft_in1k => "timm/vit_small_r26_s32_224.augreg_in21k_ft_in1k",
+            vit_base_r50_s16_384_orig_in21k_ft_in1k => "timm/vit_base_r50_s16_384.orig_in21k_ft_in1k",
+            vit_tiny_r_s16_p8_224_augreg_in21k => "timm/vit_tiny_r_s16_p8_224.augreg_in21k",
+            regnetx_002_pycls_in1k => "timm/regnetx_002.pycls_in1k",
+            regnety_032_ra_in1k => "timm/regnety_032.ra_in1k",
+            regnety_008_tv_tv2_in1k => "timm/regnety_008_tv.tv2_in1k",
+            regnety_120_sw_in12k => "timm/regnety_120.sw_in12k",
+            regnety_320_seer => "timm/regnety_320.seer",
+            regnety_160_swag_ft_in1k => "timm/regnety_160.swag_ft_in1k",
+            regnetv_040_ra3_in1k => "timm/regnetv_040.ra3_in1k",
+            regnetv_064_ra3_in1k => "timm/regnetv_064.ra3_in1k",
+            regnetz_040_ra3_in1k => "timm/regnetz_040.ra3_in1k",
+            regnetz_040_h_ra3_in1k => "timm/regnetz_040_h.ra3_in1k",
+            resnetv2_50x1_bit_goog_in21k_ft_in1k => "timm/resnetv2_50x1_bit.goog_in21k_ft_in1k",
+            resnetv2_50x1_bit_goog_in21k => "timm/resnetv2_50x1_bit.goog_in21k",
+            resnetv2_50_a1h_in1k => "timm/resnetv2_50.a1h_in1k",
+            resnetv2_18d_ra4_e3600_r224_in1k => "timm/resnetv2_18d.ra4_e3600_r224_in1k",
+            resnetv2_50d_gn_ah_in1k => "timm/resnetv2_50d_gn.ah_in1k",
+            resnetv2_50d_evos_ah_in1k => "timm/resnetv2_50d_evos.ah_in1k",
+            res2net50_26w_4s_in1k => "timm/res2net50_26w_4s.in1k",
+            res2next50_in1k => "timm/res2next50.in1k",
+            res2net50d_in1k => "timm/res2net50d.in1k",
+            resnest14d_gluon_in1k => "timm/resnest14d.gluon_in1k",
+            resnest50d_in1k => "timm/resnest50d.in1k",
+            resnest50d_4s2x40d_in1k => "timm/resnest50d_4s2x40d.in1k",
+            resnest50d_1s4x24d_in1k => "timm/resnest50d_1s4x24d.in1k",
+            skresnet18_ra_in1k => "timm/skresnet18.ra_in1k",
+            skresnet34_ra_in1k => "timm/skresnet34.ra_in1k",
+            skresnext50_32x4d_ra_in1k => "timm/skresnext50_32x4d.ra_in1k",
+            deit_small_patch16_224_fb_in1k => "timm/deit_small_patch16_224.fb_in1k",
+            deit_base_distilled_patch16_224_fb_in1k => "timm/deit_base_distilled_patch16_224.fb_in1k",
+            deit3_small_patch16_224_fb_in1k => "timm/deit3_small_patch16_224.fb_in1k",
+            beit_base_patch16_224_in22k_ft_in22k_in1k => "timm/beit_base_patch16_224.in22k_ft_in22k_in1k",
+            beit_base_patch16_384_in22k_ft_in22k_in1k => "timm/beit_base_patch16_384.in22k_ft_in22k_in1k",
+            beitv2_base_patch16_224_in1k_ft_in22k_in1k => "timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k",
+            cait_xxs24_224_fb_dist_in1k => "timm/cait_xxs24_224.fb_dist_in1k",
+            cait_xs24_384_fb_dist_in1k => "timm/cait_xs24_384.fb_dist_in1k",
+            cait_s24_224_fb_dist_in1k => "timm/cait_s24_224.fb_dist_in1k",
+            xcit_nano_12_p16_224_fb_in1k => "timm/xcit_nano_12_p16_224.fb_in1k",
+            xcit_tiny_12_p8_224_fb_dist_in1k => "timm/xcit_tiny_12_p8_224.fb_dist_in1k",
+            xcit_small_24_p16_384_fb_dist_in1k => "timm/xcit_small_24_p16_384.fb_dist_in1k",
+            swin_tiny_patch4_window7_224_ms_in1k => "timm/swin_tiny_patch4_window7_224.ms_in1k",
+            swin_base_patch4_window12_384_ms_in22k_ft_in1k => "timm/swin_base_patch4_window12_384.ms_in22k_ft_in1k",
+            swin_s3_tiny_224_ms_in1k => "timm/swin_s3_tiny_224.ms_in1k",
+            swinv2_tiny_window8_256_ms_in1k => "timm/swinv2_tiny_window8_256.ms_in1k",
+            swinv2_tiny_window16_256_ms_in1k => "timm/swinv2_tiny_window16_256.ms_in1k",
+            swinv2_base_window12to16_192to256_ms_in22k_ft_in1k => "timm/swinv2_base_window12to16_192to256.ms_in22k_ft_in1k",
+        );
+    };
+}
+hub_rows!(
+    /// The timm hub rows.
+    pub const HUB_ROWS
+);
+
+/// The `test => "row"` pairs of [`ULTRALYTICS_ROWS`]:
+/// `ultralytics_rows!(check)` writes a test of each row
+/// ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! ultralytics_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            yolov8n_cls => "ultralytics/yolov8n-cls",
+            yolov8s_cls => "ultralytics/yolov8s-cls",
+            yolov8m_cls => "ultralytics/yolov8m-cls",
+            yolov8l_cls => "ultralytics/yolov8l-cls",
+            yolov8x_cls => "ultralytics/yolov8x-cls",
+            yolo11n_cls => "ultralytics/yolo11n-cls",
+            yolo11s_cls => "ultralytics/yolo11s-cls",
+            yolo11m_cls => "ultralytics/yolo11m-cls",
+            yolo11l_cls => "ultralytics/yolo11l-cls",
+            yolo11x_cls => "ultralytics/yolo11x-cls",
+            yolo26n_cls => "ultralytics/yolo26n-cls",
+            yolo26s_cls => "ultralytics/yolo26s-cls",
+            yolo26m_cls => "ultralytics/yolo26m-cls",
+            yolo26l_cls => "ultralytics/yolo26l-cls",
+            yolo26x_cls => "ultralytics/yolo26x-cls",
+        );
+    };
+}
+ultralytics_rows!(
+    /// The Ultralytics rows, the `yolo_cls` kit's.
+    pub const ULTRALYTICS_ROWS
+);
+
+/// The rows with committed fixtures, by bunsen's row name: the
+/// [`TORCHVISION_ROWS`], the [`HUB_ROWS`] and the [`ULTRALYTICS_ROWS`].
+pub const ROWS: &[&str] = &concat_rows::<
+    { TORCHVISION_ROWS.len() + HUB_ROWS.len() + ULTRALYTICS_ROWS.len() },
+>(&[TORCHVISION_ROWS, HUB_ROWS, ULTRALYTICS_ROWS]);
 
 /// How many validation images a fixture covers: the first of the shard.
 pub const IMAGES: usize = 8;

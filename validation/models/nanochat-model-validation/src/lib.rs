@@ -56,15 +56,45 @@ use bunsen::{
 };
 use burn::prelude::*;
 use serde::Deserialize;
+use validation_support::concat_rows;
 
-/// The rows the fixtures hold, in the order the tests run them.
-pub const ROWS: [&str; 5] = [
-    "nanochat-students/base-d20",
-    "nanochat-students/mid-d20",
-    "nanochat-students/rl-d20",
-    "nitishpandey04/nanochat-d18-base",
-    "nitishpandey04/nanochat-d18-sft",
-];
+/// The `test => "row"` pairs of [`D20_ROWS`]: `d20_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! d20_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            nanochat_d20_base => "nanochat-students/base-d20",
+            nanochat_d20_mid => "nanochat-students/mid-d20",
+            nanochat_d20_rl => "nanochat-students/rl-d20",
+        );
+    };
+}
+d20_rows!(
+    /// The `nanochat-students` rows, of depth 20.
+    pub const D20_ROWS
+);
+
+/// The `test => "row"` pairs of [`D18_ROWS`]: `d18_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! d18_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            nanochat_d18_base => "nitishpandey04/nanochat-d18-base",
+            nanochat_d18_sft => "nitishpandey04/nanochat-d18-sft",
+        );
+    };
+}
+d18_rows!(
+    /// The `nitishpandey04` rows, of depth 18.
+    pub const D18_ROWS
+);
+
+/// The rows the fixtures hold, in the order the tests run them: the
+/// [`D20_ROWS`], then the [`D18_ROWS`].
+pub const ROWS: &[&str] =
+    &concat_rows::<{ D20_ROWS.len() + D18_ROWS.len() }>(&[D20_ROWS, D18_ROWS]);
 
 /// The vocabulary size of a row.
 pub fn n_vocab(row: &str) -> usize {

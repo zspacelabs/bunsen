@@ -57,29 +57,39 @@ use bunsen_fetch::sha256_of_bytes;
 use bunsen_test_images::ImageFixture;
 use validation_support::segment;
 
-/// The rows with committed fixtures, by bunsen's row name.
-pub const ROWS: &[&str] = &[
-    "ultralytics/yolov8n",
-    "ultralytics/yolov8s",
-    "ultralytics/yolov8m",
-    "ultralytics/yolov8l",
-    "ultralytics/yolov8x",
-    "ultralytics/yolo11n",
-    "ultralytics/yolo11s",
-    "ultralytics/yolo11m",
-    "ultralytics/yolo11l",
-    "ultralytics/yolo11x",
-    "ultralytics/yolo26n",
-    "ultralytics/yolo26s",
-    "ultralytics/yolo26m",
-    "ultralytics/yolo26l",
-    "ultralytics/yolo26x",
-    "ultralytics/yolo26n-seg",
-    "ultralytics/yolo26s-seg",
-    "ultralytics/yolo26m-seg",
-    "ultralytics/yolo26l-seg",
-    "ultralytics/yolo26x-seg",
-];
+/// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            yolov8n => "ultralytics/yolov8n",
+            yolov8s => "ultralytics/yolov8s",
+            yolov8m => "ultralytics/yolov8m",
+            yolov8l => "ultralytics/yolov8l",
+            yolov8x => "ultralytics/yolov8x",
+            yolo11n => "ultralytics/yolo11n",
+            yolo11s => "ultralytics/yolo11s",
+            yolo11m => "ultralytics/yolo11m",
+            yolo11l => "ultralytics/yolo11l",
+            yolo11x => "ultralytics/yolo11x",
+            yolo26n => "ultralytics/yolo26n",
+            yolo26s => "ultralytics/yolo26s",
+            yolo26m => "ultralytics/yolo26m",
+            yolo26l => "ultralytics/yolo26l",
+            yolo26x => "ultralytics/yolo26x",
+            yolo26n_seg => "ultralytics/yolo26n-seg",
+            yolo26s_seg => "ultralytics/yolo26s-seg",
+            yolo26m_seg => "ultralytics/yolo26m-seg",
+            yolo26l_seg => "ultralytics/yolo26l-seg",
+            yolo26x_seg => "ultralytics/yolo26x-seg",
+        );
+    };
+}
+rows!(
+    /// The rows with committed fixtures, by bunsen's row name.
+    pub const ROWS
+);
 
 /// The photos every fixture covers: the workspace's committed ones.
 pub const PHOTOS: [ImageFixture; 6] = bunsen_test_images::ALL;

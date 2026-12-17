@@ -39,18 +39,5 @@ fn check_row_header(row: &str) {
 mod header {
     use super::*;
 
-    #[test]
-    fn olmoe_1b_7b_0924_sft() {
-        check_row_header("olmoe-1b-7b-0924-sft");
-    }
-
-    #[test]
-    fn olmoe_1b_7b_0924_instruct() {
-        check_row_header("olmoe-1b-7b-0924-instruct");
-    }
-
-    #[test]
-    fn olmoe_1b_7b_0125_dpo() {
-        check_row_header("olmoe-1b-7b-0125-dpo");
-    }
+    header_rows!(check_row_header);
 }

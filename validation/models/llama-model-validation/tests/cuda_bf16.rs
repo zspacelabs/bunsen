@@ -23,10 +23,12 @@ use burn::{
 };
 use llama_model_validation::{
     BF16_NEAR_TIE,
+    bf16_rows,
     bunsen_decode,
     check_decode,
     load_construct_with,
     transformers_bf16_reference,
+    vision_rows,
 };
 
 fn check_row(row: &str) {
@@ -66,23 +68,7 @@ fn check_row(row: &str) {
 mod bf16 {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn llama_3_8b_instruct() {
-        check_row("llama-3-8b-instruct");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn llama_3_1_8b_instruct() {
-        check_row("llama-3.1-8b-instruct");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn llama_guard_3_8b() {
-        check_row("llama-guard-3-8b");
-    }
+    bf16_rows!(check_row);
 }
 
 /// The bf16 decode of a Vision row: its image processed by bunsen, and
@@ -126,9 +112,5 @@ fn check_vision_row(row: &str) {
 mod vision_bf16 {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn llama_3_2_11b_vision_instruct() {
-        check_vision_row("llama-3.2-11b-vision-instruct");
-    }
+    vision_rows!(check_vision_row);
 }
