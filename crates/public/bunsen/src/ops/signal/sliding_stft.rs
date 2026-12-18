@@ -715,7 +715,10 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            NamedTolerance,
+            TestBackend,
             assert_meta,
+            assert_tensors_close,
             cpu_device,
             guarded_performance_device,
             seeded_tensor,
@@ -1025,10 +1028,23 @@ mod tests {
         }
     }
 
+    /// The FFT kernels' spectrum against
+    /// [`DftMatmul`](SpectrumImpl::DftMatmul)'s, of 400 to 600 points of
+    /// unit-scale frames: absolute `1e-3`. CUDA runs the matmul in TF32, whose
+    /// rounding is the difference there (at most 1.07e-2, RTX 3090; the
+    /// kernel is within 2e-7 per unit of scale of an `f64` DFT), and gets
+    /// absolute `2e-2`.
+    const FFT_AGAINST_DFT_MATMUL: NamedTolerance = NamedTolerance::new(
+        "fft against dft matmul",
+        0.0,
+        1e-3,
+    )
+    .on_backend(TestBackend::Cuda, 0.0, 2e-2);
+
     /// [`Fft`](SpectrumImpl::Fft) gives [`DftMatmul`](SpectrumImpl::DftMatmul)'s
     /// spectrum, at Whisper's 400-point grid and zero-padded to a longer FFT,
-    /// on the performance device where the FFT kernels run there (an
-    /// accelerator feature but `cuda`).
+    /// on the performance device where the FFT kernels run there (any
+    /// accelerator feature).
     #[test]
     #[serial]
     fn test_fft_matches_dft_matmul() {
@@ -1056,8 +1072,7 @@ mod tests {
             let (dft_re, dft_im) = dft.spectrum_parts(frames.clone());
             let (fft_re, fft_im) = fft.spectrum_parts(frames);
             for (got, want) in [(fft_re, dft_re), (fft_im, dft_im)] {
-                got.to_data_as::<F>()
-                    .assert_approx_eq::<F>(&want.to_data_as::<F>(), Tolerance::absolute(1e-3));
+                assert_tensors_close(&got, &want, FFT_AGAINST_DFT_MATMUL);
             }
         }
     }
@@ -1105,10 +1120,13 @@ mod tests {
                 let (dft_re, dft_im) = dft.spectrum_parts(frames.clone());
                 let (auto_re, auto_im) = auto.spectrum_parts(frames);
                 for (got, want) in [(auto_re, dft_re), (auto_im, dft_im)] {
-                    let (got, want) = (got.to_data_as::<F>(), want.to_data_as::<F>());
                     match kernels {
-                        true => got.assert_approx_eq::<F>(&want, Tolerance::absolute(1e-3)),
-                        false => assert_eq!(got, want, "{device:?}, n_fft={n_fft}"),
+                        true => assert_tensors_close(&got, &want, FFT_AGAINST_DFT_MATMUL),
+                        false => assert_eq!(
+                            got.to_data_as::<F>(),
+                            want.to_data_as::<F>(),
+                            "{device:?}, n_fft={n_fft}"
+                        ),
                     }
                 }
             }
@@ -1355,5 +1373,43 @@ mod tests {
             &Tensor::<2>::zeros([1, 48], &device).to_data_as::<F>(),
             true,
         );
+    }
+
+    #[cfg(feature = "cuda")]
+    mod cuda {
+        use super::*;
+        use crate::support::testing::DeviceMemoryGuard;
+
+        /// On CUDA the FFT kernels run every length bunsen's speech models
+        /// transform (the front ends' 400 and 512 points, ZONOS3's 736 and
+        /// 2208): an explicit [`Fft`](SpectrumImpl::Fft) builds there, and
+        /// [`Auto`](SpectrumImpl::Auto) resolves to it, with no DFT tables.
+        #[test]
+        #[serial]
+        fn test_fft_builds_and_auto_takes_it_on_cuda() {
+            let device = Device::cuda(0);
+            let _memory = DeviceMemoryGuard::new(&device);
+            for n_fft in [400, 512, 736, 2208] {
+                assert!(fft_kernels_run(&device, n_fft), "n_fft={n_fft}");
+                assert_eq!(
+                    SpectrumImpl::Auto.resolve(&device, n_fft),
+                    SpectrumImpl::Fft,
+                    "n_fft={n_fft}"
+                );
+                let cfg = SlidingStftConfig::new()
+                    .with_win_len(n_fft)
+                    .with_hop(160)
+                    .with_n_fft(n_fft);
+                let fft = ModuleInit::<SlidingStft>::try_init(
+                    &cfg.clone().with_spectrum_impl(SpectrumImpl::Fft),
+                    &device,
+                )
+                .ok_or_panic();
+                assert_eq!(fft.spectrum_impl(), SpectrumImpl::Fft, "n_fft={n_fft}");
+                let auto: SlidingStft = cfg.with_spectrum_impl(SpectrumImpl::Auto).init(&device);
+                assert_eq!(auto.spectrum_impl(), SpectrumImpl::Fft, "n_fft={n_fft}");
+                assert!(auto.dft_cos.is_none() && auto.dft_sin.is_none());
+            }
+        }
     }
 }

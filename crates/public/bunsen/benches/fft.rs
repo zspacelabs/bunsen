@@ -24,16 +24,17 @@
 //! Each case runs `DftMatmul` against `Auto` (and `Rfft` at a power of two):
 //! `Auto` runs the kernels where they run that length on the device
 //! ([`fft_kernels_run`]), as an explicit `Fft` would, and the matmul
-//! elsewhere, where an explicit `Fft` is refused. Run it on an accelerator
-//! with the kernels (not CUDA, where they do not run), with burn's fusion and
-//! without:
+//! elsewhere, where an explicit `Fft` is refused. Run it on an accelerator,
+//! with burn's fusion and without:
 //!
 //! `cargo bench -p bunsen --features vulkan --bench fft`
 //! `cargo bench -p bunsen --features vulkan,fusion --bench fft`
+//! `cargo bench -p bunsen --features cuda --bench fft`
 //!
-//! On CUDA, or a build without an accelerator feature (each turns on
-//! `cube-kernels`), `Auto` and `DftMatmul` are the same matmul, and the bench
-//! shows `Auto` costs nothing there.
+//! On CUDA the kernels' cost is the matmul's or a little more on a whole
+//! front end, and about 2× on the bare spectrum. In a build without an
+//! accelerator feature (each turns on `cube-kernels`), `Auto` and `DftMatmul`
+//! are the same matmul, and the bench shows `Auto` costs nothing there.
 //!
 //! [`SlidingStft::spectrum_parts`]: bunsen::ops::signal::SlidingStft::spectrum_parts
 //! [`fft_kernels_suit`]: bunsen::ops::signal::fft::fft_kernels_suit

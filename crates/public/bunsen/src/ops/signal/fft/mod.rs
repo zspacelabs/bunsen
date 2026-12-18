@@ -25,13 +25,15 @@
 //! ([`fft_kernels_suit`]): those whose primes are small, or whose largest prime
 //! repeats across enough of the row (a lone large prime, such as 1009, would
 //! leave one unit of each cube working), and whose buffers fit the device's
-//! shared memory. They do not run on CUDA, where they lose to the matmul at
-//! every length (about 3× slower than through Vulkan on the same card). The
-//! extension computes any other length, and any length on CUDA, by the matmul
-//! too, against tables it builds for the call; [`fft_kernels_run`] says, for a
-//! device and a length, whether the kernels run, so a caller that holds DFT
-//! tables of its own keeps them where they do not. The kernels compute in
-//! `f32` whatever their tensors' dtype.
+//! shared memory. They run on every cube runtime, CUDA included, where they
+//! are far more accurate than the matmul, which CUDA computes in TF32 (about
+//! 1e-7 of the peak against 1e-4 on the speech models' transforms), and about
+//! as fast on a whole front end, though about 2× slower on a bare spectrum.
+//! The extension computes any other length by the matmul too, against tables
+//! it builds for the call; [`fft_kernels_run`] says, for a device and a
+//! length, whether the kernels run, so a caller that holds DFT tables of its
+//! own keeps them where they do not. The kernels compute in `f32` whatever
+//! their tensors' dtype.
 //!
 //! Both paths are differentiable: the backward of each transform is the other.
 
@@ -192,10 +194,10 @@ pub fn fft_kernels_suit(n_fft: usize) -> bool {
 
 /// Whether [`rfft_rows`] and [`irfft_rows`] run the FFT kernels for an
 /// `n_fft`-point transform on `device`: a device that has them
-/// ([`has_fft_kernels`]) and is not a CUDA one, a length they suit
-/// ([`fft_kernels_suit`]), and shared buffers that fit the device. Elsewhere
-/// they compute a DFT by matmul against tables built for each call, so a caller
-/// that keeps DFT tables of its own uses them wherever this is false.
+/// ([`has_fft_kernels`]), a length they suit ([`fft_kernels_suit`]), and
+/// shared buffers that fit the device. Elsewhere they compute a DFT by matmul
+/// against tables built for each call, so a caller that keeps DFT tables of
+/// its own uses them wherever this is false.
 pub fn fft_kernels_run(
     device: &Device,
     n_fft: usize,
@@ -221,8 +223,8 @@ pub fn fft_kernels_run(
 /// kernels also need bunsen's `fusion` feature, which registers them with it:
 /// a dependent turns burn's fusion on through bunsen's. Elsewhere
 /// [`rfft_rows`] and [`irfft_rows`] compute a DFT by matmul, as the kernels'
-/// own backend does on CUDA and at a length they do not run well
-/// ([`fft_kernels_run`]).
+/// own backend does at a length they do not run well, or whose buffers do not
+/// fit the device ([`fft_kernels_run`]).
 pub fn has_fft_kernels(device: &Device) -> bool {
     #[cfg(feature = "cube-kernels")]
     {
@@ -260,8 +262,7 @@ pub(crate) fn fft_kernels_refused(
         "cube-kernels in this build: {}\n\
          the device has the kernels (has_fft_kernels): {}\n\
          the kernels suit the length (fft_kernels_suit({n_fft})): {}\n\
-         the kernels run (fft_kernels_run, which also checks the runtime and the device's shared \
-         memory): false",
+         the kernels run (fft_kernels_run, which also checks the device's shared memory): false",
         cfg!(feature = "cube-kernels"),
         has_fft_kernels(device),
         fft_kernels_suit(n_fft),
@@ -357,7 +358,11 @@ pub fn irfft_rows(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::performance_device;
+    use crate::support::testing::{
+        NamedBound,
+        TestBackend,
+        performance_device,
+    };
 
     #[test]
     fn largest_prime_factor_of_the_front_ends_sizes() {
@@ -418,20 +423,17 @@ mod tests {
         feature = "wgpu"
     ));
 
-    /// Whether the kernels run on the test device: a kernel build's, unless
-    /// it is a CUDA one (`cuda` picks the test device first).
-    const KERNELS_RUN: bool = KERNEL_BUILD && !cfg!(feature = "cuda");
-
-    /// The kernels run where the device has them, but CUDA, at a length they
-    /// suit whose buffers fit its shared memory (736 takes 12 KB, under the 32
-    /// KB of the smallest, Metal's); a million points fit no device.
+    /// The kernels run where the device has them, CUDA included, at a
+    /// length they suit whose buffers fit its shared memory (736 takes 12 KB,
+    /// under the 32 KB of the smallest, Metal's); a million points fit no
+    /// device.
     #[test]
     fn the_kernels_run_where_the_device_has_them_and_the_length_fits() {
         let device = performance_device();
-        assert_eq!(fft_kernels_run(&device, 400), KERNELS_RUN);
+        assert_eq!(fft_kernels_run(&device, 400), KERNEL_BUILD);
         assert_eq!(
             fft_kernels_run(&device.clone().autodiff(), 736),
-            KERNELS_RUN
+            KERNEL_BUILD
         );
         assert!(!fft_kernels_run(&device, 401));
         assert!(!fft_kernels_run(&device, 1 << 20));
@@ -511,15 +513,18 @@ mod tests {
             .collect()
     }
 
-    /// The largest error the tests allow, per unit of scale. A CUDA test
-    /// device (`cuda` picks it first) gets 10× more: CUDA runs the fallback's
-    /// `f32` matmul at reduced precision, with errors near TF32's `2⁻¹¹` (at
-    /// worst 9.9e-4 here, inverting 400 points on an RTX 5060); `main`'s
-    /// own DFT tests fail on CUDA the same way.
-    const TOLERANCE: f64 = match cfg!(feature = "cuda") {
-        true => 2e-3,
-        false => 2e-4,
-    };
+    /// The FFT kernels' largest error per unit of scale against an `f64`
+    /// DFT: `2e-4`. CUDA gets `3e-6`, about three times its worst (RTX 3090:
+    /// 1.7e-7 forward, 1.1e-6 for the inverse of the forward at 2208 points).
+    const KERNEL_ERROR: NamedBound =
+        NamedBound::new("fft kernels", 2e-4).on_backend(TestBackend::Cuda, 3e-6);
+
+    /// The DFT by matmul's (on a device without the kernels, or at a length
+    /// they leave to it): `2e-4` in `f32`. CUDA runs the matmul in TF32, with
+    /// errors near `2⁻¹¹` (at worst 1.0e-3 inverting 97 points on an RTX
+    /// 3090, 9.9e-4 inverting 400 on an RTX 5060), and gets `2e-3`.
+    const MATMUL_ERROR: NamedBound =
+        NamedBound::new("fft matmul", 2e-4).on_backend(TestBackend::Cuda, 2e-3);
 
     fn to_vec(tensor: Tensor<2>) -> Vec<f64> {
         tensor
@@ -541,17 +546,24 @@ mod tests {
             .fold(0.0, f64::max)
     }
 
+    /// Asserts `actual` within [`KERNEL_ERROR`] of `expected` per unit of
+    /// `scale` where the kernels run an `n_fft`-point transform on its
+    /// device, and within [`MATMUL_ERROR`] elsewhere.
+    #[track_caller]
     fn assert_close(
         actual: Tensor<2>,
         expected: &[f64],
         scale: f64,
+        n_fft: usize,
         what: &str,
     ) {
+        let device = actual.device();
+        let bound = match fft_kernels_run(&device, n_fft) {
+            true => KERNEL_ERROR,
+            false => MATMUL_ERROR,
+        };
         let worst = max_error(actual, expected);
-        assert!(
-            worst <= TOLERANCE * scale,
-            "{what}: max error {worst:e} (scale {scale})"
-        );
+        bound.assert_holds(what, worst / scale, &device);
     }
 
     /// Lengths covering one and several stages, each prime radix the kernels
@@ -585,8 +597,9 @@ mod tests {
             let (re, im) = rfft_rows(x, n_fft);
             let (want_re, want_im) = reference_rfft(&data, len, n_fft);
             let scale = (len as f64).max(1.0);
-            assert_close(re, &want_re, scale, &format!("re, len={len} n_fft={n_fft}"));
-            assert_close(im, &want_im, scale, &format!("im, len={len} n_fft={n_fft}"));
+            let what = |part| format!("rfft {part}, len={len} n_fft={n_fft}");
+            assert_close(re, &want_re, scale, n_fft, &what("re"));
+            assert_close(im, &want_im, scale, n_fft, &what("im"));
         }
     }
 
@@ -636,7 +649,13 @@ mod tests {
                         .chain(core::iter::repeat_n(0.0, n_fft - len))
                 })
                 .collect();
-            assert_close(back, &want, 1.0, &format!("len={len} n_fft={n_fft}"));
+            assert_close(
+                back,
+                &want,
+                1.0,
+                n_fft,
+                &format!("irfft(rfft), len={len} n_fft={n_fft}"),
+            );
         }
     }
 
@@ -673,7 +692,8 @@ mod tests {
                 x.grad(&grads).unwrap(),
                 &want,
                 bins as f64,
-                &format!("len={len} n_fft={n_fft}"),
+                n_fft,
+                &format!("rfft backward, len={len} n_fft={n_fft}"),
             );
         }
     }
@@ -719,13 +739,15 @@ mod tests {
                 re.grad(&grads).unwrap(),
                 &want_re,
                 1.0,
-                &format!("re, n_fft={n_fft}"),
+                n_fft,
+                &format!("irfft backward re, n_fft={n_fft}"),
             );
             assert_close(
                 im.grad(&grads).unwrap(),
                 &want_im,
                 1.0,
-                &format!("im, n_fft={n_fft}"),
+                n_fft,
+                &format!("irfft backward im, n_fft={n_fft}"),
             );
         }
     }

@@ -11,14 +11,12 @@ use burn::{
 };
 use burn_cubecl::{
     CubeBackend,
-    CubeDevice,
     kernel::into_contiguous,
     tensor::CubeTensor,
 };
 use burn_dispatch::DispatchDevice;
 use cubecl::{
     CubeDim,
-    RuntimeId,
     calculate_cube_count_elemwise,
     client::Client,
 };
@@ -40,21 +38,27 @@ use super::{
 /// The most units a kernel's cube uses.
 const MAX_THREADS: usize = 256;
 
-/// Whether the kernel runs an `n_fft`-point transform on `device`, whose
-/// client is `client`: a length it suits ([`fft_kernels_suit`]), on a runtime
-/// but CUDA, with its four shared buffers fitting the device. Any other runs
-/// as a DFT by matmul.
+/// Whether the kernel runs an `n_fft`-point transform on the device whose
+/// client is `client`: a length it suits ([`fft_kernels_suit`]), with its four
+/// shared buffers fitting the device. Any other runs as a DFT by matmul.
 ///
-/// The kernel loses to the matmul on CUDA at every length it suits: about 3×
-/// slower there than through Vulkan on the same card, so the cause is in
-/// CUDA's build of the kernel, not a faster matmul.
+/// Every cube runtime takes the same rule, CUDA included, where the kernel is
+/// the accurate path: CUDA runs the matmul's `f32` products in TF32. On the
+/// speech models' transforms (the front ends' 400 and 512 points, ZONOS3's
+/// inverse at 736 and 2208; RTX 3090), the matmul there is 3.7e-5 to 3.2e-4
+/// of the peak off an `f64` reference, the kernel 1.0e-7 to 3.7e-7.
+///
+/// Speed on CUDA is the open part. On that card a whole front end takes
+/// 0.98× to 1.29× the matmul's time, the bare spectrum about 2×; on an RTX
+/// 5060 (#1445) the kernel ran about 3× slower through CUDA than through
+/// Vulkan on the same card. The cost is in CUDA's build of the kernel, not a
+/// faster matmul; twiddle tables in place of libdevice's `sin` and `cos` are
+/// the lever.
 fn kernel_runs(
-    device: &CubeDevice,
     client: &Client,
     n_fft: usize,
 ) -> bool {
-    device.runtime() != RuntimeId::Cuda
-        && fft_kernels_suit(n_fft)
+    fft_kernels_suit(n_fft)
         && kernel_shared_bytes(n_fft) <= client.properties().hardware.max_shared_memory_size
 }
 
@@ -63,7 +67,7 @@ fn runs_kernel(
     like: &CubeTensor,
     n_fft: usize,
 ) -> bool {
-    kernel_runs(&like.device, &like.client, n_fft)
+    kernel_runs(&like.client, n_fft)
 }
 
 /// [`kernel_runs`] on `device`; false for a device not of a cube backend.
@@ -72,7 +76,7 @@ pub(super) fn runs_kernel_on(
     n_fft: usize,
 ) -> bool {
     match device.as_dispatch().clone().inner() {
-        DispatchDevice::Cube(cube) => kernel_runs(&cube, &cube.client(), n_fft),
+        DispatchDevice::Cube(cube) => kernel_runs(&cube.client(), n_fft),
         _ => false,
     }
 }
