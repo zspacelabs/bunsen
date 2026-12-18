@@ -517,7 +517,7 @@ pub enum PyramidMerge {
 }
 
 /// [`PyramidStep`] Config: one level's update in a pass,
-/// `fuse(merge(resample(carried), level))`.
+/// `fuse(merge(carry(resample(carried)), level))`.
 #[derive(Config, Debug)]
 pub struct PyramidStepConfig {
     /// The resample of the carried level, to this level's resolution.
@@ -530,6 +530,11 @@ pub struct PyramidStepConfig {
     /// How the two join.
     #[config(default = "PyramidMerge::Concat")]
     pub merge: PyramidMerge,
+
+    /// Steps over the resampled carried level before the merge, at this
+    /// level's resolution (stride 1); none when `None`.
+    #[config(default = "None")]
+    pub carry: Option<MapSeq2dConfig>,
 }
 
 impl ModuleInit<PyramidStep> for PyramidStepConfig {
@@ -539,6 +544,11 @@ impl ModuleInit<PyramidStep> for PyramidStepConfig {
     ) -> BunsenResult<PyramidStep> {
         Ok(PyramidStep {
             resample: self.resample.try_init(device).context("resample")?,
+            carry: self
+                .carry
+                .as_ref()
+                .map(|carry| carry.try_init(device).context("carry"))
+                .transpose()?,
             fuse: self.fuse.try_init(device).context("fuse")?,
             merge: self.merge,
         })
@@ -546,13 +556,17 @@ impl ModuleInit<PyramidStep> for PyramidStepConfig {
 }
 
 /// One level's update in a [`PyramidPass`]: the carried level resampled,
-/// merged with this level (concatenated before it, or added), and fused.
+/// run through its carry steps when it has any, merged with this level
+/// (concatenated before it, or added), and fused.
 ///
 /// Built by [`PyramidStepConfig`].
 #[derive(Module, Debug)]
 pub struct PyramidStep {
     /// The resample of the carried level.
     pub resample: PyramidResample,
+
+    /// The steps over the resampled carried level, before the merge.
+    pub carry: Option<MapSeq2d>,
 
     /// The steps over the merge.
     pub fuse: MapSeq2d,
@@ -563,7 +577,8 @@ pub struct PyramidStep {
 }
 
 impl PyramidStep {
-    /// `fuse(merge(resample(carried), level))`.
+    /// `fuse(merge(carry(resample(carried)), level))`, `carry` the identity
+    /// when the step has no carry steps.
     ///
     /// # Arguments
     ///
@@ -571,8 +586,8 @@ impl PyramidStep {
     ///   h, w]`.
     /// - `level`: this level, `[batch, channels, height, width]`; the resampled
     ///   carried level must have its resolution (a
-    ///   [`Resize`](PyramidResample::Resize) takes it), and for an
-    ///   [`Add`](PyramidMerge::Add) its channels.
+    ///   [`Resize`](PyramidResample::Resize) takes it), and after the carry
+    ///   steps, for an [`Add`](PyramidMerge::Add), its channels.
     ///
     /// # Returns
     ///
@@ -584,6 +599,10 @@ impl PyramidStep {
     ) -> Tensor<4> {
         let [_, _, height, width] = level.dims();
         let carried = self.resample.forward_to(carried, [height, width]);
+        let carried = match &self.carry {
+            Some(carry) => carry.forward(carried),
+            None => carried,
+        };
         #[cfg(any(debug_assertions, test))]
         {
             let [batch, height, width] = crate::contracts::unpack_shape_contract!(
@@ -625,8 +644,10 @@ impl PyramidPassConfig {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: a step count other than one less than the
     /// levels, a resample's steps that do not take the carried level's
-    /// channels, a resize to the input's size, an [`Add`](PyramidMerge::Add)
-    /// of unequal channels, or a fuse that does not take the merge's.
+    /// channels, a resize to the input's size, carry steps that do not take
+    /// the resampled level's channels or do not keep its resolution, an
+    /// [`Add`](PyramidMerge::Add) of unequal channels, or a fuse that does
+    /// not take the merge's.
     pub fn try_out_channels(
         &self,
         in_channels: &[usize],
@@ -684,6 +705,14 @@ impl PyramidPassConfig {
                     }
                     resample.out_channels_for(carried)
                 }
+            };
+            let resampled = match &step.carry {
+                Some(carry) => carry.try_resident_at(
+                    "PyramidPassConfig",
+                    format!("steps[{index}].carry").into(),
+                    resampled,
+                )?,
+                None => resampled,
             };
             let merged = match step.merge {
                 PyramidMerge::Concat => resampled + in_channels[level],
@@ -757,9 +786,9 @@ impl ModuleInit<PyramidPass> for PyramidPassConfig {
 }
 
 /// A walk over a pyramid's levels in one direction. The level it starts
-/// from passes through; each later level becomes
-/// `fuse(cat(resample(carried), level))`, where `carried` is the neighbouring
-/// level's result.
+/// from passes through; each later level becomes its step's
+/// `fuse(merge(carry(resample(carried)), level))`, where `carried` is the
+/// neighbouring level's result.
 ///
 /// Built by [`PyramidPassConfig`].
 #[derive(Module, Debug)]
@@ -987,9 +1016,16 @@ mod tests {
         nn::{
             BatchNormConfig,
             PaddingConfig2d,
-            conv::Conv2dConfig,
+            conv::{
+                Conv2d,
+                Conv2dConfig,
+            },
         },
-        tensor::Distribution,
+        tensor::{
+            DType,
+            Distribution,
+            activation::relu,
+        },
     };
     use serial_test::serial;
 
@@ -998,14 +1034,19 @@ mod tests {
         blocks::{
             activation::BunsenActivationConfig,
             conv::ConvBlock2dConfig,
+            images::models::dense_prediction::testing::toy_dpt_fusion,
+            maps::MapStep2d,
         },
+        burner::module::DTypeMapper,
         errors::testing::ErrorMatcher,
         support::testing::{
+            REORDER,
             ROUNDING,
             assert_meta,
             assert_tensors_close,
             cpu_device,
             expect_variant,
+            guarded_performance_device,
             seeded_tensor,
             tensor_to_vec_as,
             torch_bilinear_resize,
@@ -1561,6 +1602,235 @@ mod tests {
         ErrorMatcher::constraint()
             .constraint_on("PyramidFusionConfig", "passes")
             .assert_err(&fusion(vec![]).try_validate());
+    }
+
+    /// A step's carry steps run on the resampled carried level, before the
+    /// merge: `fuse(carry(resize(carried)) + level)`. Its channels are the
+    /// merge's.
+    #[test]
+    #[serial]
+    fn test_carry_after_the_resample() {
+        let device = cpu_device();
+        let config = PyramidFusionConfig::new(
+            vec![4, 6],
+            vec![PyramidPassConfig::new(
+                PyramidDirection::TopDown,
+                vec![
+                    PyramidStepConfig::new(
+                        resize(PyramidResizeTarget::Neighbour, true),
+                        conv([4, 5], 3, 1),
+                    )
+                    .with_carry(Some(conv([6, 4], 1, 1)))
+                    .with_merge(PyramidMerge::Add),
+                ],
+            )],
+        );
+        assert_eq!(config.try_out_channels().unwrap(), vec![5, 6]);
+        let fusion: PyramidFusion = config.init(&device);
+        let level = |seed, c, [h, w]: [usize; 2]| {
+            seeded_tensor::<4>(seed, [2, c, h, w], Distribution::Default, &device)
+        };
+        let [a, b] = [level(1, 4, [7, 9]), level(2, 6, [4, 5])];
+
+        let step = &fusion.passes[0].steps[0];
+        let carry = step.carry.as_ref().expect("a carry");
+        let l0 = step
+            .fuse
+            .forward(carry.forward(interpolated(b.clone(), [7, 9], true)) + a.clone());
+        let out = fusion.forward(vec![a, b.clone()]);
+        for (actual, expected) in out.into_iter().zip([l0, b]) {
+            assert_tensors_close(&actual, &expected, ROUNDING);
+        }
+    }
+
+    /// Carry steps that do not take the resampled level's channels, or that
+    /// do not keep its resolution, are `Constraint`; so is an add they do
+    /// not match.
+    #[test]
+    fn test_illegal_carry() {
+        let fusion = |carry| {
+            PyramidFusionConfig::new(
+                vec![4, 6],
+                vec![PyramidPassConfig::new(
+                    PyramidDirection::TopDown,
+                    vec![
+                        PyramidStepConfig::new(
+                            resize(PyramidResizeTarget::Neighbour, true),
+                            conv([4, 4], 1, 1),
+                        )
+                        .with_carry(Some(carry))
+                        .with_merge(PyramidMerge::Add),
+                    ],
+                )],
+            )
+        };
+        fusion(conv([6, 4], 3, 1)).try_validate().unwrap();
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidPassConfig", "steps[0].carry")
+            .assert_err(&fusion(conv([5, 4], 1, 1)).try_validate());
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidPassConfig", "steps[0].carry")
+            .message_contains("keeps its input's resolution")
+            .assert_err(&fusion(conv([6, 4], 3, 2)).try_validate());
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidPassConfig", "steps[0].merge")
+            .assert_err(&fusion(conv([6, 3], 1, 1)).try_validate());
+    }
+
+    /// A conv step's conv.
+    fn conv_of(step: &MapStep2d) -> &Conv2d {
+        expect_variant!(let MapStep2d::Conv(block) = step);
+        &block.conv
+    }
+
+    /// A residual conv unit, as transformers'
+    /// `DepthAnythingPreActResidualLayer` computes it with the unit's convs:
+    /// `conv2(relu(conv1(relu(x)))) + x`.
+    fn residual_conv_unit(
+        step: &MapStep2d,
+        x: Tensor<4>,
+    ) -> Tensor<4> {
+        expect_variant!(let MapStep2d::Residual(unit) = step);
+        let [conv1, conv2] = [0, 1].map(|i| {
+            expect_variant!(let MapStep2d::PreActConv(pre_act) = &unit.path.steps[i]);
+            &pre_act.conv
+        });
+        conv2.forward(relu(conv1.forward(relu(x.clone())))) + x
+    }
+
+    /// DPT's fusion as transformers' `DepthAnythingNeck` (from its `convs`)
+    /// and `DepthAnythingFeatureFusionStage` compute it, with a
+    /// [`toy_dpt_fusion`]'s weights: per fusion layer, coarsest first,
+    /// `projection(interpolate(residual_layer2(carried +
+    /// residual_layer1(level))))`, the coarsest without the carried sum, each
+    /// interpolation bilinear and corner-aligned to the next finer level's
+    /// size, the finest's by 2. Its results, finest first.
+    fn dpt_reference(
+        fusion: &PyramidFusion,
+        levels: Vec<Tensor<4>>,
+    ) -> Vec<Tensor<4>> {
+        let laterals = &fusion.laterals;
+        let steps = &fusion.passes[0].steps;
+        let projected: Vec<Tensor<4>> = levels
+            .into_iter()
+            .zip(laterals)
+            .map(|(x, lateral)| conv_of(&lateral.steps[0]).forward(x))
+            .collect();
+        let coarsest = projected.len() - 1;
+        let mut paths = Vec::new();
+        let mut carried: Option<Tensor<4>> = None;
+        for layer in 0..=coarsest {
+            let level = coarsest - layer;
+            let x = projected[level].clone();
+            let (x, unit2, projection) = match &carried {
+                None => (x, &laterals[level].steps[1], &laterals[level].steps[2]),
+                Some(carried) => {
+                    let fuse = &steps[layer - 1].fuse;
+                    (
+                        carried.clone() + residual_conv_unit(&laterals[level].steps[1], x),
+                        &fuse.steps[0],
+                        &fuse.steps[1],
+                    )
+                }
+            };
+            let x = residual_conv_unit(unit2, x);
+            let [_, _, h, w] = x.dims();
+            let size = match level {
+                0 => [2 * h, 2 * w],
+                _ => {
+                    let [_, _, h, w] = projected[level - 1].dims();
+                    [h, w]
+                }
+            };
+            let x = conv_of(projection).forward(interpolated(x, size, true));
+            carried = Some(x.clone());
+            paths.push(x);
+        }
+        paths.reverse();
+        paths
+    }
+
+    /// Fused levels, finest first, each interpolated as DPT interpolates its
+    /// fusion layer's result (bilinear, corner-aligned): to the next finer
+    /// level's size, the finest by 2.
+    fn dpt_interpolated(levels: Vec<Tensor<4>>) -> Vec<Tensor<4>> {
+        let sizes: Vec<[usize; 2]> = levels
+            .iter()
+            .map(|x| {
+                let [_, _, h, w] = x.dims();
+                [h, w]
+            })
+            .collect();
+        levels
+            .into_iter()
+            .enumerate()
+            .map(|(i, x)| {
+                let size = match i {
+                    0 => sizes[0].map(|side| 2 * side),
+                    _ => sizes[i - 1],
+                };
+                interpolated(x, size, true)
+            })
+            .collect()
+    }
+
+    /// The largest absolute difference between `a` and `b`.
+    fn max_abs_diff(
+        a: Tensor<4>,
+        b: Tensor<4>,
+    ) -> f64 {
+        (a - b).abs().max().into_scalar()
+    }
+
+    /// DPT's fusion ([`toy_dpt_fusion`], levels of 4, 5, 6 and 7 channels at
+    /// 12x16, 6x8, 3x4 and 2x2, to 6 channels) is transformers' fusion stage
+    /// but for its order: the out-conv before the interpolation, which it
+    /// commutes with. Each level, interpolated as transformers interpolates
+    /// it, is that layer's result up to rounding, on unit-normal levels: a
+    /// max abs diff of `3.6e-7` in f32 (measured on wgpu), held to
+    /// [`REORDER`]; `6.7e-16` in f64 on the CPU, held to `1e-12`.
+    #[test]
+    #[serial]
+    fn test_dpt_fusion_is_transformers_up_to_order() {
+        let config = toy_dpt_fusion(vec![4, 5, 6, 7], 6);
+        assert_eq!(config.try_out_channels().unwrap(), vec![6; 4]);
+        let (device, _memory) = guarded_performance_device();
+        let fusion: PyramidFusion = config.init(&device);
+        let levels: Vec<Tensor<4>> = [(4, [12, 16]), (5, [6, 8]), (6, [3, 4]), (7, [2, 2])]
+            .into_iter()
+            .enumerate()
+            .map(|(i, (c, [h, w]))| {
+                let normal = Distribution::Normal(0.0, 1.0);
+                seeded_tensor::<4>(i as u64 + 1, [2, c, h, w], normal, &device)
+            })
+            .collect();
+
+        let actual = dpt_interpolated(fusion.forward(levels.clone()));
+        let expected = dpt_reference(&fusion, levels.clone());
+        for (actual, expected) in actual.into_iter().zip(expected) {
+            assert_tensors_close(&actual, &expected, REORDER);
+        }
+
+        let cpu = cpu_device();
+        if !cpu.supports_dtype(DType::F64) {
+            return;
+        }
+        let fusion = fusion.fork(&cpu).map(&mut DTypeMapper::new(DType::F64));
+        let levels: Vec<Tensor<4>> = levels
+            .into_iter()
+            .map(|x| x.to_device(&cpu).cast(DType::F64))
+            .collect();
+        let actual = dpt_interpolated(fusion.forward(levels.clone()));
+        let expected = dpt_reference(&fusion, levels);
+        let worst = actual
+            .into_iter()
+            .zip(expected)
+            .map(|(a, e)| {
+                assert_eq!(a.dtype(), DType::F64);
+                max_abs_diff(a, e)
+            })
+            .fold(0.0f64, f64::max);
+        assert!(worst < 1e-12, "{worst:e}");
     }
 }
 

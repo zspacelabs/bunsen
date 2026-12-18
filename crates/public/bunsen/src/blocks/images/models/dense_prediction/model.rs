@@ -1099,6 +1099,7 @@ mod tests {
                 dense_prediction::testing::{
                     toy_conv,
                     toy_dense_structure,
+                    toy_dpt_dense_structure,
                     toy_reassemble,
                     toy_reassemble_dense_structure,
                     toy_vision_encoder_dense_structure,
@@ -1733,6 +1734,88 @@ mod tests {
                 .iter()
                 .all(|p| !p.path.starts_with("reassemble"))
         );
+    }
+
+    /// [`toy_dpt_dense_structure`] under towers of 3 channels over its four
+    /// levels of 6 channels.
+    fn dpt_config() -> DensePredictionStructureConfig {
+        toy_dpt_dense_structure(vec![DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
+            vec![6; 4],
+            vec![PyramidTowerSetConfig::new(
+                "boxes".to_string(),
+                (0..4).map(|_| toy_conv([6, 3], 1, 1)).collect(),
+            )],
+        ))])
+    }
+
+    /// DPT's fusion over the reassembled levels keeps their resolutions
+    /// (12x12, 6x6, 3x3 and 2x2 on 42x42 images) and strides, at 6
+    /// channels each.
+    #[test]
+    #[serial]
+    fn test_dpt_fusion_levels() {
+        let config = dpt_config();
+        config.try_validate().unwrap();
+        assert_eq!(
+            config.try_level_strides().unwrap(),
+            reassemble_config().try_level_strides().unwrap()
+        );
+        let device = cpu_device();
+        let model: DensePredictionModel = config.init(&device);
+        let images = seeded_tensor::<4>(5, [2, 3, 42, 42], Distribution::Default, &device);
+        let dims: Vec<_> = model
+            .forward_levels(images)
+            .iter()
+            .map(|t| t.dims())
+            .collect();
+        assert_eq!(
+            dims,
+            vec![[2, 6, 12, 12], [2, 6, 6, 6], [2, 6, 3, 3], [2, 6, 2, 2]]
+        );
+    }
+
+    /// DPT's fusion's parameters: each level's lateral at
+    /// `fusion.laterals.{i}.steps`, its bias-free projection at `0.conv`,
+    /// its residual conv unit's convs at `1.path.steps.{0,1}.conv`, and the
+    /// coarsest's out-conv at `2.conv`; each step's at
+    /// `fusion.passes.0.steps.{k}.fuse.steps`, its residual conv unit at
+    /// `0.path.steps.{0,1}.conv` and its out-conv at `1.conv`. Step `k`
+    /// updates level `2 - k`.
+    #[test]
+    fn test_dpt_fusion_param_paths() {
+        let model: DensePredictionModel = dpt_config().init(&cpu_device());
+        let mut paths: Vec<_> = module_param_shapes(&model)
+            .into_iter()
+            .map(|p| p.path)
+            .filter(|p| p.starts_with("fusion."))
+            .collect();
+        paths.sort();
+        let unit = |prefix: &str| {
+            [0, 1]
+                .into_iter()
+                .flat_map(|j| {
+                    ["weight", "bias"].map(|p| format!("{prefix}.path.steps.{j}.conv.{p}"))
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut expected = Vec::new();
+        for i in 0..4 {
+            let lateral = format!("fusion.laterals.{i}.steps");
+            expected.push(format!("{lateral}.0.conv.weight"));
+            expected.extend(unit(&format!("{lateral}.1")));
+        }
+        for p in ["weight", "bias"] {
+            expected.push(format!("fusion.laterals.3.steps.2.conv.{p}"));
+        }
+        for k in 0..3 {
+            let fuse = format!("fusion.passes.0.steps.{k}.fuse.steps");
+            expected.extend(unit(&format!("{fuse}.0")));
+            for p in ["weight", "bias"] {
+                expected.push(format!("{fuse}.1.conv.{p}"));
+            }
+        }
+        expected.sort();
+        assert_eq!(paths, expected);
     }
 
     /// A reassemble that does not take the tapped maps' channels, a fusion
