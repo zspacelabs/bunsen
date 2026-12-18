@@ -49,6 +49,9 @@ metal = ["bunsen-app/metal"]
 vulkan = ["bunsen-app/vulkan"]
 ## Make `--device wgpu` available.
 wgpu = ["bunsen-app/wgpu"]
+## burn's fusion on the cube backends (`--features vulkan,fusion`), through
+## bunsen's `fusion`; not `burn/fusion`, which fails to build beside a backend.
+fusion = ["bunsen-app/fusion"]
 
 [dependencies]
 burn = { workspace = true }

@@ -13,10 +13,11 @@ license.workspace = true
 clap = { workspace = true, features = ["derive"] }
 
 serde_json = { workspace = true }
-burn = { workspace = true, features = ["fusion", "autotune"] }
+burn = { workspace = true, features = ["autotune"] }
 # `fetch`: the run fetches `silero/vad-16k` (1.2 MB) into the default
-# resource cache on first use, never the build.
-bunsen = { path = "../../public/bunsen", features = ["testing", "fetch"] }
+# resource cache on first use, never the build. `fusion`: burn's fusion,
+# through bunsen's, which registers bunsen's cube kernels with it.
+bunsen = { path = "../../public/bunsen", features = ["testing", "fetch", "fusion"] }
 
 [lints]
 workspace = true

@@ -259,30 +259,46 @@ zyphra-textnorm = [
     "dep:zyphra-textnorm",
 ]
 
-## Enable the cuda backend in the bunsen build.
+## Enable the cuda backend in the bunsen build, with bunsen's cube kernels
+## (`cube-kernels`).
 ## This will impact the bunsen::support::testing::performance_device() choice.
 ## Dependents which enable backends for burn without enabling them for bunsen
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
-cuda = ["burn/cuda"]
-## Enable the metal backend in the bunsen build.
+cuda = [
+    "burn/cuda",
+    "cube-kernels",
+]
+## Enable the metal backend in the bunsen build, with bunsen's cube kernels
+## (`cube-kernels`).
 ## This will impact the bunsen::support::testing::performance_device() choice.
 ## Dependents which enable backends for burn without enabling them for bunsen
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
-metal = ["burn/metal"]
-## Enable the vulkan backend in the bunsen build.
+metal = [
+    "burn/metal",
+    "cube-kernels",
+]
+## Enable the vulkan backend in the bunsen build, with bunsen's cube kernels
+## (`cube-kernels`).
 ## This will impact the bunsen::support::testing::performance_device() choice.
 ## Dependents which enable backends for burn without enabling them for bunsen
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
-vulkan = ["burn/vulkan"]
-## Enable the wgpu backend in the bunsen build.
+vulkan = [
+    "burn/vulkan",
+    "cube-kernels",
+]
+## Enable the wgpu backend in the bunsen build, with bunsen's cube kernels
+## (`cube-kernels`).
 ## This will impact the bunsen::support::testing::performance_device() choice.
 ## Dependents which enable backends for burn without enabling them for bunsen
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
-wgpu = ["burn/wgpu"]
+wgpu = [
+    "burn/wgpu",
+    "cube-kernels",
+]
 ## Enable the flex backend in the bunsen build.
 ## This is bunsen::support::testing::cpu_device(), and the
 ## performance_device() fallback when no accelerator feature is on.
@@ -290,18 +306,23 @@ wgpu = ["burn/wgpu"]
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
 flex = ["burn/flex"]
-## Register `cube-kernels` with burn's fusion, and turn burn's `fusion` on.
-## Without it, a cube device under fusion (turned on by a dependent) computes
-## the FFTs by matmul. Does nothing more without `cube-kernels`.
+## Turn burn's `fusion` on, and register `cube-kernels` with it. A dependent
+## that wants burn's fusion turns it on through this feature. Turning on
+## burn's `fusion` directly beside one of bunsen's accelerator features fails
+## to build: the kernels' extension has no implementation for burn's fused
+## backend, and bunsen can't see burn's features to supply one. Does nothing
+## more without `cube-kernels`.
 fusion = ["burn/fusion"]
-## bunsen's own `CubeCL` kernels for burn's cube backends; opt-in, and not a
-## default: the FFTs of `ops::signal::fft`, and their kernels, public in
-## `ops::signal::fft::kernel`.
+## bunsen's own `CubeCL` kernels for burn's cube backends: the FFTs of
+## `ops::signal::fft`, and their kernels, public in `ops::signal::fft::kernel`.
+## Each accelerator feature above (`cuda`, `metal`, `vulkan`, `wgpu`) turns it
+## on; it is not a default.
 ##
 ## It needs a cube backend in the build: one of the accelerator features
 ## above, or a burn backend a dependent enables. Without one it does not build
-## (`cubecl` makes its devices burn devices only with a runtime). On any device
-## but a cube one, the FFTs fall back to a DFT by matmul.
+## (`cubecl` makes its devices burn devices only with a runtime), which keeps
+## it out of the defaults and out of a `no_std` build. On any device but a
+## cube one, the FFTs fall back to a DFT by matmul.
 ##
 ## It turns on `std`, which burn's cube backends need, and burn's `autodiff`:
 ## burn's `Dispatch` carries an autodiff variant whenever anything in the build

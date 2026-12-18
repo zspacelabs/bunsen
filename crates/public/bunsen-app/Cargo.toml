@@ -43,7 +43,7 @@ tempfile = { workspace = true }
 [features]
 # Each backend feature turns on bunsen's too: bunsen compiles its
 # backend-specific code (a device's memory, which sizes the model a command
-# chooses) only under its own feature.
+# chooses, and its cube kernels) only under its own feature.
 ## Make `--device cuda` available.
 cuda = ["burn/cuda", "bunsen/cuda"]
 ## Make `--device metal` available.
@@ -52,6 +52,9 @@ metal = ["burn/metal", "bunsen/metal"]
 vulkan = ["burn/vulkan", "bunsen/vulkan"]
 ## Make `--device wgpu` available.
 wgpu = ["burn/wgpu", "bunsen/wgpu"]
+## burn's fusion on the cube backends, through bunsen's `fusion` (which
+## registers bunsen's cube kernels with it).
+fusion = ["bunsen/fusion"]
 ## burn's terminal dashboard for training metrics, drawn when stdout is a
 ## terminal; plain text logs otherwise.
 tui = ["burn/tui"]

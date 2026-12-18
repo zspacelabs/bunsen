@@ -26,10 +26,11 @@
 //! Run it on an accelerator with the kernels (not CUDA, where they do not
 //! run), with burn's fusion and without:
 //!
-//! `cargo bench -p bunsen --features vulkan,cube-kernels --bench fft`
-//! `cargo bench -p bunsen --features vulkan,cube-kernels,fusion --bench fft`
+//! `cargo bench -p bunsen --features vulkan --bench fft`
+//! `cargo bench -p bunsen --features vulkan,fusion --bench fft`
 //!
-//! On CUDA, or a build without `cube-kernels` or an accelerator, `Fft` and
+//! On CUDA, or a build without an accelerator feature (each turns on
+//! `cube-kernels`), `Fft` and
 //! `DftMatmul` are the same matmul, and the bench shows `Fft` costs nothing
 //! there.
 //!

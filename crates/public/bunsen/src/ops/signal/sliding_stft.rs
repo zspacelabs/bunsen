@@ -955,8 +955,7 @@ mod tests {
     /// [`Fft`](SpectrumImpl::Fft) gives [`DftMatmul`](SpectrumImpl::DftMatmul)'s
     /// spectrum, at Whisper's 400-point grid, zero-padded to a longer FFT, and
     /// at a prime length the kernels leave to the tables, on the performance
-    /// device (the FFT kernels with `cube-kernels` and an accelerator but
-    /// CUDA).
+    /// device (the FFT kernels with an accelerator feature but `cuda`).
     #[test]
     #[serial]
     fn test_fft_matches_dft_matmul() {
