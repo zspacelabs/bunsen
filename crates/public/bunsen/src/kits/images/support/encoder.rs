@@ -150,10 +150,12 @@ impl ImageEncoder for VisionEncoderModel {
         &self,
         images: Tensor<4>,
     ) -> ImageFeatures {
+        let [_, _, height, width] = images.dims();
+        let grid = self.input_grid([height, width]);
         ImageFeatures::Tokens {
             tokens: self.feature_tokens(images),
             prefix: self.n_prefix(),
-            grid: self.grid(),
+            grid,
         }
     }
 

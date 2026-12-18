@@ -66,6 +66,7 @@ use crate::{
             },
             patching::{
                 patch_embed::PatchEmbedConfig,
+                pos_embed_resample::PosEmbedResample,
                 prefix_tokens::PrefixTokensConfig,
             },
             pyramid::{
@@ -168,9 +169,13 @@ pub fn toy_vision_encoder() -> VisionEncoderStructureConfig {
 
 /// A toy headless vision encoder of four layers on 42x42 images in 14x14
 /// patches (a 3x3 grid, stride 14): [`toy_vision_encoder`] but for its
-/// image, patch and layer count.
+/// image, patch and layer count, and its position table, which resamples
+/// to the size ([`PosEmbedResample::ToSize`], `transformers`' `DINOv2`'s):
+/// it runs at any multiple of 14.
 pub fn toy_patch14_vision_encoder() -> VisionEncoderStructureConfig {
-    toy_vision_encoder_of(42, 14, 4)
+    let mut config = toy_vision_encoder_of(42, 14, 4);
+    config.tokens.pos_resample = PosEmbedResample::ToSize;
+    config
 }
 
 /// [`toy_vision_encoder`]'s layout on `image x image` images in `patch x
