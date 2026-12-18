@@ -7,6 +7,7 @@ use alloc::{
 };
 
 use burn::Tensor;
+use num_rational::Ratio;
 
 use super::encoder::ImageEncoder;
 use crate::{
@@ -31,11 +32,39 @@ pub struct DenseMapSet {
     /// Its raw maps, finest first, `[batch, channels, h_m, w_m]`.
     pub maps: Vec<Tensor<4>>,
 
-    /// Each map's stride, `[height, width]`: the input's size over its own.
-    pub strides: Vec<[usize; 2]>,
+    /// Each map's stride, `[height, width]`: the input's size over its own,
+    /// exactly (a fraction for a map finer than a whole stride). A driver
+    /// that reads whole strides (a box decoder's anchor grid) takes them
+    /// through [`try_integral_strides`](Self::try_integral_strides).
+    pub strides: Vec<[Ratio<usize>; 2]>,
 }
 
 impl DenseMapSet {
+    /// The maps' strides as whole numbers, `[height, width]`, for a driver
+    /// that reads them so: a detector's box maps, whose anchor grid steps by
+    /// whole pixels.
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Errors
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
+    /// for a fractional stride: the model is not what its card says.
+    pub fn try_integral_strides(&self) -> BunsenResult<Vec<[usize; 2]>> {
+        self.strides
+            .iter()
+            .map(|stride| {
+                if stride.iter().all(Ratio::is_integer) {
+                    Ok(stride.map(|s| s.to_integer()))
+                } else {
+                    Err(BunsenError::malformed(format!(
+                        "the {:?} maps at whole strides, not [{}, {}]",
+                        self.name, stride[0], stride[1]
+                    )))
+                }
+            })
+            .collect()
+    }
+
     /// The set's one map: a set of one map (a prototype set's, a semantic
     /// segmenter's class logits, a depth map).
     ///
@@ -112,15 +141,21 @@ pub trait ImageDensePredictor: ImageEncoder {
     /// The sets' names, in order.
     fn dense_set_names(&self) -> Vec<String>;
 
-    /// The strides of the set named `name`'s maps, `[height, width]`;
-    /// `None` for a name of no set.
+    /// The strides of the set named `name`'s maps, `[height, width]`,
+    /// exactly (as [`DenseMapSet::strides`]); `None` for a name of no set.
     fn dense_set_strides(
         &self,
         name: &str,
-    ) -> Option<Vec<[usize; 2]>>;
+    ) -> Option<Vec<[Ratio<usize>; 2]>>;
+
+    /// The multiple each side of the input must be, `[height, width]`: its
+    /// backbone's (a conv net's coarsest stride, a vision encoder's patch
+    /// size).
+    fn dense_input_multiple(&self) -> [usize; 2];
 
     /// The raw maps of a normalised `[batch, channels, height, width]`
-    /// batch; each side a multiple of the coarsest stride.
+    /// batch; each side a multiple of the
+    /// [`dense_input_multiple`](Self::dense_input_multiple).
     fn forward_dense(
         &self,
         images: Tensor<4>,
@@ -136,9 +171,13 @@ impl ImageDensePredictor for DensePredictionModel {
     fn dense_set_strides(
         &self,
         name: &str,
-    ) -> Option<Vec<[usize; 2]>> {
+    ) -> Option<Vec<[Ratio<usize>; 2]>> {
         let at = self.set_names().iter().position(|n| *n == name)?;
         self.try_set_strides().ok()?.into_iter().nth(at)
+    }
+
+    fn dense_input_multiple(&self) -> [usize; 2] {
+        self.input_multiple()
     }
 
     fn forward_dense(
@@ -229,19 +268,19 @@ mod tests {
         let predictor: &dyn ImageDensePredictor = &model;
         let images = seeded_tensor::<4>(3, [1, 3, 16, 24], Distribution::Default, &cpu_device());
 
+        let levels = vec![[4, 4].map(Ratio::from), [8, 8].map(Ratio::from)];
         assert_eq!(predictor.input_channels(), 3);
+        assert_eq!(predictor.dense_input_multiple(), [8, 8]);
         assert_eq!(predictor.dense_set_names(), vec!["boxes", "classes"]);
-        assert_eq!(
-            predictor.dense_set_strides("classes"),
-            Some(vec![[4, 4], [8, 8]])
-        );
+        assert_eq!(predictor.dense_set_strides("classes"), Some(levels.clone()));
         assert_eq!(predictor.dense_set_strides("masks"), None);
 
         let mut dense = predictor.forward_dense(images.clone());
         let expected = model.forward(images.clone());
         assert_eq!(dense.set("classes").unwrap().maps.len(), 2);
         let boxes = dense.take("boxes").unwrap();
-        assert_eq!(boxes.strides, vec![[4, 4], [8, 8]]);
+        assert_eq!(boxes.strides, levels);
+        assert_eq!(boxes.try_integral_strides().unwrap(), vec![[4, 4], [8, 8]]);
         assert!(dense.set("boxes").is_none());
         ErrorMatcher::malformed()
             .message_contains("no \"boxes\" maps")
@@ -273,5 +312,25 @@ mod tests {
             ROUNDING,
         );
         assert_eq!(predictor.forward_intermediates(images).len(), 3);
+    }
+
+    /// A set's whole strides read as whole numbers; a fractional one is
+    /// `Malformed`, naming the set and the stride.
+    #[test]
+    fn test_integral_strides() {
+        let set = |strides| DenseMapSet {
+            name: "depth".to_string(),
+            maps: vec![],
+            strides,
+        };
+        assert_eq!(
+            set(vec![[Ratio::from(8), Ratio::new(32, 2)]])
+                .try_integral_strides()
+                .unwrap(),
+            vec![[8, 16]]
+        );
+        ErrorMatcher::malformed()
+            .message_contains("\"depth\" maps at whole strides, not [7/2, 7/2]")
+            .assert_err(&set(vec![[Ratio::new(14, 4); 2]]).try_integral_strides());
     }
 }

@@ -18,6 +18,7 @@ use bunsen::{
             transform::ImageCropMode,
         },
     },
+    public::num_rational::Ratio,
     support::testing::{
         NamedBound,
         NamedTolerance,
@@ -247,7 +248,7 @@ pub fn check_card(
         model
             .dense_set_strides(&depth.depth_set)
             .expect("the depth set's strides"),
-        vec![[4, 4]],
+        vec![[Ratio::from(4); 2]],
         "{row}: the map's stride"
     );
     assert_eq!(

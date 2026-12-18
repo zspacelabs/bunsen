@@ -86,7 +86,7 @@ fn test_26_sem_toy_is_the_references() {
     let fixture = &toy.fixture;
     let mut dense = toy.model.forward_dense(toy.images());
     let set = dense.take(YOLO_SEMANTIC_CLASS_SET).unwrap();
-    assert_eq!(set.strides, [[8, 8]]);
+    assert_eq!(set.try_integral_strides().unwrap(), [[8, 8]]);
     let [logits]: [Tensor<4>; 1] = set.maps.try_into().unwrap();
     assert_io_close("logits", logits.clone(), fixture.io::<4>("logits"));
 

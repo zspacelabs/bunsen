@@ -239,6 +239,7 @@ pub use bunsen_contracts_macros::shape_contract as __proc_shape_contract;
 pub mod public {
     pub use burn;
     pub use hashbrown;
+    pub use num_rational;
 }
 
 #[cfg(feature = "audit")]

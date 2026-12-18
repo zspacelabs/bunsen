@@ -15,6 +15,7 @@ use burn::{
         FloatDType,
     },
 };
+use num_rational::Ratio;
 
 use super::{
     VisionEncoderDenseBackbone,
@@ -59,11 +60,20 @@ use crate::{
 /// predicts on, read from its backbone's feature maps, its taps and its
 /// heads.
 ///
+/// Strides are exact rationals, `[height, width]`: a map's stride is the
+/// input's size over the map's. The backbone's are whole numbers; a level's
+/// or a set's may be a fraction (a map at twice the resolution of a stride-7
+/// level is at stride `7/2`).
+///
 /// Implemented by [`DensePredictionStructureConfig`] and
 /// [`DensePredictionModel`].
 pub trait DensePredictionMeta {
     /// The image channels the backbone takes.
     fn in_channels(&self) -> usize;
+
+    /// The multiple each side of the input must be, `[height, width]`: the
+    /// backbone's ([`DenseBackboneConfig::input_multiple`]).
+    fn input_multiple(&self) -> [usize; 2];
 
     /// The backbone feature maps the fusion reads, finest first: indices
     /// into its feature maps (a conv net's
@@ -86,21 +96,23 @@ pub trait DensePredictionMeta {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a tap past the backbone's feature
     /// maps.
-    fn try_level_strides(&self) -> BunsenResult<Vec<[usize; 2]>> {
+    fn try_level_strides(&self) -> BunsenResult<Vec<[Ratio<usize>; 2]>> {
         let maps = self.backbone_maps();
         self.taps()
             .iter()
             .enumerate()
             .map(|(i, &tap)| {
-                maps.get(tap).map(|&(_, stride)| stride).ok_or_else(|| {
-                    ConstraintError::out_of_range(
-                        "DensePredictionStructureConfig",
-                        format!("taps[{i}]"),
-                        tap,
-                        format!("< {} (the backbone's feature maps)", maps.len()),
-                    )
-                    .into()
-                })
+                maps.get(tap)
+                    .map(|&(_, stride)| stride.map(Ratio::from))
+                    .ok_or_else(|| {
+                        ConstraintError::out_of_range(
+                            "DensePredictionStructureConfig",
+                            format!("taps[{i}]"),
+                            tap,
+                            format!("< {} (the backbone's feature maps)", maps.len()),
+                        )
+                        .into()
+                    })
             })
             .collect()
     }
@@ -137,7 +149,7 @@ pub trait DensePredictionMeta {
     ///
     /// As [`try_level_strides`](Self::try_level_strides), and as
     /// [`DenseHeadMeta::try_set_strides`], for a head's.
-    fn try_set_strides(&self) -> BunsenResult<Vec<Vec<[usize; 2]>>> {
+    fn try_set_strides(&self) -> BunsenResult<Vec<Vec<[Ratio<usize>; 2]>>> {
         let strides = self.try_level_strides()?;
         let mut out = Vec::new();
         for (i, head) in self.head_metas().into_iter().enumerate() {
@@ -219,21 +231,21 @@ pub trait DenseHeadMeta {
 
     /// Its sets' strides per map, `[set][map]`, given the levels'
     /// `strides`, finest first: a tower set's are the levels'; a map head's
-    /// one map's is the finest level's over its upsample factor; a fused
-    /// head's heads' are theirs over the same strides (a fusion keeps each
-    /// level's resolution).
+    /// one map's is the finest level's over its upsample factor, exactly (a
+    /// fraction when the factor does not divide it); a fused head's heads'
+    /// are theirs over the same strides (a fusion keeps each level's
+    /// resolution).
     ///
     /// # Errors
     ///
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
-    /// [`ConstraintError`] cause, when a map head has no levels' strides, a
-    /// collapse step's upsample does not take its level's stride to the
-    /// finest level's, or the head's upsample does not divide the finest
-    /// level's stride; under a frame naming the head in a fused head.
+    /// [`ConstraintError`] cause, when a map head has no levels' strides, or
+    /// a collapse step's upsample does not take its level's stride to the
+    /// finest level's; under a frame naming the head in a fused head.
     fn try_set_strides(
         &self,
-        strides: &[[usize; 2]],
-    ) -> BunsenResult<Vec<Vec<[usize; 2]>>> {
+        strides: &[[Ratio<usize>; 2]],
+    ) -> BunsenResult<Vec<Vec<[Ratio<usize>; 2]>>> {
         Ok(match self.head_meta() {
             DenseHeadMetaRef::Towers(h) => h.set_names().iter().map(|_| strides.to_vec()).collect(),
             DenseHeadMetaRef::Fused(h) => {
@@ -270,31 +282,12 @@ pub trait DenseHeadMeta {
                         .into());
                     }
                 }
-                let factor = h.upsample_factor();
-                let stride = map_stride(*finest, factor).ok_or_else(|| {
-                    ConstraintError::custom(
-                        "DenseHead",
-                        "upsample",
-                        format!(
-                            "the map's upsample {factor:?} does not divide the finest level's \
-                             stride {finest:?}"
-                        ),
-                    )
-                })?;
-                vec![vec![stride]]
+                // An exact upsample's factors are whole and at least 1.
+                let [fh, fw] = h.upsample_factor();
+                vec![vec![[finest[0] / fh, finest[1] / fw]]]
             }
         })
     }
-}
-
-/// A map head's one stride: the finest level's over its upsample `factor`,
-/// when that divides it exactly.
-fn map_stride(
-    finest: [usize; 2],
-    factor: [usize; 2],
-) -> Option<[usize; 2]> {
-    let div = |s: usize, f: usize| (f > 0 && s.is_multiple_of(f)).then(|| s / f);
-    Some([div(finest[0], factor[0])?, div(finest[1], factor[1])?])
 }
 
 /// [`FusedDenseHead`] Meta: its fusion and its heads, read from its parts.
@@ -572,6 +565,17 @@ impl DenseBackboneConfig {
         }
     }
 
+    /// The multiple each side of the input must be, `[height, width]`, so
+    /// every feature map is a whole fraction of it: a conv net's coarsest
+    /// stride (its last stage map's); a vision encoder's patch stride
+    /// ([`VisionEncoderDenseBackboneMeta::input_multiple`]).
+    pub fn input_multiple(&self) -> [usize; 2] {
+        match self {
+            Self::ConvNet(c) => conv_net_input_multiple(c),
+            Self::VisionEncoder(c) => c.input_multiple(),
+        }
+    }
+
     /// Checks it is valid and only what a dense backbone runs: a conv net
     /// with no pre-pool layers and no classifier; a vision encoder as
     /// [`VisionEncoderDenseBackboneConfig::try_validate`].
@@ -611,12 +615,29 @@ pub enum DenseBackbone {
     VisionEncoder(VisionEncoderDenseBackbone),
 }
 
+/// A conv net's input multiple: its coarsest stride, its last stage map's
+/// (`[1, 1]` for none).
+fn conv_net_input_multiple(net: &dyn ConvNetMeta) -> [usize; 2] {
+    net.stage_map_shapes()
+        .last()
+        .map_or([1, 1], |&(_, stride)| stride)
+}
+
 impl DenseBackbone {
     /// Each feature map's channels and total stride.
     fn feature_maps(&self) -> Vec<(usize, [usize; 2])> {
         match self {
             Self::ConvNet(net) => net.stage_map_shapes(),
             Self::VisionEncoder(encoder) => encoder.feature_maps(),
+        }
+    }
+
+    /// The multiple each side of the input must be, as
+    /// [`DenseBackboneConfig::input_multiple`].
+    pub fn input_multiple(&self) -> [usize; 2] {
+        match self {
+            Self::ConvNet(net) => conv_net_input_multiple(net),
+            Self::VisionEncoder(encoder) => encoder.input_multiple(),
         }
     }
 
@@ -779,6 +800,10 @@ impl DensePredictionMeta for DensePredictionStructureConfig {
         self.backbone.in_channels()
     }
 
+    fn input_multiple(&self) -> [usize; 2] {
+        self.backbone.input_multiple()
+    }
+
     fn taps(&self) -> Vec<usize> {
         self.taps.clone()
     }
@@ -839,6 +864,10 @@ pub struct DensePredictionModel {
 impl DensePredictionMeta for DensePredictionModel {
     fn in_channels(&self) -> usize {
         self.backbone.in_channels()
+    }
+
+    fn input_multiple(&self) -> [usize; 2] {
+        self.backbone.input_multiple()
     }
 
     fn taps(&self) -> Vec<usize> {
@@ -904,9 +933,11 @@ impl DensePredictionModel {
     /// # Arguments
     ///
     /// - `images`: `[batch, in_channels, height, width]`, in any float dtype;
-    ///   each side a multiple of the coarsest level's stride, so every resample
-    ///   meets its neighbour's resolution (a vision encoder backbone's own
-    ///   image size).
+    ///   each side a multiple of the
+    ///   [`input_multiple`](DensePredictionMeta::input_multiple), so every
+    ///   feature map is a whole fraction of it and every fixed resample meets
+    ///   its neighbour's resolution (a vision encoder backbone's own image
+    ///   size).
     ///
     /// # Returns
     ///
@@ -947,8 +978,13 @@ mod tests {
             },
             models::{
                 classifier_head::ClassifierHeadConfig,
-                dense_prediction::testing::toy_conv,
+                dense_prediction::testing::{
+                    toy_conv,
+                    toy_dense_structure,
+                    toy_vision_encoder_dense_structure,
+                },
             },
+            patching::patch_embed::PatchEmbedConfig,
             pyramid::{
                 PyramidDirection,
                 PyramidMerge,
@@ -963,9 +999,15 @@ mod tests {
             assert_meta,
             assert_tensors_close,
             cpu_device,
+            expect_variant,
             seeded_tensor,
         },
     };
+
+    /// Whole strides, `[height, width]`, as exact rationals.
+    fn whole(stride: [usize; 2]) -> [Ratio<usize>; 2] {
+        stride.map(Ratio::from)
+    }
 
     /// A headless conv net: a stem to 4 at stride 2, then three stages of
     /// one strided conv each, to 8, 16 and 32 (strides 4, 8, 16).
@@ -1049,9 +1091,10 @@ mod tests {
     fn test_meta() {
         let config = config();
         let model: DensePredictionModel = config.init(&cpu_device());
-        let levels = vec![[4, 4], [8, 8], [16, 16]];
+        let levels = vec![whole([4, 4]), whole([8, 8]), whole([16, 16])];
         assert_meta!([config, model] => {
             in_channels: 3,
+            input_multiple: [16, 16],
             taps: vec![1, 2, 3],
             set_names: vec!["boxes", "classes", "extra"],
         });
@@ -1063,7 +1106,7 @@ mod tests {
             );
             assert_eq!(
                 meta.try_set_strides().unwrap(),
-                vec![levels.clone(), levels.clone(), vec![[2, 2]]],
+                vec![levels.clone(), levels.clone(), vec![whole([2, 2])]],
                 "a tower set's strides are the levels'; a map's the finest's over its upsample"
             );
         }
@@ -1082,9 +1125,8 @@ mod tests {
         }
     }
 
-    /// A tap past the backbone's maps, an upsample that does not divide the
-    /// finest stride, and a collapse step's upsample that does not meet its
-    /// level's stride are errors of the meta, not panics.
+    /// A tap past the backbone's maps, and a collapse step's upsample that
+    /// does not meet its level's stride, are errors of the meta, not panics.
     #[test]
     fn test_meta_of_invalid_config() {
         let mut config = config();
@@ -1097,21 +1139,104 @@ mod tests {
         let DenseHeadConfig::Map(map) = &mut config.heads[1] else {
             panic!("a map head");
         };
-        map.upsample = Some(PyramidResampleConfig::Transposed(
-            ConvTranspose2dConfig::new([4, 3], [8, 8]).with_stride([8, 8]),
-        ));
-        ErrorMatcher::constraint()
-            .constraint_on("DenseHead", "upsample")
-            .assert_err(&config.try_set_strides());
-
-        let mut config = self::config();
-        let DenseHeadConfig::Map(map) = &mut config.heads[1] else {
-            panic!("a map head");
-        };
         map.collapse[1].resample = PyramidResampleConfig::nearest(2);
         ErrorMatcher::constraint()
             .constraint_on("DenseHead", "collapse[1]")
             .assert_err(&config.try_set_strides());
+    }
+
+    /// A map head's stride is the finest level's over its upsample exactly:
+    /// an upsample past the finest stride puts the map at a fraction of a
+    /// pixel (x8 on stride 4 is `1/2`).
+    #[test]
+    fn test_map_stride_below_one() {
+        let mut config = config();
+        let DenseHeadConfig::Map(map) = &mut config.heads[1] else {
+            panic!("a map head");
+        };
+        map.upsample = Some(PyramidResampleConfig::Transposed(
+            ConvTranspose2dConfig::new([4, 3], [8, 8]).with_stride([8, 8]),
+        ));
+        config.try_validate().unwrap();
+        let half = Ratio::new(1, 2);
+        assert_eq!(config.try_set_strides().unwrap()[2], vec![[half; 2]]);
+        assert_eq!(half.to_string(), "1/2");
+    }
+
+    /// A vision encoder of 7x7 patches on 14x14 images (a 2x2 grid), its
+    /// levels at stride 7, under a map head upsampled x2: the map is 4x4, at
+    /// stride `7/2` (`14 / 4`, reduced), exactly; config and model agree.
+    #[test]
+    #[serial]
+    fn test_fractional_map_stride() {
+        let device = cpu_device();
+        let mut config = toy_vision_encoder_dense_structure(vec![DenseHeadConfig::Map(
+            PyramidMapHeadConfig::new(
+                "depth".to_string(),
+                vec![6, 8],
+                vec![],
+                toy_conv([6, 4], 1, 1),
+            )
+            .with_upsample(Some(PyramidResampleConfig::Transposed(
+                ConvTranspose2dConfig::new([4, 2], [2, 2]).with_stride([2, 2]),
+            ))),
+        )]);
+        expect_variant!(
+            let DenseBackboneConfig::VisionEncoder(backbone) = &mut config.backbone,
+            "a vision encoder backbone",
+        );
+        backbone.encoder.patch_embed = PatchEmbedConfig::new([14, 14], 7, 3, 8).into();
+        backbone.encoder.tokens.n_patches = 4;
+        let model: DensePredictionModel = config.init(&device);
+
+        let stride = Ratio::new(14, 4);
+        assert_eq!((*stride.numer(), *stride.denom()), (7, 2), "reduced");
+        assert_eq!(stride.to_string(), "7/2");
+        assert!(Ratio::from(3) < stride && stride < Ratio::from(4));
+        assert_meta!([config, model] => {
+            input_multiple: [7, 7],
+            backbone_maps: vec![(8, [7, 7]); 3],
+        });
+        for meta in [&config as &dyn DensePredictionMeta, &model] {
+            assert_eq!(meta.try_level_strides().unwrap(), vec![whole([7, 7]); 2]);
+            assert_eq!(meta.try_set_strides().unwrap(), vec![vec![[stride; 2]]]);
+        }
+
+        let images = seeded_tensor::<4>(3, [2, 3, 14, 14], Distribution::Default, &device);
+        let out = model.forward(images);
+        let [_, channels, h, w] = out[0][0].dims();
+        assert_eq!((channels, h, w), (2, 4, 4));
+        assert_eq!([stride * h, stride * w], whole([14, 14]));
+    }
+
+    /// The input rule is the backbone's: a conv net's coarsest stride (its
+    /// last stage map's, tapped or not), a vision encoder's patch stride.
+    #[test]
+    fn test_input_multiple() {
+        let towers = |channels: Vec<usize>| {
+            vec![DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
+                channels.clone(),
+                vec![PyramidTowerSetConfig::new(
+                    "boxes".to_string(),
+                    channels.iter().map(|&c| toy_conv([c, 3], 1, 1)).collect(),
+                )],
+            ))]
+        };
+        let device = cpu_device();
+        let conv = toy_dense_structure(towers(vec![6, 16]));
+        let conv_model: DensePredictionModel = conv.init(&device);
+        assert_meta!([conv, conv_model] => { input_multiple: [8, 8] });
+        assert_eq!(conv_model.backbone.input_multiple(), [8, 8]);
+
+        let mut untapped = config();
+        untapped.taps = vec![0, 1, 2];
+        assert_eq!(untapped.input_multiple(), [16, 16]);
+        assert_eq!(untapped.backbone.input_multiple(), [16, 16]);
+
+        let vit = toy_vision_encoder_dense_structure(towers(vec![6, 8]));
+        let vit_model: DensePredictionModel = vit.init(&device);
+        assert_meta!([vit, vit_model] => { input_multiple: [4, 4] });
+        assert_eq!(vit_model.backbone.input_multiple(), [4, 4]);
     }
 
     /// The forward is each head over the fusion over the tapped stage maps,
@@ -1141,7 +1266,12 @@ mod tests {
         for ((set, expected), strides) in out.into_iter().zip(expected).zip(strides) {
             assert_eq!(set.len(), strides.len());
             for ((map, expected), [sh, sw]) in set.into_iter().zip(expected).zip(strides) {
-                assert_eq!(map.dims()[2..], [32 / sh, 48 / sw]);
+                let [_, _, h, w] = map.dims();
+                assert_eq!(
+                    [sh * h, sw * w],
+                    whole([32, 48]),
+                    "a map's side times its stride"
+                );
                 assert_tensors_close(&map, &expected, ROUNDING);
             }
         }
@@ -1179,18 +1309,6 @@ mod tests {
         ErrorMatcher::constraint()
             .constraint_on("DensePredictionStructureConfig", "heads")
             .assert_err(&with(|c| c.heads.clear()));
-        ErrorMatcher::constraint()
-            .constraint_on("DenseHead", "upsample")
-            .frame_contains("heads[1]")
-            .message_contains("does not divide")
-            .assert_err(&with(|c| {
-                let DenseHeadConfig::Map(map) = &mut c.heads[1] else {
-                    panic!("a map head");
-                };
-                map.upsample = Some(PyramidResampleConfig::Transposed(
-                    ConvTranspose2dConfig::new([4, 3], [8, 8]).with_stride([8, 8]),
-                ));
-            }));
         ErrorMatcher::constraint()
             .constraint_on("DenseHead", "collapse[0]")
             .frame_contains("heads[1]")
@@ -1266,7 +1384,7 @@ mod tests {
     fn test_fused_meta() {
         let config = fused_config();
         let model: DensePredictionModel = config.init(&cpu_device());
-        let levels = vec![[4, 4], [8, 8], [16, 16]];
+        let levels = vec![whole([4, 4]), whole([8, 8]), whole([16, 16])];
         assert_meta!([config, model] => {
             set_names: vec!["boxes", "classes", "extra"],
         });
@@ -1277,7 +1395,7 @@ mod tests {
             );
             assert_eq!(
                 meta.try_set_strides().unwrap(),
-                vec![levels.clone(), levels.clone(), vec![[2, 2]]]
+                vec![levels.clone(), levels.clone(), vec![whole([2, 2])]]
             );
         }
         let fused = config.heads[1].as_fused().expect("a fused head");

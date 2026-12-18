@@ -160,7 +160,9 @@ pub fn ultralytics_dense_layers(
                 PyramidResampleConfig::Steps(steps) => {
                     seq(&mut layers, &mut index, steps, format!("{at}.resample"));
                 }
-                PyramidResampleConfig::Transposed(_) | PyramidResampleConfig::Interpolate(_) => {
+                PyramidResampleConfig::Transposed(_)
+                | PyramidResampleConfig::Interpolate(_)
+                | PyramidResampleConfig::Resize(_) => {
                     return Err(BunsenError::unsupported(
                         "a resample other than nearest or steps in a YOLO fusion",
                     ));

@@ -196,14 +196,18 @@ fn check_toy(
         .find(|m| m.name == YOLO_SUPPRESSION_MODE)
         .expect("a suppression mode");
     // Every tower set's maps are at the levels' strides.
-    let strides = dense.set(YOLO_BOX_SET).unwrap().strides.clone();
+    let strides = dense
+        .set(YOLO_BOX_SET)
+        .unwrap()
+        .try_integral_strides()
+        .unwrap();
     let boxes = dense.take(YOLO_BOX_SET).unwrap().maps;
     let classes = dense.take(YOLO_CLASS_SET).unwrap().maps;
     let mut copies = vec![("", boxes.clone(), classes.clone())];
     let masks = fixture.has("mask_0").then(|| {
         let prototypes = dense.take(YOLO_PROTOTYPE_SET).unwrap();
         assert_eq!(
-            prototypes.strides,
+            prototypes.try_integral_strides().unwrap(),
             vec![[4, 4]],
             "the prototypes at stride 4"
         );
