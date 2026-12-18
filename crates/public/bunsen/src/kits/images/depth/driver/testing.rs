@@ -20,7 +20,10 @@ use crate::{
     blocks::{
         conv::ConvBlock2dConfig,
         images::{
-            heads::PyramidMapHeadConfig,
+            heads::{
+                PyramidMapHeadConfig,
+                PyramidMapStageConfig,
+            },
             models::dense_prediction::{
                 DenseHeadConfig,
                 DensePredictionModel,
@@ -98,16 +101,14 @@ pub fn toy_depth_model() -> DensePredictionModel {
     toy_dense_structure(vec![DenseHeadConfig::Fused(FusedDenseHeadConfig::new(
         head_fusion,
         vec![DenseHeadConfig::Map(
-            PyramidMapHeadConfig::new(
-                "depth".to_string(),
-                vec![4, 4],
-                vec![],
-                toy_conv([4, 4], 3, 1),
-            )
-            .with_upsample(Some(PyramidResampleConfig::Transposed(
-                ConvTranspose2dConfig::new([4, 4], [2, 2]).with_stride([2, 2]),
-            )))
-            .with_post(Some(post)),
+            PyramidMapHeadConfig::new("depth".to_string(), vec![4, 4], vec![])
+                .with_pre(Some(toy_conv([4, 4], 3, 1)))
+                .with_stages(vec![PyramidMapStageConfig::new(
+                    PyramidResampleConfig::Transposed(
+                        ConvTranspose2dConfig::new([4, 4], [2, 2]).with_stride([2, 2]),
+                    ),
+                    post,
+                )]),
         )],
     ))])
     .init(&device)

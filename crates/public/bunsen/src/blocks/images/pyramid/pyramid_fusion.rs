@@ -1016,15 +1016,11 @@ mod tests {
         nn::{
             BatchNormConfig,
             PaddingConfig2d,
-            conv::{
-                Conv2d,
-                Conv2dConfig,
-            },
+            conv::Conv2dConfig,
         },
         tensor::{
             DType,
             Distribution,
-            activation::relu,
         },
     };
     use serial_test::serial;
@@ -1034,8 +1030,10 @@ mod tests {
         blocks::{
             activation::BunsenActivationConfig,
             conv::ConvBlock2dConfig,
-            images::models::dense_prediction::testing::toy_dpt_fusion,
-            maps::MapStep2d,
+            images::models::dense_prediction::testing::{
+                dpt_fusion_reference,
+                toy_dpt_fusion,
+            },
         },
         burner::module::DTypeMapper,
         errors::testing::ErrorMatcher,
@@ -1342,7 +1340,7 @@ mod tests {
 
     /// A resize takes any channels and keeps them, has no fixed factor, and
     /// names its target; its config and module agree. It is no exact
-    /// upsample (a map head's collapse or upsample).
+    /// upsample (a map head's collapse step's resample).
     #[test]
     fn test_resize_meta() {
         for target in [PyramidResizeTarget::Neighbour, PyramidResizeTarget::Input] {
@@ -1357,10 +1355,10 @@ mod tests {
             assert_eq!(config.out_channels_for(5), 5);
             assert_eq!(module.out_channels_for(5), 5);
             ErrorMatcher::constraint()
-                .constraint_on("PyramidMapHeadConfig", "upsample")
+                .constraint_on("PyramidMapHeadConfig", "collapse[0].resample")
                 .assert_err(&config.try_exact_upsample_at(
                     "PyramidMapHeadConfig",
-                    "upsample".into(),
+                    "collapse[0].resample".into(),
                     5,
                 ));
         }
@@ -1677,79 +1675,6 @@ mod tests {
             .assert_err(&fusion(conv([6, 3], 1, 1)).try_validate());
     }
 
-    /// A conv step's conv.
-    fn conv_of(step: &MapStep2d) -> &Conv2d {
-        expect_variant!(let MapStep2d::Conv(block) = step);
-        &block.conv
-    }
-
-    /// A residual conv unit, as transformers'
-    /// `DepthAnythingPreActResidualLayer` computes it with the unit's convs:
-    /// `conv2(relu(conv1(relu(x)))) + x`.
-    fn residual_conv_unit(
-        step: &MapStep2d,
-        x: Tensor<4>,
-    ) -> Tensor<4> {
-        expect_variant!(let MapStep2d::Residual(unit) = step);
-        let [conv1, conv2] = [0, 1].map(|i| {
-            expect_variant!(let MapStep2d::PreActConv(pre_act) = &unit.path.steps[i]);
-            &pre_act.conv
-        });
-        conv2.forward(relu(conv1.forward(relu(x.clone())))) + x
-    }
-
-    /// DPT's fusion as transformers' `DepthAnythingNeck` (from its `convs`)
-    /// and `DepthAnythingFeatureFusionStage` compute it, with a
-    /// [`toy_dpt_fusion`]'s weights: per fusion layer, coarsest first,
-    /// `projection(interpolate(residual_layer2(carried +
-    /// residual_layer1(level))))`, the coarsest without the carried sum, each
-    /// interpolation bilinear and corner-aligned to the next finer level's
-    /// size, the finest's by 2. Its results, finest first.
-    fn dpt_reference(
-        fusion: &PyramidFusion,
-        levels: Vec<Tensor<4>>,
-    ) -> Vec<Tensor<4>> {
-        let laterals = &fusion.laterals;
-        let steps = &fusion.passes[0].steps;
-        let projected: Vec<Tensor<4>> = levels
-            .into_iter()
-            .zip(laterals)
-            .map(|(x, lateral)| conv_of(&lateral.steps[0]).forward(x))
-            .collect();
-        let coarsest = projected.len() - 1;
-        let mut paths = Vec::new();
-        let mut carried: Option<Tensor<4>> = None;
-        for layer in 0..=coarsest {
-            let level = coarsest - layer;
-            let x = projected[level].clone();
-            let (x, unit2, projection) = match &carried {
-                None => (x, &laterals[level].steps[1], &laterals[level].steps[2]),
-                Some(carried) => {
-                    let fuse = &steps[layer - 1].fuse;
-                    (
-                        carried.clone() + residual_conv_unit(&laterals[level].steps[1], x),
-                        &fuse.steps[0],
-                        &fuse.steps[1],
-                    )
-                }
-            };
-            let x = residual_conv_unit(unit2, x);
-            let [_, _, h, w] = x.dims();
-            let size = match level {
-                0 => [2 * h, 2 * w],
-                _ => {
-                    let [_, _, h, w] = projected[level - 1].dims();
-                    [h, w]
-                }
-            };
-            let x = conv_of(projection).forward(interpolated(x, size, true));
-            carried = Some(x.clone());
-            paths.push(x);
-        }
-        paths.reverse();
-        paths
-    }
-
     /// Fused levels, finest first, each interpolated as DPT interpolates its
     /// fusion layer's result (bilinear, corner-aligned): to the next finer
     /// level's size, the finest by 2.
@@ -1806,7 +1731,7 @@ mod tests {
             .collect();
 
         let actual = dpt_interpolated(fusion.forward(levels.clone()));
-        let expected = dpt_reference(&fusion, levels.clone());
+        let expected = dpt_fusion_reference(&fusion, levels.clone());
         for (actual, expected) in actual.into_iter().zip(expected) {
             assert_tensors_close(&actual, &expected, REORDER);
         }
@@ -1821,7 +1746,7 @@ mod tests {
             .map(|x| x.to_device(&cpu).cast(DType::F64))
             .collect();
         let actual = dpt_interpolated(fusion.forward(levels.clone()));
-        let expected = dpt_reference(&fusion, levels);
+        let expected = dpt_fusion_reference(&fusion, levels);
         let worst = actual
             .into_iter()
             .zip(expected)

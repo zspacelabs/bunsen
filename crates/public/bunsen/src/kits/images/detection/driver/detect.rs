@@ -314,7 +314,7 @@ mod tests {
         let DenseHead::Map(head) = &mut model.heads[1] else {
             panic!("a map head");
         };
-        let MapStep2d::Conv(block) = &mut head.post.as_mut().unwrap().steps[0] else {
+        let MapStep2d::Conv(block) = &mut head.stages[0].refine.steps[0] else {
             panic!("a conv");
         };
         block.conv.weight = Param::from_tensor(weights(block.conv.weight.dims()));

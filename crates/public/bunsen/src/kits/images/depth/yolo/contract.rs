@@ -25,7 +25,10 @@ use crate::{
     blocks::{
         conv::ConvBlock2dConfig,
         images::{
-            heads::PyramidMapHeadConfig,
+            heads::{
+                PyramidMapHeadConfig,
+                PyramidMapStageConfig,
+            },
             models::dense_prediction::{
                 DenseBackboneConfig,
                 DenseHeadConfig,
@@ -203,16 +206,19 @@ impl ToStructureConfig for YoloDepthEstimatorContractConfig {
         post.steps.push(MapStep2dConfig::ExpAffine(
             MapExpAffine2dConfig::new(1).with_clamp(Some(self.clamp)),
         ));
-        let head = PyramidMapHeadConfig::new(
-            YOLO_DEPTH_SET.to_string(),
-            vec![c; levels.len()],
-            vec![],
-            MapSeq2dConfig::convs(vec![layers.conv([c, c / 2], 3, 1)]),
-        )
-        .with_upsample(Some(PyramidResampleConfig::Transposed(
-            ConvTranspose2dConfig::new([c / 2, c / 2], [2, 2]).with_stride([2, 2]),
-        )))
-        .with_post(Some(post));
+        let head =
+            PyramidMapHeadConfig::new(YOLO_DEPTH_SET.to_string(), vec![c; levels.len()], vec![])
+                .with_pre(Some(MapSeq2dConfig::convs(vec![layers.conv(
+                    [c, c / 2],
+                    3,
+                    1,
+                )])))
+                .with_stages(vec![PyramidMapStageConfig::new(
+                    PyramidResampleConfig::Transposed(
+                        ConvTranspose2dConfig::new([c / 2, c / 2], [2, 2]).with_stride([2, 2]),
+                    ),
+                    post,
+                )]);
         let structure = DensePredictionStructureConfig::new(
             DenseBackboneConfig::ConvNet(backbone),
             YOLO_TAPS.to_vec(),
@@ -235,7 +241,10 @@ mod tests {
             images::{
                 heads::PyramidMapHeadMeta,
                 models::dense_prediction::DenseHeadMeta,
-                pyramid::PyramidFusionMeta,
+                pyramid::{
+                    PyramidFusionMeta,
+                    PyramidResampleMeta,
+                },
             },
             maps::MapSeq2dMeta,
         },
@@ -271,11 +280,12 @@ mod tests {
         assert_eq!(head.name(), YOLO_DEPTH_SET);
         assert_eq!(head.in_channels(), [256, 256, 256]);
         assert!(head.collapse.is_empty());
-        assert_eq!(head.pre.out_channels_for(256), 128);
+        assert_eq!(head.pre.as_ref().unwrap().out_channels_for(256), 128);
         assert_eq!(head.try_out_channels().unwrap(), 1);
-        assert_eq!(head.upsample_factor(), [2, 2]);
+        expect_variant!(let [stage] = head.stages.as_slice(), "one stage");
+        assert_eq!(stage.resample.upsample_factor(), Some([2, 2]));
         assert!(matches!(
-            head.post.as_ref().unwrap().steps.last(),
+            stage.refine.steps.last(),
             Some(MapStep2dConfig::ExpAffine(e)) if e.clamp == Some([-4.0, 5.0])
         ));
         assert_eq!(

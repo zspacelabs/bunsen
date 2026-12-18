@@ -133,16 +133,13 @@ impl ToStructureConfig for YoloSemanticSegmenterContractConfig {
             .try_body(OWNER, self.generation, &self.scale, self.in_channels, false)
             .context(OWNER)?;
         let width = levels[0];
-        let head = PyramidMapHeadConfig::new(
-            YOLO_SEMANTIC_CLASS_SET.to_string(),
-            levels.to_vec(),
-            vec![],
-            MapSeq2dConfig::convs(vec![
-                layers.conv([width, width], 3, 1),
-                ConvBlock2dConfig::new(Conv2dConfig::new([width, self.num_classes], [1, 1]))
-                    .with_act(None),
-            ]),
-        );
+        let head =
+            PyramidMapHeadConfig::new(YOLO_SEMANTIC_CLASS_SET.to_string(), levels.to_vec(), vec![])
+                .with_pre(Some(MapSeq2dConfig::convs(vec![
+                    layers.conv([width, width], 3, 1),
+                    ConvBlock2dConfig::new(Conv2dConfig::new([width, self.num_classes], [1, 1]))
+                        .with_act(None),
+                ])));
         let structure = DensePredictionStructureConfig::new(
             DenseBackboneConfig::ConvNet(backbone),
             YOLO_TAPS.to_vec(),
@@ -193,7 +190,7 @@ mod tests {
         assert_eq!(head.in_channels(), [64, 128, 256]);
         assert!(head.collapse.is_empty());
         assert_eq!(head.try_out_channels().unwrap(), 19);
-        assert_eq!(head.upsample_factor(), [1, 1]);
+        assert!(head.stages.is_empty());
     }
 
     /// Before `YOLO26`, no table; no classes, or no scale: refused.

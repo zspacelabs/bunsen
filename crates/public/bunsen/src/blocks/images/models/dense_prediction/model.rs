@@ -180,7 +180,7 @@ pub trait DensePredictionMeta {
 
     /// Each set's maps' strides, `[height, width]`: `[set][map]`. A tower
     /// set's are the levels'; a map head's one map's is the finest level's
-    /// over its upsample factor.
+    /// through its stages ([`DenseHeadMeta::try_set_strides`]).
     ///
     /// # Errors
     ///
@@ -268,17 +268,20 @@ pub trait DenseHeadMeta {
 
     /// Its sets' strides per map, `[set][map]`, given the levels'
     /// `strides`, finest first: a tower set's are the levels'; a map head's
-    /// one map's is the finest level's over its upsample factor, exactly (a
-    /// fraction when the factor does not divide it); a fused head's heads'
-    /// are theirs over the same strides (a fusion keeps each level's
-    /// resolution).
+    /// one map's is the finest level's through its stages
+    /// ([`PyramidMapHeadMeta::try_map_stride`]: over each upsample factor,
+    /// exactly, a fraction when the factor does not divide it; `[1, 1]` from
+    /// a resize to the input's size); a fused head's heads' are theirs over
+    /// the same strides (a fusion keeps each level's resolution).
     ///
     /// # Errors
     ///
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
-    /// [`ConstraintError`] cause, when a map head has no levels' strides, or
-    /// a collapse step's upsample does not take its level's stride to the
-    /// finest level's; under a frame naming the head in a fused head.
+    /// [`ConstraintError`] cause, when a map head has no levels' strides, a
+    /// collapse step's upsample does not take its level's stride to the
+    /// finest level's, or a stage's resample is neither an exact upsample
+    /// nor a resize to the input's size; under a frame naming the head in a
+    /// fused head.
     fn try_set_strides(
         &self,
         strides: &[[Ratio<usize>; 2]],
@@ -319,9 +322,7 @@ pub trait DenseHeadMeta {
                         .into());
                     }
                 }
-                // An exact upsample's factors are whole and at least 1.
-                let [fh, fw] = h.upsample_factor();
-                vec![vec![[finest[0] / fh, finest[1] / fw]]]
+                vec![vec![h.try_map_stride(*finest)?]]
             }
         })
     }
@@ -441,14 +442,22 @@ impl FusedDenseHeadMeta for FusedDenseHead {
 impl FusedDenseHead {
     /// Its heads' raw maps over the fusion of `levels`, finest first:
     /// `[set][map]`, each head's sets in turn.
+    ///
+    /// # Arguments
+    ///
+    /// - `levels`: one `[batch, channels, height, width]` map per level, finest
+    ///   first.
+    /// - `input_size`: the input image's `[height, width]`, as
+    ///   [`DenseHead::forward`]'s.
     pub fn forward(
         &self,
         levels: Vec<Tensor<4>>,
+        input_size: [usize; 2],
     ) -> Vec<Vec<Tensor<4>>> {
         let levels = self.fusion.forward(levels);
         self.heads
             .iter()
-            .flat_map(|h| h.forward(levels.clone()))
+            .flat_map(|h| h.forward(levels.clone(), input_size))
             .collect()
     }
 }
@@ -559,14 +568,23 @@ impl DenseHeadMeta for DenseHead {
 
 impl DenseHead {
     /// Its raw maps over the fused `levels`, finest first: `[set][map]`.
+    ///
+    /// # Arguments
+    ///
+    /// - `levels`: one `[batch, channels, height, width]` map per level, finest
+    ///   first.
+    /// - `input_size`: the input image's `[height, width]`, the size a map
+    ///   head's resize to the input's size returns
+    ///   ([`PyramidMapHead::forward`]); a tower head does not read it.
     pub fn forward(
         &self,
         levels: Vec<Tensor<4>>,
+        input_size: [usize; 2],
     ) -> Vec<Vec<Tensor<4>>> {
         match self {
             Self::Towers(h) => h.forward(levels),
-            Self::Map(h) => vec![vec![h.forward(levels)]],
-            Self::Fused(h) => h.forward(levels),
+            Self::Map(h) => vec![vec![h.forward(levels, input_size)]],
+            Self::Fused(h) => h.forward(levels, input_size),
         }
     }
 }
@@ -1058,15 +1076,17 @@ impl DensePredictionModel {
     ///
     /// `[set][map]`: each set's raw maps (a tower set's one per level),
     /// `[batch, out_channels[set][m], height / stride_m, width / stride_m]`
-    /// for the set's [`try_set_strides`](DensePredictionMeta::try_set_strides).
+    /// for the set's [`try_set_strides`](DensePredictionMeta::try_set_strides);
+    /// a map resized to the input's size is `height x width` exactly.
     pub fn forward(
         &self,
         images: Tensor<4>,
     ) -> Vec<Vec<Tensor<4>>> {
+        let [_, _, height, width] = images.dims();
         let levels = self.forward_levels(images);
         self.heads
             .iter()
-            .flat_map(|h| h.forward(levels.clone()))
+            .flat_map(|h| h.forward(levels.clone(), [height, width]))
             .collect()
     }
 }
@@ -1079,51 +1099,69 @@ mod tests {
     };
 
     use burn::{
+        module::Param,
         nn::{
             conv::ConvTranspose2dConfig,
             interpolate::InterpolateMode,
         },
-        tensor::Distribution,
+        tensor::{
+            DType,
+            Distribution,
+        },
     };
     use serial_test::serial;
 
     use super::*;
     use crate::{
-        blocks::images::{
-            heads::{
-                PyramidCollapseStepConfig,
-                PyramidTowerSetConfig,
-            },
-            models::{
-                classifier_head::ClassifierHeadConfig,
-                dense_prediction::testing::{
-                    toy_conv,
-                    toy_dense_structure,
-                    toy_dpt_dense_structure,
-                    toy_reassemble,
-                    toy_reassemble_dense_structure,
-                    toy_vision_encoder_dense_structure,
+        blocks::{
+            activation::BunsenActivation,
+            images::{
+                heads::{
+                    PyramidCollapseStepConfig,
+                    PyramidMapStageConfig,
+                    PyramidTowerSetConfig,
+                },
+                models::{
+                    classifier_head::ClassifierHeadConfig,
+                    dense_prediction::testing::{
+                        dpt_fusion_reference,
+                        dpt_head_reference,
+                        toy_conv,
+                        toy_dense_structure,
+                        toy_dpt_dense_structure,
+                        toy_dpt_head,
+                        toy_reassemble,
+                        toy_reassemble_dense_structure,
+                        toy_vision_encoder_dense_structure,
+                    },
+                },
+                patching::patch_embed::PatchEmbedConfig,
+                pyramid::{
+                    PyramidDirection,
+                    PyramidMerge,
+                    PyramidPassConfig,
+                    PyramidResampleConfig,
+                    PyramidResizeConfig,
+                    PyramidResizeTarget,
+                    PyramidStepConfig,
                 },
             },
-            patching::patch_embed::PatchEmbedConfig,
-            pyramid::{
-                PyramidDirection,
-                PyramidMerge,
-                PyramidPassConfig,
-                PyramidResampleConfig,
-                PyramidResizeConfig,
-                PyramidResizeTarget,
-                PyramidStepConfig,
-            },
+            maps::MapStep2d,
         },
-        burner::module::module_param_shapes,
+        burner::module::{
+            DTypeMapper,
+            module_param_shapes,
+        },
         errors::testing::ErrorMatcher,
         support::testing::{
+            NamedBound,
+            REORDER,
             ROUNDING,
             assert_meta,
             assert_tensors_close,
             cpu_device,
             expect_variant,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -1161,8 +1199,8 @@ mod tests {
 
     /// Taps 1-3 (8, 16, 32 channels), a top-down pass to 12 and 6; two heads:
     /// towers of 5 box and 2 class channels, and a map of 3 `extra` channels
-    /// (the coarser levels collapsed, a transposed conv to twice the finest
-    /// level's resolution).
+    /// (the coarser levels collapsed, a `3x3` to 4, then a stage: a
+    /// transposed conv to twice the finest level's resolution, a `1x1`).
     fn config() -> DensePredictionStructureConfig {
         let up = |[r#in, out]: [usize; 2]| {
             PyramidStepConfig::new(
@@ -1201,11 +1239,14 @@ mod tests {
                         "extra".to_string(),
                         levels.to_vec(),
                         vec![collapse([12, 6], 2), collapse([32, 6], 4)],
-                        toy_conv([6, 4], 3, 1),
                     )
-                    .with_upsample(Some(PyramidResampleConfig::Transposed(
-                        ConvTranspose2dConfig::new([4, 3], [2, 2]).with_stride([2, 2]),
-                    ))),
+                    .with_pre(Some(toy_conv([6, 4], 3, 1)))
+                    .with_stages(vec![PyramidMapStageConfig::new(
+                        PyramidResampleConfig::Transposed(
+                            ConvTranspose2dConfig::new([4, 3], [2, 2]).with_stride([2, 2]),
+                        ),
+                        toy_conv([3, 3], 1, 1),
+                    )]),
                 ),
             ],
         )
@@ -1269,18 +1310,18 @@ mod tests {
             .assert_err(&config.try_set_strides());
     }
 
-    /// A map head's stride is the finest level's over its upsample exactly:
-    /// an upsample past the finest stride puts the map at a fraction of a
-    /// pixel (x8 on stride 4 is `1/2`).
+    /// A map head's stride is the finest level's over its stages' upsamples
+    /// exactly: an upsample past the finest stride puts the map at a
+    /// fraction of a pixel (x8 on stride 4 is `1/2`).
     #[test]
     fn test_map_stride_below_one() {
         let mut config = config();
         let DenseHeadConfig::Map(map) = &mut config.heads[1] else {
             panic!("a map head");
         };
-        map.upsample = Some(PyramidResampleConfig::Transposed(
+        map.stages[0].resample = PyramidResampleConfig::Transposed(
             ConvTranspose2dConfig::new([4, 3], [8, 8]).with_stride([8, 8]),
-        ));
+        );
         config.try_validate().unwrap();
         let half = Ratio::new(1, 2);
         assert_eq!(config.try_set_strides().unwrap()[2], vec![[half; 2]]);
@@ -1295,15 +1336,14 @@ mod tests {
     fn test_fractional_map_stride() {
         let device = cpu_device();
         let mut config = toy_vision_encoder_dense_structure(vec![DenseHeadConfig::Map(
-            PyramidMapHeadConfig::new(
-                "depth".to_string(),
-                vec![6, 8],
-                vec![],
-                toy_conv([6, 4], 1, 1),
-            )
-            .with_upsample(Some(PyramidResampleConfig::Transposed(
-                ConvTranspose2dConfig::new([4, 2], [2, 2]).with_stride([2, 2]),
-            ))),
+            PyramidMapHeadConfig::new("depth".to_string(), vec![6, 8], vec![])
+                .with_pre(Some(toy_conv([6, 4], 1, 1)))
+                .with_stages(vec![PyramidMapStageConfig::new(
+                    PyramidResampleConfig::Transposed(
+                        ConvTranspose2dConfig::new([4, 2], [2, 2]).with_stride([2, 2]),
+                    ),
+                    toy_conv([2, 2], 1, 1),
+                )]),
         )]);
         expect_variant!(
             let DenseBackboneConfig::VisionEncoder(backbone) = &mut config.backbone,
@@ -1381,7 +1421,7 @@ mod tests {
         let expected: Vec<_> = model
             .heads
             .iter()
-            .flat_map(|h| h.forward(levels.clone()))
+            .flat_map(|h| h.forward(levels.clone(), [32, 48]))
             .collect();
         assert_eq!(expected.len(), 3);
 
@@ -1492,7 +1532,7 @@ mod tests {
         };
         map.in_channels = vec![5, 5, 5];
         map.collapse = vec![collapse([5, 5], 2), collapse([5, 5], 4)];
-        map.pre = toy_conv([5, 4], 3, 1);
+        map.pre = Some(toy_conv([5, 4], 3, 1));
         config
             .heads
             .push(DenseHeadConfig::Fused(FusedDenseHeadConfig::new(
@@ -1559,7 +1599,7 @@ mod tests {
         let DenseHead::Map(map) = &fused.heads[0] else {
             panic!("a map head");
         };
-        let expected = map.forward(fused_levels);
+        let expected = map.forward(fused_levels, [32, 48]);
         let out = model.forward(images);
         assert_eq!(out.len(), 3);
         assert_eq!(out[2].len(), 1);
@@ -1597,7 +1637,7 @@ mod tests {
                 };
                 map.in_channels = vec![6, 12, 32];
                 map.collapse = vec![collapse([12, 6], 2), collapse([32, 6], 4)];
-                map.pre = toy_conv([6, 4], 3, 1);
+                map.pre = Some(toy_conv([6, 4], 3, 1));
             }));
     }
 
@@ -1685,7 +1725,7 @@ mod tests {
             assert_tensors_close(&fused, level, ROUNDING);
         }
         let out = model.forward(images);
-        let expected = model.heads[0].forward(levels);
+        let expected = model.heads[0].forward(levels, [42, 42]);
         assert_eq!(out.len(), 1);
         for (map, expected) in out[0].iter().zip(&expected[0]) {
             assert_tensors_close(map, expected, ROUNDING);
@@ -1814,6 +1854,142 @@ mod tests {
                 expected.push(format!("{fuse}.1.conv.{p}"));
             }
         }
+        expected.sort();
+        assert_eq!(paths, expected);
+    }
+
+    /// [`toy_dpt_dense_structure`] under DPT's depth head: a [`toy_dpt_head`]
+    /// over its four levels of 6 channels, to 3 then 4 hidden channels, to 1.
+    fn dpt_head_config() -> DensePredictionStructureConfig {
+        toy_dpt_dense_structure(vec![DenseHeadConfig::Map(toy_dpt_head(4, 6, 4))])
+    }
+
+    /// DPT's depth map is one channel at the input's stride, 1, exactly; the
+    /// head's stages: the x2 to stride `7/4`, then the resize to the input's
+    /// size. Config and model agree.
+    #[test]
+    fn test_dpt_head_meta() {
+        let config = dpt_head_config();
+        config.try_validate().unwrap();
+        let model: DensePredictionModel = config.init(&cpu_device());
+        for meta in [&config as &dyn DensePredictionMeta, &model] {
+            assert_eq!(meta.set_names(), vec!["depth"]);
+            assert_eq!(meta.try_out_channels().unwrap(), vec![vec![1]]);
+            assert_eq!(meta.try_set_strides().unwrap(), vec![vec![whole([1, 1])]]);
+        }
+        let head = config.heads[0].as_map().expect("a map head");
+        let mut doubled = head.clone();
+        doubled.stages.pop();
+        assert_eq!(
+            doubled.try_map_stride([Ratio::new(7, 2); 2]).unwrap(),
+            [Ratio::new(7, 4); 2]
+        );
+    }
+
+    /// The toy DPT model on `images`, in transformers' order from the
+    /// reassembled levels on: [`dpt_fusion_reference`] (each fusion layer's
+    /// out-conv after its interpolation), then [`dpt_head_reference`] over
+    /// its finest result, to the images' size.
+    fn dpt_transformers_order(
+        model: &DensePredictionModel,
+        images: Tensor<4>,
+    ) -> Tensor<4> {
+        let [_, _, height, width] = images.dims();
+        let paths = dpt_fusion_reference(&model.fusion, model.forward_reassembled(images));
+        let DenseHead::Map(head) = &model.heads[0] else {
+            panic!("a map head");
+        };
+        dpt_head_reference(head, paths[0].clone(), [height, width])
+    }
+
+    /// The toy DPT depth model, seeded, its last conv (`conv3`) made
+    /// non-negative so that the final `ReLU` passes every pixel (its input,
+    /// `conv2`'s `ReLU`, is non-negative too): a positive map, every value
+    /// compared.
+    fn dpt_head_model(device: &Device) -> DensePredictionModel {
+        device.seed(29);
+        let mut model: DensePredictionModel = dpt_head_config().init(device);
+        let DenseHead::Map(head) = &mut model.heads[0] else {
+            panic!("a map head");
+        };
+        expect_variant!(
+            let MapStep2d::Conv(conv3) = &mut head.stages[1].refine.steps[1],
+            "conv3",
+        );
+        assert!(
+            matches!(conv3.act, Some(BunsenActivation::Relu(_))),
+            "conv3's ReLU"
+        );
+        conv3.conv.weight = Param::from_tensor(conv3.conv.weight.val().abs());
+        conv3.conv.bias = conv3
+            .conv
+            .bias
+            .take()
+            .map(|b| Param::from_tensor(b.val().abs()));
+        model
+    }
+
+    /// The toy DPT depth model end to end (backbone, reassemble, fusion,
+    /// head) is transformers' order computed directly, up to the fusion's
+    /// out-conv order, on unit-normal 42x42 images: a 42x42 map, the
+    /// input's size, positive throughout. A max abs diff of `6.0e-8` in
+    /// f32 (measured on wgpu), held to [`REORDER`]; `1.1e-16` in f64 on
+    /// the CPU, held to `1e-12`. The toy's vision encoder runs at its own
+    /// image size, so the input is square.
+    #[test]
+    #[serial]
+    fn test_dpt_head_is_transformers_up_to_order() {
+        let (device, _memory) = guarded_performance_device();
+        let model = dpt_head_model(&device);
+        let images = seeded_tensor::<4>(7, [2, 3, 42, 42], Distribution::Normal(0.0, 1.0), &device);
+        let out = model.forward(images.clone());
+        assert_eq!((out.len(), out[0].len()), (1, 1));
+        let map = out[0][0].clone();
+        assert_eq!(map.dims(), [2, 1, 42, 42]);
+        let lowest: f64 = map.clone().min().into_scalar();
+        assert!(lowest > 0.0, "a positive map: {lowest:e}");
+        let expected = dpt_transformers_order(&model, images.clone());
+        assert_eq!(expected.dims(), [2, 1, 42, 42]);
+        assert_tensors_close(&map, &expected, REORDER);
+
+        let cpu = cpu_device();
+        if !cpu.supports_dtype(DType::F64) {
+            return;
+        }
+        let model = model.fork(&cpu).map(&mut DTypeMapper::new(DType::F64));
+        let images = images.to_device(&cpu).cast(DType::F64);
+        let map = model.forward(images.clone()).remove(0).remove(0);
+        assert_eq!((map.dtype(), map.dims()), (DType::F64, [2, 1, 42, 42]));
+        let expected = dpt_transformers_order(&model, images);
+        let worst: f64 = (map - expected).abs().max().into_scalar();
+        NamedBound::new("DPT's f64 reorder", 1e-12).assert_holds(
+            "the toy DPT depth map against transformers' order",
+            worst,
+            &cpu,
+        );
+    }
+
+    /// DPT's head's parameters, for a checkpoint's rekey: `conv1` (upstream's
+    /// `scratch.output_conv1`) at `heads.0.stages.0.refine.steps.0.conv`;
+    /// `conv2` and `conv3` (upstream's `scratch.output_conv2.0` and `.2`) at
+    /// `heads.0.stages.1.refine.steps.{0,1}.conv`; the two resamples have
+    /// none.
+    #[test]
+    fn test_dpt_head_param_paths() {
+        let model: DensePredictionModel = dpt_head_config().init(&cpu_device());
+        let mut paths: Vec<_> = module_param_shapes(&model)
+            .into_iter()
+            .map(|p| p.path)
+            .filter(|p| p.starts_with("heads."))
+            .collect();
+        paths.sort();
+        let mut expected: Vec<_> = [(0, 0), (1, 0), (1, 1)]
+            .into_iter()
+            .flat_map(|(stage, step)| {
+                ["weight", "bias"]
+                    .map(|p| format!("heads.0.stages.{stage}.refine.steps.{step}.conv.{p}"))
+            })
+            .collect();
         expected.sort();
         assert_eq!(paths, expected);
     }

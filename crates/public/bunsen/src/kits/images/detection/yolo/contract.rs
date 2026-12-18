@@ -18,6 +18,7 @@ use crate::{
             heads::{
                 PyramidCollapseStepConfig,
                 PyramidMapHeadConfig,
+                PyramidMapStageConfig,
                 PyramidTowerHeadConfig,
                 PyramidTowerSetConfig,
             },
@@ -359,12 +360,14 @@ impl ToStructureConfig for YoloDetectorContractConfig {
                             PyramidResampleConfig::nearest(4),
                         ),
                     ],
-                    convs(&[([l1, p], 3), ([p, p], 3)]),
                 )
-                .with_upsample(Some(PyramidResampleConfig::Transposed(
-                    ConvTranspose2dConfig::new([p, p], [2, 2]).with_stride([2, 2]),
-                )))
-                .with_post(Some(convs(&[([p, p], 3), ([p, m], 1)]))),
+                .with_pre(Some(convs(&[([l1, p], 3), ([p, p], 3)])))
+                .with_stages(vec![PyramidMapStageConfig::new(
+                    PyramidResampleConfig::Transposed(
+                        ConvTranspose2dConfig::new([p, p], [2, 2]).with_stride([2, 2]),
+                    ),
+                    convs(&[([p, p], 3), ([p, m], 1)]),
+                )]),
             ));
         }
         heads.insert(
@@ -713,12 +716,16 @@ mod tests {
                 "{what}"
             );
             assert_eq!(
-                convs(&map.pre),
+                convs(map.pre.as_ref().unwrap()),
                 vec![([levels[0], p], 3), ([p, p], 3)],
                 "{what}"
             );
             expect_variant!(
-                let Some(PyramidResampleConfig::Transposed(up)) = &map.upsample,
+                let [stage] = map.stages.as_slice(),
+                "{what}: one stage",
+            );
+            expect_variant!(
+                let PyramidResampleConfig::Transposed(up) = &stage.resample,
                 "{what}: a transposed conv",
             );
             assert_eq!(
@@ -726,7 +733,7 @@ mod tests {
                 ([p, p], [2, 2], true)
             );
             assert_eq!(
-                convs(map.post.as_ref().unwrap()),
+                convs(&stage.refine),
                 vec![([p, p], 3), ([p, 32], 1)],
                 "{what}"
             );
