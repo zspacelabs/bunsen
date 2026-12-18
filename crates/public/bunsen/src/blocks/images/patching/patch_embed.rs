@@ -331,6 +331,49 @@ impl PatchEmbed {
 
         x
     }
+
+    /// As [`forward`](Self::forward), at any size whose sides are whole
+    /// numbers of patches: the grid is the input's.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - `[B, C, H, W]`, `H` and `W` positive multiples of the patch
+    ///   size.
+    ///
+    /// # Returns
+    ///
+    /// * `[B, H/patch_size * W/patch_size, d_output]`, the patches row by row.
+    ///
+    /// # Panics
+    ///
+    /// When a side is not a positive multiple of the patch size.
+    #[must_use]
+    pub fn forward_any_size(
+        &self,
+        x: Tensor<4>,
+    ) -> Tensor<3> {
+        let [_, _, h, w] = crate::contracts::unpack_shape_contract!(
+            ["batch", "d_input", "height", "width"],
+            &x.dims(),
+            &["batch", "d_input", "height", "width"],
+            &[("d_input", self.d_input())]
+        );
+        let p = self.patch_size;
+        assert!(
+            h > 0 && w > 0 && h.is_multiple_of(p) && w.is_multiple_of(p),
+            "a {h}x{w} input is not a whole number of {p}x{p} patches"
+        );
+        let x = patch_conv2d(
+            x,
+            self.projection.weight.val(),
+            self.projection.bias.as_ref().map(|b| b.val()),
+        )
+        .flatten(1, 2);
+        match self.norm {
+            None => x,
+            Some(ref norm) => norm.forward(x),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -462,6 +505,56 @@ mod tests {
 
         let output = patch_embed.forward(input);
         assert_eq!(output.dims(), [1, 196, 768]);
+    }
+
+    /// At any size, the grid is the input's: at its own size the tokens are
+    /// [`forward`](PatchEmbed::forward)'s, and a wider input's right column
+    /// of patches is that column's tokens, row by row.
+    #[test]
+    #[serial]
+    fn test_patch_embed_any_size() {
+        use burn::tensor::{
+            Distribution,
+            s,
+        };
+
+        use crate::support::testing::{
+            ROUNDING,
+            assert_tensors_close,
+            seeded_tensor,
+        };
+
+        let device = cpu_device();
+        let embed: PatchEmbed = PatchEmbedConfig::new([8, 8], 4, 3, 6)
+            .with_norm(Some(layer_norm()))
+            .init(&device);
+        let images: Tensor<4> = seeded_tensor(5, [2, 3, 8, 12], Distribution::Default, &device);
+        let own = images.clone().slice(s![.., .., .., 0..8]);
+        assert_tensors_close(
+            &embed.forward_any_size(own.clone()),
+            &embed.forward(own),
+            ROUNDING,
+        );
+        let wide = embed.forward_any_size(images.clone());
+        assert_eq!(wide.dims(), [2, 2 * 3, 6]);
+        // The right column of patches: tokens 2 and 5.
+        let right = embed.forward(images.slice(s![.., .., .., 4..12]));
+        for (row, token) in [(0, 2), (1, 5)] {
+            assert_tensors_close(
+                &wide.clone().slice(s![.., token..token + 1]),
+                &right.clone().slice(s![.., 2 * row + 1..2 * row + 2]),
+                ROUNDING,
+            );
+        }
+    }
+
+    /// A side that is not a whole number of patches panics.
+    #[test]
+    #[should_panic(expected = "is not a whole number of 4x4 patches")]
+    fn test_patch_embed_any_size_refuses_a_remainder() {
+        let device = cpu_device();
+        let embed: PatchEmbed = PatchEmbedConfig::new([8, 8], 4, 3, 6).init(&device);
+        let _ = embed.forward_any_size(Tensor::zeros([1, 3, 8, 10], &device));
     }
 
     /// A pre-norm `ViT`'s patch embedding has no conv bias.

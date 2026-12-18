@@ -19,7 +19,10 @@ use burn::{
         bridge,
         burn_pack::Tensor as PackTensor,
     },
-    tensor::Tolerance,
+    tensor::{
+        DType,
+        Tolerance,
+    },
 };
 
 /// A toy model's fixture, read from a safetensors file: the reference's
@@ -137,6 +140,26 @@ impl ToyFixture {
         Tensor::from_data(
             bridge::to_data(tensor).expect("read an io tensor"),
             &self.device,
+        )
+    }
+
+    /// The io tensor `key`, on the fixture's device, in `dtype`: a float64
+    /// io tensor read at its full precision for a float64 check.
+    ///
+    /// # Panics
+    /// As [`io`](Self::io).
+    pub fn io_as<const D: usize>(
+        &self,
+        key: &str,
+        dtype: DType,
+    ) -> Tensor<D> {
+        let tensor = self
+            .io
+            .get(key)
+            .unwrap_or_else(|| panic!("the toy fixture has no io tensor {key:?}"));
+        Tensor::from_data(
+            bridge::to_data(tensor).expect("read an io tensor"),
+            (&self.device, dtype),
         )
     }
 

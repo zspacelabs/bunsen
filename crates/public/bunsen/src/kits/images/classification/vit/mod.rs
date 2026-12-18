@@ -46,8 +46,11 @@
 //! `vision_transformer_hybrid.py`. Missing today:
 //!
 //! * the `prr` pool
-//! * running at another size than the position embedding's
-//!   (`resample_abs_pos_embed`, `dynamic_img_size`)
+//! * timm's `dynamic_img_size`: its `resample_abs_pos_embed` is antialiased
+//!   bicubic (torch's `a = -0.5` filter). The vision encoder runs at other
+//!   sizes by `transformers`' and upstream `DINOv2`'s unantialiased rules
+//!   ([`PosEmbedResample`](crate::blocks::images::patching::pos_embed_resample::PosEmbedResample)),
+//!   which the policy does not set
 //! * the hybrids on timm's `ResNet`s (`vit_small_resnet26d_224`, untrained) and
 //!   `MobileCLIP`'s (`vit_base_mci_224`), the parallel blocks
 //!   (`ParallelScalingBlock`, `DiffParallelScalingBlock`) and differential

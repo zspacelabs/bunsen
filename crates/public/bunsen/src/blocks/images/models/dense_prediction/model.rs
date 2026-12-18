@@ -598,7 +598,8 @@ pub enum DenseBackboneConfig {
     ConvNet(ConvNetStructureConfig),
 
     /// A vision encoder, headless: each transformer layer's patch tokens as
-    /// a map, at its own image size.
+    /// a map; at its own image size, or any multiple of its patch size when
+    /// its position table resamples.
     VisionEncoder(VisionEncoderDenseBackboneConfig),
 }
 
@@ -704,7 +705,8 @@ impl DenseBackbone {
     /// # Arguments
     ///
     /// - `images`: `[batch, in_channels, height, width]`, in any float dtype:
-    ///   cast to the backbone's. A vision encoder takes its own image size.
+    ///   cast to the backbone's. A vision encoder takes its own image size, or
+    ///   any multiple of its patch size when its position table resamples.
     pub fn feature_maps_of(
         &self,
         images: Tensor<4>,
@@ -1067,10 +1069,10 @@ impl DensePredictionModel {
     ///   each side a multiple of the
     ///   [`input_multiple`](DensePredictionMeta::input_multiple), so every
     ///   backbone feature map is a whole fraction of it (a vision encoder
-    ///   backbone's own image size). A reassemble's downsample rounds an odd
-    ///   side as its steps do, where a fusion meets it with a resize to the
-    ///   neighbour's size; every fixed resample must meet its neighbour's
-    ///   resolution.
+    ///   backbone's own image size, unless its position table resamples). A
+    ///   reassemble's downsample rounds an odd side as its steps do, where a
+    ///   fusion meets it with a resize to the neighbour's size; every fixed
+    ///   resample must meet its neighbour's resolution.
     ///
     /// # Returns
     ///
@@ -1934,8 +1936,7 @@ mod tests {
     /// out-conv order, on unit-normal 42x42 images: a 42x42 map, the
     /// input's size, positive throughout. A max abs diff of `6.0e-8` in
     /// f32 (measured on wgpu), held to [`REORDER`]; `1.1e-16` in f64 on
-    /// the CPU, held to `1e-12`. The toy's vision encoder runs at its own
-    /// image size, so the input is square.
+    /// the CPU, held to `1e-12`.
     #[test]
     #[serial]
     fn test_dpt_head_is_transformers_up_to_order() {
@@ -1967,6 +1968,80 @@ mod tests {
             worst,
             &cpu,
         );
+    }
+
+    /// The toy DPT depth model on non-square 42x56 images, a 3x4 patch grid
+    /// against its 3x3 table, by each resample rule: its backbone's maps are
+    /// those of a twin built at 42x56 whose fixed table is the resampled
+    /// one, and the depth map (42x56, positive) is transformers' order
+    /// computed directly from the reassembled levels. A max abs diff of
+    /// `6.0e-8` in f32 (measured on wgpu), held to [`REORDER`]; `1.1e-16` in
+    /// f64 on the CPU, held to `1e-12`; the same by either rule.
+    #[test]
+    #[serial]
+    fn test_dpt_runs_non_square_inputs() {
+        use crate::blocks::{
+            images::patching::pos_embed_resample::PosEmbedResample,
+            transformers::models::vision_encoder::VisionPatchEmbed,
+        };
+
+        let (device, _memory) = guarded_performance_device();
+        let cpu = cpu_device();
+        for rule in [
+            PosEmbedResample::ToSize,
+            PosEmbedResample::ScaleOffset { offset: 0.1 },
+        ] {
+            let mut model = dpt_head_model(&device);
+            expect_variant!(
+                let DenseBackbone::VisionEncoder(backbone) = &mut model.backbone,
+                "a vision encoder backbone",
+            );
+            backbone.encoder.tokens.pos_resample = rule;
+            let images =
+                seeded_tensor::<4>(8, [2, 3, 42, 56], Distribution::Normal(0.0, 1.0), &device);
+
+            let mut twin = backbone.clone();
+            let encoder = &mut twin.encoder;
+            expect_variant!(
+                let VisionPatchEmbed::Patches(patches) = &mut encoder.patch_embed,
+                "a patch conv",
+            );
+            patches.input_resolution = [42, 56];
+            encoder.tokens.pos_embed = backbone
+                .encoder
+                .tokens
+                .pos_embed_at([3, 3], [3, 4])
+                .map(Param::from_tensor);
+            encoder.tokens.n_patches = 12;
+            encoder.tokens.pos_resample = PosEmbedResample::Fixed;
+            let maps = backbone.feature_maps_of(images.clone());
+            assert_eq!(maps[3].dims(), [2, 8, 3, 4]);
+            for (map, expected) in maps.iter().zip(twin.feature_maps_of(images.clone())) {
+                assert_tensors_close(map, &expected, ROUNDING);
+            }
+
+            let map = model.forward(images.clone()).remove(0).remove(0);
+            assert_eq!(map.dims(), [2, 1, 42, 56]);
+            let lowest: f64 = map.clone().min().into_scalar();
+            assert!(lowest > 0.0, "{rule:?}: a positive map: {lowest:e}");
+            let expected = dpt_transformers_order(&model, images.clone());
+            assert_tensors_close(&map, &expected, REORDER);
+
+            if !cpu.supports_dtype(DType::F64) {
+                continue;
+            }
+            let model = model.fork(&cpu).map(&mut DTypeMapper::new(DType::F64));
+            let images = images.to_device(&cpu).cast(DType::F64);
+            let map = model.forward(images.clone()).remove(0).remove(0);
+            assert_eq!((map.dtype(), map.dims()), (DType::F64, [2, 1, 42, 56]));
+            let expected = dpt_transformers_order(&model, images);
+            let worst: f64 = (map - expected).abs().max().into_scalar();
+            NamedBound::new("DPT's f64 reorder", 1e-12).assert_holds(
+                "the toy DPT depth map on a non-square input against transformers' order",
+                worst,
+                &cpu,
+            );
+        }
     }
 
     /// DPT's head's parameters, for a checkpoint's rekey: `conv1` (upstream's
