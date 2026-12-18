@@ -25,12 +25,18 @@
 //! (re-exported as `bunsen::public::num_rational`): a backbone's are whole,
 //! a map finer than a whole stride is at a fraction (`7/2`).
 //!
+//! The heads are given the input image's size: a map head's stage can
+//! resize its map to it, for a map at the input's resolution (stride 1)
+//! whatever the levels' sizes.
+//!
 //! `testing` (behind the `testing` feature) holds `toy_conv`,
 //! `toy_dense_structure`, `toy_vision_encoder`,
 //! `toy_vision_encoder_dense_structure`, `toy_plain_conv`, `toy_reassemble`,
 //! `toy_patch14_vision_encoder`, `toy_reassemble_dense_structure`,
-//! `toy_residual_conv_unit`, `toy_dpt_fusion` and `toy_dpt_dense_structure`,
-//! the toy dense models tests build on.
+//! `toy_residual_conv_unit`, `toy_dpt_fusion`, `toy_dpt_dense_structure` and
+//! `toy_dpt_head`, the toy dense models tests build on, and
+//! `dpt_fusion_reference` and `dpt_head_reference`, DPT computed directly in
+//! transformers' order.
 
 mod model;
 #[cfg(any(test, feature = "testing"))]

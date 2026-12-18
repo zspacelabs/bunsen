@@ -270,7 +270,8 @@ pub fn check_card(
     let [DenseHead::Map(head)] = fused.heads.as_slice() else {
         panic!("{row}: a fused head over one map head");
     };
-    let Some(MapStep2d::ExpAffine(output)) = head.post.as_ref().and_then(|p| p.steps.last()) else {
+    let Some(MapStep2d::ExpAffine(output)) = head.stages.last().and_then(|s| s.refine.steps.last())
+    else {
         panic!("{row}: the head ends in its calibrated exp");
     };
     let calibration = [
