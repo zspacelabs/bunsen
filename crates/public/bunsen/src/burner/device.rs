@@ -647,6 +647,9 @@ pub fn device_memory_bytes(device: &Device) -> Option<u64> {
         feature = "vulkan",
         feature = "wgpu"
     ))]
+    // A build whose only backend is a cube runtime (`metal` alone) has no
+    // other dispatch variant, so the pattern is irrefutable there.
+    #[allow(irrefutable_let_patterns)]
     if let burn_dispatch::DispatchDevice::Cube(cube) = device.as_dispatch() {
         return cube.client().properties().memory.max_memory();
     }
