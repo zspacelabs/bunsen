@@ -57,7 +57,10 @@ use burn::{
 #[cfg(feature = "cube-kernels")]
 pub use extension::FftOps;
 
-use crate::contracts::unpack_shape_contract;
+use crate::{
+    contracts::unpack_shape_contract,
+    errors::BunsenError,
+};
 
 /// The number of one-sided bins of an `n_fft`-point real transform:
 /// `n_fft / 2 + 1`.
@@ -233,6 +236,39 @@ pub fn has_fft_kernels(device: &Device) -> bool {
         let _ = device;
         false
     }
+}
+
+/// The error of an explicit FFT choice, `owner` (`"SpectrumImpl::Fft"`),
+/// built where the FFT kernels do not run an `n_fft`-point transform on
+/// `device` ([`fft_kernels_run`]).
+///
+/// An [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported)
+/// error: the request is valid, and this device or build does not run it. Its
+/// message names `owner`, its details say which of the rule's parts failed,
+/// and its help names `auto`, the choice that falls back.
+pub(crate) fn fft_kernels_refused(
+    owner: &'static str,
+    auto: &'static str,
+    device: &Device,
+    n_fft: usize,
+) -> BunsenError {
+    let backend = Dispatch::name(device.as_dispatch());
+    BunsenError::unsupported(format!(
+        "{owner}: the FFT kernels do not run a {n_fft}-point transform on {backend}"
+    ))
+    .with_details(format!(
+        "cube-kernels in this build: {}\n\
+         the device has the kernels (has_fft_kernels): {}\n\
+         the kernels suit the length (fft_kernels_suit({n_fft})): {}\n\
+         the kernels run (fft_kernels_run, which also checks the runtime and the device's shared \
+         memory): false",
+        cfg!(feature = "cube-kernels"),
+        has_fft_kernels(device),
+        fft_kernels_suit(n_fft),
+    ))
+    .with_help(format!(
+        "{auto} takes the FFT kernels where they run and the DFT by matmul elsewhere"
+    ))
 }
 
 /// Whether [`FftOps`] has an implementation for the dispatch backend named
