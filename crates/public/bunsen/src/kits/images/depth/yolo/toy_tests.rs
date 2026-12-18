@@ -39,6 +39,7 @@ use crate::{
     },
     ops::images::source_maps::{
         SourceFrame,
+        SourceMapResize,
         maps_to_source,
     },
     support::testing::{
@@ -94,7 +95,7 @@ fn test_26_depth_toy_is_the_references() {
         let got = maps_to_source(
             depth.clone().narrow(0, b, 1).reshape([1, h, w]),
             &frame,
-            true,
+            SourceMapResize::bilinear(true),
         );
         assert_io_close(&format!("depth map {b}"), got, want.clone().narrow(0, b, 1));
     }

@@ -52,14 +52,13 @@ use burn::{
 #[allow(unused_imports)]
 use num_traits::Float;
 
-use crate::errors::{
-    BunsenResult,
-    ConstraintError,
+use crate::{
+    errors::{
+        BunsenResult,
+        ConstraintError,
+    },
+    support::math::bicubic_taps,
 };
-
-/// Keys' cubic convolution parameter in torch's bicubic `interpolate`
-/// (and `OpenCV`'s `INTER_CUBIC`).
-const TORCH_BICUBIC_A: f64 = -0.75;
 
 /// How a learnt position table, learnt over the model's own patch grid,
 /// meets an input of another grid.
@@ -237,39 +236,22 @@ fn scale_offset_weights(
 
 /// torch's bicubic weights sampling `input` points at `output`, `[output,
 /// input]` row by row: output `i` reads source `scale * (i + 0.5) - 0.5`
-/// (`align_corners=False`), through Keys' kernel at
-/// [`TORCH_BICUBIC_A`], its four taps' indices clamped to the edges.
-///
-/// ## Discussion
-///
-/// torch's `HelperInterpCubic::compute_indices_weights`, with its
-/// `guard_index_and_lambda` (the tap index capped at the last sample, the
-/// fraction clamped to `[0, 1]`) and `get_cubic_upsample_coefficients`.
+/// (`align_corners=False`), through [`bicubic_taps`].
 fn bicubic_weights(
     input: usize,
     output: usize,
     scale: f64,
 ) -> Vec<f64> {
-    let last = input as i64 - 1;
     let mut weights = vec![0.0; output * input];
-    for (i, row) in weights.chunks_exact_mut(input).enumerate() {
-        let source = scale * (i as f64 + 0.5) - 0.5;
-        let index = (source.floor() as i64).min(last);
-        let t = (source - index as f64).clamp(0.0, 1.0);
-        for (tap, coefficient) in (-1..=2).zip(cubic_coefficients(t)) {
-            row[(index + tap).clamp(0, last) as usize] += coefficient;
+    for (row, (indices, coefficients)) in weights
+        .chunks_exact_mut(input)
+        .zip(bicubic_taps(input, output, scale))
+    {
+        for (index, coefficient) in indices.into_iter().zip(coefficients) {
+            row[index] += coefficient;
         }
     }
     weights
-}
-
-/// Keys' cubic convolution coefficients of the four taps around a sample
-/// `t` past the second, at [`TORCH_BICUBIC_A`].
-fn cubic_coefficients(t: f64) -> [f64; 4] {
-    let a = TORCH_BICUBIC_A;
-    let near = |x: f64| ((a + 2.0) * x - (a + 3.0)) * x * x + 1.0;
-    let far = |x: f64| ((a * x - 5.0 * a) * x + 8.0 * a) * x - 4.0 * a;
-    [far(t + 1.0), near(t), near(1.0 - t), far(2.0 - t)]
 }
 
 #[cfg(test)]

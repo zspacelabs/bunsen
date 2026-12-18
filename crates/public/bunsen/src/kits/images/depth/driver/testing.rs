@@ -51,6 +51,7 @@ use crate::{
     burner::module::ModuleInit,
     kits::images::support::{
         card::{
+            DepthKind,
             ImageDepthCard,
             ImageModelCard,
         },
@@ -114,8 +115,8 @@ pub fn toy_depth_model() -> DensePredictionModel {
     .init(&device)
 }
 
-/// [`toy_depth_model`]'s card: a stretch to 32x32, depth in `depth`, resized
-/// to the source with aligned corners.
+/// [`toy_depth_model`]'s card: a stretch to 32x32, metric depth in `depth`,
+/// resized to the source bilinearly with aligned corners.
 pub fn toy_depth_model_card() -> ImageModelCard {
     ImageModelCard::new(
         ImageEvalTransformConfig::new()
@@ -126,8 +127,5 @@ pub fn toy_depth_model_card() -> ImageModelCard {
             .with_mean(vec![0.0; 3])
             .with_std(vec![1.0; 3]),
     )
-    .with_task(ImageDepthCard {
-        depth_set: "depth".to_string(),
-        align_corners: true,
-    })
+    .with_task(ImageDepthCard::new("depth", DepthKind::Metric))
 }

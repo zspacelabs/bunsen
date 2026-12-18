@@ -4,7 +4,9 @@
 //!
 //! - [`driver`]: what every depth model shares, whatever its kit: images
 //!   through a dense predictor's depth map to a [`DepthMap`](driver::DepthMap)
-//!   per source image, in metres.
+//!   per source image, of the model's
+//!   [`DepthKind`](crate::kits::images::support::card::DepthKind): metres, or a
+//!   relative inverse depth (near large).
 //! - [`pretrained`]: the depth kits' table,
 //!   [`depth_kit_factories`](pretrained::depth_kit_factories) (feature
 //!   `store`).
