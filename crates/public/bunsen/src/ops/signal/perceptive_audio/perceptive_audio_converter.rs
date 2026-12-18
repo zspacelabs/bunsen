@@ -300,11 +300,13 @@ pub struct PerceptiveAudioConverterConfig {
     pub log_floor: f64,
 
     // ---- impl ----
-    /// How the spectrum is computed: [`DftMatmul`](SpectrumImpl::DftMatmul)
-    /// at any `n_fft` (the default, Whisper's 400), [`Fft`](SpectrumImpl::Fft)
-    /// at any `n_fft` by the FFT kernels where the device has them, or
-    /// [`Rfft`](SpectrumImpl::Rfft) for a power-of-two `fft_len`.
-    #[config(default = "SpectrumImpl::DftMatmul")]
+    /// How the spectrum is computed: [`Auto`](SpectrumImpl::Auto) (the
+    /// default), the FFT kernels where they run the `fft_len` on the device
+    /// and [`DftMatmul`](SpectrumImpl::DftMatmul) elsewhere;
+    /// [`DftMatmul`](SpectrumImpl::DftMatmul) at any `fft_len` on any device;
+    /// [`Fft`](SpectrumImpl::Fft), the FFT kernels only (an error where they do
+    /// not run); or [`Rfft`](SpectrumImpl::Rfft) for a power-of-two `fft_len`.
+    #[config(default = "SpectrumImpl::Auto")]
     pub spectrum_impl: SpectrumImpl,
 }
 
@@ -871,27 +873,33 @@ mod tests {
             WithOkOrPanic,
             testing::ErrorMatcher,
         },
-        ops::signal::kernels::window::SamplingWindowBuilder,
+        ops::signal::{
+            fft::fft_kernels_run,
+            kernels::window::SamplingWindowBuilder,
+        },
         support::testing::{
             ROUNDING,
             assert_close_to_vec,
             assert_meta,
             assert_tensor_close_to_vec,
             assert_tensors_close,
+            cpu_device,
             guarded_performance_device,
             seeded_tensor,
             tensor_to_vec_as,
         },
     };
 
-    /// The default converter holds a 400-point window, a `[201, 80]` transposed
-    /// mel bank and `[400, 201]` DFT tables; `pad_to_pow2` widens the bins to
-    /// 257 but keeps `n_fft` table rows.
+    /// The default converter, by [`DftMatmul`](SpectrumImpl::DftMatmul), holds
+    /// a 400-point window, a `[201, 80]` transposed mel bank and `[400, 201]`
+    /// DFT tables; `pad_to_pow2` widens the bins to 257 but keeps `n_fft` table
+    /// rows.
     #[test]
     #[serial]
     fn test_converter_tensor_shapes() {
         let (device, _memory) = guarded_performance_device();
-        let opts = PerceptiveAudioConverterConfig::default();
+        let opts =
+            PerceptiveAudioConverterConfig::default().with_spectrum_impl(SpectrumImpl::DftMatmul);
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
 
         assert_eq!(conv.stft.window.dims(), [400]);
@@ -902,23 +910,48 @@ mod tests {
         // `pad_to_pow2` widens the transform, so the bin axis grows — but the
         // DFT tables keep `n_fft` rows, because the padding is zeros that
         // contribute nothing to the sum.
-        let pow2: PerceptiveAudioConverter = PerceptiveAudioConverterConfig::default()
-            .with_pad_to_pow2(true)
-            .try_init(&device)
-            .ok_or_panic();
+        let pow2: PerceptiveAudioConverter =
+            opts.with_pad_to_pow2(true).try_init(&device).ok_or_panic();
 
         assert_eq!(pow2.stft.window.dims(), [400]);
         assert_eq!(pow2.mel_t.dims(), [257, 80]);
         assert_eq!(pow2.stft.dft_cos.as_ref().unwrap().dims(), [400, 257]);
     }
 
-    /// The converter's window, transposed mel bank and DFT tables are the
-    /// host-built ones from its config.
+    /// The default converter computes its spectrum by
+    /// [`Auto`](SpectrumImpl::Auto): the FFT kernels where they run its
+    /// transform on the device, with no DFT tables, and
+    /// [`DftMatmul`](SpectrumImpl::DftMatmul) elsewhere, at Whisper's 400 and
+    /// `pad_to_pow2`'s 512 (Parakeet's and Sortformer's).
+    #[test]
+    #[serial]
+    fn test_default_converter_spectrum_is_auto() {
+        let (gpu, _memory) = guarded_performance_device();
+        for device in [cpu_device(), gpu] {
+            for pad_to_pow2 in [false, true] {
+                let opts = PerceptiveAudioConverterConfig::default().with_pad_to_pow2(pad_to_pow2);
+                assert_eq!(opts.spectrum_impl, SpectrumImpl::Auto);
+                let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
+                let kernels = fft_kernels_run(&device, opts.fft_len());
+                let want = match kernels {
+                    true => SpectrumImpl::Fft,
+                    false => SpectrumImpl::DftMatmul,
+                };
+                assert_eq!(conv.stft.spectrum_impl(), want, "{device:?}");
+                assert_eq!(conv.stft.dft_cos.is_none(), kernels);
+            }
+        }
+    }
+
+    /// The converter's window, transposed mel bank and DFT tables (by
+    /// [`DftMatmul`](SpectrumImpl::DftMatmul)) are the host-built ones from its
+    /// config.
     #[test]
     #[serial]
     fn test_converter_tensors_match_host_reference() {
         let (device, _memory) = guarded_performance_device();
-        let opts = PerceptiveAudioConverterConfig::default();
+        let opts =
+            PerceptiveAudioConverterConfig::default().with_spectrum_impl(SpectrumImpl::DftMatmul);
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
 
         // The window is the same one `StftWindowConfig` builds on the host.
@@ -967,7 +1000,8 @@ mod tests {
 
         let opts = PerceptiveAudioConverterConfig::default()
             .with_n_fft(n_fft)
-            .with_hop(128);
+            .with_hop(128)
+            .with_spectrum_impl(SpectrumImpl::DftMatmul);
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
         assert_eq!(conv.stft.dft_cos.as_ref().unwrap().dims(), [n_fft, n_bins]);
 
@@ -1405,7 +1439,7 @@ mod tests {
         assert_eq!(opts.end_padding, PaddingMode::Reflect);
         assert_eq!(opts.log_base, LogBase::Ten);
         assert_eq!(opts.log_floor, 1e-10);
-        assert_eq!(opts.spectrum_impl, SpectrumImpl::DftMatmul);
+        assert_eq!(opts.spectrum_impl, SpectrumImpl::Auto);
 
         opts.try_validate().unwrap();
     }

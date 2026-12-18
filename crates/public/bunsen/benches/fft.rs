@@ -13,7 +13,7 @@
 //!   [`fft_kernels_suit`]'s rule: small radices (96, 112 = 16·7, 640) and
 //!   radices to 23 with 32 or more butterflies (736, 832 = 64·13, 2208), which
 //!   it gives the kernels, and 92 and 368 (4·23, 16·23), 552 (24·23), 752
-//!   (16·47) and 1009, which it leaves to the tables. At those, `Fft` and
+//!   (16·47) and 1009, which it leaves to the tables. At those, `Auto` and
 //!   `DftMatmul` run the same matmul, so the group times the kernels only where
 //!   the rule already takes them, and cannot show that the rule is right: to
 //!   time the kernels at a length it refuses, widen the rule by hand.
@@ -21,18 +21,19 @@
 //!   cube per row leaves most of the device idle: the STFT at 400 and the
 //!   inverse STFT at 736 and 2208.
 //!
-//! Each case runs every [`SpectrumImpl`] that computes it; `Fft` runs the
-//! kernels where they run that length on the device ([`fft_kernels_run`]).
-//! Run it on an accelerator with the kernels (not CUDA, where they do not
-//! run), with burn's fusion and without:
+//! Each case runs `DftMatmul` against `Auto` (and `Rfft` at a power of two):
+//! `Auto` runs the kernels where they run that length on the device
+//! ([`fft_kernels_run`]), as an explicit `Fft` would, and the matmul
+//! elsewhere, where an explicit `Fft` is refused. Run it on an accelerator
+//! with the kernels (not CUDA, where they do not run), with burn's fusion and
+//! without:
 //!
 //! `cargo bench -p bunsen --features vulkan --bench fft`
 //! `cargo bench -p bunsen --features vulkan,fusion --bench fft`
 //!
 //! On CUDA, or a build without an accelerator feature (each turns on
-//! `cube-kernels`), `Fft` and
-//! `DftMatmul` are the same matmul, and the bench shows `Fft` costs nothing
-//! there.
+//! `cube-kernels`), `Auto` and `DftMatmul` are the same matmul, and the bench
+//! shows `Auto` costs nothing there.
 //!
 //! [`SlidingStft::spectrum_parts`]: bunsen::ops::signal::SlidingStft::spectrum_parts
 //! [`fft_kernels_suit`]: bunsen::ops::signal::fft::fft_kernels_suit
@@ -110,7 +111,7 @@ fn bench_log_mel(c: &mut Criterion) {
 
     let mut group = c.benchmark_group("log_mel");
     for n_mels in [80, 128] {
-        for spectrum in [SpectrumImpl::DftMatmul, SpectrumImpl::Fft] {
+        for spectrum in [SpectrumImpl::DftMatmul, SpectrumImpl::Auto] {
             let converter = LogMelFrontEndConfig::new()
                 .mel_converter_options(n_mels)
                 .unwrap()
@@ -128,10 +129,10 @@ fn bench_log_mel(c: &mut Criterion) {
     group.finish();
 }
 
-/// The [`SpectrumImpl`]s that compute an `n_fft`-point spectrum: `Rfft` only
-/// at a power of two.
+/// The [`SpectrumImpl`]s the bench compares at an `n_fft`-point spectrum:
+/// `DftMatmul`, `Auto`, and `Rfft` at a power of two.
 fn analyzers(n_fft: usize) -> Vec<SpectrumImpl> {
-    let mut impls = vec![SpectrumImpl::DftMatmul, SpectrumImpl::Fft];
+    let mut impls = vec![SpectrumImpl::DftMatmul, SpectrumImpl::Auto];
     if n_fft.is_power_of_two() {
         impls.push(SpectrumImpl::Rfft);
     }
@@ -182,7 +183,7 @@ fn bench_istft(c: &mut Criterion) {
             Tensor::random([1, bins, ISTFT_FRAMES], Distribution::Default, &device);
         let imag: Tensor<3> =
             Tensor::random([1, bins, ISTFT_FRAMES], Distribution::Default, &device);
-        for spectrum in [InverseSpectrumImpl::DftMatmul, InverseSpectrumImpl::Fft] {
+        for spectrum in [InverseSpectrumImpl::DftMatmul, InverseSpectrumImpl::Auto] {
             let istft: InverseStft = InverseStftConfig::new(n_fft, ISTFT_HOP)
                 .with_spectrum_impl(spectrum)
                 .init(&device);
@@ -203,7 +204,7 @@ fn bench_stft_backward(c: &mut Criterion) {
     for n_fft in [400, 736] {
         let frames: Tensor<3> =
             Tensor::random([1, STFT_FRAMES, n_fft], Distribution::Default, &device);
-        for spectrum in [SpectrumImpl::DftMatmul, SpectrumImpl::Fft] {
+        for spectrum in [SpectrumImpl::DftMatmul, SpectrumImpl::Auto] {
             let stft = analyzer(n_fft, spectrum, &device);
             let run = synced(&device, || {
                 let frames = frames.clone().require_grad();
@@ -224,7 +225,7 @@ fn bench_lengths(c: &mut Criterion) {
     let mut group = c.benchmark_group("lengths");
     for n_fft in [96, 112, 640, 736, 832, 2208, 92, 368, 552, 752, 1009] {
         let frames: Tensor<3> = Tensor::random([1, 3000, n_fft], Distribution::Default, &device);
-        for spectrum in [SpectrumImpl::DftMatmul, SpectrumImpl::Fft] {
+        for spectrum in [SpectrumImpl::DftMatmul, SpectrumImpl::Auto] {
             let stft = analyzer(n_fft, spectrum, &device);
             let run = synced(&device, || {
                 stft.spectrum_parts(frames.clone());
@@ -242,7 +243,7 @@ fn bench_few_frames(c: &mut Criterion) {
     let mut group = c.benchmark_group("few_frames");
     for frames in [1, 16, 128] {
         let input: Tensor<3> = Tensor::random([1, frames, 400], Distribution::Default, &device);
-        for spectrum in [SpectrumImpl::DftMatmul, SpectrumImpl::Fft] {
+        for spectrum in [SpectrumImpl::DftMatmul, SpectrumImpl::Auto] {
             let stft = analyzer(400, spectrum, &device);
             let run = synced(&device, || {
                 stft.spectrum_parts(input.clone());
@@ -256,7 +257,7 @@ fn bench_few_frames(c: &mut Criterion) {
             let bins = n_fft / 2 + 1;
             let real: Tensor<3> = Tensor::random([1, bins, frames], Distribution::Default, &device);
             let imag: Tensor<3> = Tensor::random([1, bins, frames], Distribution::Default, &device);
-            for spectrum in [InverseSpectrumImpl::DftMatmul, InverseSpectrumImpl::Fft] {
+            for spectrum in [InverseSpectrumImpl::DftMatmul, InverseSpectrumImpl::Auto] {
                 let istft: InverseStft = InverseStftConfig::new(n_fft, ISTFT_HOP)
                     .with_spectrum_impl(spectrum)
                     .init(&device);

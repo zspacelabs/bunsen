@@ -27,11 +27,14 @@ use crate::{
         BunsenResult,
         ConstraintError,
         Rule,
+        WithOkOrPanic,
     },
     ops::signal::{
         SpectrumImpl,
         fft::{
             fallback::irfft_tables,
+            fft_kernels_refused,
+            fft_kernels_run,
             irfft_rows,
             rfft_bins,
         },
@@ -58,22 +61,85 @@ pub trait InverseStftMeta {
 
 /// How an [`InverseStft`] inverts each frame's spectrum: the inverses of
 /// [`SpectrumImpl`]'s ways but burn's [`Rfft`](SpectrumImpl::Rfft), which has
-/// none.
+/// none. Resolved when the synthesis is built, as [`SpectrumImpl`] is
+/// ([`try_resolve`](Self::try_resolve)).
 #[derive(Config, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum InverseSpectrumImpl {
-    /// A matmul against precomputed [`InverseDftBases`]: any `n_fft`.
+    /// A matmul against precomputed [`InverseDftBases`]: any `n_fft`, on any
+    /// device.
     DftMatmul,
 
-    /// bunsen's [`irfft_rows`]: any `n_fft`. Where the FFT kernels run that
-    /// length on the device the synthesis is built on
-    /// ([`fft_kernels_run`](crate::ops::signal::fft::fft_kernels_run)), it
-    /// runs them, with no bases; elsewhere the synthesis keeps
-    /// [`DftMatmul`](Self::DftMatmul)'s bases and inverts by matmul.
+    /// bunsen's [`irfft_rows`] by the FFT kernels, with no bases: any `n_fft`
+    /// they run. Strict: building a synthesis this way where the kernels do
+    /// not run that length on the device
+    /// ([`fft_kernels_run`](crate::ops::signal::fft::fft_kernels_run)) is an
+    /// error, not a quiet matmul; [`Auto`](Self::Auto) is the choice that
+    /// falls back.
+    ///
+    /// A synthesis built this way and moved to a device where the kernels do
+    /// not run stays correct: [`irfft_rows`] checks the device at run time and
+    /// inverts by matmul, against tables it builds for each call.
     Fft,
+
+    /// The policy, as [`SpectrumImpl::Auto`] is for the forward transform:
+    /// the FFT kernels ([`Fft`](Self::Fft)) where they run that length on the
+    /// device the synthesis is built on, and [`DftMatmul`](Self::DftMatmul)
+    /// everywhere else, whose output it then is, bit for bit. What it picks may
+    /// grow; [`Fft`](Self::Fft) and [`DftMatmul`](Self::DftMatmul) stay what
+    /// they name.
+    ///
+    /// The pick is made once, at build: a synthesis moved to another device
+    /// keeps it (the bases, or [`Fft`](Self::Fft)'s run-time fallback).
+    Auto,
 }
 
 impl InverseSpectrumImpl {
+    /// The way a synthesis built on `device` inverts an `n_fft`-point
+    /// spectrum: [`Auto`](Self::Auto) resolved to [`Fft`](Self::Fft) where the
+    /// FFT kernels run that length there
+    /// ([`fft_kernels_run`](crate::ops::signal::fft::fft_kernels_run)) and to
+    /// [`DftMatmul`](Self::DftMatmul) elsewhere; every other choice as it is.
+    /// Never [`Auto`](Self::Auto).
+    ///
+    /// # Errors
+    ///
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), for
+    /// [`Fft`](Self::Fft) where the FFT kernels do not run that length on
+    /// `device`, as [`SpectrumImpl::try_resolve`] refuses it.
+    pub fn try_resolve(
+        self,
+        device: &Device,
+        n_fft: usize,
+    ) -> BunsenResult<Self> {
+        match self {
+            Self::Auto => Ok(match fft_kernels_run(device, n_fft) {
+                true => Self::Fft,
+                false => Self::DftMatmul,
+            }),
+            Self::Fft if !fft_kernels_run(device, n_fft) => Err(fft_kernels_refused(
+                "InverseSpectrumImpl::Fft",
+                "InverseSpectrumImpl::Auto",
+                device,
+                n_fft,
+            )),
+            other => Ok(other),
+        }
+    }
+
+    /// [`try_resolve`](Self::try_resolve), panicking on its error.
+    ///
+    /// # Panics
+    ///
+    /// Where [`try_resolve`](Self::try_resolve) errors.
+    pub fn resolve(
+        self,
+        device: &Device,
+        n_fft: usize,
+    ) -> Self {
+        self.try_resolve(device, n_fft).ok_or_panic()
+    }
+
     /// Whether a synthesis inverting this way keeps [`InverseDftBases`] for an
     /// `n_fft`-point transform on `device`, as
     /// [`SpectrumImpl::keeps_dft_tables`] decides for the forward transform
@@ -93,6 +159,7 @@ impl From<InverseSpectrumImpl> for SpectrumImpl {
         match value {
             InverseSpectrumImpl::DftMatmul => Self::DftMatmul,
             InverseSpectrumImpl::Fft => Self::Fft,
+            InverseSpectrumImpl::Auto => Self::Auto,
         }
     }
 }
@@ -116,8 +183,10 @@ pub struct InverseStftConfig {
     #[config(default = true)]
     pub center: bool,
 
-    /// How each frame's spectrum is inverted.
-    #[config(default = "InverseSpectrumImpl::DftMatmul")]
+    /// How each frame's spectrum is inverted: by default
+    /// [`Auto`](InverseSpectrumImpl::Auto), the FFT kernels where they run and
+    /// the bases elsewhere.
+    #[config(default = "InverseSpectrumImpl::Auto")]
     pub spectrum_impl: InverseSpectrumImpl,
 }
 
@@ -132,12 +201,16 @@ impl InverseStftMeta for InverseStftConfig {
 }
 
 impl ModuleInit<InverseStft> for InverseStftConfig {
-    /// The inverse real DFT's bases and the window, computed in f64 on the
-    /// host and kept in f32.
+    /// The inverse real DFT's bases (where the resolved
+    /// [`spectrum_impl`](InverseStftConfig::spectrum_impl) keeps them) and the
+    /// window, computed in f64 on the host and kept in f32.
     ///
     /// # Errors
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an FFT size
-    /// under 2, or a hop of 0 or over the FFT size.
+    /// under 2, or a hop of 0 or over the FFT size; and
+    /// [`InverseSpectrumImpl::try_resolve`]'s, for
+    /// [`Fft`](InverseSpectrumImpl::Fft) where the FFT kernels do not run
+    /// `n_fft` on `device`.
     fn try_init(
         &self,
         device: &Device,
@@ -163,9 +236,8 @@ impl ModuleInit<InverseStft> for InverseStftConfig {
             )
             .into());
         }
-        let bases = self
-            .spectrum_impl
-            .keeps_dft_bases(device, n)
+        let spectrum_impl = self.spectrum_impl.try_resolve(device, n)?;
+        let bases = (spectrum_impl == InverseSpectrumImpl::DftMatmul)
             .then(|| InverseDftBases::new(n, device));
         let window: Vec<f32> = self
             .window
@@ -178,7 +250,7 @@ impl ModuleInit<InverseStft> for InverseStftConfig {
             window: Tensor::from_data(TensorData::new(window, [n]), device),
             hop: self.hop,
             center: self.center,
-            spectrum_impl: self.spectrum_impl,
+            spectrum_impl,
         })
     }
 }
@@ -189,8 +261,9 @@ impl ModuleInit<InverseStft> for InverseStftConfig {
 /// Each frame's spectrum is inverted by a real inverse DFT, written as two
 /// matmuls against precomputed [`InverseDftBases`], or by
 /// [`irfft_rows`](crate::ops::signal::fft::irfft_rows) under
-/// [`Fft`](InverseSpectrumImpl::Fft) where the FFT kernels run on the device
-/// it was built on, which then holds no bases (the imaginary parts of the DC
+/// [`Fft`](InverseSpectrumImpl::Fft) (which [`Auto`](InverseSpectrumImpl::Auto)
+/// takes where the FFT kernels run on the device it was built on), which then
+/// holds no bases (the imaginary parts of the DC
 /// and Nyquist bins are ignored, as `irfft` ignores them); the frames are
 /// windowed and overlap-added at the hop, and the sum divided by the summed
 /// squared window at each sample. Centred frames drop the first `N / 2`
@@ -200,7 +273,7 @@ impl ModuleInit<InverseStft> for InverseStftConfig {
 #[derive(Module, Debug)]
 pub struct InverseStft {
     /// The inverse DFT's bases; `None` under
-    /// [`Fft`](InverseSpectrumImpl::Fft) where the FFT kernels run.
+    /// [`Fft`](InverseSpectrumImpl::Fft).
     pub bases: Option<InverseDftBases>,
 
     /// `[N]`: the synthesis window.
@@ -247,8 +320,11 @@ impl InverseDftBases {
 }
 
 impl InverseStft {
-    /// How each frame's spectrum is inverted; see
-    /// [`InverseStftConfig::spectrum_impl`].
+    /// How each frame's spectrum is inverted: the config's
+    /// [`spectrum_impl`](InverseStftConfig::spectrum_impl) as resolved on the
+    /// device the synthesis was built on
+    /// ([`InverseSpectrumImpl::try_resolve`]), so never
+    /// [`Auto`](InverseSpectrumImpl::Auto).
     pub fn spectrum_impl(&self) -> InverseSpectrumImpl {
         self.spectrum_impl
     }
@@ -596,7 +672,6 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        ops::signal::fft::fft_kernels_run,
         support::testing::{
             REORDER,
             assert_tensors_close,
@@ -671,51 +746,129 @@ mod tests {
         }
     }
 
-    /// [`Fft`](InverseSpectrumImpl::Fft) inverts as
+    /// [`Auto`](InverseSpectrumImpl::Auto) inverts as
     /// [`DftMatmul`](InverseSpectrumImpl::DftMatmul) does, whole and streamed a
-    /// frame at a time, at ZONOS3's codec head's sizes and at a prime length
-    /// the kernels leave to the bases, on the performance device (the FFT
-    /// kernels with an accelerator feature but `cuda`).
+    /// frame at a time, at ZONOS3's codec head's sizes and at lengths the
+    /// kernels leave to the bases (12, a prime), on the CPU and the
+    /// performance device: by the FFT kernels exactly where they run, with no
+    /// bases, and by the bases bit for bit elsewhere.
     #[test]
     #[serial]
-    fn test_fft_matches_dft_matmul() {
-        let (device, _memory) = guarded_performance_device();
-        for (n, hop) in [(12, 4), (736, 184), (2208, 184), (401, 100)] {
-            let cfg = InverseStftConfig::new(n, hop);
-            let dft: InverseStft = cfg.clone().init(&device);
-            let fft: InverseStft = cfg
-                .with_spectrum_impl(InverseSpectrumImpl::Fft)
-                .init(&device);
-            let bins = rfft_bins(n);
-            let real: Tensor<3> =
-                seeded_tensor(n as u64, [2, bins, 6], Distribution::Default, &device);
-            let imag: Tensor<3> =
-                seeded_tensor(n as u64 + 1, [2, bins, 6], Distribution::Default, &device);
-            assert_eq!(
-                fft.bases.is_none(),
-                fft_kernels_run(&device, n),
-                "n={n}: an Fft synthesis holds bases where the kernels do not run"
-            );
-            let want = dft.istft(real.clone(), imag.clone(), None);
-            let got = fft.istft(real.clone(), imag.clone(), None);
-            got.to_data_as::<f32>()
-                .assert_approx_eq::<f32>(&want.to_data_as::<f32>(), Tolerance::absolute(1e-4));
+    fn test_auto_matches_dft_matmul() {
+        let (gpu, _memory) = guarded_performance_device();
+        for device in [cpu_device(), gpu] {
+            for (n, hop) in [(12, 4), (736, 184), (2208, 184), (401, 100)] {
+                let cfg = InverseStftConfig::new(n, hop);
+                let kernels = fft_kernels_run(&device, n);
+                let dft: InverseStft = cfg
+                    .clone()
+                    .with_spectrum_impl(InverseSpectrumImpl::DftMatmul)
+                    .init(&device);
+                let auto: InverseStft = cfg.init(&device);
+                let want = match kernels {
+                    true => InverseSpectrumImpl::Fft,
+                    false => InverseSpectrumImpl::DftMatmul,
+                };
+                assert_eq!(auto.spectrum_impl(), want, "{device:?}, n={n}");
+                assert_eq!(
+                    auto.bases.is_none(),
+                    kernels,
+                    "{device:?}, n={n}: an Auto synthesis holds bases where the kernels do not run"
+                );
+                let bins = rfft_bins(n);
+                let real: Tensor<3> =
+                    seeded_tensor(n as u64, [2, bins, 6], Distribution::Default, &device);
+                let imag: Tensor<3> =
+                    seeded_tensor(n as u64 + 1, [2, bins, 6], Distribution::Default, &device);
+                let want = dft
+                    .istft(real.clone(), imag.clone(), None)
+                    .to_data_as::<f32>();
+                let check = |got: Tensor<2>| {
+                    let got = got.to_data_as::<f32>();
+                    match kernels {
+                        true => got.assert_approx_eq::<f32>(&want, Tolerance::absolute(1e-4)),
+                        false => assert_eq!(got, want, "{device:?}, n={n}"),
+                    }
+                };
+                check(auto.istft(real.clone(), imag.clone(), None));
 
-            // A frame at a time, through the stream.
-            let mut ctx = fft.new_stream_context();
-            let mut parts = Vec::new();
-            for at in 0..6 {
-                parts.extend(fft.istft_stream(
-                    real.clone().slice(s![.., .., at..at + 1]),
-                    imag.clone().slice(s![.., .., at..at + 1]),
-                    &mut ctx,
-                ));
+                // A frame at a time, through the stream.
+                let mut ctx = auto.new_stream_context();
+                let mut parts = Vec::new();
+                for at in 0..6 {
+                    parts.extend(auto.istft_stream(
+                        real.clone().slice(s![.., .., at..at + 1]),
+                        imag.clone().slice(s![.., .., at..at + 1]),
+                        &mut ctx,
+                    ));
+                }
+                parts.extend(auto.finish_stream(&mut ctx, None));
+                let streamed = Tensor::cat(parts, 1).to_data_as::<f32>();
+                streamed.assert_approx_eq::<f32>(&want, Tolerance::absolute(1e-4));
             }
-            parts.extend(fft.finish_stream(&mut ctx, None));
-            Tensor::cat(parts, 1)
-                .to_data_as::<f32>()
-                .assert_approx_eq::<f32>(&want.to_data_as::<f32>(), Tolerance::absolute(1e-4));
         }
+    }
+
+    /// An explicit [`Fft`](InverseSpectrumImpl::Fft) builds where the FFT
+    /// kernels run and is refused elsewhere (the CPU, a prime length, the
+    /// performance device without the kernels), as `Unsupported`,
+    /// its message naming `InverseSpectrumImpl::Fft` and its help naming
+    /// [`Auto`](InverseSpectrumImpl::Auto).
+    #[test]
+    #[serial]
+    fn test_fft_is_refused_where_the_kernels_do_not_run() {
+        let (gpu, _memory) = guarded_performance_device();
+        for device in [cpu_device(), gpu] {
+            for n in [736, 401] {
+                let cfg =
+                    InverseStftConfig::new(n, 100).with_spectrum_impl(InverseSpectrumImpl::Fft);
+                let built = ModuleInit::<InverseStft>::try_init(&cfg, &device);
+                if fft_kernels_run(&device, n) {
+                    let built = built.unwrap();
+                    assert_eq!(built.spectrum_impl(), InverseSpectrumImpl::Fft);
+                    assert!(built.bases.is_none());
+                    continue;
+                }
+                ErrorMatcher::unsupported()
+                    .message_contains("InverseSpectrumImpl::Fft:")
+                    .report_contains("InverseSpectrumImpl::Auto")
+                    .assert_err(&built);
+            }
+        }
+    }
+
+    /// A synthesis built by [`Fft`](InverseSpectrumImpl::Fft) where the
+    /// kernels run, then moved to the CPU, still inverts as
+    /// [`DftMatmul`](InverseSpectrumImpl::DftMatmul) does there:
+    /// [`irfft_rows`] falls back at run time.
+    #[test]
+    #[serial]
+    fn test_a_moved_fft_synthesis_falls_back_at_run_time() {
+        use burn::module::Module as _;
+
+        let (gpu, _memory) = guarded_performance_device();
+        let cpu = cpu_device();
+        let (n, hop) = (736, 184);
+        if !fft_kernels_run(&gpu, n) {
+            return;
+        }
+        let cfg = InverseStftConfig::new(n, hop);
+        let moved: InverseStft = cfg
+            .clone()
+            .with_spectrum_impl(InverseSpectrumImpl::Fft)
+            .init(&gpu)
+            .to_device(&cpu);
+        let dft: InverseStft = cfg
+            .with_spectrum_impl(InverseSpectrumImpl::DftMatmul)
+            .init(&cpu);
+        let bins = rfft_bins(n);
+        let real: Tensor<3> = seeded_tensor(5, [2, bins, 6], Distribution::Default, &cpu);
+        let imag: Tensor<3> = seeded_tensor(6, [2, bins, 6], Distribution::Default, &cpu);
+        let want = dft.istft(real.clone(), imag.clone(), None);
+        moved
+            .istft(real, imag, None)
+            .to_data_as::<f32>()
+            .assert_approx_eq::<f32>(&want.to_data_as::<f32>(), Tolerance::absolute(1e-4));
     }
 
     /// A synthesis keeps the bases exactly as an analyzer computed the same
@@ -727,6 +880,7 @@ mod tests {
         for (inverse, forward) in [
             (InverseSpectrumImpl::DftMatmul, SpectrumImpl::DftMatmul),
             (InverseSpectrumImpl::Fft, SpectrumImpl::Fft),
+            (InverseSpectrumImpl::Auto, SpectrumImpl::Auto),
         ] {
             assert_eq!(SpectrumImpl::from(inverse), forward);
             for n in [400, 401, 736] {
@@ -737,6 +891,18 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// [`InverseStftConfig`] defaults to [`Auto`](InverseSpectrumImpl::Auto),
+    /// which round-trips through the config's JSON.
+    #[test]
+    fn test_auto_is_the_default_and_round_trips_through_json() {
+        let cfg = InverseStftConfig::new(736, 184);
+        assert_eq!(cfg.spectrum_impl, InverseSpectrumImpl::Auto);
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert!(json.contains("\"Auto\""), "{json}");
+        let back = InverseStftConfig::load_binary(json.as_bytes()).unwrap();
+        assert_eq!(back.spectrum_impl, InverseSpectrumImpl::Auto);
     }
 
     /// The overlap-add places each frame at its hop, the frame wider than the
