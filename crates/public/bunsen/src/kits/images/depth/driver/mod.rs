@@ -3,7 +3,10 @@
 //! What every depth model shares, whatever its kit. A depth model is an
 //! [`ImageDensePredictor`](crate::kits::images::support::dense::ImageDensePredictor);
 //! its card's [`ImageDepthCard`](crate::kits::images::support::card::ImageDepthCard)
-//! names its depth set and how its reference resizes it.
+//! names its depth set, the kind of depth it holds
+//! ([`DepthKind`](crate::kits::images::support::card::DepthKind): metres, or a
+//! relative inverse depth, near large), and how its reference resizes it to
+//! the source (bilinear or bicubic, corner-aligned or half-pixel).
 //!
 //! - [`try_estimate_depth`]: a batch of model inputs, with each image's
 //!   [`ImageGeometry`](crate::kits::images::support::transform::ImageGeometry),

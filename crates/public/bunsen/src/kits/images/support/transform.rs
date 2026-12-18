@@ -31,9 +31,10 @@ pub const IMAGENET_DEFAULT_STD: [f32; 3] = [0.229, 0.224, 0.225];
 
 /// The resampling filter an image is resized with, named as timm names it.
 ///
-/// The filters but one are `PIL`'s: each is antialiased, its support widened
-/// by the downscale ratio. [`BilinearUnaliased`](Self::BilinearUnaliased) is
-/// not, and timm has no name for it.
+/// The filters but two are `PIL`'s: each is antialiased, its support widened
+/// by the downscale ratio. [`BilinearUnaliased`](Self::BilinearUnaliased) and
+/// [`BicubicUnaliased`](Self::BicubicUnaliased) are not, and timm has no name
+/// for them.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum ImageInterpolation {
     /// Nearest neighbour.
@@ -55,6 +56,15 @@ pub enum ImageInterpolation {
     /// with `antialias=False`. timm has no such filter: its name,
     /// `bilinear_unaliased`, is bunsen's.
     BilinearUnaliased,
+    /// A cubic filter (`a = -0.75`) without antialiasing, on float pixels:
+    /// each output pixel the four by four input pixels around its centre's
+    /// position (half-pixel centres, the edges replicated), at any scale,
+    /// neither rounded to 8 bits nor clamped to `[0, 1]`. `OpenCV`'s
+    /// `INTER_CUBIC` resize of `image / 255`, as Depth Anything's and
+    /// Video-Depth-Anything's preprocessing runs it; torch's bicubic
+    /// interpolation with `antialias=False`. Its name, `bicubic_unaliased`,
+    /// is bunsen's.
+    BicubicUnaliased,
 }
 
 impl ImageInterpolation {
@@ -68,6 +78,7 @@ impl ImageInterpolation {
             Self::Box => "box",
             Self::Hamming => "hamming",
             Self::BilinearUnaliased => "bilinear_unaliased",
+            Self::BicubicUnaliased => "bicubic_unaliased",
         }
     }
 
@@ -82,6 +93,7 @@ impl ImageInterpolation {
             Self::Box,
             Self::Hamming,
             Self::BilinearUnaliased,
+            Self::BicubicUnaliased,
         ]
         .into_iter()
         .find(|f| f.timm_name() == name)
@@ -110,6 +122,104 @@ pub enum ImageCropMode {
     /// puts its extra pixel after the image. No image is lost; a detector's
     /// input.
     Letterbox,
+    /// Resize, keeping the aspect ratio as near as whole multiples allow, to
+    /// each side a multiple of `multiple` near the scale size, by `rule`; no
+    /// crop, no pad: the input is the resized image, each image its own
+    /// size. A dense model's input that need only be a multiple of its patch
+    /// (a DPT's).
+    FitMultiple {
+        /// Each side of the input is a multiple of this.
+        multiple: usize,
+
+        /// How the scale is chosen and each side rounded to the multiple.
+        rule: ImageFitRule,
+    },
+}
+
+/// How [`FitMultiple`](ImageCropMode::FitMultiple) fits an image: the one
+/// scale both sides take, and how each scaled side becomes a multiple.
+///
+/// Each side `s` of the scale size `t` has its own scale `t / s`; the rule
+/// picks one of the two for both sides, and rounds each scaled side to the
+/// nearest multiple (half to even, as Python's `round`).
+#[derive(Config, Debug, Copy, PartialEq, Eq)]
+pub enum ImageFitRule {
+    /// The scale nearer 1 ("scale as little as possible"), each side to its
+    /// nearest multiple: the image may end up smaller than the scale size
+    /// on one side. `transformers`' `DPTImageProcessor` with
+    /// `keep_aspect_ratio` and `ensure_multiple_of`
+    /// (`get_resize_output_image_size`): Depth Anything's `-hf`
+    /// preprocessing.
+    Nearest,
+
+    /// The larger scale, so both sides reach the scale size; a side whose
+    /// nearest multiple falls below its side of the scale size takes the
+    /// next multiple up. Upstream Depth Anything's and
+    /// Video-Depth-Anything's `Resize(keep_aspect_ratio=True,
+    /// ensure_multiple_of=14, resize_method="lower_bound")`.
+    LowerBound,
+}
+
+impl ImageFitRule {
+    /// A `[height, width]` image's fitted `[height, width]`, to `target`
+    /// (the scale size) at a multiple of `multiple`, both references'
+    /// arithmetic in `f64`: each side's scale `target / side`, the chosen
+    /// scale times the side, over the multiple, rounded half to even, times
+    /// the multiple.
+    ///
+    /// ```rust
+    /// use bunsen::kits::images::support::transform::ImageFitRule;
+    ///
+    /// // A 16:9 frame: both rules reach 518 on the short side.
+    /// assert_eq!(
+    ///     ImageFitRule::LowerBound.fit([1080, 1920], [518, 518], 14),
+    ///     [518, 924]
+    /// );
+    /// assert_eq!(
+    ///     ImageFitRule::Nearest.fit([1080, 1920], [518, 518], 14),
+    ///     [518, 924]
+    /// );
+    /// // A small 4:3 image: the scale nearer 1 fits the long side.
+    /// assert_eq!(
+    ///     ImageFitRule::Nearest.fit([375, 500], [518, 518], 14),
+    ///     [392, 518]
+    /// );
+    /// assert_eq!(
+    ///     ImageFitRule::LowerBound.fit([375, 500], [518, 518], 14),
+    ///     [518, 686]
+    /// );
+    /// ```
+    ///
+    /// # Panics
+    /// For a multiple of 0, or an image with an empty side.
+    pub fn fit(
+        self,
+        image: [usize; 2],
+        target: [usize; 2],
+        multiple: usize,
+    ) -> [usize; 2] {
+        assert!(
+            multiple > 0 && !image.contains(&0),
+            "fitting a {image:?} image to a multiple of {multiple}: an empty side or multiple"
+        );
+        let scales = [0, 1].map(|axis| target[axis] as f64 / image[axis] as f64);
+        let [scale_h, scale_w] = scales;
+        let scale = match self {
+            Self::Nearest if (1.0 - scale_w).abs() < (1.0 - scale_h).abs() => scale_w,
+            Self::Nearest => scale_h,
+            Self::LowerBound => scale_h.max(scale_w),
+        };
+        let m = multiple as f64;
+        [0, 1].map(|axis| {
+            let scaled = scale * image[axis] as f64;
+            let nearest = (scaled / m).round_ties_even() * m;
+            let side = match self {
+                Self::LowerBound if nearest < target[axis] as f64 => (scaled / m).ceil() * m,
+                _ => nearest,
+            };
+            side as usize
+        })
+    }
 }
 
 /// An image model's eval transform, as timm's `transforms_imagenet_eval`
@@ -325,13 +435,17 @@ impl ImageEvalTransformConfig {
     ///   rounded half to even.
     /// - [`Letterbox`](ImageCropMode::Letterbox): both sides times the smaller
     ///   of `scale / side`, rounded half to even, at least 1.
+    /// - [`FitMultiple`](ImageCropMode::FitMultiple): its rule's
+    ///   [`fit`](ImageFitRule::fit) to the scale size.
     ///
     /// See the [errors convention](crate::errors#convention-try_x-and-x);
     /// [`resize_size`](Self::resize_size) is the panicking twin.
     ///
     /// # Errors
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an image with
-    /// an empty side, or a `crop_pct` that is not in `(0, 1]`.
+    /// an empty side, or a `crop_pct` that is not in `(0, 1]`, or an image
+    /// [`FitMultiple`](ImageCropMode::FitMultiple) fits to an empty side (a
+    /// side under half the multiple after scaling).
     pub fn try_resize_size(
         &self,
         image: [usize; 2],
@@ -370,6 +484,21 @@ impl ImageEvalTransformConfig {
                 let r = (scale[0] as f64 / height as f64).min(scale[1] as f64 / width as f64);
                 [height, width].map(|side| ((side as f64 * r).round_ties_even() as usize).max(1))
             }
+            ImageCropMode::FitMultiple { multiple, rule } => {
+                let fitted = rule.fit(image, scale, multiple);
+                if fitted.contains(&0) {
+                    return Err(ConstraintError::custom(
+                        "ImageEvalTransformConfig::try_resize_size",
+                        "image",
+                        format!(
+                            "a {height}x{width} image fits {rule:?} to {fitted:?} at a multiple \
+                             of {multiple}: an empty side"
+                        ),
+                    )
+                    .into());
+                }
+                fitted
+            }
         })
     }
 
@@ -387,15 +516,17 @@ impl ImageEvalTransformConfig {
     }
 
     /// The `[height, width]` the transform makes of an image resized to
-    /// `resized`: the [`size`](Self::size), or in
+    /// `resized`: the [`size`](Self::size); in
     /// [`Letterbox`](ImageCropMode::Letterbox) mode with a
-    /// [`pad_multiple`](Self::pad_multiple), each side rounded up to it.
+    /// [`pad_multiple`](Self::pad_multiple), each side rounded up to it; in
+    /// [`FitMultiple`](ImageCropMode::FitMultiple) mode, `resized` itself.
     pub fn input_size(
         &self,
         resized: [usize; 2],
     ) -> [usize; 2] {
         match (self.crop_mode, self.pad_multiple) {
             (ImageCropMode::Letterbox, Some(m)) => resized.map(|side| side.div_ceil(m) * m),
+            (ImageCropMode::FitMultiple { .. }, _) => resized,
             _ => self.size,
         }
     }
@@ -483,7 +614,9 @@ impl ImageEvalTransformConfig {
         let fill = match self.crop_mode {
             ImageCropMode::Border => self.border_fill(),
             ImageCropMode::Letterbox => self.pad_fill.clone().unwrap_or_else(|| self.border_fill()),
-            ImageCropMode::Center | ImageCropMode::Squash => vec![0.0; channels],
+            ImageCropMode::Center | ImageCropMode::Squash | ImageCropMode::FitMultiple { .. } => {
+                vec![0.0; channels]
+            }
         };
         let [_, _, height, width] = resized.dims();
         let size = self.input_size([height, width]);
@@ -510,8 +643,9 @@ impl ImageEvalTransformConfig {
     ///
     /// # Errors
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `crop_pct`
-    /// not in `(0, 1]`, an empty size, or a mean or std that does not hold
-    /// one value per channel.
+    /// not in `(0, 1]`, an empty size, a zero `pad_multiple` or
+    /// [`FitMultiple`](ImageCropMode::FitMultiple) `multiple`, or a mean or
+    /// std that does not hold one value per channel.
     pub fn try_validate(&self) -> BunsenResult<()> {
         if !(self.crop_pct > 0.0 && self.crop_pct <= 1.0) {
             return Err(ConstraintError::out_of_range(
@@ -524,6 +658,13 @@ impl ImageEvalTransformConfig {
         }
         if self.size.contains(&0) {
             return Err(ConstraintError::zero_or_empty("ImageEvalTransformConfig", "size").into());
+        }
+        if let ImageCropMode::FitMultiple { multiple: 0, .. } = self.crop_mode {
+            return Err(ConstraintError::zero_or_empty(
+                "ImageEvalTransformConfig",
+                "crop_mode.multiple",
+            )
+            .into());
         }
         if self.pad_multiple == Some(0) {
             return Err(
@@ -806,10 +947,124 @@ mod tests {
             ImageInterpolation::Box,
             ImageInterpolation::Hamming,
             ImageInterpolation::BilinearUnaliased,
+            ImageInterpolation::BicubicUnaliased,
         ] {
             assert_eq!(ImageInterpolation::from_timm_name(f.timm_name()), Some(f));
         }
         assert_eq!(ImageInterpolation::from_timm_name("random"), None);
+    }
+
+    /// A DPT's transform at 518, a multiple of 14, by `rule`: no crop, the
+    /// cubic without antialiasing.
+    fn fit_multiple(rule: ImageFitRule) -> ImageEvalTransformConfig {
+        ImageEvalTransformConfig::new()
+            .with_size([518, 518])
+            .with_crop_pct(1.0)
+            .with_crop_mode(ImageCropMode::FitMultiple { multiple: 14, rule })
+            .with_interpolation(ImageInterpolation::BicubicUnaliased)
+    }
+
+    /// Both rules' sizes are their references' on the fixture's sources
+    /// (`gen_dpt_transform_fixtures.py`): `transformers`'
+    /// `get_resize_output_image_size` for `Nearest`, upstream Depth
+    /// Anything's `Resize(lower_bound)` for `LowerBound`, each to 518 at a
+    /// multiple of 14. A 16:9 frame (1080x1920) is 518x924 by both; small
+    /// and 4:3 images part.
+    #[cfg(feature = "store")]
+    #[test]
+    fn test_fit_multiple_is_the_references() {
+        use crate::support::testing::{
+            ToyFixture,
+            testdata,
+        };
+
+        let fixture =
+            ToyFixture::load_io(testdata!("images/dpt_transform.safetensors"), &cpu_device());
+        let pairs = |key: &str| -> Vec<[usize; 2]> {
+            fixture
+                .usizes(key)
+                .chunks_exact(2)
+                .map(|p| [p[0], p[1]])
+                .collect()
+        };
+        let sources = pairs("fit_sources");
+        assert!(sources.contains(&[1080, 1920]));
+        for (rule, key) in [
+            (ImageFitRule::Nearest, "fit_nearest"),
+            (ImageFitRule::LowerBound, "fit_lower_bound"),
+        ] {
+            let t = fit_multiple(rule);
+            let want = pairs(key);
+            assert_eq!(want.len(), sources.len());
+            for (source, want) in sources.iter().zip(want) {
+                assert_eq!(t.resize_size(*source), want, "{rule:?} {source:?}");
+            }
+        }
+        assert_eq!(
+            fit_multiple(ImageFitRule::LowerBound).resize_size([1080, 1920]),
+            [518, 924]
+        );
+    }
+
+    /// Fitted to a multiple, the input is the resized image, unpadded and
+    /// uncropped, whatever its size; and it is not cropped by the second
+    /// half.
+    #[test]
+    fn test_fit_multiple_geometry() {
+        let t = fit_multiple(ImageFitRule::LowerBound);
+        let g = t.try_geometry([480, 640]).unwrap();
+        assert_eq!(
+            g,
+            ImageGeometry {
+                source: [480, 640],
+                resized: [518, 686],
+                offset: [0, 0],
+                input: [518, 686],
+            }
+        );
+        let device = cpu_device();
+        let t = t.with_channels(1).with_mean(vec![0.5]).with_std(vec![0.5]);
+        let out = t.crop_and_normalize(Tensor::<4>::ones([1, 1, 28, 42], &device));
+        out.to_data()
+            .assert_eq(&Tensor::<4>::ones([1, 1, 28, 42], &device).to_data(), true);
+    }
+
+    /// The nearer scale rounds half to even, as Python's `round`: 21 at 14
+    /// is 1.5 multiples, which is 2 (28), and 35 (2.5) is 2 (28) too.
+    #[test]
+    fn test_fit_multiple_rounds_half_to_even() {
+        let t = ImageEvalTransformConfig::new()
+            .with_size([28, 28])
+            .with_crop_pct(1.0)
+            .with_crop_mode(ImageCropMode::FitMultiple {
+                multiple: 14,
+                rule: ImageFitRule::Nearest,
+            });
+        // Scale 1 (the height already fits): the width stays 21, then 35.
+        assert_eq!(t.resize_size([28, 21]), [28, 28]);
+        assert_eq!(t.resize_size([28, 35]), [28, 28]);
+    }
+
+    /// A zero multiple, and an image whose side fits to no multiple, are
+    /// `Constraint`.
+    #[test]
+    fn test_fit_multiple_refusals() {
+        let zero = ImageEvalTransformConfig::new().with_crop_mode(ImageCropMode::FitMultiple {
+            multiple: 0,
+            rule: ImageFitRule::Nearest,
+        });
+        ErrorMatcher::constraint()
+            .constraint_on("ImageEvalTransformConfig", "crop_mode.multiple")
+            .assert_err(&zero.try_validate());
+        // 1x100 at the nearer scale (518 / 100 is nearer 1): the height is
+        // 5.18, under half of 14.
+        ErrorMatcher::constraint()
+            .message_contains("an empty side")
+            .assert_err(&fit_multiple(ImageFitRule::Nearest).try_resize_size([1, 100]));
+        assert_eq!(
+            fit_multiple(ImageFitRule::LowerBound).resize_size([1, 100]),
+            [518, 51800]
+        );
     }
 
     /// A letterboxed image's frame is its resized span at its offset; a

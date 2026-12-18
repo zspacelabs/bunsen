@@ -10,6 +10,7 @@ use burn::{
 
 use super::source_maps::{
     SourceFrame,
+    SourceMapResize,
     try_maps_to_source,
 };
 use crate::{
@@ -121,7 +122,11 @@ fn try_class_map_under(
     frame.try_validate()?;
     let [height, width] = frame.size;
     let chunk_logits = |first: usize, count: usize| -> BunsenResult<Tensor<3>> {
-        try_maps_to_source(logits.clone().narrow(0, first, count), frame, false)
+        try_maps_to_source(
+            logits.clone().narrow(0, first, count),
+            frame,
+            SourceMapResize::bilinear(false),
+        )
     };
 
     if classes == 1 {

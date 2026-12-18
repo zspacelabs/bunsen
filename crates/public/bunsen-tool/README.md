@@ -3474,9 +3474,10 @@ release files are AGPL-3.0.
 
 ### images depth
 
-`images depth run` estimates each pixel's depth in each image file, in metres, and prints each image's size and its
-depths: the least, the greatest, the mean and the median. Each image goes through the checkpoint's own eval transform (a
-YOLO depth estimator's stretch to 768x768, each axis on its own), and its depth map comes back at the image's own size:
+`images depth run` estimates each pixel's depth in each image file and prints each image's size, the kind of depth the
+model gives (`metric`, in metres; or `relative_inverse`, unitless, near large) and its depths: the least, the greatest,
+the mean and the median. Each image goes through the checkpoint's own eval transform (a YOLO depth estimator's stretch
+to 768x768, each axis on its own), and its depth map comes back at the image's own size:
 
 ```sh
 bunsen-tool images depth run room.jpg
@@ -3485,10 +3486,11 @@ bunsen-tool images depth run --maps png16,color --map-dir depth/ room.jpg bus.pn
 
 `--model` takes a name `images depth list` shows (Ultralytics' YOLO26 depth estimators); the default is
 `ultralytics/yolo26n-depth`. `--maps` writes depth map files in `--map-dir`, any of: `png16` (`{image}.depth.png`, a
-16-bit greyscale PNG, the image's printed range scaled to the whole range of the PNG, near dark), `raw`
-(`{image}.depth.safetensors`, the depths in metres as the f32 tensor `depth`, `[height, width]`) and `color`
-(`{image}.depth.color.png`, a preview by inverse depth, near bright and warm, far dark and cool). `--format json`
-prints JSON. The release files are AGPL-3.0.
+16-bit greyscale PNG, the image's printed range scaled to the whole range of the PNG, near dark for either kind: an
+inverse depth's levels are flipped, so a level grows with distance), `raw` (`{image}.depth.safetensors`, the depths as
+the model gives them, as the f32 tensor `depth`, `[height, width]`, its metadata naming the `kind` and, for metric
+depth, the `unit` `m`) and `color` (`{image}.depth.color.png`, a preview by inverse depth, near bright and warm, far
+dark and cool). `--format json` prints JSON. The release files are AGPL-3.0.
 
 ## text: normalization on its own
 

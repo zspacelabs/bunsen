@@ -9,7 +9,10 @@ use burn::{
     prelude::Tensor,
 };
 
-use crate::support::math::bilinear_taps;
+use crate::support::math::{
+    bicubic_taps,
+    bilinear_taps,
+};
 
 /// A [`Linear`] of a torch `nn.Linear`'s weight, `[out, in]` (transposed to
 /// burn's `[in, out]`), and its bias, if it has one: a module test's layer,
@@ -76,6 +79,43 @@ pub fn torch_bilinear_resize(
             let top = at(y0, x0) * (1.0 - lx) + at(y0, x1) * lx;
             let bottom = at(y1, x0) * (1.0 - lx) + at(y1, x1) * lx;
             out.push(top * (1.0 - ly) + bottom * ly);
+        }
+    }
+    out
+}
+
+/// A `[height, width]` map, row-major, resized on the host as torch's
+/// `interpolate(mode="bicubic", align_corners=False)` resizes it, without
+/// antialiasing: each output pixel the four by four neighbours around its
+/// half-pixel source position, as [`bicubic_taps`] weighs them (the edges
+/// replicated), in `f64`. A test's reference for a device resize.
+///
+/// ```
+/// use bunsen::support::testing::torch_bicubic_resize;
+///
+/// // A constant stays constant; an identity resize is the map.
+/// let out = torch_bicubic_resize(&[2.0; 6], [2, 3], [5, 4]);
+/// assert!(out.iter().all(|v| (v - 2.0).abs() < 1e-6));
+/// let map = [0.0, 1.0, 4.0, 9.0];
+/// assert_eq!(torch_bicubic_resize(&map, [2, 2], [2, 2]), map.to_vec());
+/// ```
+pub fn torch_bicubic_resize(
+    map: &[f32],
+    [ih, iw]: [usize; 2],
+    [oh, ow]: [usize; 2],
+) -> Vec<f32> {
+    let rows = bicubic_taps(ih, oh, ih as f64 / oh as f64);
+    let cols = bicubic_taps(iw, ow, iw as f64 / ow as f64);
+    let mut out = Vec::with_capacity(oh * ow);
+    for (ys, wys) in &rows {
+        for (xs, wxs) in &cols {
+            let mut v = 0.0;
+            for (&y, wy) in ys.iter().zip(wys) {
+                for (&x, wx) in xs.iter().zip(wxs) {
+                    v += f64::from(map[y * iw + x]) * wy * wx;
+                }
+            }
+            out.push(v as f32);
         }
     }
     out

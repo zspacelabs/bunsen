@@ -50,8 +50,9 @@ pub enum ImagesSubCommand {
 
     /// Depth estimation with a YOLO depth estimator.
     ///
-    /// Image files to a depth per pixel in metres, summarised per image and
-    /// written as depth map files (`images depth run`); and the checkpoints
+    /// Image files to a depth per pixel (in metres, or a relative inverse
+    /// depth, as the model gives it), summarised per image and written as
+    /// depth map files (`images depth run`); and the checkpoints
     /// (`images depth list`, `images depth fetch`).
     Depth(ImagesDepthCommandGroup),
 

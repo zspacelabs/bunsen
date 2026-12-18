@@ -22,7 +22,7 @@
 //!   class logits to a class per source pixel.
 //!
 //! - [`depth`]: depth models' shared driver: a dense predictor's depth map to a
-//!   depth in metres per source pixel.
+//!   depth per source pixel, in metres or relative.
 //!
 //! What the kits share sits in [`support`]: the eval transform that turns a
 //! resized image into a model's input.

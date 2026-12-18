@@ -33,9 +33,12 @@ use crate::{
         Rule,
         WithOkOrPanic,
     },
-    ops::images::boxes::{
-        BoxDecodeConfig,
-        BoxSelectionConfig,
+    ops::images::{
+        boxes::{
+            BoxDecodeConfig,
+            BoxSelectionConfig,
+        },
+        source_maps::SourceMapResize,
     },
 };
 
@@ -169,18 +172,95 @@ pub struct ImageSegmentationCard {
     pub class_set: String,
 }
 
+/// What a depth model's map values are: their unit, and which way is near.
+///
+/// Each kind a depth model is trained to give is a variant; affine-invariant
+/// depth (depth up to a scale and shift, near small) joins as one of its own
+/// when a model gives it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DepthKind {
+    /// Depth in metres along the camera's axis: near small, far large.
+    Metric,
+
+    /// Relative inverse depth (disparity up to an unknown scale and shift,
+    /// per image): unitless, near large, far small; 0 or less at the
+    /// farthest a model sees.
+    RelativeInverse,
+}
+
+impl DepthKind {
+    /// The kind's name, as a tool prints it: `metric`, `relative_inverse`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Metric => "metric",
+            Self::RelativeInverse => "relative_inverse",
+        }
+    }
+
+    /// The kind [`name`](Self::name) names, or `None` for a name of no kind.
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Metric, Self::RelativeInverse]
+            .into_iter()
+            .find(|kind| kind.name() == name)
+    }
+
+    /// The values' unit: `m` for [`Metric`](Self::Metric), none for a
+    /// relative kind.
+    pub fn unit(self) -> Option<&'static str> {
+        match self {
+            Self::Metric => Some("m"),
+            Self::RelativeInverse => None,
+        }
+    }
+
+    /// Whether a larger value is nearer the camera: an inverse depth's.
+    pub fn near_is_large(self) -> bool {
+        match self {
+            Self::Metric => false,
+            Self::RelativeInverse => true,
+        }
+    }
+}
+
 /// How a depth model's outputs become depth maps: which of its
-/// [`DenseMaps`](super::dense::DenseMaps) sets holds its depth, and how its
-/// reference resizes it to the source
+/// [`DenseMaps`](super::dense::DenseMaps) sets holds its depth, what kind of
+/// depth it is, and how its reference resizes it to the source
 /// ([`try_maps_to_source`](crate::ops::images::source_maps::try_maps_to_source)).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageDepthCard {
-    /// The set of the depth map: one, `[batch, 1, h, w]`, in metres.
+    /// The set of the depth map: one, `[batch, 1, h, w]`, of the card's
+    /// [`kind`](Self::kind).
     pub depth_set: String,
 
-    /// Whether the resizes to the input and the source align corners (rather
-    /// than place half-pixel centres).
-    pub align_corners: bool,
+    /// What the map's values are.
+    pub kind: DepthKind,
+
+    /// The resizes to the input and the source: their filter, and whether
+    /// they align corners (rather than place half-pixel centres).
+    pub resize: SourceMapResize,
+}
+
+impl ImageDepthCard {
+    /// A card of `kind` depth in `depth_set`, resized to the source by the
+    /// [`SourceMapResize`] default: bilinear, corner-aligned.
+    pub fn new(
+        depth_set: impl Into<String>,
+        kind: DepthKind,
+    ) -> Self {
+        Self {
+            depth_set: depth_set.into(),
+            kind,
+            resize: SourceMapResize::default(),
+        }
+    }
+
+    /// The card resized to the source by `resize`.
+    pub fn with_resize(
+        self,
+        resize: SourceMapResize,
+    ) -> Self {
+        Self { resize, ..self }
+    }
 }
 
 /// The key of a classifier's label set (its synsets) in an image build's
@@ -523,6 +603,52 @@ pub struct ImageModelConstruct<M> {
     pub card: ImageModelCard,
 }
 
+#[cfg(test)]
+mod depth_card_tests {
+    use super::*;
+    use crate::ops::images::source_maps::SourceMapFilter;
+
+    /// Each kind's name reads back as itself; a name of no kind reads as
+    /// `None`. Metric depth is in metres, near small; relative inverse
+    /// depth has no unit, near large.
+    #[test]
+    fn test_depth_kinds() {
+        for kind in [DepthKind::Metric, DepthKind::RelativeInverse] {
+            assert_eq!(DepthKind::from_name(kind.name()), Some(kind));
+        }
+        assert_eq!(DepthKind::from_name("disparity"), None);
+        assert_eq!(
+            (DepthKind::Metric.unit(), DepthKind::Metric.near_is_large()),
+            (Some("m"), false)
+        );
+        assert_eq!(
+            (
+                DepthKind::RelativeInverse.unit(),
+                DepthKind::RelativeInverse.near_is_large()
+            ),
+            (None, true)
+        );
+    }
+
+    /// A card resizes bilinearly with aligned corners unless it says
+    /// otherwise.
+    #[test]
+    fn test_depth_card_resize() {
+        let card = ImageDepthCard::new("depth", DepthKind::RelativeInverse);
+        assert_eq!(
+            (card.depth_set.as_str(), card.kind, card.resize),
+            (
+                "depth",
+                DepthKind::RelativeInverse,
+                SourceMapResize::bilinear(true)
+            )
+        );
+        let card = card.with_resize(SourceMapResize::bicubic(false));
+        assert_eq!(card.resize.filter, SourceMapFilter::Bicubic);
+        assert!(!card.resize.align_corners);
+    }
+}
+
 #[cfg(all(test, feature = "cache"))]
 mod tests {
     use std::{
@@ -610,10 +736,7 @@ mod tests {
     /// without one as `Unsupported`.
     #[test]
     fn test_tasks() {
-        let depth = |set: &str| ImageDepthCard {
-            depth_set: set.into(),
-            align_corners: true,
-        };
+        let depth = |set: &str| ImageDepthCard::new(set, DepthKind::Metric);
         let segmentation = ImageSegmentationCard {
             class_set: "classes".into(),
         };

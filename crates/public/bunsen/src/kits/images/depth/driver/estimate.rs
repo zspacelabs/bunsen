@@ -23,8 +23,10 @@ use crate::{
     ops::images::source_maps::try_maps_to_source,
 };
 
-/// An image's depth map: a depth per source pixel, in metres, row-major, at
-/// the source image's `[height, width]`; [`range`](SourceMap::range) and
+/// An image's depth map: a depth per source pixel, of its model card's
+/// [`DepthKind`](crate::kits::images::support::card::DepthKind) (metres, or
+/// a relative inverse depth, near large), row-major, at the source image's
+/// `[height, width]`; [`range`](SourceMap::range) and
 /// [`mean`](SourceMap::mean) summarise it.
 pub type DepthMap = SourceMap<f32>;
 
@@ -36,7 +38,7 @@ pub type DepthMap = SourceMap<f32>;
 ///
 /// - `model`: the depth model.
 /// - `card`: its card; its [`try_depth`](ImageModelCard::try_depth) task names
-///   the depth set and its resize.
+///   the depth set, its kind and its resize.
 /// - `images`: `[batch, channels, height, width]` model inputs.
 /// - `geometry`: where each image landed in its input.
 ///
@@ -85,7 +87,7 @@ pub fn try_estimate_depth(
             let values = try_maps_to_source(
                 map.clone().narrow(0, b, 1).reshape([1, h, w]),
                 frame,
-                depth.align_corners,
+                depth.resize,
             )?
             .into_data()
             .convert::<f32>()
@@ -112,6 +114,8 @@ mod tests {
         },
         ops::images::source_maps::{
             SourceFrame,
+            SourceMapFilter,
+            SourceMapResize,
             maps_to_source,
         },
         support::testing::{
@@ -140,39 +144,50 @@ mod tests {
     }
 
     /// Each image's map is its own depth through [`maps_to_source`] with its
-    /// own geometry, corner-aligned as the card says, at its source's size;
-    /// positive.
+    /// own geometry, resized as the card says (bilinear, or bicubic), at its
+    /// source's size; bilinear from a positive map, positive.
     #[test]
     #[serial]
     fn test_estimate_maps_each_image() {
         let device = cpu_device();
-        let (model, card) = (toy_depth_model(), toy_depth_model_card());
+        let model = toy_depth_model();
+        let bilinear = toy_depth_model_card();
+        let mut bicubic = bilinear.clone();
+        bicubic.try_depth_mut().unwrap().resize = SourceMapResize::bicubic(false);
         let images = seeded_tensor::<4>(8, [2, 3, 32, 32], Distribution::Default, &device);
         let geometry = geometries();
-        let maps = try_estimate_depth(&model, &card, images.clone(), &geometry).unwrap();
-
-        let depth = model.forward_dense(images).try_take("depth").unwrap().maps;
+        let depth = model
+            .forward_dense(images.clone())
+            .try_take("depth")
+            .unwrap()
+            .maps;
         let [_, _, h, w] = depth[0].dims();
         assert_eq!([h, w], [16, 16]);
-        for (b, (map, g)) in maps.iter().zip(&geometry).enumerate() {
-            assert_eq!(map.size(), g.source);
-            let frame = SourceFrame {
-                input: g.input,
-                content_offset: [0, 0],
-                content_size: g.resized,
-                size: g.source,
-            };
-            let want = tensor_to_vec_as::<f32, 3>(&maps_to_source(
-                depth[0].clone().narrow(0, b, 1).reshape([1, h, w]),
-                &frame,
-                true,
-            ));
-            assert_eq!(map.values(), want, "image {b}");
-            assert!(map.values().iter().all(|&v| v > 0.0));
-            let [low, high] = map.range().unwrap();
-            let mean = map.mean().unwrap();
-            assert!(f64::from(low) <= mean && mean <= f64::from(high));
-            assert_eq!(map.get(0, 0), map.values()[0]);
+        for card in [bilinear, bicubic] {
+            let resize = card.depth().resize;
+            let maps = try_estimate_depth(&model, &card, images.clone(), &geometry).unwrap();
+            for (b, (map, g)) in maps.iter().zip(&geometry).enumerate() {
+                assert_eq!(map.size(), g.source);
+                let frame = SourceFrame {
+                    input: g.input,
+                    content_offset: [0, 0],
+                    content_size: g.resized,
+                    size: g.source,
+                };
+                let want = tensor_to_vec_as::<f32, 3>(&maps_to_source(
+                    depth[0].clone().narrow(0, b, 1).reshape([1, h, w]),
+                    &frame,
+                    resize,
+                ));
+                assert_eq!(map.values(), want, "{resize:?} image {b}");
+                if resize.filter == SourceMapFilter::Bilinear {
+                    assert!(map.values().iter().all(|&v| v > 0.0));
+                }
+                let [low, high] = map.range().unwrap();
+                let mean = map.mean().unwrap();
+                assert!(f64::from(low) <= mean && mean <= f64::from(high));
+                assert_eq!(map.get(0, 0), map.values()[0]);
+            }
         }
     }
 

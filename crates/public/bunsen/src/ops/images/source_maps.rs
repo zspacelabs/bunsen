@@ -49,6 +49,86 @@ pub struct SourceFrame {
     pub size: [usize; 2],
 }
 
+/// The filter [`SourceMapResize`] resizes a map with: torch's
+/// `interpolate` mode, without antialiasing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceMapFilter {
+    /// Linear on each axis, from the two samples around a position.
+    Bilinear,
+
+    /// Keys' cubic (`a = -0.75`) on each axis, from the four samples around
+    /// a position, the edges replicated; it overshoots at sharp edges.
+    Bicubic,
+}
+
+/// How [`try_maps_to_source`] resizes a map: its filter, and whether it
+/// aligns the corner pixels of its input and output (torch's
+/// `align_corners=True`) rather than place samples at half-pixel centres;
+/// torch's `interpolate(mode, align_corners)`, as a model's reference
+/// resizes its maps.
+///
+/// The [`Default`] is bilinear and corner-aligned.
+///
+/// ```rust
+/// use bunsen::ops::images::source_maps::{
+///     SourceMapFilter,
+///     SourceMapResize,
+/// };
+///
+/// assert_eq!(SourceMapResize::default(), SourceMapResize::bilinear(true));
+/// assert_eq!(
+///     SourceMapResize::bicubic(false).filter,
+///     SourceMapFilter::Bicubic
+/// );
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SourceMapResize {
+    /// The filter.
+    pub filter: SourceMapFilter,
+
+    /// Whether the corner pixels align, rather than half-pixel centres.
+    pub align_corners: bool,
+}
+
+impl Default for SourceMapResize {
+    fn default() -> Self {
+        Self::bilinear(true)
+    }
+}
+
+impl SourceMapResize {
+    /// Bilinear, corner-aligned or half-pixel.
+    pub const fn bilinear(align_corners: bool) -> Self {
+        Self {
+            filter: SourceMapFilter::Bilinear,
+            align_corners,
+        }
+    }
+
+    /// Bicubic, corner-aligned or half-pixel.
+    pub const fn bicubic(align_corners: bool) -> Self {
+        Self {
+            filter: SourceMapFilter::Bicubic,
+            align_corners,
+        }
+    }
+
+    /// burn's `interpolate` options for a resize to `size` (`[height,
+    /// width]`).
+    pub fn options(
+        &self,
+        size: [usize; 2],
+    ) -> InterpolateOptions {
+        let mode = match self.filter {
+            SourceMapFilter::Bilinear => InterpolateMode::Bilinear,
+            SourceMapFilter::Bicubic => InterpolateMode::Bicubic,
+        };
+        InterpolateOptions::new(mode)
+            .with_align_corners(self.align_corners)
+            .with_output_size(size)
+    }
+}
+
 impl SourceFrame {
     /// Validates the frame: a nonempty size, and a nonempty content span
     /// inside the input.
@@ -86,17 +166,18 @@ impl SourceFrame {
 /// One image's maps over a model's input, on its source image instead: the
 /// steps a dense predictor's postprocessing takes.
 ///
-/// 1. The maps are resized to the frame's `input` size, bilinearly, without
+/// 1. The maps are resized to the frame's `input` size by `resize`, without
 ///    antialiasing;
 /// 2. cut to the image's content in the input: `content_size` pixels from
 ///    `content_offset`;
 /// 3. resized to the frame's `size`, as in 1.
 ///
-/// Each resize either places samples at half-pixel centres (torch's
-/// `align_corners=False`) or aligns the corner pixels of its input and
-/// output (`align_corners=True`), as the model's reference resizes. A resize
-/// to the same size is none. Both resizes run; their composition is not one
-/// resize. Computed in f32, whatever the maps' dtype.
+/// Each resize is `resize`'s filter, placing samples at half-pixel centres
+/// (torch's `align_corners=False`) or aligning the corner pixels of its
+/// input and output (`align_corners=True`), as the model's reference
+/// resizes. A resize to the same size is none. Both resizes run; their
+/// composition is not one resize. Computed in f32, whatever the maps'
+/// dtype.
 ///
 /// See the [errors convention](crate::errors#convention-try_x-and-x);
 /// [`maps_to_source`] is the panicking twin.
@@ -105,8 +186,7 @@ impl SourceFrame {
 ///
 /// - `maps`: `[channels, h, w]`, one image's maps.
 /// - `frame`: the image's place in the input, and its size.
-/// - `align_corners`: whether the resizes align corners, rather than place
-///   half-pixel centres.
+/// - `resize`: the resizes' filter and alignment.
 ///
 /// # Returns
 ///
@@ -119,7 +199,7 @@ impl SourceFrame {
 pub fn try_maps_to_source(
     maps: Tensor<3>,
     frame: &SourceFrame,
-    align_corners: bool,
+    resize: SourceMapResize,
 ) -> BunsenResult<Tensor<3>> {
     let [channels, h, w] = unpack_shape_contract!(["channels", "h", "w"], &maps.dims());
     if channels == 0 || h == 0 || w == 0 {
@@ -131,12 +211,7 @@ pub fn try_maps_to_source(
         if [xh, xw] == to {
             return x;
         }
-        interpolate(
-            x,
-            InterpolateOptions::new(InterpolateMode::Bilinear)
-                .with_align_corners(align_corners)
-                .with_output_size(to),
-        )
+        interpolate(x, resize.options(to))
     };
     let [height, width] = frame.size;
     let maps = maps.cast(DType::F32).reshape([1, channels, h, w]);
@@ -157,9 +232,9 @@ pub fn try_maps_to_source(
 pub fn maps_to_source(
     maps: Tensor<3>,
     frame: &SourceFrame,
-    align_corners: bool,
+    resize: SourceMapResize,
 ) -> Tensor<3> {
-    try_maps_to_source(maps, frame, align_corners).ok_or_panic()
+    try_maps_to_source(maps, frame, resize).ok_or_panic()
 }
 
 #[cfg(test)]
@@ -176,6 +251,7 @@ mod tests {
             guarded_performance_device,
             seeded_tensor,
             tensor_to_vec_as,
+            torch_bicubic_resize,
             torch_bilinear_resize,
         },
     };
@@ -186,7 +262,7 @@ mod tests {
         maps: &[f32],
         [channels, h, w]: [usize; 3],
         frame: &SourceFrame,
-        align_corners: bool,
+        resize: SourceMapResize,
     ) -> Vec<f32> {
         let SourceFrame {
             input,
@@ -194,7 +270,13 @@ mod tests {
             content_size: [ch, cw],
             size,
         } = *frame;
-        let resize = |map: &[f32], from, to| torch_bilinear_resize(map, from, to, align_corners);
+        let resize = |map: &[f32], from, to| match resize.filter {
+            SourceMapFilter::Bilinear => torch_bilinear_resize(map, from, to, resize.align_corners),
+            SourceMapFilter::Bicubic => {
+                assert!(!resize.align_corners, "the host's bicubic is half-pixel");
+                torch_bicubic_resize(map, from, to)
+            }
+        };
         (0..channels)
             .flat_map(|c| {
                 let resized = resize(&maps[c * h * w..][..h * w], [h, w], input);
@@ -206,9 +288,10 @@ mod tests {
             .collect()
     }
 
-    /// On seeded maps, both alignments are the host's: letterbox padding cut
-    /// away, the content enlarged on one axis and shrunk on the other; and a
-    /// stretch's whole input, enlarged on both.
+    /// On seeded maps, bilinear in both alignments and bicubic half-pixel
+    /// are the host's: letterbox padding cut away, the content enlarged on
+    /// one axis and shrunk on the other; and a stretch's whole input,
+    /// enlarged on both.
     #[test]
     #[serial]
     fn test_maps_to_source_is_the_hosts() {
@@ -231,15 +314,19 @@ mod tests {
             },
         ] {
             let size = frame.size;
-            for align_corners in [false, true] {
-                let got = maps_to_source(maps.clone(), &frame, align_corners);
+            for resize in [
+                SourceMapResize::bilinear(false),
+                SourceMapResize::bilinear(true),
+                SourceMapResize::bicubic(false),
+            ] {
+                let got = maps_to_source(maps.clone(), &frame, resize);
                 assert_eq!(got.dims(), [2, size[0], size[1]]);
                 let got = tensor_to_vec_as::<f32, 3>(&got);
-                let want = host(&host_maps, dims, &frame, align_corners);
+                let want = host(&host_maps, dims, &frame, resize);
                 for (k, (a, e)) in got.iter().zip(&want).enumerate() {
                     assert!(
                         (a - e).abs() < 1e-5,
-                        "{size:?}, corners {align_corners}, {k}: {a} vs {e}"
+                        "{size:?}, {resize:?}, {k}: {a} vs {e}"
                     );
                 }
             }
@@ -264,7 +351,11 @@ mod tests {
             .message_contains(
                 "content_offset + content_size ([26, 32]) must be <= input ([24, 32])",
             )
-            .assert_err(&try_maps_to_source(maps.clone(), &frame, true));
+            .assert_err(&try_maps_to_source(
+                maps.clone(),
+                &frame,
+                SourceMapResize::default(),
+            ));
         let empty_content = SourceFrame {
             content_offset: [0, 0],
             content_size: [0, 32],
@@ -272,7 +363,11 @@ mod tests {
         };
         ErrorMatcher::constraint()
             .constraint_on("SourceFrame", "content_size")
-            .assert_err(&try_maps_to_source(maps.clone(), &empty_content, true));
+            .assert_err(&try_maps_to_source(
+                maps.clone(),
+                &empty_content,
+                SourceMapResize::default(),
+            ));
         let empty_size = SourceFrame {
             content_offset: [0, 0],
             size: [4, 0],
@@ -280,7 +375,11 @@ mod tests {
         };
         ErrorMatcher::constraint()
             .constraint_on("SourceFrame", "size")
-            .assert_err(&try_maps_to_source(maps, &empty_size, true));
+            .assert_err(&try_maps_to_source(
+                maps,
+                &empty_size,
+                SourceMapResize::default(),
+            ));
         let fits = SourceFrame {
             content_offset: [0, 0],
             ..frame
@@ -290,7 +389,7 @@ mod tests {
             .assert_err(&try_maps_to_source(
                 Tensor::<3>::zeros([0, 3, 4], &device),
                 &fits,
-                true,
+                SourceMapResize::default(),
             ));
     }
 
@@ -307,6 +406,6 @@ mod tests {
             content_size: [16, 32],
             size: [4, 4],
         };
-        maps_to_source(maps, &frame, true);
+        maps_to_source(maps, &frame, SourceMapResize::default());
     }
 }
