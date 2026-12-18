@@ -76,7 +76,7 @@ fn test_26_depth_toy_is_the_references() {
     let fixture = &toy.fixture;
     let mut dense = toy.model.forward_dense(toy.images());
     let set = dense.take(YOLO_DEPTH_SET).unwrap();
-    assert_eq!(set.strides, [[4, 4]]);
+    assert_eq!(set.try_integral_strides().unwrap(), [[4, 4]]);
     let [depth]: [Tensor<4>; 1] = set.maps.try_into().unwrap();
     assert_io_close("depth", depth.clone(), fixture.io::<4>("depth"));
 

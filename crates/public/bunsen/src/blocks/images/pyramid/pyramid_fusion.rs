@@ -22,7 +22,11 @@ use burn::{
         },
     },
     prelude::Tensor,
-    tensor::Device,
+    tensor::{
+        Device,
+        module::interpolate,
+        ops::InterpolateOptions,
+    },
 };
 // `std` has these float methods inherently; `core` has them through `Float`.
 #[cfg(not(feature = "std"))]
@@ -89,8 +93,13 @@ pub trait PyramidResampleMeta {
     /// upsamples exactly: an interpolation by whole factors of at least 1 (a
     /// nearest upsample among them), or a transposed conv whose kernel is its
     /// stride, unpadded and undilated. `None` otherwise (a sequence of steps,
-    /// another interpolation or transposed conv).
+    /// another interpolation or transposed conv, a resize).
     fn upsample_factor(&self) -> Option<[usize; 2]>;
+
+    /// Whose size it resizes to, when it is a resize
+    /// ([`PyramidResampleConfig::Resize`]): its output size is that
+    /// target's, given at run time. `None` for every other form.
+    fn resize_target(&self) -> Option<PyramidResizeTarget>;
 
     /// Checks it is an exact upsample ([`upsample_factor`](Self::upsample_factor))
     /// that takes `in_channels` input channels, as `owner`'s `field`, and
@@ -196,6 +205,10 @@ pub enum PyramidResampleConfig {
     /// corner alignment, as DPT's fusion's. It sets the factor, not an output
     /// size.
     Interpolate(Interpolate2dConfig),
+
+    /// An interpolation to a size given at run time: the neighbour level's
+    /// (19 to 37 rows is no whole factor), or the input image's.
+    Resize(PyramidResizeConfig),
 }
 
 impl PyramidResampleConfig {
@@ -219,7 +232,7 @@ impl PyramidResampleConfig {
 impl PyramidResampleMeta for PyramidResampleConfig {
     fn in_channels(&self) -> Option<usize> {
         match self {
-            Self::Interpolate(_) => None,
+            Self::Interpolate(_) | Self::Resize(_) => None,
             Self::Steps(steps) => MapSeq2dMeta::in_channels(steps),
             Self::Transposed(c) => Some(c.channels[0]),
         }
@@ -230,7 +243,7 @@ impl PyramidResampleMeta for PyramidResampleConfig {
         in_channels: usize,
     ) -> usize {
         match self {
-            Self::Interpolate(_) => in_channels,
+            Self::Interpolate(_) | Self::Resize(_) => in_channels,
             Self::Steps(steps) => MapSeq2dMeta::out_channels_for(steps, in_channels),
             Self::Transposed(c) => c.channels[1],
         }
@@ -239,7 +252,7 @@ impl PyramidResampleMeta for PyramidResampleConfig {
     fn upsample_factor(&self) -> Option<[usize; 2]> {
         match self {
             Self::Interpolate(c) => interpolate_factor(c.output_size, c.scale_factor),
-            Self::Steps(_) => None,
+            Self::Steps(_) | Self::Resize(_) => None,
             Self::Transposed(c) => transposed_factor(
                 c.kernel_size,
                 c.stride,
@@ -247,6 +260,13 @@ impl PyramidResampleMeta for PyramidResampleConfig {
                 c.padding_out,
                 c.dilation,
             ),
+        }
+    }
+
+    fn resize_target(&self) -> Option<PyramidResizeTarget> {
+        match self {
+            Self::Resize(c) => Some(c.target),
+            _ => None,
         }
     }
 }
@@ -271,6 +291,7 @@ impl ModuleInit<PyramidResample> for PyramidResampleConfig {
                 }
                 PyramidResample::Interpolate(c.clone().init())
             }
+            Self::Resize(c) => PyramidResample::Resize(c.init()),
         })
     }
 }
@@ -293,12 +314,15 @@ pub enum PyramidResample {
     /// An interpolation by a scale factor: a nearest-neighbour upsample
     /// among them.
     Interpolate(Interpolate2d),
+
+    /// An interpolation to a size given at run time.
+    Resize(PyramidResize),
 }
 
 impl PyramidResampleMeta for PyramidResample {
     fn in_channels(&self) -> Option<usize> {
         match self {
-            Self::Interpolate(_) => None,
+            Self::Interpolate(_) | Self::Resize(_) => None,
             Self::Steps(steps) => MapSeq2dMeta::in_channels(steps),
             Self::Transposed(conv) => Some(conv.weight.dims()[0]),
         }
@@ -309,7 +333,7 @@ impl PyramidResampleMeta for PyramidResample {
         in_channels: usize,
     ) -> usize {
         match self {
-            Self::Interpolate(_) => in_channels,
+            Self::Interpolate(_) | Self::Resize(_) => in_channels,
             Self::Steps(steps) => MapSeq2dMeta::out_channels_for(steps, in_channels),
             Self::Transposed(conv) => conv.weight.dims()[1] * conv.groups,
         }
@@ -318,7 +342,7 @@ impl PyramidResampleMeta for PyramidResample {
     fn upsample_factor(&self) -> Option<[usize; 2]> {
         match self {
             Self::Interpolate(up) => interpolate_factor(up.output_size, up.scale_factor),
-            Self::Steps(_) => None,
+            Self::Steps(_) | Self::Resize(_) => None,
             Self::Transposed(c) => transposed_factor(
                 c.kernel_size,
                 c.stride,
@@ -328,10 +352,23 @@ impl PyramidResampleMeta for PyramidResample {
             ),
         }
     }
+
+    fn resize_target(&self) -> Option<PyramidResizeTarget> {
+        match self {
+            Self::Resize(resize) => Some(resize.target),
+            _ => None,
+        }
+    }
 }
 
 impl PyramidResample {
-    /// Resamples `input`: `[batch, channels, height, width]`.
+    /// Resamples `input`, `[batch, channels, height, width]`, by its own
+    /// factor or steps.
+    ///
+    /// # Panics
+    ///
+    /// For a [`Resize`](Self::Resize), which takes its target's size:
+    /// [`forward_to`](Self::forward_to).
     pub fn forward(
         &self,
         input: Tensor<4>,
@@ -340,7 +377,100 @@ impl PyramidResample {
             Self::Interpolate(up) => up.forward(input),
             Self::Steps(steps) => steps.forward(input),
             Self::Transposed(conv) => conv.forward(input),
+            Self::Resize(_) => panic!("a resize takes its target's size: `forward_to`"),
         }
+    }
+
+    /// Resamples `input`, `[batch, channels, height, width]`, for a target
+    /// of `size`, `[height, width]`: a [`Resize`](Self::Resize) to `size`;
+    /// every other form by its own factor or steps, as
+    /// [`forward`](Self::forward), not reading `size`.
+    pub fn forward_to(
+        &self,
+        input: Tensor<4>,
+        size: [usize; 2],
+    ) -> Tensor<4> {
+        match self {
+            Self::Resize(resize) => resize.forward(input, size),
+            _ => self.forward(input),
+        }
+    }
+}
+
+/// Where a [`PyramidResize`] takes its output size from, at run time.
+#[derive(Config, Debug, Copy, PartialEq, Eq)]
+pub enum PyramidResizeTarget {
+    /// The neighbour level's: the level a [`PyramidStep`] merges the
+    /// resampled carried level with.
+    Neighbour,
+
+    /// The input image's.
+    Input,
+}
+
+/// [`PyramidResize`] Config.
+#[derive(Config, Debug)]
+pub struct PyramidResizeConfig {
+    /// Whose size it resizes to.
+    pub target: PyramidResizeTarget,
+
+    /// The interpolation.
+    pub mode: InterpolateMode,
+
+    /// Whether the input's and output's corner pixels align (torch's
+    /// `align_corners`); else half-pixel centres.
+    pub align_corners: bool,
+}
+
+impl PyramidResizeConfig {
+    /// Builds the resize: it has no parameters, and no rule to check.
+    pub fn init(&self) -> PyramidResize {
+        PyramidResize {
+            target: self.target,
+            mode: self.mode.clone(),
+            align_corners: self.align_corners,
+        }
+    }
+}
+
+/// An interpolation to a size given at run time, its target's
+/// ([`PyramidResizeTarget`]): DPT's fusion resizes each carried level to
+/// its neighbour's size, and its head to the input's.
+///
+/// Built by [`PyramidResizeConfig`].
+#[derive(Module, Debug)]
+pub struct PyramidResize {
+    /// Whose size it resizes to.
+    #[module(skip)]
+    pub target: PyramidResizeTarget,
+
+    /// The interpolation.
+    #[module(skip)]
+    pub mode: InterpolateMode,
+
+    /// Whether corner pixels align.
+    #[module(skip)]
+    pub align_corners: bool,
+}
+
+impl PyramidResize {
+    /// Interpolates `input`, `[batch, channels, height, width]`, to `size`,
+    /// `[height, width]`: its target's.
+    ///
+    /// # Returns
+    ///
+    /// `[batch, channels, size[0], size[1]]`.
+    pub fn forward(
+        &self,
+        input: Tensor<4>,
+        size: [usize; 2],
+    ) -> Tensor<4> {
+        interpolate(
+            input,
+            InterpolateOptions::new(self.mode.clone().into())
+                .with_align_corners(self.align_corners)
+                .with_output_size(size),
+        )
     }
 }
 
@@ -410,7 +540,8 @@ impl PyramidStep {
     /// - `carried`: the neighbouring level's result, `[batch, carried_channels,
     ///   h, w]`.
     /// - `level`: this level, `[batch, channels, height, width]`; the resampled
-    ///   carried level must have its resolution, and for an
+    ///   carried level must have its resolution (a
+    ///   [`Resize`](PyramidResample::Resize) takes it), and for an
     ///   [`Add`](PyramidMerge::Add) its channels.
     ///
     /// # Returns
@@ -421,7 +552,8 @@ impl PyramidStep {
         carried: Tensor<4>,
         level: Tensor<4>,
     ) -> Tensor<4> {
-        let carried = self.resample.forward(carried);
+        let [_, _, height, width] = level.dims();
+        let carried = self.resample.forward_to(carried, [height, width]);
         #[cfg(any(debug_assertions, test))]
         {
             let [batch, height, width] = crate::contracts::unpack_shape_contract!(
@@ -463,8 +595,8 @@ impl PyramidPassConfig {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: a step count other than one less than the
     /// levels, a resample's steps that do not take the carried level's
-    /// channels, an [`Add`](PyramidMerge::Add) of unequal channels, or a fuse
-    /// that does not take the merge's.
+    /// channels, a resize to the input's size, an [`Add`](PyramidMerge::Add)
+    /// of unequal channels, or a fuse that does not take the merge's.
     pub fn try_out_channels(
         &self,
         in_channels: &[usize],
@@ -497,6 +629,15 @@ impl PyramidPassConfig {
                     carried,
                 )?,
                 resample => {
+                    if resample.resize_target() == Some(PyramidResizeTarget::Input) {
+                        return Err(ConstraintError::custom(
+                            "PyramidPassConfig",
+                            format!("steps[{index}].resample"),
+                            "a step's resample meets the level it merges with: a resize to \
+                             the neighbour level's size, not the input's",
+                        )
+                        .into());
+                    }
                     if let Some(required) = resample.in_channels()
                         && required != carried
                     {
@@ -1068,6 +1209,166 @@ mod tests {
                 assert!((a - e).abs() < 1e-5, "plane {plane}, {k}: {a} vs {e}");
             }
         }
+    }
+
+    /// A bilinear resize to `target`'s size.
+    fn resize(
+        target: PyramidResizeTarget,
+        align_corners: bool,
+    ) -> PyramidResampleConfig {
+        PyramidResampleConfig::Resize(PyramidResizeConfig::new(
+            target,
+            InterpolateMode::Linear,
+            align_corners,
+        ))
+    }
+
+    /// `x` interpolated bilinearly to `size`, directly.
+    fn interpolated(
+        x: Tensor<4>,
+        size: [usize; 2],
+        align_corners: bool,
+    ) -> Tensor<4> {
+        interpolate(
+            x,
+            InterpolateOptions::new(InterpolateMode::Linear.into())
+                .with_align_corners(align_corners)
+                .with_output_size(size),
+        )
+    }
+
+    /// A resize takes any channels and keeps them, has no fixed factor, and
+    /// names its target; its config and module agree. It is no exact
+    /// upsample (a map head's collapse or upsample).
+    #[test]
+    fn test_resize_meta() {
+        for target in [PyramidResizeTarget::Neighbour, PyramidResizeTarget::Input] {
+            let config = resize(target, true);
+            let module: PyramidResample = config.init(&cpu_device());
+            assert_meta!([config, module] => {
+                in_channels: None,
+                upsample_factor: None,
+                resize_target: Some(target),
+            });
+            assert_eq!(config.out_channels_for(5), 5);
+            assert_eq!(module.out_channels_for(5), 5);
+            ErrorMatcher::constraint()
+                .constraint_on("PyramidMapHeadConfig", "upsample")
+                .assert_err(&config.try_exact_upsample_at(
+                    "PyramidMapHeadConfig",
+                    "upsample".into(),
+                    5,
+                ));
+        }
+        assert_eq!(PyramidResampleConfig::nearest(2).resize_target(), None);
+    }
+
+    /// A step that resizes to its neighbour takes the level's size, at no
+    /// whole factor (a 4x5 level to 7x9, a 2x3 to 4x5): the pass is
+    /// `fuse(interpolate(carried, size of level) + level)`, a direct
+    /// corner-aligned bilinear interpolation, torch's.
+    #[test]
+    #[serial]
+    fn test_resize_to_the_neighbour() {
+        let device = cpu_device();
+        let step = || {
+            PyramidStepConfig::new(
+                resize(PyramidResizeTarget::Neighbour, true),
+                conv([4, 4], 3, 1),
+            )
+            .with_merge(PyramidMerge::Add)
+        };
+        let fusion: PyramidFusion = PyramidFusionConfig::new(
+            vec![4, 4, 4],
+            vec![PyramidPassConfig::new(
+                PyramidDirection::TopDown,
+                vec![step(), step()],
+            )],
+        )
+        .init(&device);
+        let level = |seed, [h, w]: [usize; 2]| {
+            seeded_tensor::<4>(seed, [2, 4, h, w], Distribution::Default, &device)
+        };
+        let [a, b, c] = [level(1, [7, 9]), level(2, [4, 5]), level(3, [2, 3])];
+
+        let td = &fusion.passes[0].steps;
+        let up = interpolated(c.clone(), [4, 5], true);
+        let l1 = td[0].fuse.forward(up.clone() + b.clone());
+        let l0 = td[1]
+            .fuse
+            .forward(interpolated(l1.clone(), [7, 9], true) + a.clone());
+        let out = fusion.forward(vec![a, b, c.clone()]);
+        for (actual, expected) in out.into_iter().zip([l0, l1, c.clone()]) {
+            assert_tensors_close(&actual, &expected, ROUNDING);
+        }
+
+        let c = tensor_to_vec_as::<f32, 4>(&c);
+        let up = tensor_to_vec_as::<f32, 4>(&up);
+        for (plane, (c, up)) in c.chunks(6).zip(up.chunks(20)).enumerate() {
+            let want = torch_bilinear_resize(c, [2, 3], [4, 5], true);
+            for (k, (a, e)) in up.iter().zip(&want).enumerate() {
+                assert!((a - e).abs() < 1e-5, "plane {plane}, {k}: {a} vs {e}");
+            }
+        }
+    }
+
+    /// A resize to the input takes the size given at run time (8x12 to
+    /// 14x21, x1.75): a direct half-pixel bilinear interpolation to it.
+    #[test]
+    #[serial]
+    fn test_resize_to_the_input() {
+        let device = cpu_device();
+        let resize: PyramidResample = resize(PyramidResizeTarget::Input, false).init(&device);
+        let input = seeded_tensor::<4>(5, [2, 3, 14, 21], Distribution::Default, &device);
+        let map = level(6, 3, 8);
+        let [_, _, h, w] = input.dims();
+        let y = resize.forward_to(map.clone(), [h, w]);
+        assert_eq!(y.dims(), [2, 3, 14, 21]);
+        assert_tensors_close(&y, &interpolated(map, [14, 21], false), ROUNDING);
+    }
+
+    /// A fixed resample's `forward_to` is its `forward`: it reads no size.
+    #[test]
+    #[serial]
+    fn test_forward_to_a_fixed_resample() {
+        let up: PyramidResample = PyramidResampleConfig::nearest(2).init(&cpu_device());
+        let x = level(7, 3, 2);
+        assert_tensors_close(&up.forward_to(x.clone(), [9, 9]), &up.forward(x), ROUNDING);
+    }
+
+    /// A resize has no size of its own: `forward` refuses it.
+    #[test]
+    #[should_panic(expected = "forward_to")]
+    fn test_resize_forward_needs_a_size() {
+        let resize: PyramidResample =
+            resize(PyramidResizeTarget::Neighbour, true).init(&cpu_device());
+        let _ = resize.forward(level(8, 3, 2));
+    }
+
+    /// A pass step's resize to the input's size is `Constraint`: a step
+    /// meets the level it merges with.
+    #[test]
+    fn test_illegal_resize_to_the_input_in_a_step() {
+        let step = |target| {
+            PyramidStepConfig::new(resize(target, true), conv([4, 4], 1, 1))
+                .with_merge(PyramidMerge::Add)
+        };
+        let fusion = |target| {
+            PyramidFusionConfig::new(
+                vec![4, 4],
+                vec![PyramidPassConfig::new(
+                    PyramidDirection::TopDown,
+                    vec![step(target)],
+                )],
+            )
+        };
+        fusion(PyramidResizeTarget::Neighbour)
+            .try_validate()
+            .unwrap();
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidPassConfig", "steps[0].resample")
+            .message_contains("not the input's")
+            .assert_err(&fusion(PyramidResizeTarget::Input).try_validate());
     }
 
     /// Laterals, then a top-down pass that adds: a feature pyramid network.

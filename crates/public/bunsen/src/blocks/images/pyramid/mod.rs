@@ -10,10 +10,11 @@
 //!   level))`, `carried` the neighbouring level's result, or with a
 //!   [`PyramidMerge::Add`] `fuse(resample(carried) + level)`. A resample is a
 //!   nearest upsample, any interpolation by a scale factor (a corner-aligned
-//!   bilinear one), a transposed conv (a learned upsample) or a sequence of
-//!   steps (a strided conv block); a fuse is a sequence of steps (an
-//!   aggregation). Optional *laterals*, one sequence of steps per level, run
-//!   before the passes. It returns as many levels as it reads, at their
+//!   bilinear one), a resize to a size given at run time (the neighbour
+//!   level's, or the input image's), a transposed conv (a learned upsample) or
+//!   a sequence of steps (a strided conv block); a fuse is a sequence of steps
+//!   (an aggregation). Optional *laterals*, one sequence of steps per level,
+//!   run before the passes. It returns as many levels as it reads, at their
 //!   resolutions.
 //!
 //! ## Discussion

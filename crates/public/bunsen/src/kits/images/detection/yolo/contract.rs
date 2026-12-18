@@ -385,6 +385,8 @@ impl ToStructureConfig for YoloDetectorContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use num_rational::Ratio;
+
     use super::*;
     use crate::{
         blocks::{
@@ -432,8 +434,9 @@ mod tests {
         );
         assert_eq!(
             structure.try_level_strides().unwrap(),
-            vec![[8, 8], [16, 16], [32, 32]]
+            [8, 16, 32].map(|s| [Ratio::from(s); 2])
         );
+        assert_eq!(structure.input_multiple(), [32, 32]);
         assert_eq!(
             structure.heads[0]
                 .as_towers()
@@ -665,7 +668,7 @@ mod tests {
             );
             assert_eq!(
                 structure.try_set_strides().unwrap()[6],
-                vec![[4, 4]],
+                vec![[Ratio::from(4); 2]],
                 "{what}"
             );
             let towers = structure.heads[0].as_towers().expect("towers");

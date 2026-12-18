@@ -117,6 +117,7 @@ std = [
     "serde/std",
     "serde_json/std",
     "num-traits/std",
+    "num-rational/std",
     "strum/std",
     "thiserror/std",
     "dep:dashmap",
@@ -425,6 +426,7 @@ tempfile = { workspace = true, optional = true }
 time = { workspace = true, features = ["formatting", "macros", "local-offset"], optional = true }
 
 num-traits = { version = "0.2.19", default-features = false, features = ["libm"] }
+num-rational = { version = "0.4.2", default-features = false }
 strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 thiserror = { workspace = true }
 dyn-clone = { workspace = true, optional = true }
