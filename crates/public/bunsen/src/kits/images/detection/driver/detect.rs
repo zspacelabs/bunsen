@@ -387,7 +387,9 @@ mod tests {
     #[serial]
     fn test_toys_are_seeded() {
         let weights = |model: DensePredictionModel| {
-            let DenseBackbone::ConvNet(net) = model.backbone;
+            let DenseBackbone::ConvNet(net) = model.backbone else {
+                panic!("a conv net backbone");
+            };
             let MapStep2d::Conv(block) = &net.stem.steps[0] else {
                 panic!("a conv");
             };

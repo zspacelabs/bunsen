@@ -10,15 +10,18 @@ use burn::{
 };
 
 use crate::{
-    blocks::transformers::{
-        decoders::stack::{
-            DecoderStack,
-            DecoderStackMeta,
-            DecoderStackStructureConfig,
-        },
-        encoders::cross_covariance::{
-            CrossCovarianceStack,
-            CrossCovarianceStackConfig,
+    blocks::{
+        norm::BunsenNormalization,
+        transformers::{
+            decoders::stack::{
+                DecoderStack,
+                DecoderStackMeta,
+                DecoderStackStructureConfig,
+            },
+            encoders::cross_covariance::{
+                CrossCovarianceStack,
+                CrossCovarianceStackConfig,
+            },
         },
     },
     burner::module::{
@@ -184,6 +187,16 @@ impl VisionEncoderStack {
     pub fn decoder(&self) -> Option<&DecoderStack> {
         match self {
             Self::Decoder(stack) => Some(stack),
+            Self::CrossCovariance(_) => None,
+        }
+    }
+
+    /// The final norm [`forward`](Self::forward) ends with: a decoder
+    /// stack's (`Identity` when the head normalises after its pool); `None`
+    /// for a cross-covariance stack, which has none.
+    pub fn final_norm(&self) -> Option<&BunsenNormalization> {
+        match self {
+            Self::Decoder(stack) => Some(&stack.norm),
             Self::CrossCovariance(_) => None,
         }
     }

@@ -16,6 +16,11 @@ use burn::{
     },
 };
 
+use super::{
+    VisionEncoderDenseBackbone,
+    VisionEncoderDenseBackboneConfig,
+    VisionEncoderDenseBackboneMeta,
+};
 use crate::{
     blocks::images::{
         heads::{
@@ -63,7 +68,7 @@ pub trait DensePredictionMeta {
     /// The backbone feature maps the fusion reads, finest first: indices
     /// into its feature maps (a conv net's
     /// [`stage_maps`](ConvNetModel::stage_maps): 0 the stem, `i + 1` stage
-    /// `i`).
+    /// `i`; a vision encoder's transformer layers: `i` layer `i`).
     fn taps(&self) -> Vec<usize>;
 
     /// Each backbone feature map's channels and total stride, `[height,
@@ -537,18 +542,25 @@ impl DenseHead {
 }
 
 /// [`DenseBackbone`] Config.
+// A few per model: the variants' size gap costs nothing worth a box.
+#[allow(clippy::large_enum_variant)]
 #[derive(Config, Debug)]
 pub enum DenseBackboneConfig {
     /// A conv net, headless: its stem and stages.
     ConvNet(ConvNetStructureConfig),
+
+    /// A vision encoder, headless: each transformer layer's patch tokens as
+    /// a map, at its own image size.
+    VisionEncoder(VisionEncoderDenseBackboneConfig),
 }
 
 impl DenseBackboneConfig {
-    /// Each feature map's channels and total stride, as `stage_maps` returns
-    /// them.
+    /// Each feature map's channels and total stride, in order: a conv net's
+    /// as `stage_maps` returns them; a vision encoder's one per layer.
     fn feature_maps(&self) -> Vec<(usize, [usize; 2])> {
         match self {
             Self::ConvNet(c) => c.stage_map_shapes(),
+            Self::VisionEncoder(c) => c.feature_maps(),
         }
     }
 
@@ -556,14 +568,17 @@ impl DenseBackboneConfig {
     fn in_channels(&self) -> usize {
         match self {
             Self::ConvNet(c) => ConvNetMeta::in_channels(c),
+            Self::VisionEncoder(c) => VisionEncoderDenseBackboneMeta::in_channels(c),
         }
     }
 
-    /// Checks it is valid and only what a dense backbone runs: no pre-pool
-    /// layers and no classifier.
+    /// Checks it is valid and only what a dense backbone runs: a conv net
+    /// with no pre-pool layers and no classifier; a vision encoder as
+    /// [`VisionEncoderDenseBackboneConfig::try_validate`].
     fn try_validate(&self) -> BunsenResult<()> {
         match self {
             Self::ConvNet(c) => c.try_validate_as_backbone(),
+            Self::VisionEncoder(c) => c.try_validate(),
         }
     }
 }
@@ -576,17 +591,24 @@ impl ModuleInit<DenseBackbone> for DenseBackboneConfig {
         self.try_validate()?;
         Ok(match self {
             Self::ConvNet(c) => DenseBackbone::ConvNet(c.try_init(device)?),
+            Self::VisionEncoder(c) => DenseBackbone::VisionEncoder(c.try_init(device)?),
         })
     }
 }
 
-/// A dense model's backbone: images to feature maps at increasing strides.
+/// A dense model's backbone: images to feature maps at non-decreasing
+/// strides.
 ///
 /// Built by [`DenseBackboneConfig`].
+// A few per model: the variants' size gap costs nothing worth a box.
+#[allow(clippy::large_enum_variant)]
 #[derive(Module, Debug)]
 pub enum DenseBackbone {
     /// A headless conv net.
     ConvNet(ConvNetModel),
+
+    /// A headless vision encoder.
+    VisionEncoder(VisionEncoderDenseBackbone),
 }
 
 impl DenseBackbone {
@@ -594,22 +616,26 @@ impl DenseBackbone {
     fn feature_maps(&self) -> Vec<(usize, [usize; 2])> {
         match self {
             Self::ConvNet(net) => net.stage_map_shapes(),
+            Self::VisionEncoder(encoder) => encoder.feature_maps(),
         }
     }
 
-    /// The feature maps, in order (a conv net's
-    /// [`stage_maps`](ConvNetModel::stage_maps)).
+    /// The feature maps, in order: a conv net's
+    /// [`stage_maps`](ConvNetModel::stage_maps); a vision encoder's
+    /// [`feature_maps_of`](VisionEncoderDenseBackbone::feature_maps_of), one
+    /// per transformer layer.
     ///
     /// # Arguments
     ///
     /// - `images`: `[batch, in_channels, height, width]`, in any float dtype:
-    ///   cast to the backbone's.
+    ///   cast to the backbone's. A vision encoder takes its own image size.
     pub fn feature_maps_of(
         &self,
         images: Tensor<4>,
     ) -> Vec<Tensor<4>> {
         match self {
             Self::ConvNet(net) => net.stage_maps(images),
+            Self::VisionEncoder(encoder) => encoder.feature_maps_of(images),
         }
     }
 
@@ -617,6 +643,7 @@ impl DenseBackbone {
     pub fn in_channels(&self) -> usize {
         match self {
             Self::ConvNet(net) => ConvNetMeta::in_channels(net),
+            Self::VisionEncoder(encoder) => VisionEncoderDenseBackboneMeta::in_channels(encoder),
         }
     }
 
@@ -624,6 +651,7 @@ impl DenseBackbone {
     pub fn preferred_dtype(&self) -> FloatDType {
         match self {
             Self::ConvNet(net) => net.preferred_dtype(),
+            Self::VisionEncoder(encoder) => encoder.preferred_dtype(),
         }
     }
 }
@@ -877,7 +905,8 @@ impl DensePredictionModel {
     ///
     /// - `images`: `[batch, in_channels, height, width]`, in any float dtype;
     ///   each side a multiple of the coarsest level's stride, so every resample
-    ///   meets its neighbour's resolution.
+    ///   meets its neighbour's resolution (a vision encoder backbone's own
+    ///   image size).
     ///
     /// # Returns
     ///
@@ -1094,7 +1123,9 @@ mod tests {
         let model: DensePredictionModel = config().init(&device);
         let images = seeded_tensor::<4>(5, [2, 3, 32, 48], Distribution::Default, &device);
 
-        let DenseBackbone::ConvNet(net) = &model.backbone;
+        let DenseBackbone::ConvNet(net) = &model.backbone else {
+            panic!("a conv net backbone");
+        };
         let maps = net.stage_maps(images.clone());
         let taps: Vec<_> = [1, 2, 3].iter().map(|&t| maps[t].clone()).collect();
         let levels = model.fusion.forward(taps);
