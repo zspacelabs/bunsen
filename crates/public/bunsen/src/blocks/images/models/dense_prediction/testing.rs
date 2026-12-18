@@ -1,9 +1,10 @@
 //! # Toy dense models, for tests
 //!
 //! [`toy_conv`] and [`toy_dense_structure`] build small, untrained dense
-//! models whose shapes can be read by hand: a test adds only its heads. Behind
-//! the `testing` feature, and not re-exported: name them by this module's
-//! path.
+//! models whose shapes can be read by hand: a test adds only its heads.
+//! [`toy_vision_encoder`] and [`toy_vision_encoder_dense_structure`] are the
+//! same over a vision encoder backbone. Behind the `testing` feature, and not
+//! re-exported: name them by this module's path.
 
 use alloc::{
     vec,
@@ -16,24 +17,49 @@ use super::{
     DenseBackboneConfig,
     DenseHeadConfig,
     DensePredictionStructureConfig,
+    VisionEncoderDenseBackboneConfig,
 };
-use crate::blocks::{
-    activation::BunsenActivationConfig,
-    conv::ConvBlock2dConfig,
-    images::{
-        models::{
-            classifier_head::ClassifierHeadConfig,
-            conv_net::ConvNetStructureConfig,
+use crate::{
+    blocks::{
+        activation::BunsenActivationConfig,
+        conv::ConvBlock2dConfig,
+        images::{
+            models::{
+                classifier_head::ClassifierHeadConfig,
+                conv_net::ConvNetStructureConfig,
+            },
+            patching::{
+                patch_embed::PatchEmbedConfig,
+                prefix_tokens::PrefixTokensConfig,
+            },
+            pyramid::{
+                PyramidDirection,
+                PyramidFusionConfig,
+                PyramidPassConfig,
+                PyramidResampleConfig,
+                PyramidStepConfig,
+            },
         },
-        pyramid::{
-            PyramidDirection,
-            PyramidFusionConfig,
-            PyramidPassConfig,
-            PyramidResampleConfig,
-            PyramidStepConfig,
+        maps::MapSeq2dConfig,
+        mlp::BunsenMlpConfig,
+        norm::{
+            BunsenLayerNormConfig,
+            BunsenNormalizationConfig,
+        },
+        transformers::{
+            attention::csa::{
+                AttentionMask,
+                CausalSelfAttentionConfig,
+            },
+            decoders::{
+                causal::CausalDecoderBlockConfig,
+                stack::UniformStackConfig,
+            },
+            embedding::RotaryEmbeddingConfig,
+            models::vision_encoder::VisionEncoderStructureConfig,
         },
     },
-    maps::MapSeq2dConfig,
+    burner::module::ToStructureConfig,
 };
 
 /// A sequence of one conv block: a bias-free `kernel x kernel` conv from
@@ -76,6 +102,74 @@ pub fn toy_dense_structure(heads: Vec<DenseHeadConfig>) -> DensePredictionStruct
                 vec![PyramidStepConfig::new(
                     PyramidResampleConfig::nearest(2),
                     toy_conv([16 + 8, 6], 1, 1),
+                )],
+            )],
+        ),
+        heads,
+    )
+}
+
+/// A toy headless vision encoder: 16x16 images in 4x4 patches (a 4x4 grid,
+/// stride 4), 8 wide; a class token and one register token before the
+/// patches; three pre-norm layers of two heads (biased attention, a `GELU`
+/// MLP 4x wide), and a final layer norm; a class-token pool and no head
+/// norm.
+pub fn toy_vision_encoder() -> VisionEncoderStructureConfig {
+    let d = 8;
+    let norm =
+        || BunsenNormalizationConfig::Layer(BunsenLayerNormConfig::new(d).with_epsilon(1e-6));
+    let stack = UniformStackConfig::new(
+        3,
+        CausalDecoderBlockConfig::new(
+            CausalSelfAttentionConfig::new(2, 2, d)
+                .with_norm(None)
+                .with_qkv_bias(true)
+                .with_output_bias(true)
+                .with_mask(AttentionMask::Bidirectional)
+                .into(),
+            BunsenMlpConfig::expansion(d, 4)
+                .with_act(BunsenActivationConfig::Gelu)
+                .with_bias(true)
+                .into(),
+        )
+        .with_norm(norm()),
+        norm(),
+        RotaryEmbeddingConfig::unrotated(4),
+    )
+    .to_structure();
+    VisionEncoderStructureConfig::new(
+        PatchEmbedConfig::new([16, 16], 4, 3, d).into(),
+        PrefixTokensConfig::new(d, 16).with_reg_tokens(1),
+        stack.into(),
+        ClassifierHeadConfig::new(d, 0),
+    )
+}
+
+/// A toy dense model's structure over `heads`: a [`toy_vision_encoder`]
+/// backbone, its taps through the final norm, tapped at layers 0 and 2 (8
+/// channels each, both at stride 4), and one top-down fusion step (a `1x1`
+/// [`toy_conv`] resample, which keeps the resolution, the concatenation, a
+/// `1x1` [`toy_conv`] to 6). The heads read two levels: 6 channels and 8,
+/// both at stride 4, on 16x16 images.
+///
+/// A structure draws nothing until `init`: seed the device first for the
+/// same weights on every call.
+pub fn toy_vision_encoder_dense_structure(
+    heads: Vec<DenseHeadConfig>
+) -> DensePredictionStructureConfig {
+    DensePredictionStructureConfig::new(
+        DenseBackboneConfig::VisionEncoder(VisionEncoderDenseBackboneConfig::new(
+            toy_vision_encoder(),
+            true,
+        )),
+        vec![0, 2],
+        PyramidFusionConfig::new(
+            vec![8, 8],
+            vec![PyramidPassConfig::new(
+                PyramidDirection::TopDown,
+                vec![PyramidStepConfig::new(
+                    PyramidResampleConfig::Steps(toy_conv([8, 8], 1, 1)),
+                    toy_conv([8 + 8, 6], 1, 1),
                 )],
             )],
         ),

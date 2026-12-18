@@ -108,13 +108,17 @@ pub type UltralyticsLayerTable = Vec<(usize, String, Rekey)>;
 /// # Errors
 ///
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
-/// resample in the fusion other than a nearest upsample
-/// ([`PyramidResampleConfig::nearest`]) or steps: a transposed conv, or
-/// another interpolation (no release has one).
+/// backbone other than a conv net, or for a resample in the fusion other than a
+/// nearest upsample ([`PyramidResampleConfig::nearest`]) or steps: a transposed
+/// conv, or another interpolation (no release has one).
 pub fn ultralytics_dense_layers(
     structure: &DensePredictionStructureConfig
 ) -> BunsenResult<(UltralyticsLayerTable, usize)> {
-    let DenseBackboneConfig::ConvNet(net) = &structure.backbone;
+    let DenseBackboneConfig::ConvNet(net) = &structure.backbone else {
+        return Err(BunsenError::unsupported(
+            "a backbone other than a conv net in a YOLO model",
+        ));
+    };
     let mut layers = vec![(
         0,
         "backbone.stem.steps.0.".to_string(),
@@ -325,5 +329,24 @@ pub fn ultralytics_step_rekey(step: &MapStep2dConfig) -> Rekey {
             _ => ultralytics_conv_rekey(),
         },
         _ => ultralytics_conv_rekey(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        blocks::images::models::dense_prediction::testing::toy_vision_encoder_dense_structure,
+        errors::testing::ErrorMatcher,
+    };
+
+    /// A dense model over a vision encoder has no ultralytics layer table:
+    /// `Unsupported`, not a panic.
+    #[test]
+    fn test_vision_encoder_backbone_is_unsupported() {
+        let structure = toy_vision_encoder_dense_structure(Vec::new());
+        ErrorMatcher::unsupported()
+            .message_contains("a backbone other than a conv net")
+            .assert_err(&ultralytics_dense_layers(&structure));
     }
 }
