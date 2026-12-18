@@ -28,6 +28,7 @@ use burn::{
         ops::InterpolateOptions,
     },
 };
+use num_rational::Ratio;
 // `std` has these float methods inherently; `core` has them through `Float`.
 #[cfg(not(feature = "std"))]
 #[allow(unused_imports)]
@@ -96,6 +97,15 @@ pub trait PyramidResampleMeta {
     /// another interpolation or transposed conv, a resize).
     fn upsample_factor(&self) -> Option<[usize; 2]>;
 
+    /// The factor it multiplies a map's stride by, `[height, width]`, when
+    /// it has an exact one: an exact upsample's
+    /// ([`upsample_factor`](Self::upsample_factor)) reciprocal (`1/2` for
+    /// x2), or a sequence of steps' total stride (2 for a stride-2 conv: a
+    /// nominal scale, since a padded stride-2 conv takes an odd side `n` to
+    /// `(n + 1) / 2`). `None` otherwise (another interpolation or transposed
+    /// conv, a resize).
+    fn stride_scale(&self) -> Option<[Ratio<usize>; 2]>;
+
     /// Whose size it resizes to, when it is a resize
     /// ([`PyramidResampleConfig::Resize`]): its output size is that
     /// target's, given at run time. `None` for every other form.
@@ -155,6 +165,12 @@ fn interpolate_factor(
         }
         _ => None,
     }
+}
+
+/// An exact upsample's stride scale: each factor's reciprocal. The factors
+/// are whole and at least 1.
+fn upsample_stride_scale(factor: [usize; 2]) -> [Ratio<usize>; 2] {
+    factor.map(|f| Ratio::new(1, f))
 }
 
 /// A transposed conv's exact upsample factor: its stride, when its kernel
@@ -263,6 +279,13 @@ impl PyramidResampleMeta for PyramidResampleConfig {
         }
     }
 
+    fn stride_scale(&self) -> Option<[Ratio<usize>; 2]> {
+        match self {
+            Self::Steps(steps) => Some(MapSeq2dMeta::stride(steps).map(Ratio::from)),
+            _ => self.upsample_factor().map(upsample_stride_scale),
+        }
+    }
+
     fn resize_target(&self) -> Option<PyramidResizeTarget> {
         match self {
             Self::Resize(c) => Some(c.target),
@@ -350,6 +373,13 @@ impl PyramidResampleMeta for PyramidResample {
                 c.padding_out,
                 c.dilation,
             ),
+        }
+    }
+
+    fn stride_scale(&self) -> Option<[Ratio<usize>; 2]> {
+        match self {
+            Self::Steps(steps) => Some(MapSeq2dMeta::stride(steps).map(Ratio::from)),
+            _ => self.upsample_factor().map(upsample_stride_scale),
         }
     }
 
@@ -1064,13 +1094,21 @@ mod tests {
     /// Each resample kind's config and module answer the meta alike: a
     /// nearest upsample and an interpolation take any channels, a sequence
     /// of steps and a transposed conv their own; the exact upsamples state
-    /// their factor.
+    /// their factor, and scale a stride by its reciprocal; a sequence of
+    /// steps scales it by its stride.
     #[test]
     #[serial]
     fn test_resample_meta() {
         let device = cpu_device();
+        let half = Ratio::new(1, 2);
         let cases = [
-            (PyramidResampleConfig::nearest(2), None, 5, Some([2, 2])),
+            (
+                PyramidResampleConfig::nearest(2),
+                None,
+                5,
+                Some([2, 2]),
+                Some([half; 2]),
+            ),
             (
                 PyramidResampleConfig::Interpolate(
                     Interpolate2dConfig::new().with_scale_factor(Some([3.0, 2.0])),
@@ -1078,12 +1116,23 @@ mod tests {
                 None,
                 5,
                 Some([3, 2]),
+                Some([Ratio::new(1, 3), half]),
+            ),
+            (
+                PyramidResampleConfig::Interpolate(
+                    Interpolate2dConfig::new().with_scale_factor(Some([1.5, 2.0])),
+                ),
+                None,
+                5,
+                None,
+                None,
             ),
             (
                 PyramidResampleConfig::Steps(conv([5, 7], 3, 2)),
                 Some(5),
                 7,
                 None,
+                Some([Ratio::from(2); 2]),
             ),
             (
                 PyramidResampleConfig::Transposed(
@@ -1092,13 +1141,26 @@ mod tests {
                 Some(5),
                 6,
                 Some([2, 2]),
+                Some([half; 2]),
+            ),
+            (
+                PyramidResampleConfig::Transposed(
+                    ConvTranspose2dConfig::new([5, 6], [4, 4])
+                        .with_stride([2, 2])
+                        .with_padding([1, 1]),
+                ),
+                Some(5),
+                6,
+                None,
+                None,
             ),
         ];
-        for (config, in_channels, out_channels, upsample_factor) in cases {
+        for (config, in_channels, out_channels, upsample_factor, stride_scale) in cases {
             let module: PyramidResample = config.init(&device);
             assert_meta!([config, module] => {
                 in_channels: in_channels,
                 upsample_factor: upsample_factor,
+                stride_scale: stride_scale,
             });
             assert_eq!(config.out_channels_for(5), out_channels, "{config:?}");
             assert_eq!(module.out_channels_for(5), out_channels, "{config:?}");
@@ -1248,6 +1310,7 @@ mod tests {
             assert_meta!([config, module] => {
                 in_channels: None,
                 upsample_factor: None,
+                stride_scale: None,
                 resize_target: Some(target),
             });
             assert_eq!(config.out_channels_for(5), 5);

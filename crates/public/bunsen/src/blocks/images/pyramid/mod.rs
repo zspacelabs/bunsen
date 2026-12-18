@@ -16,6 +16,11 @@
 //!   (an aggregation). Optional *laterals*, one sequence of steps per level,
 //!   run before the passes. It returns as many levels as it reads, at their
 //!   resolutions.
+//! - [`PyramidReassemble`]: maps made into levels, one level per map: each
+//!   projected, then resampled to its level's resolution (a transposed conv, a
+//!   strided conv, or none). Maps of one resolution (a vision transformer's
+//!   layers) become a pyramid; its [`stride
+//!   scales`](PyramidReassembleMeta::try_stride_scales) are exact rationals.
 //!
 //! ## Discussion
 //!
@@ -24,12 +29,19 @@
 //!   2017][ref:lin2017fpn]; `PANet`, [Liu et al. 2018][ref:liu2018panet]), are
 //!   pass lists: FPN's 1x1 lateral convs are the laterals, its top-down sum a
 //!   pass whose steps add.
+//! - DPT's reassemble stage ([Ranftl et al. 2021][ref:ranftl2021dpt]), after
+//!   its tokens become maps, is a reassemble: per tapped layer a `1x1`
+//!   projection, then a x4 or x2 transposed conv, none, or a `3x3` stride-2
+//!   conv padded 1.
 //!
 //! [ref:lin2017fpn]: https://arxiv.org/abs/1612.03144
 //! [ref:liu2018panet]: https://arxiv.org/abs/1803.01534
+//! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
 
 mod pyramid_fusion;
 mod pyramid_levels;
+mod pyramid_reassemble;
 
 pub use pyramid_fusion::*;
 pub use pyramid_levels::*;
+pub use pyramid_reassemble::*;
