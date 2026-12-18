@@ -36,6 +36,59 @@
 //! their tensors' dtype.
 //!
 //! Both paths are differentiable: the backward of each transform is the other.
+//!
+//! ## Performance
+//!
+//! Measured on 2026-12-17 on an NVIDIA RTX 3090 (card 1 of two) in a
+//! Threadripper 3990X under Linux 7.0, NVIDIA driver 595.112.07 and the CUDA
+//! 13.0.3 toolkit; rustc 1.100.1, burn 0.22.1, cubecl 0.11.3 and wgpu 30.0.1;
+//! bunsen 0.47.0 with the FFT kernels on CUDA (zspacelabs/bunsen#1512),
+//! without burn's fusion. The `fft`
+//! bench's warm times, in ms (Criterion's point estimates), of
+//! [`DftMatmul`](crate::ops::signal::SpectrumImpl::DftMatmul) against
+//! [`Auto`](crate::ops::signal::SpectrumImpl::Auto) (and
+//! [`InverseSpectrumImpl`](crate::ops::signal::InverseSpectrumImpl)'s pair for
+//! the inverse), which takes the kernels at every length here on both
+//! devices; a ratio under 1 is `Auto` faster:
+//!
+//! | bench case | wgpu `DftMatmul` | wgpu `Auto` | wgpu ratio | CUDA `DftMatmul` | CUDA `Auto` | CUDA ratio |
+//! |---|---:|---:|---:|---:|---:|---:|
+//! | `log_mel/80`: Whisper's log-mel front end, 400-point, over 60 s | 2.019 | 1.449 | 0.72 | 0.762 | 0.963 | 1.26 |
+//! | `log_mel/128`: the same at 128 mels (Qwen3-ASR's, Voxtral's) | 2.065 | 1.463 | 0.71 | 0.758 | 0.987 | 1.30 |
+//! | `stft/512`: Parakeet's 512-point spectrum, 6000 frames | 0.740 | 0.541 | 0.73 | 0.314 | 0.697 | 2.22 |
+//! | `istft/736`: ZONOS3's inverse STFT, 500 frames | 1.347 | 1.231 | 0.91 | 0.536 | 0.525 | 0.98 |
+//! | `istft/2208`: the same at 2208 | 1.842 | 1.405 | 0.76 | 1.008 | 1.066 | 1.06 |
+//! | `few_frames/stft_400/16`: a 2560-sample streaming push's 16 frames | 0.458 | 0.152 | 0.33 | 0.100 | 0.135 | 1.35 |
+//! | `stft_backward/736`: the spectrum's power and its gradient | 2.579 | 3.356 | 1.30 | 1.894 | 5.561 | 2.94 |
+//!
+//! Whole front ends at the models' shapes, `DftMatmul` → `Auto`, in ms, timed
+//! outside the bench, each case in a fresh process: its first call (which
+//! compiles the kernels; the driver's shader cache already held them, and a
+//! machine's first compile of them took up to 1.4 s), then the median of 30
+//! calls, each ended by a device sync:
+//!
+//! | case | wgpu first call | wgpu warm | CUDA first call | CUDA warm |
+//! |---|---:|---:|---:|---:|
+//! | Whisper's log-mel (80), a 30 s window | 131 → 90 | 1.931 → 1.220 | 552 → 479 | 0.764 → 0.799 |
+//! | the same, a 2560-sample streaming push | 66 → 55 | 1.429 → 0.916 | 387 → 390 | 0.764 → 0.780 |
+//! | Parakeet's front end, a 30 s window | 114 → 88 | 3.651 → 3.312 | 393 → 383 | 3.964 → 3.906 |
+//! | ZONOS3's inverse STFT at 736, 500 frames | 37 → 23 | 1.113 → 1.058 | 167 → 173 | 0.670 → 0.623 |
+//! | the same at 2208 | 51 → 25 | 2.187 → 1.629 | 165 → 186 | 1.320 → 1.415 |
+//!
+//! On wgpu (here on Vulkan) the kernels win on every model path, warm and on
+//! the first call; the one loss is the STFT's backward at 736. On CUDA they
+//! cost 0.93-1.07× the matmul's time on the whole front ends above (1.26-1.30×
+//! on the bench's 60 s log-mel), about 2× on the bare spectrum and 2.9× on the
+//! backward at 736; their accuracy is what takes them there.
+//! Built with `--features vulkan` (`CubeCL`'s SPIR-V compiler) in place of
+//! `wgpu`, the bench's warm times are 1-27% lower, the backward at 736 ties
+//! (2.473 → 2.447 ms), and first calls are slower (the 30 s log-mel's
+//! 241 → 175 ms). The bench's commands:
+//!
+//! ```text
+//! CUBECL_WGPU_DEFAULT_DEVICE='DiscreteGpu(1)' cargo bench -p bunsen --features wgpu --bench fft -- --noplot
+//! CUDA_VISIBLE_DEVICES=1 cargo bench -p bunsen --features cuda --bench fft -- --noplot
+//! ```
 
 pub mod fallback;
 

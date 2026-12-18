@@ -17,6 +17,7 @@ The criterion benches live in
 | `math` | [`maybe_iroot`](bunsen::support::math::maybe_iroot) against a floating-point reference | the host |
 | `lbm` | the D2Q9 lattice-Boltzmann collision, streaming and update steps, in `f32` and `f64` | `performance_device()` |
 | `whisper_decode` | the Whisper encoder and decode loop at `base.en`'s shapes, with random weights, cold and warm | `performance_device()` |
+| `fft` | the FFT kernels against the DFT by matmul at the speech and TTS front ends' shapes, forward, inverse and backward ([one run's table](bunsen::ops::signal::fft#performance)) | `performance_device()` |
 
 Outside the benches:
 

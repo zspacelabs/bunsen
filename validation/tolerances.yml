@@ -621,23 +621,23 @@
       date: "2026-12-17"
   probabilities:
     Cuda f32:
-      used: 0.4475
+      used: 0.6603
       relative: 0.0002
       absolute: 0.05
-      max_abs: 0.02242
+      max_abs: 0.03309
       row: nemotron-3-diarization
       test: >-
         sortformer::sortformer::speech::nemotron_3_diarization::low_latency_diarizes_like_nemo
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.3718
+      used: 0.2217
       relative: 0.0
       absolute: 0.002
-      max_abs: 0.0001342
+      max_abs: 0.00001475
       row: nemotron-3-diarization
       test: >-
-        sortformer::sortformer::speech::nemotron_3_diarization::low_latency_diarizes_like_nemo
-      date: "2026-12-17"
+        sortformer::sortformer::speech::nemotron_3_diarization::offline_diarizes_like_nemo
+      date: "2026-12-18"
   staged:
     Cuda f32:
       used: 0.4852
@@ -655,21 +655,21 @@
       date: "2026-12-17"
   v2 probabilities:
     Cuda f32:
-      used: 0.3923
+      used: 0.4582
       relative: 0.0
       absolute: 0.01
-      max_abs: 0.001028
+      max_abs: 0.000626
       row: sortformer-v2.1
       test: sortformer::sortformer::speech::sortformer_v2_1::low_latency_diarizes_like_nemo
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.0009537
+      used: 0.007038
       relative: 0.0
       absolute: 0.002
-      max_abs: 1.907e-6
+      max_abs: 1.818e-6
       row: sortformer-v2.1
       test: sortformer::sortformer::speech::sortformer_v2_1::low_latency_diarizes_like_nemo
-      date: "2026-12-17"
+      date: "2026-12-18"
 "generation::lm_decoder::gemma":
   long bf16 logits:
     Cuda bf16:
@@ -1255,64 +1255,64 @@
 "tts::zonos3::zonos3":
   audio sample:
     Cuda f32:
-      used: 0.3668
+      used: 0.3669
       bound: 0.002
-      measured: 0.0007335
+      measured: 0.0007339
       row: zonos3-mini
       test: zonos3::zonos3::codec::zonos3_mini::codec
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.1044
+      used: 0.1065
       bound: 0.00001
-      measured: 1.044e-6
+      measured: 1.065e-6
       row: zonos3-mini
       test: zonos3::zonos3::codec::zonos3_mini::codec_stream
-      date: "2026-12-17"
+      date: "2026-12-18"
   audio stats:
     Cuda f32:
-      used: 0.4809
+      used: 0.3903
       bound: 0.002
-      measured: 0.0009618
+      measured: 0.0007806
       row: zonos3-mini
       test: zonos3::zonos3::codec::zonos3_mini::codec
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.1634
+      used: 0.1704
       bound: 0.00003
-      measured: 4.902e-6
+      measured: 5.113e-6
       row: zonos3-mini
       test: zonos3::zonos3::codec::zonos3_mini::codec
-      date: "2026-12-17"
+      date: "2026-12-18"
   embedding cosine gap:
     Cuda f32:
-      used: 0.4481
+      used: 0.1166
       bound: 3.0e-6
-      measured: 1.344e-6
+      measured: 3.498e-7
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.0002625
+      used: 0.0002626
       bound: 1.0e-6
-      measured: 2.625e-10
+      measured: 2.626e-10
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
   feature:
     Cuda f32:
-      used: 0.4863
+      used: 0.1254
       bound: 0.3
-      measured: 0.1459
+      measured: 0.03763
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.4134
+      used: 0.3786
       bound: 0.002
-      measured: 0.0008268
+      measured: 0.0007572
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
   logit:
     Cuda f32:
       used: 0.4209
@@ -1345,57 +1345,57 @@
       date: "2026-12-17"
   pooled:
     Cuda f32:
-      used: 0.4448
+      used: 0.1587
       bound: 0.003
-      measured: 0.001335
+      measured: 0.0004762
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.1208
+      used: 0.132
       bound: 0.0001
-      measured: 0.00001208
+      measured: 0.0000132
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
   stats:
     Cuda f32:
-      used: 0.4672
+      used: 0.4622
       bound: 0.0007
-      measured: 0.000327
+      measured: 0.0003236
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.01806
+      used: 0.03171
       bound: 0.00001
-      measured: 1.806e-7
+      measured: 3.171e-7
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
   stock cosine:
     Cuda f32:
-      used: 0.4349
+      used: 0.3652
       bound: 0.0003
-      measured: 0.0001305
+      measured: 0.0001096
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.03671
+      used: 0.03346
       bound: 0.0001
-      measured: 3.671e-6
+      measured: 3.346e-6
       row: zonos3-mini
       test: zonos3::zonos3::speaker::zonos3_mini::speaker_encoder
-      date: "2026-12-17"
+      date: "2026-12-18"
   stream sample:
     Cuda f32:
-      used: 0.4292
+      used: 0.4322
       bound: 0.0004
-      measured: 0.0001717
+      measured: 0.0001729
       row: zonos3-mini
       test: zonos3::zonos3::driver::zonos3_mini::stream
-      date: "2026-12-17"
+      date: "2026-12-18"
     WgpuVulkan f32:
       used: 0.006855
       bound: 0.0001
