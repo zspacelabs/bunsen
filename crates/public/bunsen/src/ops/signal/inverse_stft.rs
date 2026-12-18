@@ -673,7 +673,9 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            NamedTolerance,
             REORDER,
+            TestBackend,
             assert_tensors_close,
             cpu_device,
             guarded_performance_device,
@@ -746,6 +748,18 @@ mod tests {
         }
     }
 
+    /// The FFT kernels' inverse STFT against
+    /// [`DftMatmul`](InverseSpectrumImpl::DftMatmul)'s, of unit-scale spectra
+    /// at 12 to 2208 points: absolute `1e-4`. CUDA runs the matmul in TF32,
+    /// whose rounding is the difference there (at most 1.19e-4, RTX 3090),
+    /// and gets absolute `2.5e-4`.
+    const FFT_AGAINST_DFT_MATMUL: NamedTolerance = NamedTolerance::new(
+        "inverse fft against dft matmul",
+        0.0,
+        1e-4,
+    )
+    .on_backend(TestBackend::Cuda, 0.0, 2.5e-4);
+
     /// [`Auto`](InverseSpectrumImpl::Auto) inverts as
     /// [`DftMatmul`](InverseSpectrumImpl::DftMatmul) does, whole and streamed a
     /// frame at a time, at ZONOS3's codec head's sizes and at lengths the
@@ -780,15 +794,14 @@ mod tests {
                     seeded_tensor(n as u64, [2, bins, 6], Distribution::Default, &device);
                 let imag: Tensor<3> =
                     seeded_tensor(n as u64 + 1, [2, bins, 6], Distribution::Default, &device);
-                let want = dft
-                    .istft(real.clone(), imag.clone(), None)
-                    .to_data_as::<f32>();
-                let check = |got: Tensor<2>| {
-                    let got = got.to_data_as::<f32>();
-                    match kernels {
-                        true => got.assert_approx_eq::<f32>(&want, Tolerance::absolute(1e-4)),
-                        false => assert_eq!(got, want, "{device:?}, n={n}"),
-                    }
+                let want = dft.istft(real.clone(), imag.clone(), None);
+                let check = |got: Tensor<2>| match kernels {
+                    true => assert_tensors_close(&got, &want, FFT_AGAINST_DFT_MATMUL),
+                    false => assert_eq!(
+                        got.to_data_as::<f32>(),
+                        want.to_data_as::<f32>(),
+                        "{device:?}, n={n}"
+                    ),
                 };
                 check(auto.istft(real.clone(), imag.clone(), None));
 
@@ -803,8 +816,11 @@ mod tests {
                     ));
                 }
                 parts.extend(auto.finish_stream(&mut ctx, None));
-                let streamed = Tensor::cat(parts, 1).to_data_as::<f32>();
-                streamed.assert_approx_eq::<f32>(&want, Tolerance::absolute(1e-4));
+                let streamed = Tensor::cat(parts, 1);
+                match kernels {
+                    true => assert_tensors_close(&streamed, &want, FFT_AGAINST_DFT_MATMUL),
+                    false => assert_tensors_close(&streamed, &want, Tolerance::absolute(1e-4)),
+                }
             }
         }
     }
@@ -1041,5 +1057,41 @@ mod tests {
             .expect("a hop");
         assert_eq!(y.dims(), [1, 4]);
         assert_eq!(ctx.next, 3 * 4);
+    }
+
+    #[cfg(feature = "cuda")]
+    mod cuda {
+        use super::*;
+        use crate::support::testing::DeviceMemoryGuard;
+
+        /// On CUDA the FFT kernels run every length bunsen's speech models
+        /// transform (the front ends' 400 and 512 points, ZONOS3's 736 and
+        /// 2208): an explicit [`Fft`](InverseSpectrumImpl::Fft) builds there,
+        /// and [`Auto`](InverseSpectrumImpl::Auto) resolves to it, with no
+        /// bases.
+        #[test]
+        #[serial]
+        fn test_fft_builds_and_auto_takes_it_on_cuda() {
+            let device = Device::cuda(0);
+            let _memory = DeviceMemoryGuard::new(&device);
+            for n in [400, 512, 736, 2208] {
+                assert!(fft_kernels_run(&device, n), "n={n}");
+                assert_eq!(
+                    InverseSpectrumImpl::Auto.resolve(&device, n),
+                    InverseSpectrumImpl::Fft,
+                    "n={n}"
+                );
+                let cfg = InverseStftConfig::new(n, 184);
+                let fft = ModuleInit::<InverseStft>::try_init(
+                    &cfg.clone().with_spectrum_impl(InverseSpectrumImpl::Fft),
+                    &device,
+                )
+                .ok_or_panic();
+                assert_eq!(fft.spectrum_impl(), InverseSpectrumImpl::Fft, "n={n}");
+                let auto: InverseStft = cfg.init(&device);
+                assert_eq!(auto.spectrum_impl(), InverseSpectrumImpl::Fft, "n={n}");
+                assert!(auto.bases.is_none(), "n={n}");
+            }
+        }
     }
 }
