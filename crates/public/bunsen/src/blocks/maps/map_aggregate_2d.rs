@@ -20,7 +20,9 @@ use crate::{
             ConvBlock2dConfig,
             ConvBlock2dMeta,
         },
+        images::attention::FrameSelfAttention,
         maps::{
+            FrameAttentionRun,
             MapSeq2d,
             MapSeq2dConfig,
             MapSeq2dMeta,
@@ -429,14 +431,38 @@ impl MapAggregate2d {
         &self,
         input: Tensor<4>,
     ) -> Tensor<4> {
+        self.forward_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// Applies the aggregation, each frame attention in its chain run by
+    /// `attend` ([`MapSeq2d::forward_with_frame_attention`]).
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, in_channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
         let (bypass, chain_in) = self.entry.forward(input);
         let kept = match self.keep {
             MapAggregateKeep::All => {
                 let mut kept = vec![chain_in.clone()];
-                kept.extend(self.chain.forward_taps(chain_in));
+                kept.extend(
+                    self.chain
+                        .forward_taps_with_frame_attention(chain_in, attend),
+                );
                 kept
             }
-            MapAggregateKeep::Last => vec![self.chain.forward(chain_in)],
+            MapAggregateKeep::Last => {
+                vec![self.chain.forward_with_frame_attention(chain_in, attend)]
+            }
         };
         let parts: Vec<Tensor<4>> = match self.order {
             MapAggregateOrder::BypassFirst => bypass.into_iter().chain(kept).collect(),

@@ -23,11 +23,15 @@ use crate::{
             NormAct,
             NormActConfig,
         },
-        images::drop::drop_path::{
-            DropPath,
-            DropPathConfig,
+        images::{
+            attention::FrameSelfAttention,
+            drop::drop_path::{
+                DropPath,
+                DropPathConfig,
+            },
         },
         maps::{
+            FrameAttentionRun,
             MapSeq2d,
             MapSeq2dConfig,
             MapSeq2dMeta,
@@ -365,6 +369,25 @@ impl MapResidual2d {
         &self,
         input: Tensor<4>,
     ) -> Tensor<4> {
+        self.forward_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// Applies the residual, each frame attention in its path run by
+    /// `attend` ([`MapSeq2d::forward_with_frame_attention`]).
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, in_channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
         let raw = (self.pre.is_some() && self.shortcut_kind == MapShortcutKind::RawIdentity)
             .then(|| input.clone());
         let x = match &self.pre {
@@ -380,7 +403,7 @@ impl MapResidual2d {
             (MapShortcutKind::RawIdentity, _) => Some(raw.unwrap_or_else(|| x.clone())),
             (MapShortcutKind::Identity, _) => Some(x.clone()),
         };
-        let r = self.path.forward(x);
+        let r = self.path.forward_with_frame_attention(x, attend);
         let r = match &self.scale {
             Some(scale) => {
                 let [width] = scale.dims();

@@ -27,6 +27,7 @@ use crate::dense_prediction::depth_anything::{
     video::{
         VideoFixture,
         checks as video_checks,
+        read_stream_fixture,
     },
 };
 
@@ -111,7 +112,7 @@ fn check_window_row(row: &str) {
     let gap = video_checks::preprocess_gap(
         &fixture,
         card,
-        video_checks::clip_frames(&fixture, &cache),
+        video_checks::clip_frames(&fixture.frame_sha256, &cache),
         input.clone(),
         &device,
     );
@@ -140,11 +141,34 @@ fn check_clip_row(row: &str) {
         &construct.model,
         &construct.card,
         &fixture,
-        video_checks::clip_frames(&fixture, &cache),
+        video_checks::clip_frames(&fixture.frame_sha256, &cache),
         &device,
         &video_checks::f32_tolerances(&fixture).video,
     );
     println!("{row}: video worst {worst:.3e}");
+}
+
+/// The stream check of a Video Depth Anything row: the clip's frames from
+/// their directory through the streaming driver, a frame at a time.
+fn check_stream_row(row: &str) {
+    let (device, _memory) = guarded_performance_device();
+    let (construct, fixture, cache) = load_video_row(row, &device);
+    let stream = read_stream_fixture(row);
+    assert_eq!(
+        (&stream.frame_sha256, stream.input_hw, stream.metric),
+        (&fixture.frame_sha256, fixture.input_hw, fixture.metric),
+        "{row}: the stream fixture is of the row's clip, input size and head"
+    );
+    let worst = video_checks::check_stream(
+        row,
+        &construct.model,
+        &construct.card,
+        &stream,
+        video_checks::clip_frames(&stream.frame_sha256, &cache),
+        &device,
+        &video_checks::f32_tolerances(&fixture).stream,
+    );
+    println!("{row}: stream worst {worst:.3e}");
 }
 
 /// The Depth Anything V2 rows, against `transformers`; the Video Depth
@@ -166,5 +190,12 @@ mod depth_anything {
         use super::*;
 
         video_depth_anything_rows!(check_clip_row);
+    }
+
+    /// The stream check: the clip through the streaming driver.
+    mod stream {
+        use super::*;
+
+        video_depth_anything_rows!(check_stream_row);
     }
 }

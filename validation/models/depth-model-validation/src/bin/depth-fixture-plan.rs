@@ -11,8 +11,9 @@
 //! fixture ([`ROWS`]). Each row's entry is its rows'
 //! [`PhotoFixtureLayout::plan_row`]'s, with its `family`, and its
 //! `config.json`'s path where its build has one; a Video Depth Anything row's
-//! also its geometry (the build's stated `DepthAnythingContractConfig`) and
-//! the directory its generator extracts the clip's frames into.
+//! also its geometry (the build's stated `DepthAnythingContractConfig`), the
+//! directory its generator extracts the clip's frames into, and its stream
+//! fixture's path.
 //!
 //! [`PhotoFixtureLayout::plan_row`]: validation_support::photos::PhotoFixtureLayout::plan_row
 
@@ -74,6 +75,10 @@ fn main() {
                     "frames_dir".into(),
                     serde_json::to_value(video::FIXTURES.frames_dir(&cache, &CLIP))
                         .expect("a path"),
+                );
+                entry.insert(
+                    "stream_fixture".into(),
+                    serde_json::to_value(video::STREAM_FIXTURES.fixture_path(row)).expect("a path"),
                 );
                 plan_row
             } else {

@@ -38,6 +38,23 @@ preprocessed input `[1, 32, 3, h, w]` (518x924 here: each side at least 518 and 
   `[50, 32, 32]`): each frame at a `32x32` grid of pixels, row `(i * (H - 1) + 15) // 31` and
   column `(j * (W - 1) + 15) // 31` for `i, j` in `0..32` (the corners included).
 
+The stream check is upstream's streaming mode (`video_depth_anything/video_depth_stream.py`, as
+`run_streaming.py` drives it): its `VideoDepthAnything` (no `metric` flag: the streaming mode
+never aligns) loads the same checkpoint strictly, and `infer_video_depth_one(frame,
+input_size=518, device="cpu", fp32=True)` runs on each of the clip's 50 frames in turn. Each call
+runs the encoder on its frame alone and the head with the frame attentions' cached inputs of 31
+earlier frames (the first frame, the entry after it, the last 29: upstream's window of 32), the
+first frame's cache standing in for the frames before it; past upstream's `gap` (41) the entry
+after the first moves on, one frame per call. Each frame's depth is resized to the clip's size,
+not aligned and not blended. Its answers, in the row's stream fixture (the plan's
+`stream_fixture`): `stream_stats` (float32 `[50, 3]`) and `stream_samples` (float32 `[50, 32,
+32]`), as the video check's. Its metadata holds the row, the clip and its frames' digests and
+size, the model's input size, the encoder and `metric`, the window, the gap and grid, and the
+versions below.
+
+`--checks` picks the checks to run: `clip` (the model and video checks, the row's `fixture`),
+`stream` (the stream check, its `stream_fixture`), or both, the default.
+
 The window's input `window` (`[32, 3, h, w]` float32) is written to the plan's `inputs` path,
 in the cache: local, never committed, as it is pixels. Every row's must be the same.
 
@@ -59,7 +76,8 @@ Run from the repository root, with a checkout of the upstream repository at 4f5a
         > /media/Data/bunsen-tmp/stackD/sd-vda-rows/plan-vda.json
     /media/Data/bunsen-tmp/stackD/sd-depth-card/venv/bin/python -I \\
         validation/tools/gen_vda_fixtures.py \\
-        /media/Data/bunsen-tmp/stackD/sd-vda-rows/plan-vda.json --upstream UPSTREAM
+        /media/Data/bunsen-tmp/stackD/sd-vda-rows/plan-vda.json --upstream UPSTREAM \\
+        [--checks clip stream]
 
 The venv is the Depth Anything generators' (`gen_depth_anything_fixtures.py`), with `einops`,
 `easydict`, `opencv-python-headless` and `tqdm` for upstream's imports; no xFormers, so upstream
@@ -111,6 +129,12 @@ GRID = 32
 
 # The frame rate `infer_video_depth` is handed (it returns it, and uses it for nothing else).
 FPS = 30
+
+# Upstream's streaming `gap`: `(INFER_LEN - OVERLAP) * 2 - 1 - (OVERLAP - INTERP_LEN)`.
+STREAM_GAP = 41
+
+# The checks `--checks` picks from: the model and video checks, and the stream check.
+CHECKS = ("clip", "stream")
 
 # The float32 window agrees with the float64 one within this, over the window's peak.
 F64_AGREE = 5e-4
@@ -245,6 +269,46 @@ def load_model(vd, row: dict, encoder: str, metric: bool):
     return model.eval()
 
 
+def load_stream_model(vds, row: dict, encoder: str):
+    """Upstream's streaming model for the row, its checkpoint loaded strictly, in eval mode."""
+    model = vds.VideoDepthAnything(**MODEL_CONFIGS[encoder])
+    assert vds.INFER_LEN == WINDOW and model.gap == STREAM_GAP, (vds.INFER_LEN, model.gap)
+    state = torch.load(row["checkpoint"], map_location="cpu", weights_only=True)
+    model.load_state_dict(state, strict=True)
+    return model.eval()
+
+
+def stream(vds, row: dict, encoder: str, frames: np.ndarray) -> tuple:
+    """The clip's depth through upstream's streaming mode, `[frames, H, W]` float64, one
+    `infer_video_depth_one` call per frame; and the model's input size, `[h, w]`."""
+    model = load_stream_model(vds, row, encoder)
+    sizes = []
+    forward_features = model.forward_features
+
+    def capture(x, forward_features=forward_features, sizes=sizes):
+        sizes.append(tuple(x.shape))
+        return forward_features(x)
+
+    model.forward_features = capture
+    depths = [
+        model.infer_video_depth_one(frame, input_size=518, device="cpu", fp32=True)
+        for frame in frames
+    ]
+    del model.forward_features
+    assert len(sizes) == len(frames) and len(set(sizes)) == 1, sizes
+    assert sizes[0][:3] == (1, 1, 3), sizes[0]
+    return torch.from_numpy(np.stack(depths)).double(), list(sizes[0][3:])
+
+
+def stats_and_samples(video: torch.Tensor, clip: dict) -> tuple:
+    """A clip's depth's statistics, `[frames, 3]` (each frame's mean, least and greatest value),
+    and its samples, `[frames, GRID, GRID]`, on the `GRID`'s pixels."""
+    flat = video.flatten(1)
+    stats = torch.stack([flat.mean(1), flat.min(1).values, flat.max(1).values], 1)
+    rows_, cols = grid(clip["height"]), grid(clip["width"])
+    return stats, video[:, rows_][:, :, cols]
+
+
 def float64_window(model, x: torch.Tensor) -> torch.Tensor:
     """The model's depth on input `x` (`[1, T, 3, h, w]`) in float64: the model cast, the position
     table resampled in float64, and the head's last convs fed its own interpolate in float64."""
@@ -292,9 +356,10 @@ def save(path: pathlib.Path, tensors: dict, metadata: dict) -> None:
     )
 
 
-def main(plan_path: str, upstream: pathlib.Path) -> None:
+def main(plan_path: str, upstream: pathlib.Path, checks: list) -> None:
     sys.path.insert(0, str(upstream.resolve()))
     import video_depth_anything.video_depth as vd
+    import video_depth_anything.video_depth_stream as vds
 
     torch.manual_seed(0)
     plan = json.loads(pathlib.Path(plan_path).read_text())
@@ -323,74 +388,127 @@ def main(plan_path: str, upstream: pathlib.Path) -> None:
     for row in rows:
         check_transform(row["transform"])
         encoder, metric = check_geometry(row["row"], row["geometry"], vd)
-        model = load_model(vd, row, encoder, metric)
+        if "clip" in checks:
+            clip_checks(vd, row, encoder, metric, frames, clip, frame_sha256, versions, windows)
+        if "stream" in checks:
+            stream_check(vds, row, encoder, metric, frames, clip, frame_sha256, versions)
 
-        calls = []
-        forward = model.forward
 
-        def capture(x, forward=forward, calls=calls):
-            depth = forward(x)
-            if not calls:
-                calls.append((x.detach().clone(), depth.detach().clone()))
-            return depth
+def stream_check(
+    vds,
+    row: dict,
+    encoder: str,
+    metric: bool,
+    frames: np.ndarray,
+    clip: dict,
+    frame_sha256: list,
+    versions: dict,
+) -> None:
+    """The row's stream check: the clip through upstream's streaming mode, its answers written
+    to the row's `stream_fixture`."""
+    video, input_hw = stream(vds, row, encoder, frames)
+    assert video.shape == (clip["frames"], clip["height"], clip["width"]), video.shape
+    stats, samples = stats_and_samples(video, clip)
+    metadata = {
+        "row": row["row"],
+        "clip": json.dumps({"stem": clip["stem"], "sha256": clip["sha256"]}),
+        "frame_sha256": json.dumps(frame_sha256),
+        "frame_hw": json.dumps([clip["height"], clip["width"]]),
+        "input_hw": json.dumps(input_hw),
+        "encoder": json.dumps(encoder),
+        "metric": json.dumps(metric),
+        "window": str(WINDOW),
+        "gap": str(STREAM_GAP),
+        "grid": str(GRID),
+        **versions,
+    }
+    path = pathlib.Path(row["stream_fixture"])
+    save(path, {"stream_stats": stats, "stream_samples": samples}, metadata)
+    print(
+        f"{row['row']} {path.name}: stream {tuple(video.shape)} at {input_hw} mean"
+        f" {float(video.mean()):.4f}, {float(video.min()):.4f} to {float(video.max()):.4f}"
+    )
 
-        model.forward = capture
-        video, _ = model.infer_video_depth(frames, FPS, input_size=518, device="cpu", fp32=True)
-        del model.forward
-        [(x, window)] = calls
-        assert x.shape[:3] == (1, WINDOW, 3) and window.shape[:2] == (1, WINDOW), x.shape
-        x, window = x[0].float(), window[0].double()
-        video = torch.from_numpy(video).double()
-        assert video.shape == (clip["frames"], clip["height"], clip["width"]), video.shape
 
-        key = row["input_key"]
-        if key in windows:
-            assert torch.equal(x, windows[key][0]), row["row"]
-        else:
-            save(pathlib.Path(row["inputs"]), {"window": x}, {"input_key": key, **versions})
-            windows[key] = (x, sha256(x.contiguous().numpy().tobytes()))
-            print("inputs", key, tuple(x.shape), row["inputs"])
+def clip_checks(
+    vd,
+    row: dict,
+    encoder: str,
+    metric: bool,
+    frames: np.ndarray,
+    clip: dict,
+    frame_sha256: list,
+    versions: dict,
+    windows: dict,
+) -> None:
+    """The row's model and video checks: the clip through `infer_video_depth`, its first window
+    captured; their answers written to the row's `fixture`, the window input to its `inputs`."""
+    model = load_model(vd, row, encoder, metric)
 
-        exact = float64_window(model, x[None])[0]
-        window_peak = float(window.max())
-        f64_agree = float((window - exact).abs().max()) / float(exact.max())
-        assert f64_agree < F64_AGREE, (row["row"], f64_agree)
+    calls = []
+    forward = model.forward
 
-        flat, frames_ = window.flatten(1), video.flatten(1)
-        rows_, cols = grid(clip["height"]), grid(clip["width"])
-        tensors = {
-            "window_stats": torch.stack(
-                [flat.mean(1), flat.std(1, correction=0), flat.min(1).values, flat.max(1).values], 1
-            ),
-            "window_blocks": F.adaptive_avg_pool2d(window[:, None], BLOCKS)[:, 0],
-            "video_stats": torch.stack(
-                [frames_.mean(1), frames_.min(1).values, frames_.max(1).values], 1
-            ),
-            "video_samples": video[:, rows_][:, :, cols],
-        }
-        metadata = {
-            "row": row["row"],
-            "input_key": key,
-            "input_sha256": json.dumps(windows[key][1]),
-            "input_hw": json.dumps(list(x.shape[2:])),
-            "clip": json.dumps({"stem": clip["stem"], "sha256": clip["sha256"]}),
-            "frame_sha256": json.dumps(frame_sha256),
-            "frame_hw": json.dumps([clip["height"], clip["width"]]),
-            "encoder": json.dumps(encoder),
-            "metric": json.dumps(metric),
-            "window": str(WINDOW),
-            "blocks": str(BLOCKS),
-            "grid": str(GRID),
-            "f64_agree": f"{f64_agree:.3e}",
-            **versions,
-        }
-        path = pathlib.Path(row["fixture"])
-        save(path, tensors, metadata)
-        print(
-            f"{row['row']} {path.name}: window {tuple(window.shape)} peak {window_peak:.4f},"
-            f" f64 agrees {f64_agree:.2e}; video {tuple(video.shape)} mean"
-            f" {float(video.mean()):.4f}, {float(video.min()):.4f} to {float(video.max()):.4f}"
-        )
+    def capture(x, forward=forward, calls=calls):
+        depth = forward(x)
+        if not calls:
+            calls.append((x.detach().clone(), depth.detach().clone()))
+        return depth
+
+    model.forward = capture
+    video, _ = model.infer_video_depth(frames, FPS, input_size=518, device="cpu", fp32=True)
+    del model.forward
+    [(x, window)] = calls
+    assert x.shape[:3] == (1, WINDOW, 3) and window.shape[:2] == (1, WINDOW), x.shape
+    x, window = x[0].float(), window[0].double()
+    video = torch.from_numpy(video).double()
+    assert video.shape == (clip["frames"], clip["height"], clip["width"]), video.shape
+
+    key = row["input_key"]
+    if key in windows:
+        assert torch.equal(x, windows[key][0]), row["row"]
+    else:
+        save(pathlib.Path(row["inputs"]), {"window": x}, {"input_key": key, **versions})
+        windows[key] = (x, sha256(x.contiguous().numpy().tobytes()))
+        print("inputs", key, tuple(x.shape), row["inputs"])
+
+    exact = float64_window(model, x[None])[0]
+    window_peak = float(window.max())
+    f64_agree = float((window - exact).abs().max()) / float(exact.max())
+    assert f64_agree < F64_AGREE, (row["row"], f64_agree)
+
+    flat = window.flatten(1)
+    video_stats, video_samples = stats_and_samples(video, clip)
+    tensors = {
+        "window_stats": torch.stack(
+            [flat.mean(1), flat.std(1, correction=0), flat.min(1).values, flat.max(1).values], 1
+        ),
+        "window_blocks": F.adaptive_avg_pool2d(window[:, None], BLOCKS)[:, 0],
+        "video_stats": video_stats,
+        "video_samples": video_samples,
+    }
+    metadata = {
+        "row": row["row"],
+        "input_key": key,
+        "input_sha256": json.dumps(windows[key][1]),
+        "input_hw": json.dumps(list(x.shape[2:])),
+        "clip": json.dumps({"stem": clip["stem"], "sha256": clip["sha256"]}),
+        "frame_sha256": json.dumps(frame_sha256),
+        "frame_hw": json.dumps([clip["height"], clip["width"]]),
+        "encoder": json.dumps(encoder),
+        "metric": json.dumps(metric),
+        "window": str(WINDOW),
+        "blocks": str(BLOCKS),
+        "grid": str(GRID),
+        "f64_agree": f"{f64_agree:.3e}",
+        **versions,
+    }
+    path = pathlib.Path(row["fixture"])
+    save(path, tensors, metadata)
+    print(
+        f"{row['row']} {path.name}: window {tuple(window.shape)} peak {window_peak:.4f},"
+        f" f64 agrees {f64_agree:.2e}; video {tuple(video.shape)} mean"
+        f" {float(video.mean()):.4f}, {float(video.min()):.4f} to {float(video.max()):.4f}"
+    )
 
 
 if __name__ == "__main__":
@@ -402,5 +520,12 @@ if __name__ == "__main__":
         required=True,
         help="a Video-Depth-Anything checkout at 4f5ae23",
     )
+    parser.add_argument(
+        "--checks",
+        nargs="+",
+        choices=CHECKS,
+        default=list(CHECKS),
+        help="the checks to make the fixtures of (default: both)",
+    )
     args = parser.parse_args()
-    main(args.plan, args.upstream)
+    main(args.plan, args.upstream, args.checks)

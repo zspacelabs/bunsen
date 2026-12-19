@@ -1007,7 +1007,8 @@ crates:
             varies: Video Depth Anything - the relative body with frame attention at four fusion
               sites over clips of 32 frames, upstream's .pth in a stated geometry, DINOv2's
               offset position resampling, the chunked forward; the windowed video driver over a
-              clip's frame directory against upstream's infer_video_depth
+              clip's frame directory against upstream's infer_video_depth, and the streaming
+              driver (frame attention over cached frames) against its infer_video_depth_one
           depth-anything/video-depth-anything-base:
             size: small
             gb: 0.458

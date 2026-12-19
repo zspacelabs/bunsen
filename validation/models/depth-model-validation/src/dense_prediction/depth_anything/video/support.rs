@@ -40,9 +40,20 @@ pub const FIXTURES: PhotoFixtureLayout = PhotoFixtureLayout {
     ..super::super::FIXTURES
 };
 
+/// Where the rows' stream fixtures are: the family's directory's `stream/`,
+/// a fixture per row under its segment, made by the same generator.
+pub const STREAM_FIXTURES: PhotoFixtureLayout = FIXTURES.in_testdata(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/testdata/dense_prediction/depth_anything/stream"
+));
+
 /// The frames of the model check's window: the model's window (upstream's
 /// `INFER_LEN`), the clip's first.
 pub const WINDOW: usize = 32;
+
+/// Upstream's streaming `gap`: past it, a frame attends to the frame this
+/// many before it.
+pub const STREAM_GAP: usize = 41;
 
 /// The side of the grid of blocks the fixture averages each frame's map
 /// over, in the model check.
@@ -169,6 +180,70 @@ pub fn read_fixture(row: &str) -> VideoFixture {
     }
 }
 
+/// A row's committed stream fixture: upstream's streaming mode's answers on
+/// the clip.
+#[derive(Debug, Clone)]
+pub struct StreamFixture {
+    /// Each of the clip's frames' pixels' SHA-256, as the reference read
+    /// them.
+    pub frame_sha256: Vec<String>,
+    /// The frames' `[height, width]`: the clip's.
+    pub frame_hw: [usize; 2],
+    /// The model's input's `[height, width]`.
+    pub input_hw: [usize; 2],
+    /// Upstream's encoder (`vits`, `vitb` or `vitl`).
+    pub encoder: String,
+    /// Whether the row is upstream's metric model.
+    pub metric: bool,
+    /// Each frame's depth map's mean, least and greatest value.
+    pub stream_stats: Vec<[f32; 3]>,
+    /// Each frame's depth map at the [`grid`]'s pixels, frame-major, then
+    /// row-major.
+    pub stream_samples: Vec<f32>,
+}
+
+impl StreamFixture {
+    /// The greatest value of the stream's depth maps.
+    pub fn stream_peak(&self) -> f32 {
+        self.stream_stats
+            .iter()
+            .map(|s| s[2])
+            .fold(f32::MIN, f32::max)
+    }
+}
+
+/// Reads a row's committed stream fixture.
+///
+/// # Panics
+/// When it is missing or malformed, or is not of [`CLIP`], upstream's
+/// window and gap.
+pub fn read_stream_fixture(row: &str) -> StreamFixture {
+    let file = SafetensorsFixture::open(STREAM_FIXTURES.fixture_path(row));
+    file.assert_row(row);
+    let path = file.path().display().to_string();
+    let grid_side: usize = file.metadata("grid");
+    let window: usize = file.metadata("window");
+    let gap: usize = file.metadata("gap");
+    assert_eq!(
+        (grid_side, window, gap),
+        (GRID, WINDOW, STREAM_GAP),
+        "{path}"
+    );
+    let clip: serde_json::Value = file.metadata("clip");
+    assert_eq!(clip["sha256"], CLIP.sha256, "{path}: the clip");
+    let (stats, shape) = file.f32("stream_stats");
+    assert_eq!(shape[1..], [3], "{path}: stream_stats");
+    StreamFixture {
+        frame_sha256: file.metadata("frame_sha256"),
+        frame_hw: file.metadata("frame_hw"),
+        input_hw: file.metadata("input_hw"),
+        encoder: file.metadata("encoder"),
+        metric: file.metadata("metric"),
+        stream_stats: stats.as_chunks::<3>().0.to_vec(),
+        stream_samples: file.f32("stream_samples").0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bunsen::kits::images::support::transform::ImageFitRule;
@@ -227,6 +302,38 @@ mod tests {
             for (i, &[mean, low, high]) in f.video_stats.iter().enumerate() {
                 assert!(0.0 <= low && low <= mean && mean <= high, "{row} frame {i}");
                 let samples = &f.video_samples[i * GRID * GRID..(i + 1) * GRID * GRID];
+                assert!(
+                    samples.iter().all(|&v| low <= v && v <= high),
+                    "{row} frame {i}: the samples"
+                );
+            }
+        }
+    }
+
+    /// Every row has its stream fixture, of the clip and of the row's own
+    /// fixture's frames, input size, encoder and head: a map per frame,
+    /// every value non-negative and the statistics in order.
+    #[test]
+    fn test_stream_fixture_integrity() {
+        for row in ROWS {
+            let f = read_stream_fixture(row);
+            let video = read_fixture(row);
+            assert_eq!(f.frame_sha256, video.frame_sha256, "{row}");
+            assert_eq!(
+                (f.frame_hw, f.input_hw),
+                (video.frame_hw, video.input_hw),
+                "{row}"
+            );
+            assert_eq!(
+                (&f.encoder, f.metric),
+                (&video.encoder, video.metric),
+                "{row}"
+            );
+            assert_eq!(f.stream_stats.len(), CLIP.frames, "{row}");
+            assert_eq!(f.stream_samples.len(), CLIP.frames * GRID * GRID, "{row}");
+            for (i, &[mean, low, high]) in f.stream_stats.iter().enumerate() {
+                assert!(0.0 <= low && low <= mean && mean <= high, "{row} frame {i}");
+                let samples = &f.stream_samples[i * GRID * GRID..(i + 1) * GRID * GRID];
                 assert!(
                     samples.iter().all(|&v| low <= v && v <= high),
                     "{row} frame {i}: the samples"

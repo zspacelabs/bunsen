@@ -29,6 +29,12 @@
 //! resize its map to it, for a map at the input's resolution (stride 1)
 //! whatever the levels' sizes.
 //!
+//! A model whose fusion holds frame attentions (its batch clips of frames,
+//! [`try_frames`](DensePredictionMeta::try_frames)) also runs a frame at a
+//! time: [`forward_streaming`](DensePredictionModel::forward_streaming)
+//! takes the [`DenseFrameCache`]s of the earlier frames it attends to and
+//! returns the frame's own.
+//!
 //! `testing` (behind the `testing` feature) holds `toy_conv`,
 //! `toy_dense_structure`, `toy_vision_encoder`,
 //! `toy_vision_encoder_dense_structure`, `toy_plain_conv`, `toy_reassemble`,
@@ -39,9 +45,11 @@
 //! transformers' order.
 
 mod model;
+mod streaming;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod vision_encoder_backbone;
 
 pub use model::*;
+pub use streaming::*;
 pub use vision_encoder_backbone::*;

@@ -415,6 +415,25 @@
       test: >-
         dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_small
       date: "2026-12-19"
+  video_depth_anything metric stream:
+    Cuda f32:
+      used: 0.3645
+      relative: 0.0
+      absolute: 0.08
+      max_abs: 0.02916
+      row: depth-anything/metric-video-depth-anything-small
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::stream::metric_video_depth_anything_small
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3358
+      relative: 0.0
+      absolute: 0.00009
+      max_abs: 0.00003022
+      row: depth-anything/metric-video-depth-anything-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::stream::metric_video_depth_anything_base
+      date: "2026-12-19"
   video_depth_anything metric video:
     Cuda f32:
       used: 0.3509
@@ -486,6 +505,25 @@
       row: depth-anything/metric-video-depth-anything-base
       test: >-
         dense_prediction::depth_anything::models::depth_anything::window::metric_video_depth_anything_base
+      date: "2026-12-19"
+  video_depth_anything stream:
+    Cuda f32:
+      used: 0.3469
+      relative: 0.0
+      absolute: 0.012
+      max_abs: 0.004162
+      row: depth-anything/video-depth-anything-large
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::stream::video_depth_anything_large
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3437
+      relative: 0.0
+      absolute: 0.00006
+      max_abs: 0.00002062
+      row: depth-anything/video-depth-anything-large
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::stream::video_depth_anything_large
       date: "2026-12-19"
   video_depth_anything video:
     Cuda f32:

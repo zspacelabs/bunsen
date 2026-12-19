@@ -18,7 +18,9 @@ use crate::{
     blocks::{
         activation::BunsenActivationConfig,
         conv::ConvBlock2dConfig,
+        images::attention::FrameSelfAttention,
         maps::{
+            FrameAttentionRun,
             MapDrop2d,
             MapResidual2d,
             MapStep2d,
@@ -371,11 +373,33 @@ impl MapSeq2d {
         &self,
         input: Tensor<4>,
     ) -> Tensor<4> {
+        self.forward_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// Applies the steps in order, each frame attention in them run by
+    /// `attend` ([`MapStep2d::forward_with_frame_attention`]).
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
         #[cfg(any(debug_assertions, test))]
         let [batch, out_channels, out_height, out_width] = self
             .try_output_shape(input.dims())
             .unwrap_or_else(|e| panic!("a map sequence's input: {e}"));
-        let output = self.steps.iter().fold(input, |x, s| s.forward(x));
+        let output = self
+            .steps
+            .iter()
+            .fold(input, |x, s| s.forward_with_frame_attention(x, attend));
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
             ["batch", "out_channels", "out_height", "out_width"],
@@ -409,10 +433,26 @@ impl MapSeq2d {
     where
         F: FnOnce(Tensor<4>) -> Tensor<4>,
     {
+        self.map_forward_with_frame_attention(input, f, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`map_forward`](Self::map_forward), each frame attention in the steps
+    /// run by `attend` ([`MapStep2d::forward_with_frame_attention`]).
+    pub fn map_forward_with_frame_attention<F>(
+        &self,
+        input: Tensor<4>,
+        f: F,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4>
+    where
+        F: FnOnce(Tensor<4>) -> Tensor<4>,
+    {
         match self.steps.split_last() {
             Some((last, init)) => {
-                let x = init.iter().fold(input, |x, s| s.forward(x));
-                last.map_forward(x, f)
+                let x = init
+                    .iter()
+                    .fold(input, |x, s| s.forward_with_frame_attention(x, attend));
+                last.map_forward_with_frame_attention(x, f, attend)
             }
             None => f(input),
         }
@@ -494,11 +534,21 @@ impl MapSeq2d {
         &self,
         input: Tensor<4>,
     ) -> Vec<Tensor<4>> {
+        self.forward_taps_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`forward_taps`](Self::forward_taps), each frame attention in the
+    /// steps run by `attend` ([`MapStep2d::forward_with_frame_attention`]).
+    pub fn forward_taps_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Vec<Tensor<4>> {
         let mut x = input;
         self.steps
             .iter()
             .map(|s| {
-                x = s.forward(x.clone());
+                x = s.forward_with_frame_attention(x.clone(), attend);
                 x.clone()
             })
             .collect()

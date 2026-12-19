@@ -15,8 +15,8 @@
 //!   ([`try_maps_to_source`](crate::ops::images::source_maps::try_maps_to_source)).
 //! - `try_estimate_depth_files` (feature `images`): image files through the
 //!   card's eval transform, one at a time, to their depth maps.
-//! - [`video`]: a video depth model's windowed inference over a clip, to a
-//!   depth map per frame.
+//! - [`video`]: a video depth model's windowed inference over a clip, or its
+//!   streaming a frame at a time, to a depth map per frame.
 
 mod estimate;
 #[cfg(feature = "images")]

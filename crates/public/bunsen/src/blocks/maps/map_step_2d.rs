@@ -457,6 +457,19 @@ impl MapStep2dMeta for MapStep2d {
     }
 }
 
+/// How a forward runs each frame attention it meets: called with each
+/// [`FrameSelfAttention`] and its input, in forward order, it returns that
+/// step's output.
+///
+/// The forwards that take one ([`MapStep2d::forward_with_frame_attention`]
+/// and its kin on [`MapSeq2d`](super::MapSeq2d), the residual, aggregation
+/// and drop steps, and the pyramid fusion's parts) meet the frame attentions
+/// their [`frame_windows`](MapStep2dMeta::frame_windows) list, in that
+/// order. Their plain forwards run [`FrameSelfAttention::forward`]; a
+/// streaming forward runs each on one frame with its cached history
+/// ([`FrameSelfAttention::forward_streaming`]).
+pub type FrameAttentionRun<'a> = dyn FnMut(&FrameSelfAttention, Tensor<4>) -> Tensor<4> + 'a;
+
 impl MapStep2d {
     /// The step's kind's own [`MapStep2dMeta`]: the module the variant
     /// holds.
@@ -521,6 +534,35 @@ impl MapStep2d {
         }
     }
 
+    /// Applies the step, each frame attention in it run by `attend`: a frame
+    /// attention step, and those in a residual's path, an aggregation's chain
+    /// and a drop's wrapped steps, in forward order. Every other step is as
+    /// [`forward`](Self::forward), which this is when `attend` is
+    /// [`FrameSelfAttention::forward`].
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`forward`](Self::forward), the frame attentions' outputs
+    /// `attend`'s.
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
+        match self {
+            Self::FrameAttention(a) => attend(a, input),
+            Self::Residual(r) => r.forward_with_frame_attention(input, attend),
+            Self::Aggregate(a) => a.forward_with_frame_attention(input, attend),
+            Self::Drop(d) => d.forward_with_frame_attention(input, attend),
+            other => other.forward(input),
+        }
+    }
+
     /// Applies the step, with `f` run at its regularizer site: between a
     /// conv block's norm and its activation ([`ConvBlock2d::map_forward`]);
     /// split attention's conv's, the same; on a pre-activation conv's, a scale
@@ -543,13 +585,27 @@ impl MapStep2d {
     where
         F: FnOnce(Tensor<4>) -> Tensor<4>,
     {
+        self.map_forward_with_frame_attention(input, f, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`map_forward`](Self::map_forward), each frame attention in the step
+    /// run by `attend` ([`forward_with_frame_attention`](Self::forward_with_frame_attention)).
+    pub fn map_forward_with_frame_attention<F>(
+        &self,
+        input: Tensor<4>,
+        f: F,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4>
+    where
+        F: FnOnce(Tensor<4>) -> Tensor<4>,
+    {
         match self {
             Self::Conv(b) => b.map_forward(input, f),
             Self::PreActConv(c) => c.map_forward(input, f),
             Self::Res2(m) => m.map_forward(input, f),
             Self::SplitAttn(m) => m.map_forward(input, f),
             Self::SelectiveKernel(m) => m.map_forward(input, f),
-            other => f(other.forward(input)),
+            other => f(other.forward_with_frame_attention(input, attend)),
         }
     }
 

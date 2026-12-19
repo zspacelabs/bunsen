@@ -30,6 +30,9 @@
 //!   [`map_forward`](MapStep2d::map_forward) runs a function at the step's
 //!   regularizer site: between a conv block's norm and its activation, else
 //!   on its output.
+//!   [`forward_with_frame_attention`](MapStep2d::forward_with_frame_attention)
+//!   runs each frame attention in it, nested ones too, by a caller's
+//!   [`FrameAttentionRun`] (a streaming forward's), in forward order.
 //! - [`MapDrop2d`]: a drop block ([`DropBlock2d`]) at its wrapped steps'
 //!   regularizer site, the identity outside training or at a drop probability
 //!   of 0. Its channels and geometry are its steps'.

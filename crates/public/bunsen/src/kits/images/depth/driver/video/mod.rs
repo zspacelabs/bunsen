@@ -1,4 +1,4 @@
-//! # Video depth: a clip's depth, window by window
+//! # Video depth: a clip's depth, window by window or a frame at a time
 //!
 //! Video Depth Anything's windowed inference
 //! ([Chen et al. 2025][ref:chen2025vda]; `infer_video_depth`), for a model
@@ -38,6 +38,26 @@
 //!   the frames per chunk of a window's forward, a run-time setting.
 //! - [`VideoDepthStitcher`]: the stitching alone, on windows of depth maps.
 //!
+//! ## Streaming
+//!
+//! Video Depth Anything's streaming mode (`video_depth_stream.py`,
+//! `infer_video_depth_one`): a frame at a time, its depth map as soon as it
+//! is in, for live input. The model runs on the frame alone, its frame
+//! attentions over the cached inputs of earlier frames
+//! ([`DenseFrameCache`](crate::blocks::images::models::dense_prediction::DenseFrameCache)):
+//! the first frame, a far frame [`gap`](VideoDepthStreamConfig::gap) (41)
+//! back, and the last `frames - 3` (29); each map goes back to the source's
+//! size, with no alignment and no blend. Its cache holds at most `gap + 1`
+//! frames' caches.
+//!
+//! - [`try_stream_video_depth`]: a clip's model inputs, one frame at a time, to
+//!   [`VideoDepthStreamEstimates`], an iterator of the frames' depth maps.
+//! - `try_stream_video_depth_frames` (feature `images`): a frame source through
+//!   the card's eval transform, to the same.
+//! - [`VideoDepthStreamer`]: the stream a frame at a time, pushed by its
+//!   caller.
+//! - [`VideoDepthStreamConfig`]: the cache's schedule (upstream's by default).
+//!
 //! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 
 mod config;
@@ -45,6 +65,9 @@ mod estimate;
 #[cfg(feature = "images")]
 mod estimate_frames;
 mod stitcher;
+mod stream;
+#[cfg(feature = "images")]
+mod stream_frames;
 mod windows;
 
 pub use config::*;
@@ -52,8 +75,13 @@ pub use estimate::*;
 #[cfg(feature = "images")]
 pub use estimate_frames::*;
 pub use stitcher::*;
+pub use stream::*;
+#[cfg(feature = "images")]
+pub use stream_frames::*;
 
 #[cfg(all(test, feature = "store"))]
 mod stitch_fixture_tests;
+#[cfg(all(test, feature = "store"))]
+mod stream_toy_tests;
 #[cfg(all(test, feature = "images"))]
 mod video_toy_tests;

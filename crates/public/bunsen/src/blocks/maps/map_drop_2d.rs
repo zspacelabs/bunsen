@@ -11,8 +11,12 @@ use burn::{
 
 use crate::{
     blocks::{
-        images::drop::drop_block::DropBlock2d,
+        images::{
+            attention::FrameSelfAttention,
+            drop::drop_block::DropBlock2d,
+        },
         maps::{
+            FrameAttentionRun,
             MapSeq2d,
             MapSeq2dConfig,
             MapSeq2dMeta,
@@ -133,7 +137,27 @@ impl MapDrop2d {
         &self,
         input: Tensor<4>,
     ) -> Tensor<4> {
-        self.inner.map_forward(input, |x| self.drop.forward(x))
+        self.forward_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// Applies the steps and the drop block, each frame attention in the
+    /// steps run by `attend` ([`MapSeq2d::map_forward_with_frame_attention`]).
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
+        self.inner
+            .map_forward_with_frame_attention(input, |x| self.drop.forward(x), attend)
     }
 
     /// The drop with `options` in place of its own.

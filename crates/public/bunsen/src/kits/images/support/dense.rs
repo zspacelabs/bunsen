@@ -12,6 +12,7 @@ use num_rational::Ratio;
 use super::encoder::ImageEncoder;
 use crate::{
     blocks::images::models::dense_prediction::{
+        DenseFrameCache,
         DensePredictionMeta,
         DensePredictionModel,
     },
@@ -184,6 +185,40 @@ pub trait ImageDensePredictor: ImageEncoder {
         let _ = chunk;
         self.forward_dense(images)
     }
+
+    /// The raw maps of one frame of each of a batch of streams, after its
+    /// earlier frames, for a model that mixes a clip's frames: its frame
+    /// attentions attend over `history`'s caches, then the frame's own
+    /// ([`DensePredictionModel::forward_streaming`]). Returns the maps and
+    /// the frame's cache, for the frames after it.
+    ///
+    /// The default, for a model of single images, is
+    /// [`forward_dense`](Self::forward_dense) and an empty cache.
+    ///
+    /// # Arguments
+    ///
+    /// - `images`: a normalised `[streams, channels, height, width]` batch, a
+    ///   frame of each stream.
+    /// - `history`: the caches of the frames it attends to, oldest first; fewer
+    ///   than the model's [`dense_frames`](Self::dense_frames).
+    ///
+    /// # Panics
+    ///
+    /// The default, for a model with [`dense_frames`](Self::dense_frames):
+    /// such a model streams by its own frame attentions. As the model's
+    /// streaming forward, for a history of other caches.
+    fn forward_dense_streaming(
+        &self,
+        images: Tensor<4>,
+        history: &[&DenseFrameCache],
+    ) -> (DenseMaps, DenseFrameCache) {
+        assert!(
+            self.dense_frames().is_none(),
+            "a model of clips of frames streams through its own frame attentions"
+        );
+        let _ = history;
+        (self.forward_dense(images), DenseFrameCache::default())
+    }
 }
 
 /// The generic dense model: its heads' sets.
@@ -225,6 +260,17 @@ impl ImageDensePredictor for DensePredictionModel {
         chunk: usize,
     ) -> DenseMaps {
         self.dense_maps(self.forward_chunked(images, chunk))
+    }
+
+    /// [`forward_streaming`](DensePredictionModel::forward_streaming): the
+    /// fusion's frame attentions over the history's caches.
+    fn forward_dense_streaming(
+        &self,
+        images: Tensor<4>,
+        history: &[&DenseFrameCache],
+    ) -> (DenseMaps, DenseFrameCache) {
+        let (maps, cache) = self.forward_streaming(images, history);
+        (self.dense_maps(maps), cache)
     }
 }
 
