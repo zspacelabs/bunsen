@@ -961,6 +961,44 @@ crates:
             dtypes: [f32]
             varies: the large encoder's uneven taps (layers 5, 12, 18 and 24) and its neck's
               repeated top width (256, 512, 1024, 1024)
+          depth-anything/depth-anything-v2-metric-indoor-small:
+            size: small
+            gb: 0.099
+            core: true
+            dtypes: [f32]
+            varies: Depth Anything V2 metric depth - the relative model's body, its head's last
+              conv through a sigmoid times the config's max_depth (20 indoor) by a fixed-scale map
+              step; the map in metres
+          depth-anything/depth-anything-v2-metric-indoor-base:
+            size: small
+            gb: 0.39
+            core: false
+            dtypes: [f32]
+            varies: repeats depth-anything-v2-metric-indoor-small at another scale
+          depth-anything/depth-anything-v2-metric-indoor-large:
+            size: medium
+            gb: 1.341
+            core: false
+            dtypes: [f32]
+            varies: repeats depth-anything-v2-metric-indoor-small at another scale
+          depth-anything/depth-anything-v2-metric-outdoor-small:
+            size: small
+            gb: 0.099
+            core: false
+            dtypes: [f32]
+            varies: repeats depth-anything-v2-metric-indoor-small at another max_depth (80)
+          depth-anything/depth-anything-v2-metric-outdoor-base:
+            size: small
+            gb: 0.39
+            core: false
+            dtypes: [f32]
+            varies: repeats depth-anything-v2-metric-indoor-small at another scale
+          depth-anything/depth-anything-v2-metric-outdoor-large:
+            size: medium
+            gb: 1.341
+            core: false
+            dtypes: [f32]
+            varies: repeats depth-anything-v2-metric-indoor-small at another scale
 
   generation:
     package: generation-model-validation

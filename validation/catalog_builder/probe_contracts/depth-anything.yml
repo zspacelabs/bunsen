@@ -1,10 +1,13 @@
 # The depth_anything kit's builds: a probe-contract source of the built-in catalog. Depth Anything
-# V2's relative depth estimators as `transformers` publishes them (the `depth-anything/*-hf` Hub
-# repos), each pinned to a revision. A template class states what they share: the contract and
-# `DPTImageProcessor`'s eval transform (the repos' `preprocessor_config.json`). Each build's
-# geometry is its `config.json`'s, read at load. Upstream:
+# V2's relative and metric depth estimators as `transformers` publishes them (the
+# `depth-anything/*-hf` Hub repos), each pinned to a revision. A template class per kind states
+# what its builds share: the contract and `DPTImageProcessor`'s eval transform (the repos'
+# `preprocessor_config.json`, the same in all nine). Each build's geometry, and a metric head's
+# `max_depth`, is its `config.json`'s, read at load. Upstream:
 # https://github.com/DepthAnything/Depth-Anything-V2 (its README: Small Apache-2.0, Base and Large
-# CC-BY-NC-4.0, as each repo's card states).
+# CC-BY-NC-4.0, as each relative repo's card states). The metric repos' cards state no licence,
+# but Outdoor-Large's, which says apache-2.0; every metric build carries the README's size rule,
+# Outdoor-Large's cc-by-nc-4.0 too (the stricter reading).
 $description: The Depth Anything depth estimators bunsen knows by name.
 depth-anything:
   $kind: namespace
@@ -19,6 +22,27 @@ depth-anything:
       $kind: template_class
       $description: "The relative depth estimators: inverse depth up to scale and shift (near
         large), at 518 pixels, the aspect kept, each side a multiple of 14."
+      $contract: depth-anything
+      $args:
+        eval_transform:
+          channels: 3
+          size: [518, 518]
+          interpolation: Bicubic
+          crop_pct: 1.0
+          crop_mode:
+            FitMultiple:
+              multiple: 14
+              rule: Nearest
+          mean: [0.485, 0.456, 0.406]
+          std: [0.229, 0.224, 0.225]
+      $resources:
+        checkpoint: $own
+        config: $own
+    metric:
+      $kind: template_class
+      $description: "The metric depth estimators: depth in metres, a sigmoid times the
+        `config.json`'s `max_depth` (20 indoor, 80 outdoor), at 518 pixels, the aspect kept, each
+        side a multiple of 14."
       $contract: depth-anything
       $args:
         eval_transform:
@@ -81,6 +105,115 @@ depth-anything:
       $hub:
         $repo: depth-anything/Depth-Anything-V2-Large-hf
         $revision: 7581137eff8d4e94f6e796d3baea0e9fa79b22d2
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+    depth-anything-v2-metric-indoor-small:
+      $kind: build
+      $description: "Depth Anything V2 Metric Indoor Small: indoor metric depth to 20 metres
+        (fine-tuned on Hypersim), a ViT-S/14 encoder (24.8M parameters)."
+      $license: apache-2.0
+      $origin: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf
+      $template_class: metric
+      $hub:
+        $repo: depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf
+        $revision: 8078d68a9c75a972131914f6afd0c1723be0da7f
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+    depth-anything-v2-metric-indoor-base:
+      $kind: build
+      $description: "Depth Anything V2 Metric Indoor Base: indoor metric depth to 20 metres
+        (fine-tuned on Hypersim), a ViT-B/14 encoder (97.5M parameters)."
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Indoor-Base-hf
+      $template_class: metric
+      $hub:
+        $repo: depth-anything/Depth-Anything-V2-Metric-Indoor-Base-hf
+        $revision: c6d9784685727bfc6d0a7b5452ce94afaee1e7f5
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+    depth-anything-v2-metric-indoor-large:
+      $kind: build
+      $description: "Depth Anything V2 Metric Indoor Large: indoor metric depth to 20 metres
+        (fine-tuned on Hypersim), a ViT-L/14 encoder (335.3M parameters)."
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Indoor-Large-hf
+      $template_class: metric
+      $hub:
+        $repo: depth-anything/Depth-Anything-V2-Metric-Indoor-Large-hf
+        $revision: d2fc6a93601aabb1139a3bf0ebfcb4e89c67817f
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+    depth-anything-v2-metric-outdoor-small:
+      $kind: build
+      $description: "Depth Anything V2 Metric Outdoor Small: outdoor metric depth to 80 metres
+        (fine-tuned on Virtual KITTI 2), a ViT-S/14 encoder (24.8M parameters)."
+      $license: apache-2.0
+      $origin: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf
+      $template_class: metric
+      $hub:
+        $repo: depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf
+        $revision: fd2c22027eaf20374204f14099b8341e1925ad39
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+    depth-anything-v2-metric-outdoor-base:
+      $kind: build
+      $description: "Depth Anything V2 Metric Outdoor Base: outdoor metric depth to 80 metres
+        (fine-tuned on Virtual KITTI 2), a ViT-B/14 encoder (97.5M parameters)."
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Base-hf
+      $template_class: metric
+      $hub:
+        $repo: depth-anything/Depth-Anything-V2-Metric-Outdoor-Base-hf
+        $revision: 5b575fded0346068343a6d96d0ce3ab6dbc9fb49
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+    # Its card says apache-2.0; the README's size rule makes it cc-by-nc-4.0 (the stricter reading).
+    depth-anything-v2-metric-outdoor-large:
+      $kind: build
+      $description: "Depth Anything V2 Metric Outdoor Large: outdoor metric depth to 80 metres
+        (fine-tuned on Virtual KITTI 2), a ViT-L/14 encoder (335.3M parameters)."
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Large-hf
+      $template_class: metric
+      $hub:
+        $repo: depth-anything/Depth-Anything-V2-Metric-Outdoor-Large-hf
+        $revision: 4eab4cf1983c2801c515804005214de56a4b67cc
       checkpoint:
         $kind: resource
         $file: model.safetensors

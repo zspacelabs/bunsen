@@ -109,7 +109,7 @@ fn test_taps() {
     );
 }
 
-/// A metric config is read, of its `max_depth`, and its lowering refused.
+/// A metric config is read, of its `max_depth`, and lowers.
 #[test]
 fn test_metric_config() {
     let metric = SMALL.replace(
@@ -121,9 +121,7 @@ fn test_metric_config() {
         config.output,
         DepthAnythingOutput::Metric { max_depth: 20.0 }
     );
-    ErrorMatcher::unsupported()
-        .message_contains("metric depth head")
-        .assert_err(&config.try_to_structure());
+    config.try_to_structure().unwrap();
 }
 
 /// What bunsen's model can't take is refused, naming the field: another

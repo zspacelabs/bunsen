@@ -1,4 +1,4 @@
-//! The toy Depth Anything model against `transformers`' own.
+//! The toy Depth Anything models against `transformers`' own.
 //!
 //! `testdata/depth_anything/depth_anything_toy.safetensors` is a tiny seeded
 //! `transformers` `DepthAnythingForDepthEstimation`'s weights, under the
@@ -8,6 +8,8 @@
 //! `depth_anything_toy.config.json` is its `config.json`: a 16-wide `DINOv2` of
 //! five layers tapped after layers 1, 2, 4 and 5, reassembled to 4, 6, 8 and
 //! 12 channels, fused at 8, a relative head through 6.
+//! `depth_anything_metric_toy` is the same model with a metric head (a
+//! sigmoid times `max_depth` 20), and its answers.
 //!
 //! The policy is read from the `config.json`; the weights load through the
 //! kit's rekey, every parameter loaded and nothing left over; the backbone's
@@ -65,9 +67,15 @@ const DROPPED: [&str; 5] = [
     "neck.fusion_stage.layers.0.residual_layer1.convolution2.weight",
 ];
 
-/// The toy's policy, from its `config.json`.
-fn toy_policy() -> DepthAnythingContractConfig {
-    depth_anything_config_from_path(&testdata!("depth_anything/depth_anything_toy.config.json"))
+/// The relative toy's fixture stem.
+const RELATIVE_TOY: &str = "depth_anything_toy";
+
+/// The metric toy's fixture stem.
+const METRIC_TOY: &str = "depth_anything_metric_toy";
+
+/// The toy `stem`'s policy, from its `config.json`.
+fn toy_policy(stem: &str) -> DepthAnythingContractConfig {
+    depth_anything_config_from_path(&testdata!(&format!("depth_anything/{stem}.config.json")))
         .unwrap()
 }
 
@@ -103,10 +111,11 @@ fn answers(
 }
 
 /// The toy's `config.json` reads as its policy: `DINOv2`'s knobs, the taps
-/// one less than `out_indices`, the neck's widths, a relative head.
+/// one less than `out_indices`, the neck's widths, a relative head; the
+/// metric toy's is the same, a metric head of `max_depth` 20.
 #[test]
 fn test_toy_config() {
-    let policy = toy_policy();
+    let policy = toy_policy(RELATIVE_TOY);
     let encoder = &policy.encoder;
     assert_eq!(
         (
@@ -124,6 +133,15 @@ fn test_toy_config() {
     assert_eq!((policy.fusion_hidden_size, policy.head_hidden_size), (8, 6));
     assert_eq!(policy.pos_resample, PosEmbedResample::ToSize);
     assert_eq!(policy.output, DepthAnythingOutput::Relative);
+    let metric = toy_policy(METRIC_TOY);
+    assert_eq!(
+        metric.output,
+        DepthAnythingOutput::Metric { max_depth: 20.0 }
+    );
+    assert_eq!(
+        format!("{:?}", metric.with_output(DepthAnythingOutput::Relative)),
+        format!("{policy:?}")
+    );
 }
 
 /// The toy, loaded through the kit's rekey (every parameter loaded, nothing
@@ -139,9 +157,27 @@ fn test_toy_config() {
 #[test]
 #[serial]
 fn test_toy_is_transformers() {
+    check_toy(RELATIVE_TOY);
+}
+
+/// The metric toy is `transformers`' as the relative one is: its depth a
+/// sigmoid times 20, in metres, on both sides of the sigmoid's midpoint.
+///
+/// In f32 on the test device, at the toy tolerance: a max abs diff of
+/// `4.8e-6`, on depths of up to 20 (measured on wgpu). In f64 on the CPU,
+/// held to `1e-12` (measured: `8.9e-15`).
+#[test]
+#[serial]
+fn test_metric_toy_is_transformers() {
+    check_toy(METRIC_TOY);
+}
+
+/// The toy `stem` against its fixture, in f32 on the test device and in f64
+/// on the CPU.
+fn check_toy(stem: &str) {
     let (device, _memory) = guarded_performance_device();
-    let policy = toy_policy();
-    let path = testdata!("depth_anything/depth_anything_toy.safetensors");
+    let policy = toy_policy(stem);
+    let path = testdata!(&format!("depth_anything/{stem}.safetensors"));
     let toy = DenseToy::load(
         &path,
         &policy,
@@ -181,7 +217,7 @@ fn test_toy_is_transformers() {
         worst_f64 = worst_f64.max(gap);
     }
     NamedBound::new("Depth Anything's f64 toy", 1e-12).assert_holds(
-        "the toy Depth Anything model against transformers'",
+        &format!("the toy Depth Anything model {stem} against transformers'"),
         worst_f64,
         &cpu,
     );

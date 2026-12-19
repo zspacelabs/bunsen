@@ -2,10 +2,12 @@
 //!
 //! Depth Anything V2's depth estimators
 //! ([Yang et al. 2024][ref:yang2024dav2]), as `transformers` publishes them
-//! (`depth-anything/Depth-Anything-V2-{Small,Base,Large}-hf`): each pixel's
-//! relative inverse depth (near large), from a `DINOv2` vision encoder under
-//! DPT's neck and head ([Ranftl et al. 2021][ref:ranftl2021dpt]). The kit is a
-//! preview: its policy and its names may change until its rows are validated.
+//! (`depth-anything/Depth-Anything-V2-{Small,Base,Large}-hf`, and the metric
+//! `depth-anything/Depth-Anything-V2-Metric-{Indoor,Outdoor}-{Small,Base,
+//! Large}-hf`): each pixel's relative inverse depth (near large), or its depth
+//! in metres, from a `DINOv2` vision encoder under DPT's neck and head
+//! ([Ranftl et al. 2021][ref:ranftl2021dpt]). The kit is a preview: its policy
+//! and its names may change until its rows are validated.
 //!
 //! # The model
 //!
@@ -32,9 +34,6 @@
 //!
 //! Missing today:
 //!
-//! * the metric heads (`Depth-Anything-V2-Metric-*`): their sigmoid times
-//!   `max_depth` is read into the policy ([`DepthAnythingOutput::Metric`]) and
-//!   refused by its lowering, as no map step scales by a constant
 //! * upstream's own checkpoints (`.pth`) and Video Depth Anything
 //!
 //! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413

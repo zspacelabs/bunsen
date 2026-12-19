@@ -51,11 +51,15 @@ use crate::{
     map_checks::worse,
 };
 
-/// The tolerances of one precision, each absolute in units of the reference
-/// map's greatest value: `|bunsen - reference| / peak <= tolerance`
-/// ([`compare`] of both sides over the peak). A relative inverse depth has
-/// no unit, and its far pixels are near 0, where a relative bound has no
-/// scale.
+/// The tolerances of one precision and head kind, each absolute in units of
+/// the reference map's greatest value: `|bunsen - reference| / peak <=
+/// tolerance` ([`compare`] of both sides over the peak). A relative inverse
+/// depth has no unit, and its far pixels are near 0, where a relative bound
+/// has no scale. A metric depth is in metres, but its rounding grows with
+/// the photo's depths (a sigmoid's error at a small output is relative to
+/// it): over the peak, the metric rows' worst errors span 13x across rows
+/// and photos, in metres 100x (`1.8e-6` to `1.8e-4` on wgpu), so the peak is
+/// their scale too.
 #[derive(Debug, Clone, Copy)]
 pub struct Tolerances {
     /// The model's map: its statistics and its block averages.
@@ -84,6 +88,43 @@ pub const F32: Tolerances = Tolerances {
         1e-2,
     ),
 };
+
+/// [`F32`] for the metric rows, whose map is a sigmoid times the largest
+/// depth, in metres. Each is about 2.5-3x its worst measurement. On wgpu,
+/// the map's bound is twice the relative rows': one photo (`banana`,
+/// Metric-Outdoor-Base) reaches `7.9e-6` (the source map `1.0e-5`), where
+/// `transformers`' own float32 run is `3.1e-5` from its float64 one. On
+/// CUDA, `1.4e-3` and `1.9e-3`.
+///
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml`
+/// (`depth::dense_prediction::depth_anything` / `depth_anything metric map`,
+/// `depth_anything metric source map`).
+pub const METRIC_F32: Tolerances = Tolerances {
+    map: NamedTolerance::new("depth_anything metric map", 0.0, 2e-5).on_backend(
+        TestBackend::Cuda,
+        0.0,
+        4e-3,
+    ),
+    source: NamedTolerance::new("depth_anything metric source map", 0.0, 3e-5).on_backend(
+        TestBackend::Cuda,
+        0.0,
+        5e-3,
+    ),
+};
+
+/// The `f32` tolerances of a fixture's head kind (`depth_estimation_type`):
+/// [`F32`] for `relative`, [`METRIC_F32`] for `metric`.
+///
+/// # Panics
+/// For any other kind.
+pub fn f32_tolerances(fixture: &RowFixture) -> &'static Tolerances {
+    match fixture.depth_estimation_type.as_str() {
+        "relative" => &F32,
+        "metric" => &METRIC_F32,
+        other => panic!("a head of kind {other:?}"),
+    }
+}
 
 /// How far bunsen's own preprocessing may be from the reference's input:
 /// the mean over every value, and the largest, in normalized units (the
@@ -252,8 +293,9 @@ pub fn check_photo(
 }
 
 /// The card's facts against the reference's, as the fixture records them:
-/// relative inverse depth at the input's stride, resized to the source
-/// bicubically (half-pixel), the transform `DPTImageProcessor`'s.
+/// relative inverse depth (a `relative` head) or metres (a `metric` one) at
+/// the input's stride, resized to the source bicubically (half-pixel), the
+/// transform `DPTImageProcessor`'s.
 pub fn check_card(
     row: &str,
     model: &dyn ImageDensePredictor,
@@ -261,12 +303,12 @@ pub fn check_card(
     fixture: &RowFixture,
 ) {
     let depth = card.depth();
-    assert_eq!(fixture.depth_estimation_type, "relative", "{row}");
-    assert_eq!(
-        depth.kind,
-        DepthKind::RelativeInverse,
-        "{row}: relative inverse depth"
-    );
+    let kind = match fixture.depth_estimation_type.as_str() {
+        "relative" => DepthKind::RelativeInverse,
+        "metric" => DepthKind::Metric,
+        other => panic!("{row}: a head of kind {other:?}"),
+    };
+    assert_eq!(depth.kind, kind, "{row}: the depth's kind");
     assert_eq!(
         depth.resize,
         SourceMapResize::bicubic(false),
