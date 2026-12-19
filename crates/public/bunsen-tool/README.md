@@ -3555,13 +3555,42 @@ bunsen-tool images depth run room.jpg
 bunsen-tool images depth run --maps png16,color --map-dir depth/ room.jpg bus.png
 ```
 
-`--model` takes a name `images depth list` shows (Ultralytics' YOLO26 depth estimators); the default is
-`ultralytics/yolo26n-depth`. `--maps` writes depth map files in `--map-dir`, any of: `png16` (`{image}.depth.png`, a
-16-bit greyscale PNG, the image's printed range scaled to the whole range of the PNG, near dark for either kind: an
-inverse depth's levels are flipped, so a level grows with distance), `raw` (`{image}.depth.safetensors`, the depths as
-the model gives them, as the f32 tensor `depth`, `[height, width]`, its metadata naming the `kind` and, for metric
-depth, the `unit` `m`) and `color` (`{image}.depth.color.png`, a preview by inverse depth, near bright and warm, far
-dark and cool). `--format json` prints JSON. The release files are AGPL-3.0.
+`--model` takes a name `images depth list` shows (Ultralytics' YOLO26 depth estimators, Depth Anything V2's relative and
+metric models); the default is `ultralytics/yolo26n-depth`. A video depth model (Video Depth Anything's) is refused,
+with the hint to `video depth run`. `--maps` writes depth map files in `--map-dir`, any of: `png16`
+(`{image}.depth.png`, a 16-bit greyscale PNG, the image's printed range scaled to the whole range of the PNG, near dark
+for either kind: an inverse depth's levels are flipped, so a level grows with distance), `raw`
+(`{image}.depth.safetensors`, the depths as the model gives them, as the f32 tensor `depth`, `[height, width]`, its
+metadata naming the `kind` and, for metric depth, the `unit` `m`) and `color` (`{image}.depth.color.png`, a preview by
+inverse depth, near bright and warm, far dark and cool). `--format json` prints JSON. The release files are AGPL-3.0.
+
+## video: depth over a video's frames
+
+`video depth run` estimates each pixel's depth in each frame of a video with Video Depth Anything, whose frame attention
+keeps the depth consistent from frame to frame. The frames are a directory of image files, read in name order (a frame
+number zero-padded to one width, as `ffmpeg`'s `%05d` writes it), or image files in order; every frame is one size. A
+video file is read with the `ffmpeg` feature; without it, extract its frames first:
+
+```sh
+ffmpeg -i clip.mp4 frames/%05d.png
+bunsen-tool video depth run frames/
+bunsen-tool video depth run --mode streaming --maps png16,color --map-dir depth/ frames/
+```
+
+`--model` takes a name `images depth list` shows; the default is
+`depth-anything/video-depth-anything/video-depth-anything-small`. A model of single images is refused, with the hint
+to `images depth run`. `--mode windowed` (the default) runs the model on windows of its 32 frames, each re-feeding 10
+of the last window's, and stitches them into one map per frame, a relative model's windows aligned on each other
+(upstream's `infer_video_depth`); `--mode streaming` runs it a frame at a time over cached earlier frames, each map as
+soon as its frame is in (upstream's streaming mode). `--frame-chunk` (4) is how many of a window's frames its encoder
+and heads run at once: it bounds a window's memory and changes no depth; `--mode streaming` refuses it.
+
+The summary prints the model, the mode, the kind of depth, the frames' size, the clip's depth range, and each frame's
+index, image file and depths (the least, the greatest, the mean and the median). `--maps` writes `images depth run`'s
+files in `--map-dir`, one per frame, named by the frame's index from 0, zero-padded to five digits:
+`frame_00000.depth.png` (`png16`), `frame_00000.depth.safetensors` (`raw`, its metadata naming the frame, its image
+file, the model, the `kind` and any `unit`) and `frame_00000.depth.color.png` (`color`). The PNGs span each frame's own
+range; `raw` keeps the clip's one scale.
 
 ## text: normalization on its own
 
@@ -3574,8 +3603,8 @@ The normalizers TTS speaks through and word error rates compare through; `text n
 
 ## Choosing a model
 
-`language chat`, `generate` and `decide`, `speech speak` and the `images` tasks choose their model by a pipeline over
-the catalog's builds, by their tags:
+`language chat`, `generate` and `decide`, `speech speak`, and the `images` and `video` tasks choose their model by a
+pipeline over the catalog's builds, by their tags:
 
 ```sh
 bunsen-tool language chat run --model list                                                  # what chat chooses among

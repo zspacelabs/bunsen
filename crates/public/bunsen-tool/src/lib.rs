@@ -3,7 +3,8 @@
 //! `bunsen-tool` is bunsen's models on the command line, a command group per
 //! kit area: `bunsen-tool images` (one command group per task: `images
 //! classify`, `images embed`, `images detect` with instance masks, `images
-//! segment`, `images depth`), `bunsen-tool language` (`language chat` with a
+//! segment`, `images depth`), `bunsen-tool video` (`video depth`, a depth
+//! map per frame of a video), `bunsen-tool language` (`language chat` with a
 //! Qwen3, Qwen3.5, Gemma, Llama, nanochat or `OLMoE` checkpoint, `language
 //! generate`, a text continued by a base model, `language decide`, typed
 //! questions about a context answered by a Laya decision model) and
@@ -32,6 +33,8 @@
 //!   model families for speech to text, the stream drivers, the publishers),
 //!   `speech::diarize` (who spoke when, with Sortformer) and `speech::speak`
 //!   (text to speech with ZONOS3-Mini or Qwen3-TTS).
+//! - [`video`]: the image tasks over a video's frames, depth;
+//!   [`video::VideoCommandGroup`].
 //! - [`text`]: text normalization on its own; [`text::TextCommandGroup`].
 //! - [`summary`] and [`devices`]: the builds this binary runs, in brief, by
 //!   command, contract and publisher; the backends and their devices.
@@ -45,3 +48,4 @@ pub mod speech;
 pub mod summary;
 pub mod support;
 pub mod text;
+pub mod video;

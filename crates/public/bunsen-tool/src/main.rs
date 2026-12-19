@@ -1,5 +1,6 @@
 //! `bunsen-tool`: bunsen's models on the command line, a command group per
-//! kit area: `bunsen-tool images` runs the image tasks; `bunsen-tool language`
+//! kit area: `bunsen-tool images` runs the image tasks, and `bunsen-tool
+//! video` those over a video's frames; `bunsen-tool language`
 //! chats, continues a text with a base model, and answers typed questions
 //! about a context; `bunsen-tool speech` transcribes, says who spoke when, and
 //! speaks a text. Beside them, the utilities: `bunsen-tool text` normalizes
@@ -32,6 +33,7 @@ use bunsen_tool::{
     language::LanguageCommandGroup,
     summary::SummaryCommand,
     text::TextCommandGroup,
+    video::VideoCommandGroup,
 };
 use clap::{
     CommandFactory,
@@ -43,7 +45,8 @@ use clap::{
 ///
 /// A command group per kit area: `bunsen-tool images` classifies images,
 /// computes their features, finds the objects in them, labels their pixels and
-/// estimates their depth; `bunsen-tool language` chats with a Qwen3, Qwen3.5,
+/// estimates their depth; `bunsen-tool video` estimates the depth of a
+/// video's frames; `bunsen-tool language` chats with a Qwen3, Qwen3.5,
 /// Gemma, Llama, nanochat or `OLMoE` checkpoint, continues a text with a base
 /// model, and answers typed questions about a context with a Laya decision
 /// model; `bunsen-tool speech` transcribes speech, by preset or by model
@@ -86,6 +89,12 @@ enum Command {
     /// (`images segment`) and a depth per pixel (`images depth`), each with
     /// its checkpoints.
     Images(ImagesCommandGroup),
+
+    /// Video: depth over a video's frames.
+    ///
+    /// One command group per task over a video's frames: a depth per pixel of
+    /// each frame, consistent from frame to frame (`video depth`).
+    Video(VideoCommandGroup),
 
     /// Language models: chat, text continuation and typed decisions.
     ///
@@ -170,6 +179,7 @@ fn run(args: &Args) -> BunsenResult<()> {
     args.catalog_ext.install()?;
     match &args.command {
         Command::Images(cmd) => cmd.run(),
+        Command::Video(cmd) => cmd.run(),
         Command::Language(cmd) => cmd.run(),
         #[cfg(feature = "speech")]
         Command::Speech(cmd) => cmd.run(),
@@ -412,6 +422,52 @@ mod tests {
             ]
             .concat();
             parse(argv.clone()).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+        }
+    }
+
+    /// `video depth run` parses: frames as a directory or files, its mode,
+    /// frame chunk and map files; `--maps` and `--map-dir` need each other, a
+    /// frame chunk is at least 1, and a mode is one of the two.
+    #[test]
+    fn test_video_depth_parses() {
+        let head = ["bunsen-tool", "video", "depth", "run"];
+        let parse = |rest: &[&str]| Args::try_parse_from([&head[..], rest].concat());
+        for rest in [
+            &["frames/"][..],
+            &["a.png", "b.png", "c.png"],
+            &[
+                "--model",
+                "video-depth-anything-small",
+                "--mode",
+                "streaming",
+                "--frame-chunk",
+                "8",
+                "--maps",
+                "png16,raw,color",
+                "--map-dir",
+                "out",
+                "--format",
+                "json",
+                "frames/",
+            ],
+            &["--mode", "windowed", "frames/"],
+            &["--model", "list"],
+        ] {
+            parse(rest).unwrap_or_else(|e| panic!("{rest:?}: {e}"));
+        }
+        for refused in [
+            &["--maps", "png16", "frames/"][..],
+            &["--map-dir", "out", "frames/"],
+            &["--frame-chunk", "0", "frames/"],
+            &["--mode", "live", "frames/"],
+        ] {
+            assert!(parse(refused).is_err(), "{refused:?}");
+        }
+        for gone in [
+            &["bunsen-tool", "images", "depth", "video", "frames/"][..],
+            &["bunsen-tool", "video", "run", "frames/"],
+        ] {
+            assert!(Args::try_parse_from(gone).is_err(), "{gone:?}");
         }
     }
 

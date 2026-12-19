@@ -1,6 +1,7 @@
 //! What the image run commands share: their flags beside `--model`
-//! ([`ImagesRunArgs`]), and the files they write (PNGs, f32 safetensors, an
-//! output directory of one file per image).
+//! ([`ImagesModelArgs`], and with the image files [`ImagesRunArgs`]), and the
+//! files they write (PNGs, f32 safetensors, an output directory of one file
+//! per image).
 
 use std::{
     collections::{
@@ -47,10 +48,11 @@ use crate::{
     },
 };
 
-/// An image run's flags, for `#[command(flatten)]`: the run's, the model's
-/// choice among task `T`'s kits, and the image files.
+/// An image model's run flags, for `#[command(flatten)]`: the run's, and
+/// the model's choice among task `T`'s kits. A run's inputs are its own
+/// ([`ImagesRunArgs`]'s image files, `video depth run`'s frames).
 #[derive(clap::Args, Debug)]
-pub struct ImagesRunArgs<T: ImagesTaskKind> {
+pub struct ImagesModelArgs<T: ImagesTaskKind> {
     /// Logging, the cache, the device and the load floor.
     #[clap(flatten)]
     pub run: ModelRunArgs,
@@ -68,6 +70,15 @@ pub struct ImagesRunArgs<T: ImagesTaskKind> {
 
     #[clap(skip)]
     task: PhantomData<T>,
+}
+
+/// An image run's flags, for `#[command(flatten)]`: the model's
+/// ([`ImagesModelArgs`]), and the image files.
+#[derive(clap::Args, Debug)]
+pub struct ImagesRunArgs<T: ImagesTaskKind> {
+    /// The run and the model's choice.
+    #[clap(flatten)]
+    pub model: ImagesModelArgs<T>,
 
     /// The image files (JPEG, PNG or GIF).
     pub images: Vec<PathBuf>,
@@ -82,18 +93,21 @@ pub struct ImagesRun {
     pub model: String,
 }
 
-impl<T: ImagesTaskKind> ImagesRunArgs<T> {
+impl<T: ImagesTaskKind> ImagesModelArgs<T> {
     /// Starts the run: logging at `Warn`; `--select-help` and `--model list`
     /// answered over the task's menu ([`ModelTask::menu`]), `--family`'s kit's
-    /// or every kit's,
-    /// `None` when they were; else the cache and the device, and the model
-    /// the flags choose, held to the device.
+    /// or every kit's, `None` when they were; else the cache and the device,
+    /// and the model the flags choose, held to the device.
     ///
     /// # Errors
     /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
-    /// for a run with no image file; as [`ModelRunArgs::open`] and
-    /// [`ChooseArgs::choose`].
-    pub fn start(&self) -> BunsenResult<Option<ImagesRun>> {
+    /// for a run with no `inputs`, its message `none`; as
+    /// [`ModelRunArgs::open`] and [`ChooseArgs::choose`].
+    pub fn start(
+        &self,
+        inputs: &[PathBuf],
+        none: &'static str,
+    ) -> BunsenResult<Option<ImagesRun>> {
         self.run
             .try_init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.choose.answer_early_on(
@@ -104,15 +118,24 @@ impl<T: ImagesTaskKind> ImagesRunArgs<T> {
         )? {
             return Ok(None);
         }
-        if self.images.is_empty() {
-            return Err(
-                BunsenError::constraint("no image file to run on").with_blame(BunsenBlame::User)
-            );
+        if inputs.is_empty() {
+            return Err(BunsenError::constraint(none).with_blame(BunsenBlame::User));
         }
         let run = self.run.open()?;
         let fit = self.choose.fit(&run.device, run.policy);
         let model = self.choose.choose(T::menu(self.family)?, &[], fit)?.spec;
         Ok(Some(ImagesRun { run, model }))
+    }
+}
+
+impl<T: ImagesTaskKind> ImagesRunArgs<T> {
+    /// Starts the run on the image files ([`ImagesModelArgs::start`]).
+    ///
+    /// # Errors
+    /// As [`ImagesModelArgs::start`]: a run with no image file is a
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User).
+    pub fn start(&self) -> BunsenResult<Option<ImagesRun>> {
+        self.model.start(&self.images, "no image file to run on")
     }
 }
 

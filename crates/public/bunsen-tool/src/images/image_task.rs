@@ -17,6 +17,7 @@ use bunsen::{
             image_kit_factories,
         },
         depth::{
+            depth_anything::pretrained::DEFAULT_VIDEO_DEPTH_ANYTHING_MODEL,
             pretrained::depth_kit_factories,
             yolo::pretrained::DEFAULT_YOLO_DEPTH_MODEL,
         },
@@ -51,6 +52,10 @@ pub enum ImageTask {
 
     /// Depth estimation (`images depth`).
     Depth,
+
+    /// Depth estimation over a video's frames (`video depth`): the depth
+    /// kits, a video depth model by default.
+    VideoDepth,
 }
 
 impl ImageTask {
@@ -61,6 +66,7 @@ impl ImageTask {
             Self::Detect => DEFAULT_YOLO_DET_MODEL,
             Self::Segment => DEFAULT_YOLO_SEM_MODEL,
             Self::Depth => DEFAULT_YOLO_DEPTH_MODEL,
+            Self::VideoDepth => DEFAULT_VIDEO_DEPTH_ANYTHING_MODEL,
         }
     }
 
@@ -83,7 +89,7 @@ impl ImageTask {
     }
 
     /// A dense task's kits: the detectors', the segmenters' or the depth
-    /// estimators'.
+    /// estimators' (video depth's too).
     ///
     /// # Errors
     /// [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported) for
@@ -96,7 +102,7 @@ impl ImageTask {
             )),
             Self::Detect => detector_kit_factories(),
             Self::Segment => segmenter_kit_factories(),
-            Self::Depth => depth_kit_factories(),
+            Self::Depth | Self::VideoDepth => depth_kit_factories(),
         }
     }
 }

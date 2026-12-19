@@ -36,6 +36,11 @@ pub const DEPTH_ANYTHING_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const DEPTH_ANYTHING_CATALOG_CONTRACT: &str = "depth-anything";
 
+/// The video depth estimator a caller loads when it names none: Video Depth
+/// Anything Small, relative depth over clips of 32 frames.
+pub const DEFAULT_VIDEO_DEPTH_ANYTHING_MODEL: &str =
+    "depth-anything/video-depth-anything/video-depth-anything-small";
+
 /// The kit's compiled-in providers: the built-in catalog's provider of
 /// [`DEPTH_ANYTHING_CATALOG_CONTRACT`].
 pub fn default_depth_anything_providers() -> Vec<Arc<dyn BuildProvider>> {
@@ -132,6 +137,23 @@ mod tests {
             assert_eq!(config.output, output, "{name}");
         }
         assert_eq!(video, 6);
+    }
+
+    /// The video default is one of the kit's rows, a model of clips of
+    /// frames.
+    #[test]
+    fn test_the_video_default_is_listed() {
+        let rows = default_depth_anything_factory().list();
+        let (_, row) = rows
+            .iter()
+            .find(|(_, row)| row.name.to_string() == DEFAULT_VIDEO_DEPTH_ANYTHING_MODEL)
+            .expect("the default is a row");
+        let config: DepthAnythingContractConfig =
+            serde_json::from_value(row.args.get(GEOMETRY).unwrap().value.clone()).unwrap();
+        assert_eq!(
+            config.try_to_structure().unwrap().try_frames().unwrap(),
+            Some(32)
+        );
     }
 
     /// The factory serves the kit's contract.
