@@ -1,15 +1,11 @@
 //! A depth model's map to depth maps.
 
-use alloc::{
-    format,
-    vec::Vec,
-};
+use alloc::vec::Vec;
 
 use burn::Tensor;
 
 use crate::{
     errors::{
-        BunsenError,
         BunsenErrorCategory,
         BunsenResult,
         ForeignResultExt,
@@ -70,16 +66,8 @@ pub fn try_estimate_depth(
         .iter()
         .map(|g| Ok(g.frame([height, width], g.try_uncropped_offset("depth map")?)))
         .collect::<BunsenResult<Vec<_>>>()?;
-    let map = model
-        .forward_dense(images)
-        .try_take(&depth.depth_set)?
-        .try_into_single("depth")?;
-    let [_, channels, h, w] = map.dims();
-    if channels != 1 {
-        return Err(BunsenError::malformed(format!(
-            "a depth map of one channel, not {channels}"
-        )));
-    }
+    let map = depth.try_take_depth_map(model.forward_dense(images))?;
+    let [_, _, h, w] = map.dims();
     frames
         .iter()
         .enumerate()
