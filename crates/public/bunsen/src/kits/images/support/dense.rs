@@ -160,6 +160,30 @@ pub trait ImageDensePredictor: ImageEncoder {
         &self,
         images: Tensor<4>,
     ) -> DenseMaps;
+
+    /// The frames of one clip, for a model that mixes a clip's frames (a
+    /// video model's window): its batch is then clips of that many images,
+    /// clip by clip. `None`, the default, for a model of single images.
+    fn dense_frames(&self) -> Option<usize> {
+        None
+    }
+
+    /// [`forward_dense`](Self::forward_dense), the batch run `chunk` images
+    /// at a time where the model can (a video model's per-frame parts), for
+    /// a smaller peak of memory: the same maps. The default runs the batch
+    /// whole.
+    ///
+    /// # Panics
+    ///
+    /// May panic when `chunk` is 0.
+    fn forward_dense_chunked(
+        &self,
+        images: Tensor<4>,
+        chunk: usize,
+    ) -> DenseMaps {
+        let _ = chunk;
+        self.forward_dense(images)
+    }
 }
 
 /// The generic dense model: its heads' sets.
@@ -184,12 +208,39 @@ impl ImageDensePredictor for DensePredictionModel {
         &self,
         images: Tensor<4>,
     ) -> DenseMaps {
-        let names = self.dense_set_names();
+        self.dense_maps(self.forward(images))
+    }
+
+    /// The fusion's window ([`try_frames`](DensePredictionMeta::try_frames)).
+    fn dense_frames(&self) -> Option<usize> {
+        // A built model's: its config validated it.
+        self.try_frames().ok_or_panic()
+    }
+
+    /// [`forward_chunked`](DensePredictionModel::forward_chunked): the
+    /// backbone, the reassemble and the heads in chunks, the fusion whole.
+    fn forward_dense_chunked(
+        &self,
+        images: Tensor<4>,
+        chunk: usize,
+    ) -> DenseMaps {
+        self.dense_maps(self.forward_chunked(images, chunk))
+    }
+}
+
+impl DensePredictionModel {
+    /// The heads' maps, `[set][map]`, as [`DenseMaps`]: each set under its
+    /// name, with its maps' strides.
+    fn dense_maps(
+        &self,
+        maps: Vec<Vec<Tensor<4>>>,
+    ) -> DenseMaps {
         // A built model's: its config validated them.
         let strides = self.try_set_strides().ok_or_panic();
-        let sets = names
+        let sets = self
+            .dense_set_names()
             .into_iter()
-            .zip(self.forward(images))
+            .zip(maps)
             .zip(strides)
             .map(|((name, maps), strides)| DenseMapSet {
                 name,
@@ -259,8 +310,9 @@ mod tests {
 
     /// The dense outputs are the model's raw maps under their sets' names,
     /// each set with its maps' strides (a tower set's the levels'); a set
-    /// taken is gone, and a set of two maps is not a single map; its
-    /// features are the backbone's last stage.
+    /// taken is gone, and a set of two maps is not a single map; chunked,
+    /// the same maps; a model of single images has no frames; its features
+    /// are the backbone's last stage.
     #[test]
     #[serial]
     fn test_dense_model_seam() {
@@ -296,6 +348,16 @@ mod tests {
         assert_eq!(one.try_into_single("class").unwrap().dims(), [1, 2, 4, 6]);
         for (map, want) in boxes.maps.into_iter().zip(&expected[0]) {
             assert_tensors_close(&map, want, ROUNDING);
+        }
+        assert_eq!(predictor.dense_frames(), None);
+        let batch = seeded_tensor::<4>(4, [3, 3, 16, 24], Distribution::Default, &cpu_device());
+        let whole = predictor.forward_dense(batch.clone());
+        let chunked = predictor.forward_dense_chunked(batch, 2);
+        for (set, want) in chunked.sets.iter().zip(&whole.sets) {
+            assert_eq!((&set.name, &set.strides), (&want.name, &want.strides));
+            for (map, want) in set.maps.iter().zip(&want.maps) {
+                assert_tensors_close(map, want, ROUNDING);
+            }
         }
 
         expect_variant!(
