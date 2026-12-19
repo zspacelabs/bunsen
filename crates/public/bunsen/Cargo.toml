@@ -229,6 +229,17 @@ images = [
     "dep:image",
 ]
 
+## A video file's frames, and a camera's, decoded by an `ffmpeg` binary
+## (`kits::images::support::frames::FfmpegFrames`): `ffmpeg` runs as a child
+## process and writes each frame to a pipe as 8-bit RGB. Nothing links
+## against ffmpeg's libraries; the binary is found on the `PATH` at run time,
+## and never downloaded (`ffmpeg-sidecar`, without its `download_ffmpeg`).
+ffmpeg = [
+    "kits",
+    "images",
+    "dep:ffmpeg-sidecar",
+]
+
 ## Every tokenizer dependency, for the kits' tokenizers
 ## (`kits::support::tokens`):
 ##
@@ -441,6 +452,9 @@ xee-xpath = { workspace = true, optional = true }
 hound = { workspace = true, optional = true }
 symphonia = { workspace = true, optional = true }
 image = { workspace = true, optional = true, features = ["jpeg", "png", "gif"] }
+# `ffmpeg`'s frame sources: an `ffmpeg` child process, its frames over a pipe.
+# Without its defaults (the workspace's entry): it never downloads a binary.
+ffmpeg-sidecar = { workspace = true, optional = true }
 
 # Decode-only. `default-features = false` is the point: the default set pulls
 # a downloader, TLS and rayon, none of which turning ids into text needs.

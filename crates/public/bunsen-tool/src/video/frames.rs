@@ -1,10 +1,15 @@
 //! A video run's frames from its inputs, and the files it writes per frame.
 
-use std::path::{
-    Path,
-    PathBuf,
+use std::{
+    fmt,
+    path::{
+        Path,
+        PathBuf,
+    },
 };
 
+#[cfg(feature = "ffmpeg")]
+use bunsen::kits::images::support::frames::FfmpegFrames;
 use bunsen::{
     errors::{
         BunsenBlame,
@@ -13,11 +18,15 @@ use bunsen::{
         BunsenResult,
         sys_at,
     },
-    kits::images::support::frames::ImageFileFrames,
+    kits::images::support::frames::{
+        ImageFileFrames,
+        ImageFrameSource,
+    },
 };
 
-/// The extensions of the video files a run names its help for: a video
-/// file is read by `ffmpeg`, which this build does not have.
+/// The extensions a run takes for a video file's: with the `ffmpeg` feature,
+/// a file of one of them is decoded by `ffmpeg`; without it, refused with the
+/// help to build with it.
 pub const VIDEO_FILE_EXTENSIONS: &[&str] = &[
     "avi", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ogv", "ts", "webm", "wmv",
 ];
@@ -30,15 +39,111 @@ pub fn is_video_file(path: &Path) -> bool {
         .is_some_and(|e| VIDEO_FILE_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-/// A video run's frames from its `inputs`: one directory's image files, in
-/// name order ([`ImageFileFrames::try_from_dir`]), or image files in the
-/// order given ([`ImageFileFrames::try_from_paths`]).
+/// A video run's frames, and where they came from.
+pub struct VideoFrameInput {
+    /// The frames, in order.
+    pub source: Box<dyn ImageFrameSource>,
+
+    /// Where they came from.
+    pub origin: VideoFrameOrigin,
+}
+
+impl fmt::Debug for VideoFrameInput {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        f.debug_struct("VideoFrameInput")
+            .field("frames_left", &self.source.frames_left())
+            .field("origin", &self.origin)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Where a video run's frames came from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VideoFrameOrigin {
+    /// Image files, one a frame, in order.
+    Images(Vec<PathBuf>),
+
+    /// A video file, decoded by `ffmpeg`.
+    Video(PathBuf),
+}
+
+impl VideoFrameOrigin {
+    /// The video file, for a video file's frames.
+    pub fn video(&self) -> Option<&Path> {
+        match self {
+            Self::Images(_) => None,
+            Self::Video(video) => Some(video),
+        }
+    }
+
+    /// Frame `index`'s origin, as a depth map's metadata names it: `image`
+    /// and its file, or `video` and the video file.
+    ///
+    /// # Errors
+    /// An [`Invariant`](bunsen::errors::BunsenErrorCategory::Invariant) for a
+    /// frame past the image files.
+    pub fn try_frame(
+        &self,
+        index: usize,
+    ) -> BunsenResult<(&'static str, &Path)> {
+        match self {
+            Self::Video(video) => Ok(("video", video)),
+            Self::Images(images) => images
+                .get(index)
+                .map(|image| ("image", image.as_path()))
+                .ok_or_else(|| {
+                    BunsenError::invariant(format!("a depth map past the {} frames", images.len()))
+                }),
+        }
+    }
+}
+
+/// A video run's frames from its `inputs`: one video file, decoded by
+/// `ffmpeg` (with the `ffmpeg` feature); or image files, as
+/// [`try_frame_files`] reads them.
+///
+/// # Errors
+/// - with the `ffmpeg` feature,
+///   [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/
+///   [`User`](bunsen::errors::BunsenBlame::User) for a video file beside other
+///   inputs, and `FfmpegFrames::try_open_file`'s (no `ffmpeg` on the `PATH`, a
+///   file it reads no video from);
+/// - [`try_frame_files`]', which refuses a video file without the feature.
+pub fn try_frame_input(inputs: &[PathBuf]) -> BunsenResult<VideoFrameInput> {
+    #[cfg(feature = "ffmpeg")]
+    if let Some(video) = inputs.iter().find(|p| is_video_file(p)) {
+        if inputs.len() > 1 {
+            return Err(BunsenError::constraint(format!(
+                "{} is a video file: it is a run's only input",
+                video.display()
+            ))
+            .with_blame(BunsenBlame::User));
+        }
+        return Ok(VideoFrameInput {
+            source: Box::new(FfmpegFrames::try_open_file(video)?),
+            origin: VideoFrameOrigin::Video(video.clone()),
+        });
+    }
+    let files = try_frame_files(inputs)?;
+    Ok(VideoFrameInput {
+        origin: VideoFrameOrigin::Images(files.paths().to_vec()),
+        source: Box::new(files),
+    })
+}
+
+/// A video run's frames from its `inputs` of image files: one directory's
+/// image files, in name order ([`ImageFileFrames::try_from_dir`]), or image
+/// files in the order given ([`ImageFileFrames::try_from_paths`]).
 ///
 /// # Errors
 /// - [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported)/
 ///   [`User`](bunsen::errors::BunsenBlame::User) for a video file
-///   ([`is_video_file`]), with the help to build with the `ffmpeg` feature or
-///   to extract its frames;
+///   ([`is_video_file`]; [`try_frame_input`] decodes one with the `ffmpeg`
+///   feature), with the help to build with the `ffmpeg` feature or to extract
+///   its frames;
 /// - [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/
 ///   [`User`](bunsen::errors::BunsenBlame::User) for no input, or a directory
 ///   beside other inputs;
@@ -192,6 +297,72 @@ mod tests {
                 .assert_err(&try_frame_files(&[PathBuf::from(clip)]));
         }
         assert!(!is_video_file(&frame));
+    }
+
+    /// Image files are their own frames' origins, one a frame; a frame past
+    /// them is an invariant's break.
+    #[test]
+    fn test_frame_input_of_image_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let a = write_frame(tmp.path(), "00000.png");
+        let b = write_frame(tmp.path(), "00001.png");
+        let input = try_frame_input(&[tmp.path().to_path_buf()]).unwrap();
+        assert_eq!(input.source.frames_left(), Some(2));
+        assert_eq!(input.source.frame_rate(), None);
+        assert_eq!(input.origin, VideoFrameOrigin::Images(vec![a.clone(), b]));
+        assert_eq!(input.origin.video(), None);
+        assert_eq!(input.origin.try_frame(0).unwrap(), ("image", a.as_path()));
+        ErrorMatcher::invariant().assert_err(&input.origin.try_frame(2));
+    }
+
+    /// Without the `ffmpeg` feature, a video file is refused, naming the
+    /// feature and how to extract its frames.
+    #[cfg(not(feature = "ffmpeg"))]
+    #[test]
+    fn test_frame_input_refuses_a_video_without_ffmpeg() {
+        let clip = bunsen_test_images::CALLE_MORELOS.path();
+        let refusal = try_frame_input(std::slice::from_ref(&clip));
+        ErrorMatcher::unsupported()
+            .blame(BunsenBlame::User)
+            .message_contains("calle_morelos.webm is a video file")
+            .report_contains("`ffmpeg` feature")
+            .report_contains("frames/%05d.png")
+            .assert_err(&refusal);
+    }
+
+    /// With the `ffmpeg` feature, a video file is decoded: the committed
+    /// clip's 50 frames at its rate, its origin the file. It is a run's only
+    /// input; one that is not there is `Absent`. Skipped, saying so, without
+    /// an `ffmpeg` on the PATH.
+    #[cfg(feature = "ffmpeg")]
+    #[test]
+    fn test_frame_input_decodes_a_video_with_ffmpeg() {
+        let tmp = tempfile::tempdir().unwrap();
+        ErrorMatcher::absent()
+            .message_contains("gone.mp4")
+            .assert_err(&try_frame_input(&[tmp.path().join("gone.mp4")]));
+        let frame = write_frame(tmp.path(), "a.png");
+        let clip = bunsen_test_images::CALLE_MORELOS.path();
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_contains("calle_morelos.webm is a video file: it is a run's only input")
+            .assert_err(&try_frame_input(&[frame, clip.clone()]));
+
+        if let Err(e) = FfmpegFrames::try_ffmpeg_version() {
+            eprintln!("test_frame_input_decodes_a_video_with_ffmpeg: skipped: {e}");
+            return;
+        }
+        let input = try_frame_input(std::slice::from_ref(&clip)).unwrap();
+        assert_eq!(input.origin, VideoFrameOrigin::Video(clip.clone()));
+        assert_eq!(
+            input.origin.try_frame(49).unwrap(),
+            ("video", clip.as_path())
+        );
+        assert_eq!(input.source.frames_left(), None);
+        assert!(input.source.frame_rate().is_some());
+        let frames: Vec<_> = input.source.map(Result::unwrap).collect();
+        assert_eq!(frames.len(), bunsen_test_images::CALLE_MORELOS.frames);
+        assert!(frames.iter().all(|f| f.dimensions() == (640, 360)));
     }
 
     /// Each frame's file is `frame_` and its index, zero-padded to five

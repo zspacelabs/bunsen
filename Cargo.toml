@@ -106,6 +106,10 @@ symphonia = { version = "0.6.1", default-features = false, features = ["mp3"] }
 cpal = "0.18.2"
 # Ctrl-C as a clean stop, so a live stream decodes its tail before exiting.
 ctrlc = "3.5.2"
+# A video file's or a camera's frames, decoded by an `ffmpeg` binary on the
+# PATH (`bunsen`'s `ffmpeg` feature). `default-features = false` is the point:
+# its default, `download_ffmpeg`, fetches an ffmpeg build at run time.
+ffmpeg-sidecar = { version = "2.7.1", default-features = false }
 
 arrow = "60.0.0"
 parquet = "60.0.0"

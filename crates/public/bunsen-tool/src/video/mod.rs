@@ -8,8 +8,9 @@
 //!   [`ModelTask`](crate::support::ModelTask), over the depth kits, a video
 //!   depth model by default; [`VideoDepthMode`]: the driver it runs, windowed
 //!   or streaming.
-//! - [`try_frame_files`] and [`FrameOutputDir`]: a run's frames from its inputs
-//!   (a directory, or image files), and the files it writes per frame.
+//! - [`try_frame_input`] and [`FrameOutputDir`]: a run's frames from its inputs
+//!   (a directory, image files, or with the `ffmpeg` feature a video file), and
+//!   the files it writes per frame.
 
 mod frames;
 mod video_command_group;
