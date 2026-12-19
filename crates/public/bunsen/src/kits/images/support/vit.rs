@@ -1,4 +1,14 @@
-//! `ViT`'s policy, and its lowering onto the generic vision encoder.
+//! # The `ViT` policy
+//!
+//! [`ViTContractConfig`]: a Vision Transformer in timm's knobs, lowered to
+//! the generic
+//! [`VisionEncoderStructureConfig`].
+//! The image kits that build a `ViT` share it: the classifiers
+//! ([`classification::vit`](crate::kits::images::classification::vit) and its
+//! kin, `DeiT`, `BEiT`, `CaiT`), and the dense predictors that stand on one
+//! ([`depth::depth_anything`](crate::kits::images::depth::depth_anything)'s
+//! `DINOv2` encoder). A hybrid's conv backbone is the shared `ResNetV2`
+//! policy, [`resnetv2`](super::resnetv2).
 
 use alloc::format;
 
@@ -56,7 +66,7 @@ use crate::{
         ResultContext,
         Rule,
     },
-    kits::images::classification::resnetv2::{
+    kits::images::support::resnetv2::{
         BIT_STD_CONV_EPSILON,
         ResNetV2ContractConfig,
         ResNetV2StemKind,

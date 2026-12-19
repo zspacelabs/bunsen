@@ -10,8 +10,11 @@
 //! - [`pretrained`]: the depth kits' table,
 //!   [`depth_kit_factories`](pretrained::depth_kit_factories) (feature
 //!   `store`).
+//! - [`depth_anything`]: Depth Anything V2's depth estimators, as
+//!   `transformers` publishes them, a preview.
 //! - [`yolo`]: Ultralytics' YOLO depth estimators (`YOLO26`'s), a preview.
 
+pub mod depth_anything;
 pub mod driver;
 pub mod pretrained;
 pub mod yolo;

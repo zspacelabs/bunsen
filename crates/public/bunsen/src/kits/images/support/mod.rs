@@ -10,6 +10,11 @@
 //!   [`interop`](ultralytics::interop), a release file's pickled module and the
 //!   names its layer table gives each tensor; and the YOLO kits' shared
 //!   pretrained pathway over the format.
+//! - [`vit`]: the `ViT` policy, [`ViTContractConfig`](vit::ViTContractConfig),
+//!   which the `ViT` classifiers and the dense predictors on a `ViT` encoder
+//!   build; and [`resnetv2`], the `ResNetV2` policy,
+//!   [`ResNetV2ContractConfig`](resnetv2::ResNetV2ContractConfig), the
+//!   `ResNetV2` classifiers' and the hybrid `ViT`'s backbone.
 //! - [`yolo`]: the YOLO model structure the YOLO kits build:
 //!   [`YoloGeneration`](yolo::YoloGeneration) and
 //!   [`YoloScaleConfig`](yolo::YoloScaleConfig), the layer tables' blocks, and
@@ -55,10 +60,12 @@ pub mod labels;
 pub mod pretrained;
 #[cfg(feature = "images")]
 pub mod rendering;
+pub mod resnetv2;
 pub mod source_map;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod timm;
 pub mod transform;
 pub mod ultralytics;
+pub mod vit;
 pub mod yolo;

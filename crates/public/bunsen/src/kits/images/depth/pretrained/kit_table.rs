@@ -9,7 +9,10 @@ use alloc::{
 use crate::{
     errors::BunsenResult,
     kits::images::{
-        depth::yolo::pretrained::default_yolo_depth_factory,
+        depth::{
+            depth_anything::pretrained::default_depth_anything_factory,
+            yolo::pretrained::default_yolo_depth_factory,
+        },
         support::pretrained::DensePredictorKitFactory,
     },
 };
@@ -20,7 +23,10 @@ use crate::{
 /// # Errors
 /// When a kit's factory doesn't build.
 pub fn depth_kit_factories() -> BunsenResult<Vec<Box<dyn DensePredictorKitFactory>>> {
-    Ok(vec![Box::new(default_yolo_depth_factory())])
+    Ok(vec![
+        Box::new(default_yolo_depth_factory()),
+        Box::new(default_depth_anything_factory()),
+    ])
 }
 
 #[cfg(test)]

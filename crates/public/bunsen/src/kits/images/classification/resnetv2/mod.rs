@@ -19,10 +19,13 @@
 //!
 //! A `ResNetV2` is the generic conv net,
 //! [`ConvNetModel`](crate::blocks::images::models::conv_net::ConvNetModel):
-//! the kit has no model type of its own. [`ResNetV2ContractConfig`] is the
-//! policy in timm's terms (the depths and widths, the width factor, the stem,
-//! the conv's weight standardization, the norm, basic or bottleneck units, the
-//! shortcut's pool) and lowers to the conv net's. Not pre-activation, with
+//! the kit has no model type of its own. [`ResNetV2ContractConfig`], the
+//! image kits' shared `ResNetV2` policy
+//! ([`support::resnetv2`](crate::kits::images::support::resnetv2),
+//! re-exported here), is the policy in timm's terms (the depths and widths,
+//! the width factor, the stem, the conv's weight standardization, the norm,
+//! basic or bottleneck units, the shortcut's pool) and lowers to the conv
+//! net's. Not pre-activation, with
 //! SAME-padded convs, it is the hybrid `ViT`'s backbone (timm's `_resnetv2`),
 //! which the `vit` kit builds; it has no checkpoints of its own.
 //!
@@ -44,9 +47,7 @@ pub mod pretrained;
 
 pub mod interop;
 
-mod contract;
-
 #[cfg(all(test, feature = "store"))]
 mod toy_tests;
 
-pub use contract::*;
+pub use crate::kits::images::support::resnetv2::*;

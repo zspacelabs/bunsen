@@ -1,0 +1,21 @@
+# What the depth_anything kit's loader reads: a `transformers` Depth Anything checkpoint and the
+# `config.json` its geometry is read from, and the eval transform.
+depth-anything:
+  $kind: contract
+  $description: >-
+    A Depth Anything depth estimator: a `transformers` `DepthAnythingForDepthEstimation`
+    checkpoint (a Hub `-hf` repo's `model.safetensors`) and its `config.json`.
+  $resources:
+    checkpoint:
+      $format: [safetensors]
+      $description: "The state dict: a `-hf` repo's `model.safetensors`."
+    config:
+      $format: [json]
+      $description: >-
+        The repo's `config.json`: a `DepthAnythingConfig`, its `DINOv2` backbone section, the
+        neck's and the head's widths, and the head's kind, which the model is built from.
+  $args:
+    eval_transform:
+      $type: $object
+      $description: >-
+        The eval transform its images go through: an `ImageEvalTransformConfig`, as it serializes.

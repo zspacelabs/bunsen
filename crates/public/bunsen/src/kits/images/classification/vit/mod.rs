@@ -27,13 +27,15 @@
 //!
 //! A `ViT` is the generic vision encoder,
 //! [`VisionEncoderModel`](crate::blocks::transformers::models::vision_encoder::VisionEncoderModel):
-//! the kit has no model type of its own. [`ViTContractConfig`] is the policy
-//! in timm's terms (the image and patch sizes, the width, depth and heads,
-//! the MLP ratio, the `qkv` bias, the class and register tokens, the position
-//! embedding's reach, CLIP's pre-norm, the head's pool and norm, layer scale,
-//! the blocks' norm placement, the final norm, the MLP's and the norms'
-//! kinds, the projections' biases, the norms' epsilon, the activation, a
-//! hybrid's backbone) and lowers to the generic structure;
+//! the kit has no model type of its own. [`ViTContractConfig`], the image
+//! kits' shared `ViT` policy
+//! ([`support::vit`](crate::kits::images::support::vit), re-exported here),
+//! is the policy in timm's terms (the image and patch sizes, the width,
+//! depth and heads, the MLP ratio, the `qkv` bias, the class and register
+//! tokens, the position embedding's reach, CLIP's pre-norm, the head's pool
+//! and norm, layer scale, the blocks' norm placement, the final norm, the
+//! MLP's and the norms' kinds, the projections' biases, the norms' epsilon,
+//! the activation, a hybrid's backbone) and lowers to the generic structure;
 //! `init` builds the model through it.
 //!
 //! The model's parameter paths are the vision encoder's own; [`interop`]
@@ -63,9 +65,7 @@ pub mod pretrained;
 
 pub mod interop;
 
-mod contract;
-
 #[cfg(all(test, feature = "store"))]
 mod toy_tests;
 
-pub use contract::*;
+pub use crate::kits::images::support::vit::*;
