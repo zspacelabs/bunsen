@@ -1,18 +1,21 @@
-"""Generate the depth_anything kit's toy fixture: a tiny seeded `transformers`
-`DepthAnythingForDepthEstimation` and its answers.
+"""Generate the depth_anything kit's toy fixtures: a tiny seeded `transformers`
+`DepthAnythingForDepthEstimation` and its answers, with a relative head and with a metric one.
 
 The toy is `transformers`' own `DepthAnythingForDepthEstimation` (a `Dinov2Backbone`, the DPT
 neck and the relative depth head), on 56x56 images in 14x14 patches (a 4x4 position table),
 16 wide, five layers of two heads, tapped after layers 1, 2, 4 and 5 (`out_indices`
 `[1, 2, 4, 5]`, the stage after the stem: bunsen's layers 0, 1, 3 and 4), its taps normed
 (`apply_layernorm`); the neck reassembles them by `[4, 2, 1, 0.5]` to 4, 6, 8 and 12 channels
-and fuses them at 8; the head is `8 -> 4 -> 6 -> 1`, relative (`ReLU`, `max_depth` 1).
+and fuses them at 8; the head is `8 -> 4 -> 6 -> 1`, relative (`ReLU`, `max_depth` 1). The
+metric toy is the same model, the same weights, with a metric head (`Sigmoid`, times `max_depth`
+20).
 
 It is built in float64 on the CPU with eager attention and seeded weights: every norm's gain
 and shift random (so a misplaced norm shows), the position table unit-normal (so its
-resampling shows), and the head's last conv (`conv3`) made non-negative, so that the final
-`ReLU` passes every pixel and every depth is compared. The weights are rounded to float32
-before the run, so the answers are float64 computations on exactly the stored weights.
+resampling shows), and, in the relative toy, the head's last conv (`conv3`) made non-negative,
+so that the final `ReLU` passes every pixel and every depth is compared (the metric toy's
+sigmoid passes every pixel as it is, on both sides of its midpoint). The weights are rounded to
+float32 before the run, so the answers are float64 computations on exactly the stored weights.
 
 It runs on a two-image `[2, 3, 42, 70]` batch: a 3x5 patch grid, not square and not the
 table's, so the position table is resampled (`interpolate(size=(3, 5), bicubic)`), and the
@@ -36,6 +39,8 @@ Outputs, under `crates/public/bunsen/testdata/depth_anything/`:
       reference; all in float64.
 `depth_anything_toy.config.json`
     The toy's `config.json`, as `save_pretrained` writes it.
+`depth_anything_metric_toy.safetensors`, `depth_anything_metric_toy.config.json`
+    The metric toy's, the same.
 
 Run from the repository root:
 
@@ -147,24 +152,34 @@ def interpolate_pos_encoding_f64(self, embeddings, height, width):
     return torch.cat((class_pos_embed, patch_pos_embed), dim=1)
 
 
-def make_config() -> DepthAnythingConfig:
-    config = DepthAnythingConfig(**CONFIG)
+# Each toy's name and what its config sets beside `CONFIG`.
+TOYS = {
+    "depth_anything_toy": {},
+    "depth_anything_metric_toy": dict(depth_estimation_type="metric", max_depth=20),
+}
+
+
+def make_config(head: dict) -> DepthAnythingConfig:
+    config = DepthAnythingConfig(**{**CONFIG, **head})
     config._attn_implementation = "eager"
     config.backbone_config._attn_implementation = "eager"
     return config
 
 
 @torch.no_grad()
-def main():
-    config = make_config()
+def make_toy(name: str, head: dict):
+    """Writes the toy `name`, its head `CONFIG`'s with `head`'s settings."""
+    config = make_config(head)
+    metric = config.depth_estimation_type == "metric"
     model = build(lambda: DepthAnythingForDepthEstimation(config), seed=4321)
     init_weights(model, norm_bias=0.1)
     torch.manual_seed(99)
     model.backbone.embeddings.position_embeddings.copy_(
         torch.randn_like(model.backbone.embeddings.position_embeddings)
     )
-    model.head.conv3.weight.abs_()
-    model.head.conv3.bias.abs_()
+    if not metric:
+        model.head.conv3.weight.abs_()
+        model.head.conv3.bias.abs_()
     for p in model.parameters():
         p.copy_(p.float().double())
 
@@ -177,6 +192,9 @@ def main():
     depth = model(pixel_values=images).predicted_depth.unsqueeze(1)
     assert depth.shape == (2, 1, 42, 70), depth.shape
     assert depth.min() > 0, "a positive map: every depth compared"
+    if metric:
+        assert depth.max() < config.max_depth, "below the largest depth"
+        assert depth.min() < config.max_depth / 2 < depth.max(), "both sides of the sigmoid"
     io = {"images": images, **answers(captured, depth)}
 
     # The same run with the position table resampled in float64.
@@ -206,12 +224,15 @@ def main():
         again = back(pixel_values=images).predicted_depth.unsqueeze(1)
         assert torch.equal(again, depth), (again - depth).abs().max()
 
-    write(OUT / "depth_anything_toy.safetensors", tensors, io)
-    write_config_json(
-        OUT / "depth_anything_toy.config.json", config, ["DepthAnythingForDepthEstimation"]
-    )
-    print(shapes(io))
+    write(OUT / f"{name}.safetensors", tensors, io)
+    write_config_json(OUT / f"{name}.config.json", config, ["DepthAnythingForDepthEstimation"])
+    print(name, shapes(io))
     print(len(tensors), "weights")
+
+
+def main():
+    for name, head in TOYS.items():
+        make_toy(name, head)
 
 
 if __name__ == "__main__":

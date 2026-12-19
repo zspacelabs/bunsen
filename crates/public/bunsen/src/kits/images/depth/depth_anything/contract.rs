@@ -57,13 +57,13 @@ use crate::{
         },
         maps::{
             MapResidual2dConfig,
+            MapScale2dConfig,
             MapSeq2dConfig,
             MapStep2dConfig,
         },
     },
     burner::module::ToStructureConfig,
     errors::{
-        BunsenError,
         BunsenResult,
         ConstraintError,
         ResultContext,
@@ -93,7 +93,7 @@ pub enum DepthAnythingOutput {
     /// ([`DepthKind::Metric`], metres).
     Metric {
         /// The largest depth the head gives, in metres (20 for the indoor
-        /// models, 80 for the outdoor ones).
+        /// models, 80 for the outdoor ones): positive and finite.
         max_depth: f64,
     },
 }
@@ -140,10 +140,11 @@ impl DepthAnythingOutput {
 ///   to `f / 2`; resized to the input's size (bilinear, corner-aligned), a
 ///   biased `3x3` conv to [`head_hidden_size`](Self::head_hidden_size) and a
 ///   `ReLU`, a biased `1x1` conv to one channel and the
-///   [`output`](Self::output)'s activation.
-///
-/// A [`Metric`](DepthAnythingOutput::Metric) output is not lowered: no map
-/// step scales by a constant.
+///   [`output`](Self::output)'s activation: a `ReLU` for
+///   [`Relative`](DepthAnythingOutput::Relative); for
+///   [`Metric`](DepthAnythingOutput::Metric), a `Sigmoid`, then a fixed scale
+///   by its `max_depth` ([`MapScale2d`](crate::blocks::maps::MapScale2d)), the
+///   map in metres.
 #[derive(Config, Debug)]
 pub struct DepthAnythingContractConfig {
     /// The vision encoder (`transformers`' `backbone_config`): headless, a
@@ -299,7 +300,20 @@ impl DepthAnythingContractConfig {
     fn head(&self) -> PyramidMapHeadConfig {
         let (f, hidden) = (self.fusion_hidden_size, self.head_hidden_size);
         let half = f / 2;
-        let relu = Some(BunsenActivationConfig::Relu);
+        let (out_act, scale) = match self.output {
+            DepthAnythingOutput::Relative => (BunsenActivationConfig::Relu, None),
+            DepthAnythingOutput::Metric { max_depth } => {
+                (BunsenActivationConfig::Sigmoid, Some(max_depth))
+            }
+        };
+        let mut last = plain_convs(vec![
+            biased_conv([half, hidden], 3, 1, Some(BunsenActivationConfig::Relu)),
+            biased_conv([hidden, 1], 1, 1, Some(out_act)),
+        ]);
+        if let Some(scale) = scale {
+            last.steps
+                .push(MapStep2dConfig::Scale(MapScale2dConfig::new(scale)));
+        }
         PyramidMapHeadConfig::new(
             DEPTH_ANYTHING_SET.to_string(),
             vec![f; self.neck_hidden_sizes.len()],
@@ -321,10 +335,7 @@ impl DepthAnythingContractConfig {
                     InterpolateMode::Linear,
                     true,
                 )),
-                plain_convs(vec![
-                    biased_conv([half, hidden], 3, 1, relu.clone()),
-                    biased_conv([hidden, 1], 1, 1, relu),
-                ]),
+                last,
             ),
         ])
     }
@@ -374,24 +385,16 @@ impl ToStructureConfig for DepthAnythingContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
-    /// [`Metric`](DepthAnythingOutput::Metric) output;
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no
     /// taps, taps, widths and factors of different counts, a factor that is
     /// neither a whole number nor one over one, an odd or zero fusion width,
-    /// or a zero head width; as the encoder's lowering and the structure's
+    /// a zero head width, or a metric output's `max_depth` that is not
+    /// positive and finite; as the encoder's lowering and the structure's
     /// validation.
     ///
     /// Each error but the policy's own, which name it, comes under a frame
     /// naming the policy.
     fn try_to_structure(&self) -> BunsenResult<DensePredictionStructureConfig> {
-        if let DepthAnythingOutput::Metric { max_depth } = self.output {
-            return Err(BunsenError::unsupported(format!(
-                "a metric depth head (a sigmoid times max_depth {max_depth}): no map step \
-                 scales by a constant, so only relative heads are lowered"
-            ))
-            .context(OWNER));
-        }
         if self.taps.is_empty() {
             return Err(ConstraintError::zero_or_empty(OWNER, "taps").into());
         }
@@ -423,6 +426,16 @@ impl ToStructureConfig for DepthAnythingContractConfig {
         }
         if self.head_hidden_size == 0 {
             return Err(ConstraintError::zero_or_empty(OWNER, "head_hidden_size").into());
+        }
+        if let DepthAnythingOutput::Metric { max_depth } = self.output
+            && !(max_depth.is_finite() && max_depth > 0.0)
+        {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "output.max_depth",
+                format!("{max_depth}: a positive, finite depth"),
+            )
+            .into());
         }
         let mut encoder = self
             .encoder
@@ -527,17 +540,56 @@ mod tests {
         assert_eq!(small().depth_card().resize, SourceMapResize::bicubic(false));
     }
 
-    /// A metric head is refused, as are counts that disagree, a factor that
-    /// is not whole or one over one, and an odd fusion width.
+    /// A metric head's last conv goes through a sigmoid, then its map is
+    /// scaled by `max_depth`: one channel at the input's size, in metres.
+    #[test]
+    fn test_metric_lowering() {
+        let metric = small().with_output(DepthAnythingOutput::Metric { max_depth: 20.0 });
+        let structure = metric.try_to_structure().unwrap();
+        expect_variant!(
+            let [DenseHeadConfig::Map(head)] = structure.heads.as_slice(),
+            "one map head",
+        );
+        assert_eq!(head.try_out_channels().unwrap(), 1);
+        let steps = &head.stages.last().unwrap().refine.steps;
+        expect_variant!(
+            let [
+                MapStep2dConfig::Conv(_),
+                MapStep2dConfig::Conv(conv),
+                MapStep2dConfig::Scale(scale),
+            ] = steps.as_slice(),
+            "a conv, a sigmoid conv and a scale",
+        );
+        assert!(matches!(conv.act, Some(BunsenActivationConfig::Sigmoid)));
+        assert_eq!(scale.scale, 20.0);
+        let relative = small().try_to_structure().unwrap();
+        expect_variant!(
+            let [DenseHeadConfig::Map(head)] = relative.heads.as_slice(),
+            "one map head",
+        );
+        expect_variant!(
+            let [MapStep2dConfig::Conv(_), MapStep2dConfig::Conv(conv)] =
+                head.stages.last().unwrap().refine.steps.as_slice(),
+            "a conv and a ReLU conv",
+        );
+        assert!(matches!(conv.act, Some(BunsenActivationConfig::Relu)));
+        assert_eq!(metric.depth_card().kind, DepthKind::Metric);
+    }
+
+    /// Counts that disagree are refused, as are a factor that is not whole
+    /// or one over one, an odd fusion width, no taps, and a metric
+    /// `max_depth` that is not positive and finite.
     #[test]
     fn test_refusals() {
-        ErrorMatcher::unsupported()
-            .message_contains("metric depth head")
-            .assert_err(
-                &small()
-                    .with_output(DepthAnythingOutput::Metric { max_depth: 20.0 })
-                    .try_to_structure(),
-            );
+        for max_depth in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            ErrorMatcher::constraint()
+                .constraint_on(OWNER, "output.max_depth")
+                .assert_err(
+                    &small()
+                        .with_output(DepthAnythingOutput::Metric { max_depth })
+                        .try_to_structure(),
+                );
+        }
         let mut short = small();
         short.neck_hidden_sizes.pop();
         ErrorMatcher::constraint()

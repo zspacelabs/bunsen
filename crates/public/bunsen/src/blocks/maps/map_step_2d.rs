@@ -66,6 +66,8 @@ use crate::{
             MapExpAffine2dConfig,
             MapResidual2d,
             MapResidual2dConfig,
+            MapScale2d,
+            MapScale2dConfig,
         },
     },
     burner::module::ModuleInit,
@@ -180,6 +182,9 @@ pub enum MapStep2dConfig {
     /// A per-channel affine, exponentiated, after an optional clamp
     /// ([`MapExpAffine2d`]).
     ExpAffine(MapExpAffine2dConfig),
+
+    /// A fixed scale ([`MapScale2d`]).
+    Scale(MapScale2dConfig),
 }
 
 impl MapStep2dMeta for MapStep2dConfig {
@@ -228,6 +233,7 @@ impl MapStep2dConfig {
             Self::Residual(c) => c,
             Self::Aggregate(c) => c,
             Self::ExpAffine(c) => c,
+            Self::Scale(c) => c,
         }
     }
 
@@ -312,6 +318,7 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
             Self::Residual(c) => MapStep2d::Residual(c.try_init(device)?),
             Self::Aggregate(c) => MapStep2d::Aggregate(c.try_init(device)?),
             Self::ExpAffine(c) => MapStep2d::ExpAffine(c.try_init(device)?),
+            Self::Scale(c) => MapStep2d::Scale(c.try_init(device)?),
         })
     }
 }
@@ -321,7 +328,7 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
 /// channel attention, a self-attention over the map's positions, a spatial
 /// mixer, a residual around an inner sequence,
 /// an aggregation over a chain of steps, a drop block at wrapped steps'
-/// regularizer site, or a per-channel affine, exponentiated.
+/// regularizer site, a per-channel affine, exponentiated, or a fixed scale.
 ///
 /// Built by [`MapStep2dConfig`].
 /// Implements [`MapStep2dMeta`].
@@ -379,6 +386,9 @@ pub enum MapStep2d {
 
     /// A per-channel affine, exponentiated.
     ExpAffine(MapExpAffine2d),
+
+    /// A fixed scale.
+    Scale(MapScale2d),
 }
 
 impl MapStep2dMeta for MapStep2d {
@@ -427,6 +437,7 @@ impl MapStep2d {
             Self::Residual(m) => m,
             Self::Aggregate(m) => m,
             Self::ExpAffine(m) => m,
+            Self::Scale(m) => m,
         }
     }
 
@@ -462,6 +473,7 @@ impl MapStep2d {
             Self::Residual(r) => r.forward(input),
             Self::Aggregate(a) => a.forward(input),
             Self::ExpAffine(e) => e.forward(input),
+            Self::Scale(s) => s.forward(input),
         }
     }
 

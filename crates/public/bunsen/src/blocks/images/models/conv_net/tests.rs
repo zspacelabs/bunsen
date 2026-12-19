@@ -126,6 +126,7 @@ fn kinds(seq: &MapSeq2dConfig) -> Vec<String> {
             MapStep2dConfig::Residual(_) => "residual".into(),
             MapStep2dConfig::Aggregate(_) => "aggregate".into(),
             MapStep2dConfig::ExpAffine(_) => "exp_affine".into(),
+            MapStep2dConfig::Scale(_) => "scale".into(),
         })
         .collect()
 }

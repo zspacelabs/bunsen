@@ -38,7 +38,7 @@ fn check_row(row: &str) {
             card,
             fixture_photo,
             input.clone(),
-            &F32,
+            f32_tolerances(&fixture),
         ));
 
         // bunsen's own preprocessing of the photo, against the reference's.

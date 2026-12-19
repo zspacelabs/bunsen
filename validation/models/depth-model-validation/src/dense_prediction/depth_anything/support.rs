@@ -20,6 +20,18 @@ macro_rules! depth_anything_rows {
             depth_anything_v2_small => "depth-anything/depth-anything-v2-small",
             depth_anything_v2_base => "depth-anything/depth-anything-v2-base",
             depth_anything_v2_large => "depth-anything/depth-anything-v2-large",
+            depth_anything_v2_metric_indoor_small =>
+                "depth-anything/depth-anything-v2-metric-indoor-small",
+            depth_anything_v2_metric_indoor_base =>
+                "depth-anything/depth-anything-v2-metric-indoor-base",
+            depth_anything_v2_metric_indoor_large =>
+                "depth-anything/depth-anything-v2-metric-indoor-large",
+            depth_anything_v2_metric_outdoor_small =>
+                "depth-anything/depth-anything-v2-metric-outdoor-small",
+            depth_anything_v2_metric_outdoor_base =>
+                "depth-anything/depth-anything-v2-metric-outdoor-base",
+            depth_anything_v2_metric_outdoor_large =>
+                "depth-anything/depth-anything-v2-metric-outdoor-large",
         );
     };
 }
@@ -82,7 +94,7 @@ pub struct RowFixture {
     pub neck_hidden_sizes: Vec<usize>,
     /// The fusion's width.
     pub fusion_hidden_size: usize,
-    /// The head's kind (`relative`).
+    /// The head's kind: `relative` or `metric`.
     pub depth_estimation_type: String,
     /// Each photo's answers, in [`PHOTOS`]' order.
     pub photos: Vec<PhotoFixture>,
@@ -184,8 +196,9 @@ mod tests {
     /// Every row has its fixture, readable, over every photo: the input
     /// the photo fitted to 518 at a multiple of 14 (the scale nearer 1),
     /// the map at the input's size, its block averages and the source's grid
-    /// of pixels, every map value non-negative (the head's `ReLU`) and the
-    /// statistics in order.
+    /// of pixels, every map value non-negative (a relative head's `ReLU`) or
+    /// positive (a metric head's sigmoid, times its largest depth), and the
+    /// statistics in order. Each row's kind is its name's.
     #[test]
     fn test_fixture_integrity() {
         for row in ROWS {
@@ -193,7 +206,12 @@ mod tests {
             assert_eq!(fixture.patch_size, POOL, "{row}");
             assert_eq!(fixture.out_indices.len(), 4, "{row}");
             assert_eq!(fixture.neck_hidden_sizes.len(), 4, "{row}");
-            assert_eq!(fixture.depth_estimation_type, "relative", "{row}");
+            let kind = if row.contains("-metric-") {
+                "metric"
+            } else {
+                "relative"
+            };
+            assert_eq!(fixture.depth_estimation_type, kind, "{row}");
             for photo in &fixture.photos {
                 let what = format!("{row} {}", photo.header.stem);
                 assert_eq!(photo.header.input_sha256.len(), 64, "{what}");
@@ -211,6 +229,9 @@ mod tests {
                     0.0 <= low && low <= mean && mean <= high && 0.0 < std,
                     "{what}: the map"
                 );
+                if kind == "metric" {
+                    assert!(0.0 < low, "{what}: a metric map is positive");
+                }
                 let [mean, low, high] = photo.source_stats;
                 assert!(low <= mean && mean <= high, "{what}: the source");
                 assert!(
