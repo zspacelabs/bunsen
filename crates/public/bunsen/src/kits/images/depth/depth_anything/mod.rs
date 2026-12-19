@@ -6,8 +6,10 @@
 //! `depth-anything/Depth-Anything-V2-Metric-{Indoor,Outdoor}-{Small,Base,
 //! Large}-hf`): each pixel's relative inverse depth (near large), or its depth
 //! in metres, from a `DINOv2` vision encoder under DPT's neck and head
-//! ([Ranftl et al. 2021][ref:ranftl2021dpt]). The kit is a preview: its policy
-//! and its names may change until its rows are validated.
+//! ([Ranftl et al. 2021][ref:ranftl2021dpt]); and Video Depth Anything
+//! ([Chen et al. 2025][ref:chen2025vda]), the same model with frame
+//! attention in its fusion, over clips of frames. The kit is a preview: its
+//! policy and its names may change until its rows are validated.
 //!
 //! # The model
 //!
@@ -24,18 +26,34 @@
 //! ([`depth::driver`](crate::kits::images::depth::driver)) brings its map
 //! back to each source image.
 //!
+//! A [temporal](DepthAnythingContractConfig::temporal) policy
+//! ([`DepthAnythingTemporalConfig`]) is Video Depth Anything's: four frame
+//! attentions in the fusion, over clips of
+//! [`VIDEO_DEPTH_ANYTHING_FRAMES`] frames. Its batch is clips of that many
+//! images, clip by clip, and the model states the window
+//! ([`try_frames`](crate::blocks::images::models::dense_prediction::DensePredictionMeta::try_frames)).
+//! [`forward_chunked`](crate::blocks::images::models::dense_prediction::DensePredictionModel::forward_chunked)
+//! runs its backbone, reassemble and head a few frames at a time
+//! ([`VIDEO_DEPTH_ANYTHING_FRAME_CHUNK`] by default) and its fusion whole,
+//! as upstream does to fit a window of a large model in memory.
+//!
 //! The model's parameter paths are the dense model's own; [`interop`] maps
 //! `transformers`' names onto them
 //! ([`depth_anything_rekey`](interop::transformers::depth_anything_rekey)), and
 //! reads a checkpoint's `config.json` as the policy
-//! ([`depth_anything_config_from_path`](interop::transformers::depth_anything_config_from_path)).
+//! ([`depth_anything_config_from_path`](interop::transformers::depth_anything_config_from_path));
+//! and upstream Video Depth Anything's `.pth` names
+//! ([`video_depth_anything_rekey`](interop::video_depth_anything::video_depth_anything_rekey)).
 //!
 //! # Compatibility
 //!
 //! Missing today:
 //!
-//! * upstream's own checkpoints (`.pth`) and Video Depth Anything
+//! * upstream Depth Anything V2's own checkpoints (`.pth`)
+//! * Video Depth Anything's windowed inference over a whole video, and its
+//!   streaming mode
 //!
+//! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 //! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
 //! [ref:yang2024dav2]: https://arxiv.org/abs/2406.09414
 
@@ -48,3 +66,5 @@ pub use contract::*;
 
 #[cfg(all(test, feature = "store"))]
 mod toy_tests;
+#[cfg(all(test, feature = "store"))]
+mod video_toy_tests;

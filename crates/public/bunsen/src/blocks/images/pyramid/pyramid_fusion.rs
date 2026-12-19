@@ -3,6 +3,7 @@
 use alloc::{
     borrow::Cow,
     format,
+    string::ToString,
     vec,
     vec::Vec,
 };
@@ -72,6 +73,39 @@ pub trait PyramidFusionMeta {
     /// The number of levels, in and out.
     fn levels(&self) -> usize {
         self.in_channels().len()
+    }
+
+    /// The window of each frame attention in the fusion
+    /// ([`MapSeq2dMeta::frame_windows`]): the laterals', then each pass's
+    /// steps' (a step's resample, its carry, its fuse), in order.
+    fn frame_windows(&self) -> Vec<usize>;
+
+    /// The frames of one clip the fusion's frame attentions take, when it
+    /// has any: the batch it reads is clips of that many maps, clip by
+    /// clip.
+    ///
+    /// # Errors
+    ///
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`] cause, when two take other windows.
+    fn try_frames(&self) -> BunsenResult<Option<usize>> {
+        let windows = self.frame_windows();
+        match windows.split_first() {
+            None => Ok(None),
+            Some((&first, rest)) => match rest.iter().find(|&&w| w != first) {
+                None => Ok(Some(first)),
+                Some(&other) => Err(ConstraintError::new(
+                    "PyramidFusionConfig",
+                    "frame attention",
+                    Rule::Relation {
+                        lhs: ("a frame attention's frames".into(), other.to_string()),
+                        op: "==",
+                        rhs: ("the first's".into(), first.to_string()),
+                    },
+                )
+                .into()),
+            },
+        }
     }
 }
 
@@ -228,6 +262,15 @@ pub enum PyramidResampleConfig {
 }
 
 impl PyramidResampleConfig {
+    /// The window of each frame attention in a [`Steps`](Self::Steps)
+    /// resample ([`MapSeq2dMeta::frame_windows`]); none for another.
+    pub fn frame_windows(&self) -> Vec<usize> {
+        match self {
+            Self::Steps(steps) => steps.frame_windows(),
+            _ => Vec::new(),
+        }
+    }
+
     /// A nearest-neighbour upsample by `factor` on both axes: an
     /// [`Interpolate`](Self::Interpolate) in nearest mode, its scale factor
     /// `factor`, unaligned. Each value fills a `factor x factor` block.
@@ -392,6 +435,15 @@ impl PyramidResampleMeta for PyramidResample {
 }
 
 impl PyramidResample {
+    /// The window of each frame attention in a [`Steps`](Self::Steps)
+    /// resample ([`MapSeq2dMeta::frame_windows`]); none for another.
+    pub fn frame_windows(&self) -> Vec<usize> {
+        match self {
+            Self::Steps(steps) => steps.frame_windows(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Resamples `input`, `[batch, channels, height, width]`, by its own
     /// factor or steps.
     ///
@@ -537,6 +589,19 @@ pub struct PyramidStepConfig {
     pub carry: Option<MapSeq2dConfig>,
 }
 
+impl PyramidStepConfig {
+    /// The window of each frame attention in the step: its resample's, its
+    /// carry's, then its fuse's.
+    pub fn frame_windows(&self) -> Vec<usize> {
+        let mut out = self.resample.frame_windows();
+        if let Some(carry) = &self.carry {
+            out.extend(carry.frame_windows());
+        }
+        out.extend(self.fuse.frame_windows());
+        out
+    }
+}
+
 impl ModuleInit<PyramidStep> for PyramidStepConfig {
     fn try_init(
         &self,
@@ -577,6 +642,17 @@ pub struct PyramidStep {
 }
 
 impl PyramidStep {
+    /// The window of each frame attention in the step: its resample's, its
+    /// carry's, then its fuse's.
+    pub fn frame_windows(&self) -> Vec<usize> {
+        let mut out = self.resample.frame_windows();
+        if let Some(carry) = &self.carry {
+            out.extend(carry.frame_windows());
+        }
+        out.extend(self.fuse.frame_windows());
+        out
+    }
+
     /// `fuse(merge(carry(resample(carried)), level))`, `carry` the identity
     /// when the step has no carry steps.
     ///
@@ -858,21 +934,36 @@ pub struct PyramidFusionConfig {
 impl PyramidFusionConfig {
     /// Validates the fusion: at least one level and one pass; no laterals or
     /// one per level, each taking its level's channels and keeping its
-    /// resolution (stride 1); and each pass's steps chaining by channels from
-    /// the levels it reads.
+    /// resolution (stride 1); each pass's steps chaining by channels from
+    /// the levels it reads; and its frame attentions, if any, taking one
+    /// window ([`PyramidFusionMeta::try_frames`]).
     ///
     /// # Errors
     ///
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
-    /// [`ConstraintError`] cause naming the pass.
+    /// [`ConstraintError`] cause naming the pass, or the frame attention.
     pub fn try_validate(&self) -> BunsenResult<()> {
-        self.try_out_channels().map(|_| ())
+        self.try_out_channels()?;
+        self.try_frames()?;
+        Ok(())
     }
 }
 
 impl PyramidFusionMeta for PyramidFusionConfig {
     fn in_channels(&self) -> Vec<usize> {
         self.in_channels.clone()
+    }
+
+    fn frame_windows(&self) -> Vec<usize> {
+        self.laterals
+            .iter()
+            .flat_map(|l| l.frame_windows())
+            .chain(
+                self.passes
+                    .iter()
+                    .flat_map(|p| p.steps.iter().flat_map(|s| s.frame_windows())),
+            )
+            .collect()
     }
 
     fn try_out_channels(&self) -> BunsenResult<Vec<usize>> {
@@ -921,6 +1012,7 @@ impl ModuleInit<PyramidFusion> for PyramidFusionConfig {
         device: &Device,
     ) -> BunsenResult<PyramidFusion> {
         let out_channels = self.try_out_channels()?;
+        self.try_frames()?;
         let laterals = self
             .laterals
             .iter()
@@ -970,6 +1062,18 @@ pub struct PyramidFusion {
 impl PyramidFusionMeta for PyramidFusion {
     fn in_channels(&self) -> Vec<usize> {
         self.in_channels.clone()
+    }
+
+    fn frame_windows(&self) -> Vec<usize> {
+        self.laterals
+            .iter()
+            .flat_map(|l| l.frame_windows())
+            .chain(
+                self.passes
+                    .iter()
+                    .flat_map(|p| p.steps.iter().flat_map(|s| s.frame_windows())),
+            )
+            .collect()
     }
 
     fn try_out_channels(&self) -> BunsenResult<Vec<usize>> {
@@ -1030,9 +1134,16 @@ mod tests {
         blocks::{
             activation::BunsenActivationConfig,
             conv::ConvBlock2dConfig,
-            images::models::dense_prediction::testing::{
-                dpt_fusion_reference,
-                toy_dpt_fusion,
+            images::{
+                attention::FrameSelfAttentionConfig,
+                models::dense_prediction::testing::{
+                    dpt_fusion_reference,
+                    toy_dpt_fusion,
+                },
+            },
+            maps::{
+                MapResidual2dConfig,
+                MapStep2dConfig,
             },
         },
         burner::module::DTypeMapper,
@@ -1513,6 +1624,54 @@ mod tests {
         for (actual, expected) in out.into_iter().zip([l0, l1, l2]) {
             assert_tensors_close(&actual, &expected, ROUNDING);
         }
+    }
+
+    /// The fusion's frame windows are its frame attentions', the laterals'
+    /// then the steps' (a carry's, a residual's path's); one window is its
+    /// frames, and two windows are refused, at validation and at init.
+    #[test]
+    fn test_frame_windows() {
+        let attention = |frames: usize| {
+            MapStep2dConfig::FrameAttention(FrameSelfAttentionConfig::new(32, 4, frames))
+        };
+        let fusion = |carried: usize| {
+            PyramidFusionConfig::new(
+                vec![32, 32],
+                vec![PyramidPassConfig::new(
+                    PyramidDirection::TopDown,
+                    vec![
+                        PyramidStepConfig::new(
+                            bilinear_corners(),
+                            MapSeq2dConfig::new(vec![MapStep2dConfig::Residual(
+                                MapResidual2dConfig::new(MapSeq2dConfig::new(vec![attention(
+                                    carried,
+                                )])),
+                            )]),
+                        )
+                        .with_merge(PyramidMerge::Add)
+                        .with_carry(Some(MapSeq2dConfig::new(vec![attention(carried)]))),
+                    ],
+                )],
+            )
+            .with_laterals(vec![
+                MapSeq2dConfig::new(vec![attention(4)]),
+                MapSeq2dConfig::new(vec![MapStep2dConfig::Act(BunsenActivationConfig::Relu)]),
+            ])
+        };
+        assert_eq!(fusion(4).frame_windows(), [4, 4, 4]);
+        assert_eq!(fusion(4).try_frames().unwrap(), Some(4));
+        fusion(4).try_validate().unwrap();
+        let built: PyramidFusion = fusion(4).init(&cpu_device());
+        assert_eq!(built.frame_windows(), [4, 4, 4]);
+        assert_eq!(built.try_frames().unwrap(), Some(4));
+        assert_eq!(config().try_frames().unwrap(), None);
+
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidFusionConfig", "frame attention")
+            .assert_err(&fusion(5).try_validate());
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidFusionConfig", "frame attention")
+            .assert_err(&fusion(5).try_init(&cpu_device()).map(|_| ()));
     }
 
     /// Laterals of the wrong count, channels or stride, an add of unequal
