@@ -2,6 +2,7 @@
 
 use alloc::{
     format,
+    vec,
     vec::Vec,
 };
 
@@ -70,6 +71,7 @@ use crate::{
             MapResidual2dConfig,
             MapScale2d,
             MapScale2dConfig,
+            MapSeq2dMeta,
         },
     },
     burner::module::ModuleInit,
@@ -111,6 +113,15 @@ pub trait MapStep2dMeta {
         &self,
         input_resolution: [usize; 2],
     ) -> BunsenResult<[usize; 2]>;
+
+    /// The window of each frame attention in the step, its nested steps'
+    /// included, in forward order: the
+    /// [`frames`](crate::blocks::images::attention::FrameSelfAttentionMeta::frames)
+    /// of one clip each takes. None for a step that mixes no frames, by
+    /// default.
+    fn frame_windows(&self) -> Vec<usize> {
+        Vec::new()
+    }
 }
 
 /// [`MapStep2d`] Config.
@@ -196,6 +207,16 @@ pub enum MapStep2dConfig {
 impl MapStep2dMeta for MapStep2dConfig {
     fn in_channels(&self) -> Option<usize> {
         self.as_step_meta().in_channels()
+    }
+
+    fn frame_windows(&self) -> Vec<usize> {
+        match self {
+            Self::FrameAttention(a) => vec![a.frames],
+            Self::Residual(r) => r.path.frame_windows(),
+            Self::Aggregate(a) => a.chain.frame_windows(),
+            Self::Drop(d) => d.inner.frame_windows(),
+            _ => Vec::new(),
+        }
     }
 
     fn out_channels_for(
@@ -405,6 +426,16 @@ pub enum MapStep2d {
 impl MapStep2dMeta for MapStep2d {
     fn in_channels(&self) -> Option<usize> {
         self.as_step_meta().in_channels()
+    }
+
+    fn frame_windows(&self) -> Vec<usize> {
+        match self {
+            Self::FrameAttention(a) => vec![a.frames],
+            Self::Residual(r) => r.path.frame_windows(),
+            Self::Aggregate(a) => a.chain.frame_windows(),
+            Self::Drop(d) => d.inner.frame_windows(),
+            _ => Vec::new(),
+        }
     }
 
     fn out_channels_for(

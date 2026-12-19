@@ -84,6 +84,15 @@ pub trait MapSeq2dMeta {
         self.in_channels().map(|c| self.out_channels_for(c))
     }
 
+    /// The window of each frame attention in the sequence, nested ones
+    /// included, in forward order ([`MapStep2dMeta::frame_windows`]).
+    fn frame_windows(&self) -> Vec<usize> {
+        self.step_metas()
+            .iter()
+            .flat_map(|m| m.frame_windows())
+            .collect()
+    }
+
     /// The total stride; the per-axis product of the steps'.
     fn stride(&self) -> [usize; 2] {
         self.step_metas().iter().fold([1, 1], |acc, m| {
