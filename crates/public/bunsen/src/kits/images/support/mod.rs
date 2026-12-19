@@ -48,12 +48,18 @@
 //!   count means.
 //! - `eval` (feature `images`): the half of the transform that needs the
 //!   `image` crate, from an image file to a model's input.
+//! - `frames` (feature `images`): a video's frames, one at a time, the seam a
+//!   video driver reads (`ImageFrameSource`): image files from a list or a
+//!   directory, or an in-memory pixel tensor; each frame through the eval
+//!   transform.
 
 pub mod card;
 pub mod dense;
 pub mod encoder;
 #[cfg(feature = "images")]
 pub mod eval;
+#[cfg(feature = "images")]
+pub mod frames;
 pub mod imagenet;
 pub mod labels;
 #[cfg(feature = "store")]
