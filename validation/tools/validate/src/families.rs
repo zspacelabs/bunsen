@@ -50,6 +50,7 @@ use bunsen::{
                 yolo::YoloClassifierContractConfig,
             },
             depth::{
+                depth_anything::DepthAnythingContractConfig,
                 pretrained::depth_kit_factories,
                 yolo::YoloDepthEstimatorContractConfig,
             },
@@ -258,6 +259,7 @@ pub const KIT_GROUPS: &[KitGroup] = &[
     kit_group::<ImageConstructConfig<YoloDetectorContractConfig>>(),
     kit_group::<ImageConstructConfig<YoloSemanticSegmenterContractConfig>>(),
     kit_group::<ImageConstructConfig<YoloDepthEstimatorContractConfig>>(),
+    kit_group::<ImageConstructConfig<DepthAnythingContractConfig>>(),
     kit_group::<Qwen3ConstructConfig>(),
     kit_group::<Qwen3_5ConstructConfig>(),
     kit_group::<GemmaConstructConfig>(),

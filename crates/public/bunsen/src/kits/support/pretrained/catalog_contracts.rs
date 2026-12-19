@@ -108,9 +108,15 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                     YOLO_CLS_KIT,
                 },
             },
-            depth::yolo::pretrained::{
-                YOLO_DEPTH_CONTRACT,
-                YOLO_DEPTH_KIT,
+            depth::{
+                depth_anything::pretrained::{
+                    DEPTH_ANYTHING_CONTRACT,
+                    DEPTH_ANYTHING_KIT,
+                },
+                yolo::pretrained::{
+                    YOLO_DEPTH_CONTRACT,
+                    YOLO_DEPTH_KIT,
+                },
             },
             detection::yolo::pretrained::{
                 YOLO_DET_CONTRACT,
@@ -204,6 +210,7 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(YOLO_DET_KIT, YOLO_DET_CONTRACT),
         contract(YOLO_SEM_KIT, YOLO_SEM_CONTRACT),
         contract(YOLO_DEPTH_KIT, YOLO_DEPTH_CONTRACT),
+        contract(DEPTH_ANYTHING_KIT, DEPTH_ANYTHING_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),
         contract(LLAMA_KIT, LLAMA_CONTRACT),
         contract(MLLAMA_KIT, MLLAMA_CONTRACT),
