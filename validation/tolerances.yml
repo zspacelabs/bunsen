@@ -415,6 +415,116 @@
       test: >-
         dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_small
       date: "2026-12-19"
+  video_depth_anything metric video:
+    Cuda f32:
+      used: 0.3509
+      relative: 0.0
+      absolute: 0.15
+      max_abs: 0.05264
+      row: depth-anything/metric-video-depth-anything-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::clip::metric_video_depth_anything_base
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3576
+      relative: 0.0
+      absolute: 0.00013
+      max_abs: 0.00004649
+      row: depth-anything/metric-video-depth-anything-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::clip::metric_video_depth_anything_base
+      date: "2026-12-19"
+  video_depth_anything metric window:
+    Cuda f32:
+      used: 0.3508
+      relative: 0.0
+      absolute: 0.007
+      max_abs: 0.002455
+      row: depth-anything/metric-video-depth-anything-large
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::window::metric_video_depth_anything_large
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3576
+      relative: 0.0
+      absolute: 0.00001
+      max_abs: 3.576e-6
+      row: depth-anything/metric-video-depth-anything-large
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::window::metric_video_depth_anything_large
+      date: "2026-12-19"
+  video_depth_anything preprocess max:
+    Cuda f32:
+      used: 0.3338
+      bound: 5.0e-6
+      measured: 1.669e-6
+      row: depth-anything/metric-video-depth-anything-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::window::metric_video_depth_anything_base
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3338
+      bound: 5.0e-6
+      measured: 1.669e-6
+      row: depth-anything/metric-video-depth-anything-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::window::metric_video_depth_anything_base
+      date: "2026-12-19"
+  video_depth_anything preprocess mean:
+    Cuda f32:
+      used: 0.3177
+      bound: 3.0e-7
+      measured: 9.53e-8
+      row: depth-anything/metric-video-depth-anything-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::window::metric_video_depth_anything_base
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3573
+      bound: 3.0e-7
+      measured: 1.072e-7
+      row: depth-anything/metric-video-depth-anything-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::window::metric_video_depth_anything_base
+      date: "2026-12-19"
+  video_depth_anything video:
+    Cuda f32:
+      used: 0.3739
+      relative: 0.0
+      absolute: 0.02
+      max_abs: 0.007478
+      row: depth-anything/video-depth-anything-large
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::clip::video_depth_anything_large
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3546
+      relative: 0.0
+      absolute: 0.00006
+      max_abs: 0.00002128
+      row: depth-anything/video-depth-anything-large
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::clip::video_depth_anything_large
+      date: "2026-12-19"
+  video_depth_anything window:
+    Cuda f32:
+      used: 0.3255
+      relative: 0.0
+      absolute: 0.0012
+      max_abs: 0.0003907
+      row: depth-anything/video-depth-anything-large
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::window::video_depth_anything_large
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.329
+      relative: 0.0
+      absolute: 0.000025
+      max_abs: 8.225e-6
+      row: depth-anything/video-depth-anything-large
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::window::video_depth_anything_large
+      date: "2026-12-19"
 "depth::dense_prediction::yolo_depth":
   depth f16 map:
     Cuda f16:

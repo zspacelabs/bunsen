@@ -8,8 +8,11 @@
 //! in metres, from a `DINOv2` vision encoder under DPT's neck and head
 //! ([Ranftl et al. 2021][ref:ranftl2021dpt]); and Video Depth Anything
 //! ([Chen et al. 2025][ref:chen2025vda]), the same model with frame
-//! attention in its fusion, over clips of frames. The kit is a preview: its
-//! policy and its names may change until its rows are validated.
+//! attention in its fusion, over clips of frames, as upstream publishes it
+//! (`depth-anything/Video-Depth-Anything-{Small,Base,Large}`, and the metric
+//! `depth-anything/Metric-Video-Depth-Anything-{Small,Base,Large}`, whose
+//! `ReLU` head gives metres). The kit is a preview: its policy and its names
+//! may change until its rows are validated.
 //!
 //! # The model
 //!

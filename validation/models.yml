@@ -999,6 +999,46 @@ crates:
             core: false
             dtypes: [f32]
             varies: repeats depth-anything-v2-metric-indoor-small at another scale
+          depth-anything/video-depth-anything-small:
+            size: small
+            gb: 0.116
+            core: true
+            dtypes: [f32]
+            varies: Video Depth Anything - the relative body with frame attention at four fusion
+              sites over clips of 32 frames, upstream's .pth in a stated geometry, DINOv2's
+              offset position resampling, the chunked forward; the windowed video driver over a
+              clip's frame directory against upstream's infer_video_depth
+          depth-anything/video-depth-anything-base:
+            size: small
+            gb: 0.458
+            core: false
+            dtypes: [f32]
+            varies: repeats video-depth-anything-small at another scale
+          depth-anything/video-depth-anything-large:
+            size: medium
+            gb: 1.538
+            core: false
+            dtypes: [f32]
+            varies: repeats video-depth-anything-small at another scale
+          depth-anything/metric-video-depth-anything-small:
+            size: small
+            gb: 0.116
+            core: false
+            dtypes: [f32]
+            varies: repeats video-depth-anything-small with its head in metres (a ReLU), the
+              windows unaligned
+          depth-anything/metric-video-depth-anything-base:
+            size: small
+            gb: 0.458
+            core: false
+            dtypes: [f32]
+            varies: repeats metric-video-depth-anything-small at another scale
+          depth-anything/metric-video-depth-anything-large:
+            size: medium
+            gb: 1.538
+            core: false
+            dtypes: [f32]
+            varies: repeats metric-video-depth-anything-small at another scale
 
   generation:
     package: generation-model-validation

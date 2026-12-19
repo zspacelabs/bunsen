@@ -58,27 +58,80 @@ pub fn default_depth_anything_factory() -> BuildFactory<super::DepthAnythingCons
 
 #[cfg(test)]
 mod tests {
-    use alloc::format;
-
-    use super::*;
-    use crate::kits::{
-        images::support::card::EVAL_TRANSFORM,
-        support::pretrained::catalog_contracts::testing::assert_contract_slots,
+    use alloc::{
+        format,
+        string::ToString,
     };
 
-    /// `depth-anything` holds the checkpoint, its `config.json` and the eval
-    /// transform, by the names the loader reads.
+    use super::*;
+    use crate::{
+        blocks::images::models::dense_prediction::DensePredictionMeta,
+        burner::module::ToStructureConfig,
+        data::builds::GEOMETRY,
+        kits::{
+            images::{
+                depth::depth_anything::{
+                    DepthAnythingContractConfig,
+                    DepthAnythingOutput,
+                },
+                support::card::EVAL_TRANSFORM,
+            },
+            support::pretrained::catalog_contracts::testing::assert_contract_slots,
+        },
+    };
+
+    /// `depth-anything` holds the checkpoint (`transformers`' safetensors, or
+    /// upstream Video Depth Anything's `.pth`), its `config.json` or a stated
+    /// geometry, and the eval transform, by the names the loader reads.
     #[test]
     fn test_the_contract() {
         assert_contract_slots(
             DEPTH_ANYTHING_CONTRACT,
             DEPTH_ANYTHING_CATALOG_CONTRACT,
             &[
-                format!("{CHECKPOINT} [safetensors]"),
-                format!("{CONFIG} [json]"),
+                format!("{CHECKPOINT} [safetensors, pytorch]"),
+                format!("{CONFIG}? [json]"),
                 format!("{EVAL_TRANSFORM}: \"$object\""),
+                format!("{GEOMETRY}?: \"geometry\""),
             ],
         );
+    }
+
+    /// The kit's 15 rows: Depth Anything V2's nine, each a `-hf` repo's
+    /// safetensors and `config.json`; Video Depth Anything's six, each an
+    /// upstream `.pth` in a stated temporal geometry that lowers, upstream's
+    /// window of 32 frames, its head a `ReLU` one in metres for a metric
+    /// repo's, else relative.
+    #[test]
+    fn test_the_rows() {
+        let rows = default_depth_anything_factory().list();
+        assert_eq!(rows.len(), 15);
+        let mut video = 0;
+        for (_, row) in &rows {
+            let name = row.name.to_string();
+            let map = row.resource_set();
+            let checkpoint = map.get(CHECKPOINT).unwrap();
+            let Some(geometry) = row.args.get(GEOMETRY) else {
+                assert_eq!(checkpoint.format.as_deref(), Some("safetensors"), "{name}");
+                assert_eq!(map.get(CONFIG).unwrap().file, "config.json", "{name}");
+                continue;
+            };
+            video += 1;
+            assert_eq!(checkpoint.format.as_deref(), Some("pytorch"), "{name}");
+            assert!(checkpoint.file.ends_with(".pth"), "{name}");
+            assert!(map.get(CONFIG).is_none(), "{name}");
+            let config: DepthAnythingContractConfig =
+                serde_json::from_value(geometry.value.clone()).unwrap();
+            let structure = config.try_to_structure().unwrap();
+            assert_eq!(structure.try_frames().unwrap(), Some(32), "{name}");
+            let output = if name.contains("/metric-video-depth-anything-") {
+                DepthAnythingOutput::MetricRelu
+            } else {
+                DepthAnythingOutput::Relative
+            };
+            assert_eq!(config.output, output, "{name}");
+        }
+        assert_eq!(video, 6);
     }
 
     /// The factory serves the kit's contract.

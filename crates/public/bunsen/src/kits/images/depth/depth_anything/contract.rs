@@ -98,6 +98,12 @@ pub enum DepthAnythingOutput {
         /// models, 80 for the outdoor ones): positive and finite.
         max_depth: f64,
     },
+
+    /// Metric depth with no largest depth: the last conv through a `ReLU`, as
+    /// [`Relative`](Self::Relative)'s, its map in metres
+    /// ([`DepthKind::Metric`]). Metric Video Depth Anything's head: Video
+    /// Depth Anything's, trained to metres.
+    MetricRelu,
 }
 
 impl DepthAnythingOutput {
@@ -105,7 +111,7 @@ impl DepthAnythingOutput {
     pub fn depth_kind(&self) -> DepthKind {
         match self {
             Self::Relative => DepthKind::RelativeInverse,
-            Self::Metric { .. } => DepthKind::Metric,
+            Self::Metric { .. } | Self::MetricRelu => DepthKind::Metric,
         }
     }
 }
@@ -187,7 +193,8 @@ impl DepthAnythingTemporalConfig {
 ///   biased `3x3` conv to [`head_hidden_size`](Self::head_hidden_size) and a
 ///   `ReLU`, a biased `1x1` conv to one channel and the
 ///   [`output`](Self::output)'s activation: a `ReLU` for
-///   [`Relative`](DepthAnythingOutput::Relative); for
+///   [`Relative`](DepthAnythingOutput::Relative) and
+///   [`MetricRelu`](DepthAnythingOutput::MetricRelu); for
 ///   [`Metric`](DepthAnythingOutput::Metric), a `Sigmoid`, then a fixed scale
 ///   by its `max_depth` ([`MapScale2d`](crate::blocks::maps::MapScale2d)), the
 ///   map in metres.
@@ -233,7 +240,10 @@ pub struct DepthAnythingContractConfig {
 
     /// Video Depth Anything's frame attention, over clips of frames; `None`
     /// for a model of single images (Depth Anything V2). A temporal model's
-    /// output is [`Relative`](DepthAnythingOutput::Relative).
+    /// head ends in a `ReLU`: its output is
+    /// [`Relative`](DepthAnythingOutput::Relative), or
+    /// [`MetricRelu`](DepthAnythingOutput::MetricRelu) (Metric Video Depth
+    /// Anything).
     #[config(default = "None")]
     pub temporal: Option<DepthAnythingTemporalConfig>,
 }
@@ -388,7 +398,9 @@ impl DepthAnythingContractConfig {
         let (f, hidden) = (self.fusion_hidden_size, self.head_hidden_size);
         let half = f / 2;
         let (out_act, scale) = match self.output {
-            DepthAnythingOutput::Relative => (BunsenActivationConfig::Relu, None),
+            DepthAnythingOutput::Relative | DepthAnythingOutput::MetricRelu => {
+                (BunsenActivationConfig::Relu, None)
+            }
             DepthAnythingOutput::Metric { max_depth } => {
                 (BunsenActivationConfig::Sigmoid, Some(max_depth))
             }
@@ -477,9 +489,9 @@ impl ToStructureConfig for DepthAnythingContractConfig {
     /// neither a whole number nor one over one, an odd or zero fusion width,
     /// a zero head width, a metric output's `max_depth` that is not
     /// positive and finite, or, under [`temporal`](Self::temporal), fewer
-    /// than 3 taps, no frames, or an output other than
-    /// [`Relative`](DepthAnythingOutput::Relative); as the encoder's
-    /// lowering and the structure's validation.
+    /// than 3 taps, no frames, or a [`Metric`](DepthAnythingOutput::Metric)
+    /// output (a sigmoid head); as the encoder's lowering and the structure's
+    /// validation.
     ///
     /// Each error but the policy's own, which name it, comes under a frame
     /// naming the policy.
@@ -532,12 +544,12 @@ impl ToStructureConfig for DepthAnythingContractConfig {
             if temporal.frames == 0 {
                 return Err(ConstraintError::zero_or_empty(OWNER, "temporal.frames").into());
             }
-            if self.output != DepthAnythingOutput::Relative {
+            if let DepthAnythingOutput::Metric { .. } = self.output {
                 return Err(ConstraintError::custom(
                     OWNER,
                     "output",
                     "a temporal model's head is Video Depth Anything's: its last conv through a \
-                     ReLU (Relative)",
+                     ReLU (Relative, or MetricRelu for metres), not a sigmoid (Metric)",
                 )
                 .into());
             }
@@ -694,6 +706,43 @@ mod tests {
         assert_eq!(metric.depth_card().kind, DepthKind::Metric);
     }
 
+    /// A `ReLU` metric head is the relative head, its map in metres: its last
+    /// conv through a `ReLU`, no scale. With or without frame attention (the
+    /// metric Video Depth Anything rows, and the head alone); a temporal
+    /// one's map resizes to the source bilinearly, corner-aligned.
+    #[test]
+    fn test_metric_relu_lowering() {
+        for temporal in [None, Some(DepthAnythingTemporalConfig::new())] {
+            let policy = small()
+                .with_output(DepthAnythingOutput::MetricRelu)
+                .with_temporal(temporal.clone());
+            let structure = policy.try_to_structure().unwrap();
+            expect_variant!(
+                let [DenseHeadConfig::Map(head)] = structure.heads.as_slice(),
+                "one map head",
+            );
+            assert_eq!(head.try_out_channels().unwrap(), 1);
+            expect_variant!(
+                let [MapStep2dConfig::Conv(_), MapStep2dConfig::Conv(conv)] =
+                    head.stages.last().unwrap().refine.steps.as_slice(),
+                "a conv and a ReLU conv",
+            );
+            assert!(matches!(conv.act, Some(BunsenActivationConfig::Relu)));
+            let relative = small()
+                .with_temporal(temporal.clone())
+                .try_to_structure()
+                .unwrap();
+            assert_eq!(format!("{structure:?}"), format!("{relative:?}"));
+            let card = policy.depth_card();
+            assert_eq!(card.kind, DepthKind::Metric);
+            let resize = match temporal {
+                None => SourceMapResize::bicubic(false),
+                Some(_) => SourceMapResize::bilinear(true),
+            };
+            assert_eq!(card.resize, resize);
+        }
+    }
+
     /// Counts that disagree are refused, as are a factor that is not whole
     /// or one over one, an odd fusion width, no taps, and a metric
     /// `max_depth` that is not positive and finite.
@@ -785,7 +834,7 @@ mod tests {
     }
 
     /// A temporal policy is refused with fewer than 3 taps, no frames, or a
-    /// metric head.
+    /// sigmoid metric head.
     #[test]
     fn test_temporal_refusals() {
         let temporal = || small().with_temporal(Some(DepthAnythingTemporalConfig::new()));
@@ -812,7 +861,8 @@ mod tests {
             );
     }
 
-    /// The output's kind: relative inverse depth, or metres.
+    /// The output's kind: relative inverse depth, or metres (a sigmoid head's
+    /// and a `ReLU` one's).
     #[test]
     fn test_output_kinds() {
         assert_eq!(
@@ -821,6 +871,10 @@ mod tests {
         );
         assert_eq!(
             DepthAnythingOutput::Metric { max_depth: 80.0 }.depth_kind(),
+            DepthKind::Metric
+        );
+        assert_eq!(
+            DepthAnythingOutput::MetricRelu.depth_kind(),
             DepthKind::Metric
         );
     }
