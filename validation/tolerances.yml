@@ -311,6 +311,72 @@
       row: laya
       test: laya::laya::upstream::laya
       date: "2026-12-17"
+"depth::dense_prediction::depth_anything":
+  depth_anything map:
+    Cuda f32:
+      used: 0.4471
+      relative: 0.0
+      absolute: 0.005
+      max_abs: 0.002235
+      row: depth-anything/depth-anything-v2-base
+      test: dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_base
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3159
+      relative: 0.0
+      absolute: 0.00001
+      max_abs: 3.159e-6
+      row: depth-anything/depth-anything-v2-base
+      test: dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_base
+      date: "2026-12-19"
+  depth_anything preprocess max:
+    Cuda f32:
+      used: 0.6419
+      bound: 0.3
+      measured: 0.1926
+      row: depth-anything/depth-anything-v2-base
+      test: dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_base
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.6419
+      bound: 0.3
+      measured: 0.1926
+      row: depth-anything/depth-anything-v2-base
+      test: dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_base
+      date: "2026-12-19"
+  depth_anything preprocess mean:
+    Cuda f32:
+      used: 0.3802
+      bound: 0.02
+      measured: 0.007603
+      row: depth-anything/depth-anything-v2-base
+      test: dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_base
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3802
+      bound: 0.02
+      measured: 0.007603
+      row: depth-anything/depth-anything-v2-base
+      test: dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_base
+      date: "2026-12-19"
+  depth_anything source map:
+    Cuda f32:
+      used: 0.421
+      relative: 0.0
+      absolute: 0.01
+      max_abs: 0.00421
+      row: depth-anything/depth-anything-v2-base
+      test: dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_base
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3686
+      relative: 0.0
+      absolute: 0.00003
+      max_abs: 0.00001106
+      row: depth-anything/depth-anything-v2-small
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_small
+      date: "2026-12-19"
 "depth::dense_prediction::yolo_depth":
   depth f16 map:
     Cuda f16:

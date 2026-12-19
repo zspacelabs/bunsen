@@ -6,7 +6,8 @@ This script imports the `ultralytics` package (AGPL-3.0), so it is AGPL-3.0 itse
 it. It writes the fixtures `depth-model-validation` checks the `yolo-depth` kit's rows against.
 
 Reads the plan `depth-fixture-plan` writes (`depth-model-validation`'s docs): each row's release
-file, in bunsen's cache, and the committed CC0 photos of `crates/dev/bunsen-test-images`.
+file, in bunsen's cache, and the committed CC0 photos of `crates/dev/bunsen-test-images`. The plan
+holds the crate's other families' rows too; this script takes the `yolo_depth` rows alone.
 
 Per photo, the package's own predictor at its defaults reads the file (`imread`, BGR) and builds
 its input: the photo stretched to 768x768 (each axis on its own), RGB, divided by 255. Every row's
@@ -109,7 +110,7 @@ def grid(side: int) -> list:
 def main(plan_path: str) -> None:
     plan = PhotoPlan(plan_path)
     sources = plan.sources
-    for row in plan.rows:
+    for row in [r for r in plan.rows if r.get("family") == "yolo_depth"]:
         check_transform(row["transform"], STATED, "depth")
         model, predictor, batch = plan.reference_inputs(row)
         args = {"imgsz": predictor.args.imgsz, "scale_fill": bool(predictor.scale_fill)}

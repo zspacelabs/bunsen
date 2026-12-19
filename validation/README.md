@@ -71,7 +71,7 @@ classification   conv_net: resnet, resnetv2, regnet, res2net, resnest, sknet, yo
                  staged_vision_encoder: swin_v1, swin_v2
 detection        dense_prediction: yolo_det
 segmentation     dense_prediction: yolo_sem
-depth            dense_prediction: yolo_depth
+depth            dense_prediction: yolo_depth, depth_anything
 generation       lm_decoder: qwen3, qwen3_5, gemma, llama, olmo (olmicro, olmoe)
                  mllama: mllama
                  nanochat: nanochat

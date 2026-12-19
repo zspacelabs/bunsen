@@ -325,22 +325,27 @@ impl PhotoFixtureLayout {
             .iter()
             .map(|row| self.plan_row(row, cache, &resolve).entry.into())
             .collect();
-        let photos: Vec<serde_json::Value> = PHOTOS
-            .iter()
-            .map(|photo| {
-                serde_json::json!({
-                    "stem": photo.stem(),
-                    "path": photo.path(),
-                    "sha256": photo.sha256,
-                })
-            })
-            .collect();
         let plan = serde_json::json!({
-            "images": photos,
+            "images": plan_photos(),
             "rows": rows,
         });
         println!("{}", serde_json::to_string_pretty(&plan).expect("a plan"));
     }
+}
+
+/// [`PHOTOS`] as a fixture plan's `images` lists them: each one's stem, path
+/// and SHA-256, for the generator to read and check.
+pub fn plan_photos() -> Vec<serde_json::Value> {
+    PHOTOS
+        .iter()
+        .map(|photo| {
+            serde_json::json!({
+                "stem": photo.stem(),
+                "path": photo.path(),
+                "sha256": photo.sha256,
+            })
+        })
+        .collect()
 }
 
 /// The rows a plan binary covers: those its command line names, or else

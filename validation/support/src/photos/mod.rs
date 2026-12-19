@@ -17,7 +17,8 @@
 //!   ([`read_photo_inputs`](PhotoFixtureLayout::read_photo_inputs),
 //!   [`photo_inputs`](PhotoFixtureLayout::photo_inputs)), and the plan its
 //!   generator reads
-//!   ([`fixture_plan_main`](PhotoFixtureLayout::fixture_plan_main)).
+//!   ([`fixture_plan_main`](PhotoFixtureLayout::fixture_plan_main); a plan
+//!   binary of its own lists the photos by [`plan_photos`]).
 //! - [`input_key`]: the key of an eval transform's inputs.
 //! - [`preprocess_gap`]: bunsen's own preprocessing of a photo against the
 //!   reference's input, and [`PreprocessBounds`], how far it may be.

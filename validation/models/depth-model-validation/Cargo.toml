@@ -1,6 +1,6 @@
 [package]
 name = "depth-model-validation"
-description = "Validates bunsen's depth estimation kit (yolo_depth) against the ultralytics package, on bunsen-test-images' photos. Fetches its model assets; hosts none."
+description = "Validates bunsen's depth estimation kits against their references (yolo_depth against the ultralytics package, depth_anything against transformers), on bunsen-test-images' photos. Fetches its model assets; hosts none."
 publish = false
 
 authors.workspace = true
@@ -55,6 +55,8 @@ burn = { workspace = true }
 # `images`: decoding the photos; `cache`: the weights cache.
 bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "images"] }
 serde = { workspace = true, features = ["derive"] }
+# The fixture plan's JSON.
+serde_json = { workspace = true }
 
 [dev-dependencies]
 serial_test = { workspace = true }

@@ -39,18 +39,20 @@ use burn::{
     },
 };
 use validation_support::photos::{
-    Comparison,
     PreprocessBounds,
     compare,
     input_key,
 };
 
-use crate::dense_prediction::yolo_depth::{
-    GRID,
-    POOL,
-    PhotoFixture,
-    RowFixture,
-    grid,
+use crate::{
+    dense_prediction::yolo_depth::{
+        GRID,
+        POOL,
+        PhotoFixture,
+        RowFixture,
+        grid,
+    },
+    map_checks::worse,
 };
 
 /// The tolerances of one precision, each relative: `|bunsen - reference|
@@ -95,30 +97,6 @@ pub const PREPROCESS: PreprocessBounds = PreprocessBounds {
     mean: NamedBound::new("depth preprocess mean", 5e-3_f32 as f64),
     max: NamedBound::new("depth preprocess max", 0.025_f32 as f64),
 };
-
-/// The worse of a check's two comparisons, its statistics (named by
-/// `statistics`) and its values (each named `values` and its index): a
-/// readable account of it, how far off it is, and the misses of both.
-fn worse(
-    stats: Comparison,
-    statistics: &[&str],
-    values: Comparison,
-    name: &str,
-) -> (String, f32, usize) {
-    let (which, c) = if stats.worst >= values.worst {
-        (format!("statistic {}", statistics[stats.at]), stats)
-    } else {
-        (format!("{name} {}", values.at), values)
-    };
-    (
-        format!(
-            "{which}: {} against {} ({:.3e} relative)",
-            c.actual, c.expected, c.worst
-        ),
-        c.worst,
-        stats.misses + values.misses,
-    )
-}
 
 /// The worst relative differences of one photo's checks.
 #[derive(Debug, Clone, Copy, Default)]

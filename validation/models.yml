@@ -938,6 +938,29 @@ crates:
             core: false
             dtypes: [f32, f16]
             varies: repeats yolo26m-depth at another scale
+      dense_prediction::depth_anything:
+        models:
+          depth-anything/depth-anything-v2-small:
+            size: small
+            gb: 0.099
+            core: true
+            dtypes: [f32]
+            varies: Depth Anything V2 relative depth - a DINOv2 encoder at any multiple of its
+              patch (its table resampled to size), normed taps, DPT's reassemble, fusion and
+              staged head; transformers' aspect-kept transform and bicubic map to the source
+          depth-anything/depth-anything-v2-base:
+            size: small
+            gb: 0.39
+            core: false
+            dtypes: [f32]
+            varies: repeats depth-anything-v2-small at another scale
+          depth-anything/depth-anything-v2-large:
+            size: medium
+            gb: 1.341
+            core: true
+            dtypes: [f32]
+            varies: the large encoder's uneven taps (layers 5, 12, 18 and 24) and its neck's
+              repeated top width (256, 512, 1024, 1024)
 
   generation:
     package: generation-model-validation
