@@ -1,8 +1,9 @@
 """Build The Bunsen Modelopedia: one book over bunsen's image, language and speech models.
 
 The two halves keep their own figure, circuit and table code as packages (img: conv nets and vision transformers;
-lng: language and speech models). This script owns the page list, the bibliography (references.toml), the unified
-tree and overview, and each page's placeholders. Fragments live in pages/<slug>.html; assets/ holds the stylesheet
+lng: language and speech models); dense prediction (part V) is written as fragments, its figures in dense/. This
+script owns the page list, the bibliography (references.toml), the unified tree and overview, and each page's
+placeholders. Fragments live in pages/<slug>.html; assets/ holds the stylesheet
 and script.
 
 A page takes in an architecture fragment (crates/public/bunsen/doc/architecture/<concept>/<section>.md) by
@@ -31,6 +32,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # keep __pycache__ out of the source tree
 
 import figures as F
+from dense import figs as DF
 from img import build as IB
 from img import circuits as IC
 from img import figs as IF
@@ -81,6 +83,11 @@ PARTS = [
                                               "f-olmoe", "f-modernbert", "f-laya")]),
     ("IV · Speech", [lng("sp-algebra")] + [lng(s) for s in LMETA if s.startswith("s-")]),
     ("IV · Speech families", [lng(s) for s in ("f-whisper", "f-qwen3asr", "f-voxtral", "f-parakeet", "f-qwen3tts", "f-zonos3")]),
+    ("V · Dense prediction", [
+        ("dense-algebra", "The Dense-Prediction Algebra", "Orientation",
+         "An image to maps: a backbone's taps, a pyramid fusion and heads, returning named sets of raw maps.", "dense"),
+    ]),
+    ("V · Dense families", []),  # no page yet: nav() leaves an empty part out
     ("Back matter", [("references", "References", "Back matter", "The papers behind every family and combinator.", "atlas")]),
 ]
 FLAT = [p for _, ps in PARTS for p in ps]
@@ -135,42 +142,100 @@ def img_links(s):
 
 
 # ------------------------------------------------------------------ the unified tree and the map
+DENSE_TREE = IB.N("Dense predictors", "", "every model below is one generic dense model: a backbone's taps, a pyramid fusion, "
+                  "heads", "dense-algebra.html", [], [
+    IB.N("YOLO", "2023–25", "a conv net's last three stages, fused top-down then bottom-up; towers and map heads over one body",
+         "dense-algebra.html#lines", flags="kit"),
+    IB.N("DPT", "2021", "a ViT's layers reassembled into a pyramid, refined top-down, read by one map head",
+         "dense-algebra.html#lines", [], [
+        IB.N("Depth Anything V2 · Video Depth Anything", "2024–25", "DPT on DINOv2; frame attention in the fusion",
+             "dense-algebra.html#lines", flags="kit"),
+    ], flags="boundary"),
+])
+
+
 def tree():
     root = ('<span class="tn"><a class="nm" href="index.html#map">Residual models</a><span class="yr"></span>'
-            '<span class="dl">four generic models, one residual algebra</span></span>')
-    kids = IB.tree_node(IB.CONV_TREE) + IB.tree_node(IB.TX_TREE) + lng_links(LB.tree_node(LB.TREE))
+            '<span class="dl">five generic models, one residual algebra</span></span>')
+    kids = (IB.tree_node(IB.CONV_TREE) + IB.tree_node(IB.TX_TREE) + lng_links(LB.tree_node(LB.TREE))
+            + IB.tree_node(DENSE_TREE))
     return ('<div class="tree-tools"><button data-act="open">expand all</button><button data-act="close">collapse all</button>'
             '<input type="search" placeholder="filter: e.g. attention, codec, 2019" aria-label="filter the tree"></div>'
             f'<ul class="tree" id="lineage"><li data-s="residual models"><details open><summary>{root}</summary>'
             f'<ul>{kids}</ul></details></li></ul>')
 
 
-def atlas_map():
+# The five generic models: name, page, the three parts of the chain, the families on it (a line each, wide).
+ATLAS = [
+    ("conv net", "algebra.html", [("stem", "conv"), ("stages of units", "mix"), ("pool · head", "pool")], ["ResNet … RegNet"]),
+    ("vision encoder", "tx-algebra.html", [("patches · tokens", "conv"), ("encoder blocks", "mix"), ("token pool · head", "pool")],
+     ["ViT · DeiT · DINOv2", "XCiT · Swin"]),
+    ("language model", "lm-algebra.html", [("token embedding", "io"), ("decoder layers", "mix"), ("norm · head", "io")],
+     ["Llama · Qwen · Gemma", "Olmicro · ModernBERT"]),
+    ("speech model", "sp-algebra.html", [("front end · encoder", "conv"), ("bridge · decoder", "mix"), ("search | codec", "reg")],
+     ["Whisper · Parakeet", "Qwen3-TTS · ZONOS3"]),
+    ("dense predictor", "dense-algebra.html", [("backbone · taps", "conv"), ("pyramid fusion", "mix"),
+                                               ("heads · named maps", "pool")],
+     ["YOLOv8 · YOLO11 · YOLO26", "Depth Anything"]),
+]
+ATLAS_LAW = "the residual unit / sublayer:  x ← x + f(norm(x))"
+ATLAS_NOTE = ["pre-activation · pre-norm · layer scale · the sandwich —", "one family of placements across all five"]
+ATLAS_SUM = "every family here lowers to one of these five generic models, and every one is built from the same residual sublayer"
+
+
+def atlas_wide():
+    """The map at a page's width: the five models side by side, the residual law beneath them all."""
     W, H = 960, 330
     o = ""
-    cols = [
-        ("conv net", "algebra.html", [("stem", "conv"), ("stages of units", "mix"), ("pool · head", "pool")], "ResNet … RegNet"),
-        ("vision encoder", "tx-algebra.html", [("patches · tokens", "conv"), ("encoder blocks", "mix"), ("token pool · head", "pool")],
-         "ViT · DeiT · DINOv2 · XCiT · Swin"),
-        ("language model", "lm-algebra.html", [("token embedding", "io"), ("decoder layers", "mix"), ("norm · head", "io")],
-         "Llama · Qwen · Gemma · Olmicro · ModernBERT"),
-        ("speech model", "sp-algebra.html", [("front end · encoder", "conv"), ("bridge · decoder", "mix"), ("search | codec", "reg")],
-         "Whisper · Parakeet · Qwen3-TTS · ZONOS3"),
-    ]
-    for i, (name, href, parts, who) in enumerate(cols):
-        x = 24 + i * 234
-        o += f'<a href="{href}">' + K.text(x + 102, 22, name, "ttl") + "</a>"
+    for i, (name, href, parts, who) in enumerate(ATLAS):
+        x = 20 + i * 187.5
+        cx = x + 85
+        o += f'<a href="{href}">' + K.text(cx, 22, name, "ttl") + "</a>"
         for j, (lab, k) in enumerate(parts):
-            o += K.box(x, 40 + j * 52, 204, 38, lab, k)
+            o += K.box(x, 40 + j * 52, 170, 38, lab, k)
             if j < 2:
-                o += K.arrow([(x + 102, 78 + j * 52), (x + 102, 92 + j * 52)])
-        o += K.text(x + 102, 206, who, "xs")
-        o += f'<path d="M{x+102},214 L{x+102},244" class="ar dash"/>'
-    o += K.rect(24, 246, 906, 44, "b norm", 8)
-    o += K.text(477, 262, "the residual unit / sublayer:  x ← x + f(norm(x))", "lbl")
-    o += K.text(477, 280, "pre-activation · pre-norm · layer scale · the sandwich — one family of placements across all four", "xs")
-    o += K.text(477, 314, "every family here lowers to one of these four generic models, and every one is built from the same residual sublayer", "sm")
-    return K.svg(W, H, o, "Four generic models")
+                o += K.arrow([(cx, 78 + j * 52), (cx, 92 + j * 52)])
+        for j, line in enumerate(who):
+            o += K.text(cx, 200 + j * 13, line, "xs")
+        o += f'<path d="M{cx},222 L{cx},244" class="ar dash"/>'
+    o += K.rect(20, 246, 920, 44, "b norm", 8)
+    o += K.text(480, 262, ATLAS_LAW, "lbl")
+    o += K.text(480, 280, " ".join(ATLAS_NOTE), "xs")
+    o += K.text(480, 314, ATLAS_SUM, "sm")
+    return K.svg(W, H, o, "Five generic models")
+
+
+def atlas_narrow():
+    """The map at a phone's width: one model a row, read at about its own size."""
+    W, step = 380, 92
+    o = ""
+    for i, (name, href, parts, who) in enumerate(ATLAS):
+        y = 10 + i * step
+        o += f'<a href="{href}">' + K.text(8, y + 8, name, "ttl", "start") + "</a>"
+        for j, (lab, k) in enumerate(parts):
+            x = 6 + j * 128
+            lines = lab.split(" · ")
+            o += K.rect(x, y + 20, 112, 38, f"b {k}", 6)
+            for n, line in enumerate(lines):
+                o += K.text(x + 56, y + 39 + (n - (len(lines) - 1) / 2) * 15, line, "lbl")
+            if j < 2:
+                o += K.arrow([(x + 113, y + 39), (x + 126, y + 39)])
+        o += K.text(8, y + 72, " · ".join(who), "sm", "start")
+    y = 10 + len(ATLAS) * step
+    o += K.rect(6, y, 368, 62, "b norm", 8)
+    o += K.text(190, y + 16, ATLAS_LAW, "lbl")
+    for j, line in enumerate(ATLAS_NOTE):
+        o += K.text(190, y + 34 + j * 13, line, "xs")
+    lines = ["every family here lowers to one of these five", "generic models, and every one is built from the",
+             "same residual sublayer"]
+    for j, line in enumerate(lines):
+        o += K.text(190, y + 82 + j * 15, line, "sm")
+    return K.svg(W, y + 82 + 15 * len(lines), o, "Five generic models")
+
+
+def atlas_map():
+    """The overview's map, laid out twice: the stylesheet shows the narrow one on a phone, the wide one elsewhere."""
+    return f'<div class="atlas-wide">{atlas_wide()}</div><div class="atlas-narrow">{atlas_narrow()}</div>'
 
 
 # ------------------------------------------------------------------ cross-links between the halves
@@ -188,7 +253,10 @@ SEE_ALSO = {
     "t-window": [("l-mask", "sliding windows and layer patterns in language models")],
     "l-mask": [("t-window", "window attention in Swin")],
     "c-attention": [("t-attention", "self-attention"), ("l-attention", "causal self-attention")],
-    "tx-algebra": [("lm-algebra", "the same algebra for language models"), ("sp-algebra", "and for speech")],
+    "algebra": [("dense-algebra", "the conv net as a dense predictor's backbone")],
+    "tx-algebra": [("lm-algebra", "the same algebra for language models"), ("sp-algebra", "and for speech"),
+                   ("dense-algebra", "the vision encoder as a dense predictor's backbone")],
+    "dense-algebra": [("algebra", "the conv net, one of its backbones"), ("tx-algebra", "the vision encoder, the other")],
     "lm-algebra": [("tx-algebra", "the vision encoder's version"), ("sp-algebra", "speech models built on it")],
     "s-encoder": [("t-patch", "patch embedding, vision's stem")],
     "s-stem": [("t-patch", "patch embedding, vision's stem"), ("t-merge", "patch merging")],
@@ -275,6 +343,11 @@ def render_lng(body):
     return lng_links(body)
 
 
+def render_dense(body):
+    """Part V's page: the figures between its sections, {{fig:<name>}}, are dense/figs.py's."""
+    return FIG.sub(lambda m: getattr(DF, m.group(1))(), body)
+
+
 def render_atlas(body):
     body = body.replace("{{fig:atlas_map}}", atlas_map()).replace("{{tree}}", tree())
     body = body.replace("{{matrix:conv}}", IB.matrix()).replace("{{matrix:tx}}", IB.matrix("tx"))
@@ -297,8 +370,11 @@ def refs_page():
 
 # ------------------------------------------------------------------ shell
 def nav(here):
+    """The side contents: each part's pages, under its name; a part with no page yet is left out."""
     out = []
     for part, pages in PARTS:
+        if not pages:
+            continue
         items = "".join(f'<li><a href="{p[0]}.html"{" class=here" if p[0] == here else ""}>'
                         f'{"Overview" if p[0] == "index" else p[1]}</a></li>' for p in pages)
         out.append(f"<h4>{part}</h4><ol>{items}</ol>")
@@ -340,7 +416,7 @@ def render_frags(slug, body, snippets):
 
 def render_page(i, slug, title, kicker, lede, src, snippets, urls):
     body = (HERE / "pages" / f"{slug}.html").read_text()
-    body = {"img": render_img, "lng": render_lng, "atlas": render_atlas}[src](body)
+    body = {"img": render_img, "lng": render_lng, "dense": render_dense, "atlas": render_atlas}[src](body)
     body = render_frags(slug, body, snippets)
     body += in_bunsen(slug, urls)
     body += see_also(slug)

@@ -972,6 +972,15 @@ impl ModuleInit<DensePredictionModel> for DensePredictionStructureConfig {
 ///
 /// Built by [`DensePredictionStructureConfig`].
 /// Implements [`DensePredictionMeta`].
+///
+/// ## Architecture
+#[doc = architecture_doc!("dense_prediction_algebra/summary")]
+///
+/// See [The Dense-Prediction Algebra][mp:dense_prediction_algebra] for the
+/// rest: backbones and taps, reassemble, pyramid fusion, heads, named sets of
+/// maps, exact strides, and how the YOLO and DPT lines fill the four parts.
+///
+/// [mp:dense_prediction_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html
 #[derive(Module, Debug)]
 pub struct DensePredictionModel {
     /// The backbone.
