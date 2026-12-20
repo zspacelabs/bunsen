@@ -131,6 +131,10 @@ impl<S: ImageFrameSource> ImageFrameSource for CheckedFrames<S> {
     fn frames_left(&self) -> Option<usize> {
         self.source.frames_left()
     }
+
+    fn frame_rate(&self) -> Option<f64> {
+        self.source.frame_rate()
+    }
 }
 
 #[cfg(test)]

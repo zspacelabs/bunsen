@@ -52,6 +52,10 @@ wgpu = ["bunsen-app/wgpu"]
 ## burn's fusion on the cube backends (`--features vulkan,fusion`), through
 ## bunsen's `fusion`; not `burn/fusion`, which fails to build beside a backend.
 fusion = ["bunsen-app/fusion"]
+## `video depth run` on a video file (`clip.mp4`), its frames decoded by an
+## `ffmpeg` binary on the `PATH` (bunsen's `ffmpeg`); without it, a video's
+## frames are read from image files.
+ffmpeg = ["bunsen/ffmpeg"]
 
 [dependencies]
 burn = { workspace = true }
@@ -98,4 +102,7 @@ ureq = { workspace = true, optional = true }
 
 [dev-dependencies]
 bunsen = { path = "../bunsen", features = ["testing"] }
+# The committed clip `video depth run`'s tests decode. Path only: an
+# unpublished dev-dependency is dropped from the published manifest.
+bunsen-test-images = { path = "../../dev/bunsen-test-images" }
 tempfile = { workspace = true }

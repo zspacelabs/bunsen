@@ -52,8 +52,9 @@ required-features = ["checkpoints"]
 # `photos`: the photo fixtures' reader, inputs and plan.
 validation-support = { path = "../../support", features = ["photos"] }
 burn = { workspace = true }
-# `images`: decoding the photos; `cache`: the weights cache.
-bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "images"] }
+# `images`: decoding the photos; `cache`: the weights cache; `ffmpeg`: the
+# clip decoded by an `ffmpeg` on the PATH, held to the fixtures' frames.
+bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "images", "ffmpeg"] }
 serde = { workspace = true, features = ["derive"] }
 # The fixture plan's JSON.
 serde_json = { workspace = true }

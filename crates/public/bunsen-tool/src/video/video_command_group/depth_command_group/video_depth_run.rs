@@ -49,7 +49,8 @@ use crate::{
         FrameOutputDir,
         VideoDepthMode,
         VideoDepthTask,
-        try_frame_files,
+        VideoFrameInput,
+        try_frame_input,
         try_video_window,
     },
 };
@@ -111,12 +112,16 @@ pub struct VideoDepthRunCommand {
     #[arg(long, value_enum, default_value_t = Format::Yml)]
     format: Format,
 
-    /// The frames: a directory of image files, or image files in order.
+    /// The frames: a directory of image files, image files in order, or a
+    /// video file.
     ///
     /// Image files are JPEG, PNG or GIF. A directory's are read in name
     /// order, its names sorted as strings, so a frame number is zero-padded
     /// to one width (`ffmpeg`'s `%05d`). Every frame is one size. A video
-    /// file is read with the `ffmpeg` feature.
+    /// file (`.mp4`, `.webm`, `.mkv`, `.mov` and the like) is a run's only
+    /// input: its first video stream, every frame, decoded by the `ffmpeg`
+    /// on the PATH, in a build with the `ffmpeg` feature; a build without it
+    /// refuses one.
     frames: Vec<PathBuf>,
 }
 
@@ -132,6 +137,14 @@ pub struct VideoDepth {
     /// The kind of depth the model gives: `metric` (metres) or
     /// `relative_inverse` (unitless, near large).
     pub kind: &'static str,
+
+    /// The video file the frames are decoded from, for a video file's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub video: Option<String>,
+
+    /// The video file's frames a second, as `ffmpeg` reads its stream.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frame_rate: Option<f64>,
 
     /// The frames' `[height, width]`: their depth maps'.
     pub size: [usize; 2],
@@ -149,8 +162,9 @@ pub struct FrameDepth {
     /// Its index, from 0.
     pub frame: usize,
 
-    /// Its image file.
-    pub image: String,
+    /// Its image file, for frames read from image files.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 
     /// Its depth range, of the `kind`.
     pub depth: DepthSummary,
@@ -174,15 +188,17 @@ impl VideoDepthRunCommand {
             model,
         }) = self.model.start(
             &self.frames,
-            "no frames to run on: a directory, or image files",
+            "no frames to run on: a directory, image files, or a video file",
         )?
         else {
             return Ok(());
         };
-        // The inputs are checked before the model loads.
+        // The inputs are checked, and a video file opened, before the model
+        // loads.
         let frame_chunk = self.try_frame_chunk()?;
-        let source = try_frame_files(&self.frames)?;
-        let images = source.paths().to_vec();
+        let VideoFrameInput { source, origin } = try_frame_input(&self.frames)?;
+        let frame_rate = source.frame_rate();
+        let frame_count = source.frames_left();
         let loaded_at = Instant::now();
         let loaded = load_dense_model(ImageTask::VideoDepth, &model, &cache, &device, policy)?;
         let window = try_video_window(&model, loaded.model.dense_frames())?;
@@ -191,7 +207,7 @@ impl VideoDepthRunCommand {
             loaded_at.elapsed()
         );
         let kind = loaded.card.try_depth()?.kind;
-        let map_dir = FrameOutputDir::try_open(self.map_dir.as_deref(), Some(images.len()))?;
+        let map_dir = FrameOutputDir::try_open(self.map_dir.as_deref(), frame_count)?;
         let started = Instant::now();
         let maps = self.mode.try_estimate(
             loaded.model.as_ref(),
@@ -200,15 +216,13 @@ impl VideoDepthRunCommand {
             &device,
             frame_chunk,
         )?;
-        let mut frames = Vec::with_capacity(images.len());
+        let mut frames = Vec::with_capacity(frame_count.unwrap_or_default());
         let mut size = None;
         for (index, map) in maps.enumerate() {
             let map = map?;
             size.get_or_insert(map.size());
-            let image = images.get(index).ok_or_else(|| {
-                BunsenError::invariant(format!("a depth map past the {} frames", images.len()))
-            })?;
-            frames.push(self.frame_depth(&model, kind, index, image, &map, map_dir.as_ref())?);
+            let origin = origin.try_frame(index)?;
+            frames.push(self.frame_depth(&model, kind, index, origin, &map, map_dir.as_ref())?);
         }
         let elapsed = started.elapsed();
         log::info!(
@@ -220,6 +234,8 @@ impl VideoDepthRunCommand {
             model,
             mode: self.mode,
             kind: kind.name(),
+            video: origin.video().map(|v| v.display().to_string()),
+            frame_rate,
             size: size.unwrap_or_default(),
             range: frames
                 .iter()
@@ -248,13 +264,15 @@ impl VideoDepthRunCommand {
         }
     }
 
-    /// One frame's printed depth, its map files written under `--maps`.
+    /// One frame's printed depth, its map files written under `--maps`;
+    /// `origin` is its
+    /// [`VideoFrameOrigin::try_frame`](crate::video::VideoFrameOrigin::try_frame).
     fn frame_depth(
         &self,
         model: &str,
         kind: DepthKind,
         frame: usize,
-        image: &Path,
+        (origin, file): (&'static str, &Path),
         map: &DepthMap,
         map_dir: Option<&FrameOutputDir>,
     ) -> BunsenResult<FrameDepth> {
@@ -264,7 +282,7 @@ impl VideoDepthRunCommand {
         if let Some(dir) = map_dir {
             let metadata = [
                 ("frame", frame.to_string()),
-                ("image", image.display().to_string()),
+                (origin, file.display().to_string()),
                 ("model", model.to_string()),
             ];
             for output in outputs {
@@ -275,7 +293,7 @@ impl VideoDepthRunCommand {
         }
         Ok(FrameDepth {
             frame,
-            image: image.display().to_string(),
+            image: (origin == "image").then(|| file.display().to_string()),
             depth: summary,
             maps: written,
         })

@@ -13,6 +13,9 @@
 //!   ([`try_from_dir`](ImageFileFrames::try_from_dir)).
 //! - [`ImageTensorFrames`]: an in-memory `[frames, 3, height, width]` tensor of
 //!   `[0, 1]` pixels.
+//! - `FfmpegFrames` (feature `ffmpeg`): a video file's frames, or a camera's
+//!   (`FfmpegCameraConfig`), decoded by an `ffmpeg` binary on the `PATH`, a
+//!   child process that writes each frame to a pipe as 8-bit RGB.
 //! - [`ImageEvalFrames`]: a source's frames through an eval transform
 //!   ([`eval_inputs`](ImageFrameSource::eval_inputs)); for each frame, a
 //!   `[channels, height, width]` model input and its
@@ -27,7 +30,8 @@
 //! holds one window of model inputs, and a long clip's frames together do not
 //! fit in memory. A file source decodes each file when it is read; the tensor
 //! source holds the tensor it was given, and reads one frame of it to the host
-//! at a time.
+//! at a time; the `ffmpeg` source holds the frame it hands out, and `ffmpeg`
+//! decodes the next only as the pipe drains.
 //!
 //! ## Evolution contract
 //!
@@ -42,14 +46,18 @@
 //! - never seeks: a consumer that needs an earlier frame keeps it.
 //!
 //! A source picked at run time is a `Box<dyn ImageFrameSource>`, which is one
-//! too. What a later source knows beyond its frames (a frame rate, a frame's
-//! name) is a provided method on the trait, so the sources already written
-//! keep compiling.
+//! too. What a later source knows beyond its frames (its
+//! [`frame_rate`](ImageFrameSource::frame_rate), a frame's name) is a provided
+//! method on the trait, so the sources already written keep compiling.
 
+#[cfg(feature = "ffmpeg")]
+mod ffmpeg_frames;
 mod file_frames;
 mod frame_source;
 mod tensor_frames;
 
+#[cfg(feature = "ffmpeg")]
+pub use ffmpeg_frames::*;
 pub use file_frames::*;
 pub use frame_source::*;
 pub use tensor_frames::*;

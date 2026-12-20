@@ -22,7 +22,8 @@ use crate::{
 
 /// A video's frames, decoded to 8-bit RGB, in order, one at a time: the seam
 /// a video driver reads ([`ImageFileFrames`](super::ImageFileFrames),
-/// [`ImageTensorFrames`](super::ImageTensorFrames)).
+/// [`ImageTensorFrames`](super::ImageTensorFrames), and with the `ffmpeg`
+/// feature `FfmpegFrames`, a video file or a camera).
 ///
 /// A frame that cannot be read is an error in its place, never skipped; the
 /// consumer decides whether to go on. The module's
@@ -39,6 +40,14 @@ pub trait ImageFrameSource: Iterator<Item = BunsenResult<RgbImage>> {
             (low, Some(high)) if low == high => Some(low),
             _ => None,
         }
+    }
+
+    /// The frames a second the source's frames were made at, when it knows:
+    /// a video file's, as `ffmpeg` reads its stream, or the rate a camera
+    /// captures at. `None` by default: image files and a pixel tensor carry
+    /// no clock.
+    fn frame_rate(&self) -> Option<f64> {
+        None
     }
 
     /// The source's frames through `transform`, each to its model input and
@@ -65,6 +74,10 @@ pub trait ImageFrameSource: Iterator<Item = BunsenResult<RgbImage>> {
 impl<S: ImageFrameSource + ?Sized> ImageFrameSource for Box<S> {
     fn frames_left(&self) -> Option<usize> {
         (**self).frames_left()
+    }
+
+    fn frame_rate(&self) -> Option<f64> {
+        (**self).frame_rate()
     }
 }
 

@@ -246,8 +246,14 @@ pub fn read_stream_fixture(row: &str) -> StreamFixture {
 
 #[cfg(test)]
 mod tests {
-    use bunsen::kits::images::support::transform::ImageFitRule;
-    use validation_support::segment;
+    use bunsen::kits::images::support::{
+        frames::FfmpegFrames,
+        transform::ImageFitRule,
+    };
+    use validation_support::{
+        photos::CheckedFrames,
+        segment,
+    };
 
     use super::*;
 
@@ -263,6 +269,28 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{row}: {e:#}"));
             assert_eq!(provider, "catalog", "{row}");
         }
+    }
+
+    /// The committed clip decoded by `ffmpeg` through bunsen's frame source
+    /// is the fixtures' frames, pixel for pixel: each frame's SHA-256 the
+    /// fixture's (every row's fixture has the same frames). Skipped, saying
+    /// so, without an `ffmpeg` on the `PATH`.
+    #[test]
+    fn test_ffmpeg_frames_are_the_fixtures() {
+        let version = match FfmpegFrames::try_ffmpeg_version() {
+            Ok(version) => version,
+            Err(e) => {
+                eprintln!("test_ffmpeg_frames_are_the_fixtures: skipped: {e}");
+                return;
+            }
+        };
+        let fixture = read_fixture(ROWS[0]);
+        let frames = FfmpegFrames::try_open_file(CLIP.path()).unwrap_or_else(|e| panic!("{e:#}"));
+        let mut checked = CheckedFrames::new(frames, fixture.frame_sha256, version);
+        for frame in checked.by_ref() {
+            frame.unwrap_or_else(|e| panic!("{e:#}"));
+        }
+        assert_eq!(checked.frames_read(), CLIP.frames);
     }
 
     /// Every row has its fixture, readable, of the clip: its 50 frames at the

@@ -15,7 +15,8 @@ bunsen-tool speech transcribe run recording.wav
 
 On Linux, the microphone and speaker commands link ALSA (`libasound2-dev`). The default features build every command;
 `--no-default-features --features speech` builds `speech` without audio devices, and `--no-default-features`
-alone builds the tool without `speech`. `bunsen-tool devices` lists the backends a build has, and what each
+alone builds the tool without `speech`. `--features ffmpeg` lets `video depth run` read a video file, through the
+`ffmpeg` on the `PATH`. `bunsen-tool devices` lists the backends a build has, and what each
 device does with each float dtype; `bunsen-tool devices --audio`, the microphones and speakers that `--input-device`
 and `--output-device` name.
 
@@ -3567,12 +3568,19 @@ inverse depth, near bright and warm, far dark and cool). `--format json` prints 
 ## video: depth over a video's frames
 
 `video depth run` estimates each pixel's depth in each frame of a video with Video Depth Anything, whose frame attention
-keeps the depth consistent from frame to frame. The frames are a directory of image files, read in name order (a frame
-number zero-padded to one width, as `ffmpeg`'s `%05d` writes it), or image files in order; every frame is one size. A
-video file is read with the `ffmpeg` feature; without it, extract its frames first:
+keeps the depth consistent from frame to frame. The frames are a video file, a directory of image files, read in name
+order (a frame number zero-padded to one width, as `ffmpeg`'s `%05d` writes it), or image files in order; every frame
+is one size.
+
+A video file (`.mp4`, `.webm`, `.mkv`, `.mov` and the like) is a run's only input, read with the `ffmpeg` feature
+(`cargo install bunsen-tool --features wgpu,ffmpeg`): its first video stream, every frame, is decoded by the `ffmpeg` on
+the `PATH`, which the tool runs and reads frames from over a pipe. Nothing links against ffmpeg's libraries, and the
+tool never downloads an `ffmpeg`: install one (the system's `ffmpeg` package) first. A build without the feature
+refuses a video file; extract its frames first:
 
 ```sh
-ffmpeg -i clip.mp4 frames/%05d.png
+bunsen-tool video depth run clip.mp4                       # with the `ffmpeg` feature
+ffmpeg -i clip.mp4 frames/%05d.png                         # without it
 bunsen-tool video depth run frames/
 bunsen-tool video depth run --mode streaming --maps png16,color --map-dir depth/ frames/
 ```
@@ -3585,12 +3593,13 @@ of the last window's, and stitches them into one map per frame, a relative model
 soon as its frame is in (upstream's streaming mode). `--frame-chunk` (4) is how many of a window's frames its encoder
 and heads run at once: it bounds a window's memory and changes no depth; `--mode streaming` refuses it.
 
-The summary prints the model, the mode, the kind of depth, the frames' size, the clip's depth range, and each frame's
-index, image file and depths (the least, the greatest, the mean and the median). `--maps` writes `images depth run`'s
-files in `--map-dir`, one per frame, named by the frame's index from 0, zero-padded to five digits:
-`frame_00000.depth.png` (`png16`), `frame_00000.depth.safetensors` (`raw`, its metadata naming the frame, its image
-file, the model, the `kind` and any `unit`) and `frame_00000.depth.color.png` (`color`). The PNGs span each frame's own
-range; `raw` keeps the clip's one scale.
+The summary prints the model, the mode, the kind of depth, for a video file its path and its frame rate (as `ffmpeg`
+reads it), the frames' size, the clip's depth range, and each frame's index, image file (for frames from image files)
+and depths (the least, the greatest, the mean and the median). `--maps` writes `images depth run`'s files in
+`--map-dir`, one per frame, named by the frame's index from 0, zero-padded to five digits: `frame_00000.depth.png`
+(`png16`), `frame_00000.depth.safetensors` (`raw`, its metadata naming the frame, its image file or video file, the
+model, the `kind` and any `unit`) and `frame_00000.depth.color.png` (`color`). The PNGs span each frame's own range;
+`raw` keeps the clip's one scale.
 
 ## text: normalization on its own
 
