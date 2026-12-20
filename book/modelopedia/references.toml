@@ -1172,6 +1172,13 @@ title = "Parallelizing Linear Transformers with the Delta Rule over Sequence Len
 venue = "NeurIPS 2024"
 url = "https://arxiv.org/abs/2406.06484"
 
+[yang2024dav1]
+authors = "L. Yang, B. Kang, Z. Huang, X. Xu, J. Feng, H. Zhao"
+year = 2024
+title = "Depth Anything: Unleashing the Power of Large-Scale Unlabeled Data"
+venue = "CVPR 2024"
+url = "https://arxiv.org/abs/2401.10891"
+
 [yang2024dav2]
 authors = "L. Yang, B. Kang, Z. Huang, Z. Zhao, X. Xu, J. Feng, H. Zhao"
 year = 2024

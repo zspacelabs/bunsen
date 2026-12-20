@@ -891,3 +891,78 @@ def yolo_tasks():
     o += K.text(480, H - 14, "YOLO26's detection towers come twice, one copy for suppression and one for top-k; its "
                 "segmenter's mask coefficients too", "sm")
     return K.svg(W, H, o, "One body, four tasks")
+
+
+def depth_anything_policy():
+    W, H = 960, 366
+    ROWS = [84, 148, 212, 276]  # coarsest (stride 28) at the top
+    SIDES = [14, 20, 28, 38]
+    STRIDES = ["28", "14", "7", "7/2"]
+    FACTORS = ["×½", "×1", "×2", "×4"]
+    cy = (ROWS[0] + ROWS[3]) / 2
+    ENC, RS, LVL, FA, RF, RFW, CX, HX, HW, TX, TW = 96, 224, 340, 384, 470, 160, 500, 652, 126, 808, 144
+    o = ""
+    # The three choices, over the parts they pick.
+    for x, title, sub in [(200, "size", "small · base · large: the encoder, its taps, the widths"),
+                          (CX - 30, "temporal", "four frame attentions (FA), clips of 32"),
+                          (TX + TW / 2, "output", "the head's last steps")]:
+        o += K.text(x, 18, title, "ttl") + K.text(x, 34, sub, "xs")
+    # The image and the encoder.
+    o += K.rect(14, cy - 28, 56, 56, "cell", 2)
+    for i in (1, 2):
+        o += (f'<path d="M{14 + 19 * i},{cy - 28} L{14 + 19 * i},{cy + 28} M14,{cy - 28 + 19 * i} '
+              f'L70,{cy - 28 + 19 * i}" class="line"/>')
+    o += K.text(42, cy + 42, "image", "sm")
+    o += K.arrow([(74, cy), (ENC - 2, cy)])
+    o += _box(ENC, ROWS[0] - 16, 104, ROWS[3] - ROWS[0] + 32, "DINOv2 ViT", "attn", "patch 14, 518 px")
+    o += K.text(ENC + 117, cy, "taps", "xs")
+    o += K.text(RS + 42, 60, "reassemble", "xs") + K.text(LVL, 60, "levels", "xs")
+    # The refine, drawn first so the laterals run into it.
+    o += K.rect(RF, ROWS[0] - 24, RFW, ROWS[3] - ROWS[0] + 48, "b mix", 6)
+    o += K.text(RF + 104, ROWS[1] - 6, "DPT's refine", "ttl")
+    o += K.text(RF + 104, ROWS[1] + 12, "top-down: resize,", "xs") + K.text(RF + 104, ROWS[1] + 25, "add, fuse", "xs")
+    o += K.text(RF + 104, ROWS[2] + 16, "the carried level", "xs") + K.text(RF + 104, ROWS[2] + 29, "highlighted", "xs")
+    for i, y in enumerate(ROWS):
+        # A tap, normed, its class token dropped; projected, resampled to its level.
+        o += K.arrow([(ENC + 104, y), (RS - 2, y)])
+        o += K.box(RS, y - 13, 84, 26, "1×1 · " + FACTORS[i], "conv")
+        o += K.arrow([(RS + 84, y), (LVL - SIDES[i] / 2 - 4, y)])
+        o += _level(LVL, y, SIDES[i], STRIDES[i], "b mix")
+        # The lateral into the refine: the two coarsest open with a frame-attention site.
+        if i < 2:
+            o += K.arrow([(LVL + SIDES[i] / 2 + 4, y), (FA - 2, y)])
+            o += K.rect(FA, y - 11, 44, 22, "b slot", 5) + K.text(FA + 22, y, "FA", "xs")
+            start = FA + 44
+        else:
+            start = LVL + SIDES[i] / 2 + 4
+        o += K.arrow([(start, y), (CX - 12 if i else CX - 6, y)])
+    # One top-down pass along the carried level, a frame-attention site in its two coarsest carries.
+    o += _dot(CX, ROWS[0])
+    for i in (1, 2, 3):
+        top, y = ROWS[i - 1], ROWS[i]
+        if i < 3:
+            mid = (top + y) / 2
+            o += K.arrow([(CX, top + (4 if i == 1 else 9)), (CX, mid - 10)], hi=True, head=False)
+            o += K.rect(CX - 20, mid - 10, 40, 20, "b slot", 5) + K.text(CX, mid, "FA", "xs")
+            o += K.arrow([(CX, mid + 10), (CX, y - 12)], hi=True)
+        else:
+            o += K.arrow([(CX, top + 9), (CX, y - 12)], hi=True)
+        o += K.add(CX, y, 9)
+    # The head reads the finest fused level and ends at the input's size.
+    o += K.arrow([(CX + 9, ROWS[3]), (HX - 2, ROWS[3])])
+    o += _box(HX, ROWS[3] - 26, HW, 52, "map head", "pool", "×2 · resize to input")
+    # The three tails.
+    tails = [("ReLU", "relative inverse depth", "V2 · Video Depth Anything"),
+             ("σ × 20 m or 80 m", "metres, bounded", "V2 metric: indoor · outdoor"),
+             ("ReLU", "metres, unbounded", "Metric Video Depth Anything")]
+    for j, (label, kind, releases) in enumerate(tails):
+        y = 76 + j * 80
+        o += K.arrow([(HX + HW, ROWS[3]), (TX - 2, y + 25)])
+        o += K.rect(TX, y, TW, 50, "b act", 4)
+        o += K.text(TX + TW / 2, y + 12, label) + K.text(TX + TW / 2, y + 27, kind, "xs")
+        o += K.text(TX + TW / 2, y + 40, releases, "xs")
+    o += K.text(480, H - 34, "four taps, each through the encoder's final norm, reassembled to levels at strides 7/2 to 28; "
+                "the head resizes the finest to the input: stride 1", "sm")
+    o += K.text(480, H - 14, "FA: a frame attention, in a temporal model alone; the dashed sites are empty in Depth "
+                "Anything V2, and the rest of the model is the same", "sm")
+    return K.svg(W, H, o, "One model, three choices")

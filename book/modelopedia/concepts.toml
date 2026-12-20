@@ -777,3 +777,13 @@ items = [
     "bunsen::kits::images::segmentation::yolo",
     "bunsen::kits::images::depth::yolo",
 ]
+
+[depth_anything]
+page = "f-depth-anything"
+cites = ["ranftl2021dpt", "yang2024dav1", "yang2024dav2", "chen2025vda"]
+items = [
+    "bunsen::kits::images::depth::depth_anything",
+    "bunsen::kits::images::depth::depth_anything::DepthAnythingContractConfig",
+    "bunsen::kits::images::depth::depth_anything::DepthAnythingTemporalConfig",
+    "bunsen::kits::images::depth::depth_anything::DepthAnythingOutput",
+]

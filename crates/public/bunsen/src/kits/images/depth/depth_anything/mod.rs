@@ -40,7 +40,7 @@
 //! ([`VIDEO_DEPTH_ANYTHING_FRAME_CHUNK`] by default) and its fusion whole,
 //! as upstream does to fit a window of a large model in memory. The video
 //! depth driver ([`depth::driver::video`](crate::kits::images::depth::driver::video))
-//! runs a clip through it window by window.
+//! runs a clip through it window by window, or a stream a frame at a time.
 //!
 //! The model's parameter paths are the dense model's own; [`interop`] maps
 //! `transformers`' names onto them
@@ -50,16 +50,50 @@
 //! and upstream Video Depth Anything's `.pth` names
 //! ([`video_depth_anything_rekey`](interop::video_depth_anything::video_depth_anything_rekey)).
 //!
+//! ## Architecture
+#![doc = architecture_doc!("depth_anything/summary")]
+//!
+#![doc = architecture_doc!("depth_anything/dpt")]
+//!
+#![doc = architecture_doc!("depth_anything/v1")]
+//!
+#![doc = architecture_doc!("depth_anything/v2")]
+//!
+#![doc = architecture_doc!("depth_anything/vda")]
+//!
+#![doc = architecture_doc!("depth_anything/policy")]
+//!
+#![doc = architecture_doc!("depth_anything/releases")]
+//!
 //! # Compatibility
 //!
 //! Missing today:
 //!
 //! * upstream Depth Anything V2's own checkpoints (`.pth`)
-//! * Video Depth Anything's streaming mode
 //!
+//! [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
+//! [mp:dense_heads/maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#maps
+//! [mp:dense_prediction_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html
+//! [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
+//! [mp:depth_outputs/alignment]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#alignment
+//! [mp:depth_outputs/bounded]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#bounded
+//! [mp:depth_outputs/relu]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#relu
+//! [mp:depth_outputs/source]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#source
+//! [mp:depth_outputs/video]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#video
+//! [mp:dinov2/dinov2]: https://zspacelabs.ai/bunsen/book/modelopedia/f-dino.html#dinov2
+//! [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
+//! [mp:frame_attention/clips]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html#clips
+//! [mp:frame_attention/stream]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html#stream
+//! [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
+//! [mp:pyramid_fusion/reassemble]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html#reassemble
+//! [mp:pyramid_fusion/refine]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html#refine
 //! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
+//! [ref:lin2017refinenet]: https://arxiv.org/abs/1611.06612
+//! [ref:ranftl2020midas]: https://arxiv.org/abs/1907.01341
 //! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
+//! [ref:yang2024dav1]: https://arxiv.org/abs/2401.10891
 //! [ref:yang2024dav2]: https://arxiv.org/abs/2406.09414
+#![doc = embed_doc_image::embed_image!("fig:depth_anything_policy", "doc/architecture/fig/depth_anything_policy.svg")]
 
 pub mod interop;
 pub mod pretrained;

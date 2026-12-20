@@ -403,3 +403,9 @@
 //! - [`crate::kits::images::detection::yolo`]
 //! - [`crate::kits::images::segmentation::yolo`]
 //! - [`crate::kits::images::depth::yolo`]
+//!
+//! `depth_anything`:
+//! - [`crate::kits::images::depth::depth_anything`]
+//! - [`crate::kits::images::depth::depth_anything::DepthAnythingContractConfig`]
+//! - [`crate::kits::images::depth::depth_anything::DepthAnythingTemporalConfig`]
+//! - [`crate::kits::images::depth::depth_anything::DepthAnythingOutput`]

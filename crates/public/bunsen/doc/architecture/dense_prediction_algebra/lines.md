@@ -23,4 +23,5 @@ frame attentions to the fusion, so its
 batch is clips of frames, and it also runs a frame at a time, attending to the
 cached features of earlier frames
 ([Frame Attention][mp:frame_attention/stream]). [YOLO][mp:yolo] and
-*Depth Anything* tell the two lines as generations of a policy.
+[Depth Anything][mp:depth_anything] tell the two lines as generations of a
+policy.
