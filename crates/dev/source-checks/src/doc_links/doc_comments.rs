@@ -4,24 +4,37 @@
 //! A label is `[mp:<concept>]`, `[mp:<concept>/<section>]` (a concept's page,
 //! or a section of it) or `[ref:<key>]` (a work of the bibliography), used as
 //! a Markdown reference link: `[The Residual Unit][mp:residual_unit]`,
-//! `[He et al. 2016][ref:he2016]`. Labels in code (fences and inline spans)
-//! are text, not labels.
+//! `[He et al. 2016][ref:he2016]`; or `[fig:<name>]`, a figure, used as a
+//! Markdown reference image in a fragment: `![Post and pre][fig:post_vs_pre]`.
+//! Labels in code (fences and inline spans) are text, not labels.
 //!
 //! A doc comment is a run of lines at one indentation: `///` lines and
 //! fragment includes, `#[doc = architecture_doc!("<concept>/<section>")]`
 //! ([`INCLUDE_MACRO`]); or, for a module's own docs, `//!` lines and
 //! `#![doc = architecture_doc!(..)]`. The definitions of the labels it uses,
 //! in its own lines and in the fragments it includes, sit at its end, after
-//! a blank line, one per label, sorted, and only this tool writes them.
+//! a blank line, one per label, sorted, and only this tool writes them. A
+//! figure's definition is an attribute, after the others:
+//! `#[doc = embed_doc_image::embed_image!("fig:<name>", "<file>")]`
+//! ([`EMBED_MACRO`]), which embeds the figure's file as a data URI.
 
 use std::collections::BTreeSet;
 
 /// The label prefixes this tool owns.
-pub const PREFIXES: [&str; 2] = ["mp:", "ref:"];
+pub const PREFIXES: [&str; 3] = ["mp:", "ref:", FIGURE_PREFIX];
+
+/// A figure's label prefix: `![..][fig:<name>]`.
+pub const FIGURE_PREFIX: &str = "fig:";
 
 /// The macro a doc attribute includes a fragment by:
 /// `#[doc = architecture_doc!("pyramid_fusion/summary")]`.
 pub const INCLUDE_MACRO: &str = "architecture_doc!";
+
+/// The macro a doc attribute defines a figure's label by, its file embedded
+/// as a data URI:
+/// `#[doc = embed_doc_image::embed_image!("fig:<name>", "<file>")]`, the
+/// file's path relative to the crate's manifest.
+pub const EMBED_MACRO: &str = "embed_doc_image::embed_image!";
 
 /// One use of a label.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +56,16 @@ pub struct FragmentInclude {
     pub line: usize,
 }
 
+/// One figure a doc comment embeds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FigureEmbed {
+    /// The figure's name: `post_vs_pre` for `[fig:post_vs_pre]`.
+    pub name: String,
+
+    /// The doc comment's first line, from 1.
+    pub line: usize,
+}
+
 /// A source file with its doc comments' definitions rewritten.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rewrite {
@@ -54,13 +77,17 @@ pub struct Rewrite {
 
     /// Every fragment include, in order.
     pub includes: Vec<FragmentInclude>,
+
+    /// Every figure the rewritten source embeds, in order.
+    pub embeds: Vec<FigureEmbed>,
 }
 
 /// Rewrites the definitions of every doc comment in `text` that uses a label
 /// or defines one: its old definitions go, and if it uses labels, it ends
-/// with a blank line and one definition per label `resolve` knows. The
-/// labels of an included fragment are `included(id)`'s, and count as the
-/// doc comment's. A doc comment with neither is left as it is.
+/// with a blank line and one definition per label `resolve` knows, a
+/// figure's ([`EMBED_MACRO`], `resolve` giving its file) after the others.
+/// The labels of an included fragment are `included(id)`'s, and count as
+/// the doc comment's. A doc comment with neither is left as it is.
 pub fn rewrite(
     text: &str,
     resolve: impl Fn(&str) -> Option<String>,
@@ -70,6 +97,7 @@ pub fn rewrite(
     let mut out: Vec<String> = Vec::with_capacity(lines.len());
     let mut uses = Vec::new();
     let mut includes = Vec::new();
+    let mut embeds = Vec::new();
     let mut i = 0;
     while i < lines.len() {
         let Some((head, _)) = run_line(lines[i]) else {
@@ -81,7 +109,8 @@ pub fn rewrite(
         while end < lines.len() && run_line(lines[end]).is_some_and(|(key, _)| key == head) {
             end += 1;
         }
-        let prefix = format!("{}{}", &lines[i][..head.0], head.1);
+        let indent = &lines[i][..head.0];
+        let prefix = format!("{indent}{}", head.1);
         let mut kept: Vec<(&str, bool)> = Vec::new();
         let mut labels = BTreeSet::new();
         let mut defined = false;
@@ -93,6 +122,7 @@ pub fn rewrite(
                     includes.push(FragmentInclude { id, line: n + 1 });
                     kept.push((line, false));
                 }
+                Some(RunLine::Embed) => defined = true,
                 Some(RunLine::Doc(body)) => {
                     match markdown.scan(body) {
                         MarkdownLine::Definition(_) => {
@@ -122,13 +152,30 @@ pub fn rewrite(
                 kept.pop();
             }
             out.extend(kept.iter().map(|(l, _)| l.to_string()));
-            let definitions: Vec<String> = labels
-                .iter()
-                .filter_map(|label| resolve(label).map(|url| format!("{prefix} [{label}]: {url}")))
-                .collect();
-            if !definitions.is_empty() {
+            let mut definitions = Vec::new();
+            let mut figures = Vec::new();
+            for label in &labels {
+                let Some(target) = resolve(label) else {
+                    continue;
+                };
+                match label.strip_prefix(FIGURE_PREFIX) {
+                    Some(name) => {
+                        let bang = if head.1 == "//!" { "!" } else { "" };
+                        figures.push(format!(
+                            "{indent}#{bang}[doc = {EMBED_MACRO}(\"{label}\", \"{target}\")]"
+                        ));
+                        embeds.push(FigureEmbed {
+                            name: name.to_string(),
+                            line: i + 1,
+                        });
+                    }
+                    None => definitions.push(format!("{prefix} [{label}]: {target}")),
+                }
+            }
+            if !definitions.is_empty() || !figures.is_empty() {
                 out.push(prefix.clone());
                 out.extend(definitions);
+                out.extend(figures);
             }
         }
         i = end;
@@ -141,6 +188,7 @@ pub fn rewrite(
         text: text_out,
         uses,
         includes,
+        embeds,
     }
 }
 
@@ -152,6 +200,9 @@ enum RunLine<'a> {
 
     /// A fragment include, by id.
     Include(String),
+
+    /// A figure's definition ([`EMBED_MACRO`]), which this tool writes.
+    Embed,
 }
 
 /// A doc-comment line's run key (its indentation length and marker, `///`
@@ -167,22 +218,29 @@ fn run_line(line: &str) -> Option<((usize, &'static str), RunLine<'_>)> {
     } else if let Some(rest) = trimmed.strip_prefix("//!") {
         Some(((indent, "//!"), RunLine::Doc(doc_text(rest))))
     } else if let Some(rest) = trimmed.strip_prefix("#[") {
-        include_id(rest).map(|id| ((indent, "///"), RunLine::Include(id)))
+        doc_attribute(rest).map(|kind| ((indent, "///"), kind))
     } else if let Some(rest) = trimmed.strip_prefix("#![") {
-        include_id(rest).map(|id| ((indent, "//!"), RunLine::Include(id)))
+        doc_attribute(rest).map(|kind| ((indent, "//!"), kind))
     } else {
         None
     }
 }
 
-/// The fragment id of an include attribute, past its `#[` or `#![`:
-/// `doc = architecture_doc!("<id>")]`.
-fn include_id(rest: &str) -> Option<String> {
+/// What a doc attribute of this tool's holds, past its `#[` or `#![`: an
+/// include, `doc = architecture_doc!("<id>")]`, or a figure's definition,
+/// `doc = embed_doc_image::embed_image!("fig:<name>", "<file>")]`.
+fn doc_attribute(rest: &str) -> Option<RunLine<'static>> {
     let rest = rest.strip_prefix("doc")?.trim_start().strip_prefix('=')?;
-    let rest = rest.trim_start().strip_prefix(INCLUDE_MACRO)?;
-    let rest = rest.trim_start().strip_prefix("(\"")?;
-    let (id, rest) = rest.split_once('"')?;
-    (rest.trim_end() == ")]").then(|| id.to_string())
+    let rest = rest.trim_start();
+    if let Some(rest) = rest.strip_prefix(INCLUDE_MACRO) {
+        let rest = rest.trim_start().strip_prefix("(\"")?;
+        let (id, rest) = rest.split_once('"')?;
+        (rest.trim_end() == ")]").then(|| RunLine::Include(id.to_string()))
+    } else {
+        let rest = rest.strip_prefix(EMBED_MACRO)?.trim_start();
+        let rest = rest.strip_prefix("(\"")?.strip_prefix(FIGURE_PREFIX)?;
+        rest.trim_end().ends_with(")]").then_some(RunLine::Embed)
+    }
 }
 
 /// A doc-comment line's Markdown, past the marker and its one space.
@@ -488,11 +546,78 @@ pub struct Unit;
     }
 
     #[test]
+    fn test_rewrite_embeds_figures() {
+        // A figure's definition is an embed, after the other definitions,
+        // in the style of the doc comment; an old one is rewritten, and one
+        // of a figure with no file goes. An embed of another label isn't
+        // this tool's.
+        let resolve = |label: &str| match label {
+            "fig:passes" => Some("doc/architecture/fig/passes.svg".to_string()),
+            _ => urls(label),
+        };
+        let figures = |id: &str| match id {
+            "residual_unit/passes" => vec!["ref:he2016".into(), "fig:passes".into()],
+            "residual_unit/gone" => vec!["fig:gone".into()],
+            _ => Vec::new(),
+        };
+        let text = "\
+//! Units.
+#![doc = architecture_doc!(\"residual_unit/passes\")]
+#![doc = embed_doc_image::embed_image!(\"fig:passes\", \"old/passes.svg\")]
+
+    /// An item.
+    #[doc = architecture_doc!(\"residual_unit/passes\")]
+    #[doc = architecture_doc!(\"residual_unit/gone\")]
+    ///
+    #[doc = embed_doc_image::embed_image!(\"fig:gone\", \"doc/architecture/fig/gone.svg\")]
+    #[doc = embed_doc_image::embed_image!(\"logo\", \"logo.png\")]
+    pub struct Unit;
+";
+        let rewrite = rewrite(text, resolve, figures);
+        assert_eq!(
+            rewrite.text,
+            "\
+//! Units.
+#![doc = architecture_doc!(\"residual_unit/passes\")]
+//!
+//! [ref:he2016]: https://arxiv.org/abs/1512.03385
+#![doc = embed_doc_image::embed_image!(\"fig:passes\", \"doc/architecture/fig/passes.svg\")]
+
+    /// An item.
+    #[doc = architecture_doc!(\"residual_unit/passes\")]
+    #[doc = architecture_doc!(\"residual_unit/gone\")]
+    ///
+    /// [ref:he2016]: https://arxiv.org/abs/1512.03385
+    #[doc = embed_doc_image::embed_image!(\"fig:passes\", \"doc/architecture/fig/passes.svg\")]
+    #[doc = embed_doc_image::embed_image!(\"logo\", \"logo.png\")]
+    pub struct Unit;
+"
+        );
+        assert_eq!(
+            rewrite.embeds,
+            [
+                FigureEmbed {
+                    name: "passes".into(),
+                    line: 1
+                },
+                FigureEmbed {
+                    name: "passes".into(),
+                    line: 5
+                },
+            ]
+        );
+        assert_eq!(
+            super::rewrite(&rewrite.text, resolve, figures).text,
+            rewrite.text
+        );
+    }
+
+    #[test]
     fn test_markdown_lines() {
         let mut markdown = MarkdownLines::default();
         assert_eq!(
-            markdown.scan("See [x][mp:a/b], `[y][ref:c]`."),
-            MarkdownLine::Text(vec!["mp:a/b".into()])
+            markdown.scan("See [x][mp:a/b], `[y][ref:c]`, ![z][fig:d]."),
+            MarkdownLine::Text(vec!["mp:a/b".into(), "fig:d".into()])
         );
         assert_eq!(
             markdown.scan("[ref:c]: https://c"),

@@ -7,7 +7,8 @@ and script.
 
 A page takes in an architecture fragment (crates/public/bunsen/doc/architecture/<concept>/<section>.md) by
 {{frag:<concept>/<section>}}, from its HTML, which `source-checks doc-links --render SNIPPETS` writes to
-SNIPPETS/<concept>/<section>.html.
+SNIPPETS/<concept>/<section>.html. A fragment's figure, {{fig:<name>}} in its HTML, is the committed file
+fig/<name>.svg in the same tree, inlined (figures.py writes and checks those files).
 
 Run:  python3 build.py [OUT] [--snippets SNIPPETS]   (default OUT: ../src/modelopedia, where mdBook publishes it as
 static files; SNIPPETS only for a page that takes in a fragment)
@@ -25,6 +26,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # keep __pycache__ out of the source tree
 
+import figures as F
 from img import build as IB
 from img import circuits as IC
 from img import figs as IF
@@ -271,10 +273,12 @@ SHELL = LB.SHELL.replace("rs-theme", "mp-theme").replace(
 
 
 FRAG = re.compile(r"\{\{frag:([a-z0-9_]+/[a-z0-9_-]+)\}\}")
+FIG = re.compile(r"\{\{fig:([a-z0-9_]+)\}\}")
 
 
 def render_frags(slug, body, snippets):
-    """Fills each {{frag:<concept>/<section>}} with the fragment's HTML, from the snippets directory.
+    """Fills each {{frag:<concept>/<section>}} with the fragment's HTML, from the snippets directory, and the
+    fragment's {{fig:<name>}} with its figure's file, inlined.
 
     The snippets' links name final page slugs, so this runs after a half's link rewriting."""
     def frag(m):
@@ -284,7 +288,10 @@ def render_frags(slug, body, snippets):
         path = Path(snippets) / f"{m.group(1)}.html"
         if not path.is_file():
             raise ValueError(f"{slug}: {m.group(0)}: no {path}")
-        return path.read_text()
+        try:
+            return FIG.sub(lambda f: F.inline_file(f.group(1)), path.read_text())
+        except ValueError as e:
+            raise ValueError(f"{slug}: {m.group(0)}: {e}") from None
     return FRAG.sub(frag, body)
 
 

@@ -9,6 +9,7 @@
 //! [mp:pyramid_fusion/merges]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html#merges
 //! [ref:he2016]: https://arxiv.org/abs/1512.03385
 //! [ref:lin2017fpn]: https://arxiv.org/abs/1612.03144
+#![doc = embed_doc_image::embed_image!("fig:passes", "doc/architecture/fig/passes.svg")]
 
 /// A fusion: another item, with the summary and a link to the page.
 ///

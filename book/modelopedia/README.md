@@ -13,6 +13,9 @@ hand-built HTML and SVG, not mdBook Markdown, and is published beside the Bunsen
   (`circuits.py`), and the tree and slot matrices (`build.py`).
 - `lng/`: language and speech models, laid out the same way, with the circuit boards in `board.py` and
   `board_sp.py`.
+- `dense/`: dense prediction (part V): figures (`figs.py`), drawn with `lng/svgkit.py`.
+- `figures.py`: the figures the architecture fragments show, written as standalone SVG files into bunsen, and the
+  check that they are current.
 - `assets/`: the stylesheet and the theme/tree script.
 - `preprocess.py`: an mdBook preprocessor that renders the architecture fragments and runs `build.py` on every
   `mdbook build`.
@@ -56,6 +59,25 @@ its `<figcaption>` (rustdoc shows the image, then the paragraph):
 
 Bold and italics are `<b>` and `<i>`, a table sits in a `<div class="tbl-wrap">`, and a `{` in the text is `&#123;`,
 so no fragment text reads as a placeholder.
+
+A fragment's figure, `![..][fig:<name>]`, is a committed file, `crates/public/bunsen/doc/architecture/fig/<name>.svg`,
+since docs.rs can't run the generators. It is the function `<name>()` of one generator module (`dense/figs.py`, or a
+half's `figs*.py`), and `cargo make modelopedia-figures` (`python3 book/modelopedia/figures.py --write`) writes every
+figure a fragment shows and removes the rest; CI's book job fails on a file that isn't current. An `<img>` doesn't
+see the book's stylesheet, so each file stands alone: its own `<style>` holds the `svg` rules of `assets/style.css`
+that its classes use and the colour variables they name, light, then dark under `prefers-color-scheme: dark`, and an
+opaque background in the theme's colour. All of it is read from `style.css` when the file is written, so a change
+there that a figure uses fails the check until the figures are written again. The dark block follows the reader's
+system setting, not rustdoc's theme picker; the background keeps the figure readable when the two differ. The book
+inlines the same file without what `figures.py` added (for `{{fig:<name>}}` in a fragment's HTML), so the page's
+stylesheet styles it and it follows the book's theme toggle.
+
+`cargo make doc-links` embeds the figure in each doc comment that includes the fragment, after the link definitions:
+`#[doc = embed_doc_image::embed_image!("fig:<name>", "doc/architecture/fig/<name>.svg")]`, the file as a base64 data
+URI, its path relative to bunsen's manifest, so it builds the same from the published crate. A figure sits in a
+section, never in `summary.md`: only the home item includes the sections, so each figure is embedded once.
+`source-checks doc-links` fails on a figure with no file, a file no fragment shows (or that isn't `<name>.svg`), a
+figure in a summary or in a doc comment's own lines, and a figure two doc comments embed.
 
 The output goes to `book/src/modelopedia/` (gitignored), which mdBook copies into the built book unchanged.
 `preprocess.py` renders the fragments into `target/modelopedia/fragments/` (emptied first) and passes that to

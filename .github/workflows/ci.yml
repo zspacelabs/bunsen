@@ -132,6 +132,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The architecture fragments' figures are committed SVG files
+      # (`crates/public/bunsen/doc/architecture/fig/`), since docs.rs can't run
+      # the book's Python generators: each must be what they draw now.
+      - name: Figures are current
+        run: python3 book/modelopedia/figures.py
       # `rustc` names the toolchain's version in the kache key, as the `test`
       # job explains.
       - id: toolchain
