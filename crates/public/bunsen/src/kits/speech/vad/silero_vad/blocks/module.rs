@@ -750,7 +750,12 @@ impl SileroVad {
         assert_context_size(context_size);
 
         let ext_input = Tensor::cat(vec![context, chunk], 1);
-        let context = ext_input.clone().slice(s![.., -(context_size as isize)..]);
+        // The scalar op copies the tail out: a slice alone would keep the whole
+        // of `ext_input`'s buffer alive until the next chunk.
+        let context = ext_input
+            .clone()
+            .slice(s![.., -(context_size as isize)..])
+            .mul_scalar(1.0);
 
         let (out, state) = self.forward(ext_input, state);
 
