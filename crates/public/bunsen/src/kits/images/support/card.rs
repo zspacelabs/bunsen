@@ -12,7 +12,10 @@ use alloc::{
 };
 use core::mem::discriminant;
 
+use burn::Tensor;
+
 use super::{
+    dense::DenseMaps,
     labels::ImageLabelSet,
     transform::ImageEvalTransformConfig,
 };
@@ -43,9 +46,9 @@ use crate::{
 };
 
 /// One way a dense detector's outputs become detections: which of its
-/// [`DenseMaps`](super::dense::DenseMaps) sets are its boxes and its class
-/// scores, how the boxes decode, and how detections are selected. The class
-/// maps' values are logits: a sigmoid makes each class's score.
+/// [`DenseMaps`] sets are its boxes and its class scores, how the boxes
+/// decode, and how detections are selected. The class maps' values are
+/// logits: a sigmoid makes each class's score.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImageDetectionMode {
     /// The mode's name, by which a caller chooses it (`suppression`,
@@ -164,7 +167,7 @@ impl ImageDetectionCard {
 }
 
 /// How a semantic segmenter's outputs become class maps: which of its
-/// [`DenseMaps`](super::dense::DenseMaps) sets holds its per-class logits
+/// [`DenseMaps`] sets holds its per-class logits
 /// ([`try_class_map`](crate::ops::images::class_maps::try_class_map)).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageSegmentationCard {
@@ -223,8 +226,8 @@ impl DepthKind {
 }
 
 /// How a depth model's outputs become depth maps: which of its
-/// [`DenseMaps`](super::dense::DenseMaps) sets holds its depth, what kind of
-/// depth it is, and how its reference resizes it to the source
+/// [`DenseMaps`] sets holds its depth, what kind of depth it is, and how its
+/// reference resizes it to the source
 /// ([`try_maps_to_source`](crate::ops::images::source_maps::try_maps_to_source)).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageDepthCard {
@@ -260,6 +263,33 @@ impl ImageDepthCard {
         resize: SourceMapResize,
     ) -> Self {
         Self { resize, ..self }
+    }
+
+    /// The card's depth map, taken out of a depth model's outputs.
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Returns
+    ///
+    /// The map, `[batch, 1, h, w]`.
+    ///
+    /// # Errors
+    ///
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
+    /// outputs without the card's set, or a set of other than one map of one
+    /// channel: the model is not what its card says.
+    pub fn try_take_depth_map(
+        &self,
+        mut dense: DenseMaps,
+    ) -> BunsenResult<Tensor<4>> {
+        let map = dense.try_take(&self.depth_set)?.try_into_single("depth")?;
+        let channels = map.dims()[1];
+        if channels != 1 {
+            return Err(BunsenError::malformed(format!(
+                "a depth map of one channel, not {channels}"
+            )));
+        }
+        Ok(map)
     }
 }
 

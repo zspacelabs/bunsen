@@ -35,7 +35,9 @@
 //! [`forward_chunked`](crate::blocks::images::models::dense_prediction::DensePredictionModel::forward_chunked)
 //! runs its backbone, reassemble and head a few frames at a time
 //! ([`VIDEO_DEPTH_ANYTHING_FRAME_CHUNK`] by default) and its fusion whole,
-//! as upstream does to fit a window of a large model in memory.
+//! as upstream does to fit a window of a large model in memory. The video
+//! depth driver ([`depth::driver::video`](crate::kits::images::depth::driver::video))
+//! runs a clip through it window by window.
 //!
 //! The model's parameter paths are the dense model's own; [`interop`] maps
 //! `transformers`' names onto them
@@ -50,8 +52,7 @@
 //! Missing today:
 //!
 //! * upstream Depth Anything V2's own checkpoints (`.pth`)
-//! * Video Depth Anything's windowed inference over a whole video, and its
-//!   streaming mode
+//! * Video Depth Anything's streaming mode
 //!
 //! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 //! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
