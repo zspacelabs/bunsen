@@ -50,9 +50,9 @@ pub enum MelScale {
     Htk,
 
     /// Kaldi's curve: `mel = 1127 * ln(1 + hz / 700)`, as Kaldi's and
-    /// `torchaudio.compliance.kaldi`'s filterbanks compute it. Not [`Htk`](Self::Htk)
-    /// exactly: `2595 / ln(10)` is `1126.994`, so the two part by about 5e-6
-    /// of a mel value.
+    /// `torchaudio.compliance.kaldi`'s filterbanks compute it. Not
+    /// [`Htk`](Self::Htk) exactly: `2595 / ln(10)` is `1126.994`, so the two
+    /// part by about 5e-6 of a mel value.
     Kaldi,
 }
 

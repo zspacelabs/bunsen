@@ -44,10 +44,11 @@ impl VoxtralTimedState {
     }
 }
 
-/// A transcription's phases, as [`VoxtralGreedyDecoder`](super::VoxtralGreedyDecoder)
-/// runs them: the audio tower and projector over (zero) log-mels for every
-/// position, then the text model's prefill and steps, each position's audio
-/// added to its token, under the default layout's delay.
+/// A transcription's phases, as
+/// [`VoxtralGreedyDecoder`](super::VoxtralGreedyDecoder) runs them: the audio
+/// tower and projector over (zero) log-mels for every position, then the text
+/// model's prefill and steps, each position's audio added to its token, under
+/// the default layout's delay.
 impl TimedDecode for VoxtralRealtime {
     type State = VoxtralTimedState;
 

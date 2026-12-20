@@ -378,7 +378,7 @@ impl EpochStats {
     pub fn progress(&self) -> Progress {
         Progress {
             items_processed: self.file_count(),
-            items_total: self.items_total(),
+            total: Some(self.items_total()),
             unit: Some("shards".to_string()),
         }
     }

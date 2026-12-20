@@ -80,9 +80,10 @@ pub fn assemble_masks(
         .reshape([n, 1, ph, pw]);
     let logits = interpolate(
         logits,
-        InterpolateOptions::new(InterpolateMode::Bilinear)
-            .with_align_corners(false)
-            .with_output_size(size),
+        InterpolateOptions::new(InterpolateMode::Bilinear {
+            coordinate_transform: burn::tensor::ops::CoordinateTransformMode::HalfPixel,
+        })
+        .with_output_size(size),
     )
     .reshape([n, height, width]);
 

@@ -174,9 +174,11 @@ impl PosEmbedResample {
                 let map = table.reshape([1, th, tw, d]).permute([0, 3, 1, 2]);
                 interpolate(
                     map,
-                    InterpolateOptions::new(InterpolateMode::Bicubic)
-                        .with_align_corners(false)
-                        .with_output_size(grid),
+                    InterpolateOptions::new(InterpolateMode::Bicubic {
+                        coordinate_transform: burn::tensor::ops::CoordinateTransformMode::HalfPixel,
+                        a: -0.75,
+                    })
+                    .with_output_size(grid),
                 )
                 .permute([0, 2, 3, 1])
                 .reshape([1, h * w, d])

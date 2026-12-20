@@ -562,18 +562,12 @@ mod tests {
         use burn::store::{
             ModuleStore,
             SafetensorsStore,
-            bridge,
         };
         let path = testdata!("nemo/front_end.safetensors");
         let mut store = SafetensorsStore::from_file(path);
         let all = store.get_all_tensors().expect("read the fixture").clone();
         all.iter()
-            .map(|(k, v)| {
-                (
-                    k.clone(),
-                    bridge::to_data(v).expect("read a fixture tensor"),
-                )
-            })
+            .map(|(k, v)| (k.clone(), v.to_data().expect("read a fixture tensor")))
             .collect()
     }
 
@@ -673,7 +667,6 @@ mod tests {
             store::{
                 ModuleStore,
                 SafetensorsStore,
-                bridge,
             },
             tensor::Tolerance,
         };
@@ -682,7 +675,7 @@ mod tests {
         let mut store = SafetensorsStore::from_file(path);
         let all = store.get_all_tensors().expect("read the fixture").clone();
         let (device, _memory) = guarded_performance_device();
-        let get = |k: &str| bridge::to_data(&all[k]).expect("read a fixture tensor");
+        let get = |k: &str| all[k].to_data().expect("read a fixture tensor");
 
         let waveforms = Tensor::<2>::from_data(get("waveforms"), &device);
         let lengths: Vec<usize> = get("lengths")

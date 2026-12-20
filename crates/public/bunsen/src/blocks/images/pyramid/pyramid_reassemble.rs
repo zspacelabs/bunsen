@@ -634,8 +634,10 @@ mod tests {
                 c.levels[1].resample =
                     Some(PyramidResampleConfig::Resize(PyramidResizeConfig::new(
                         PyramidResizeTarget::Neighbour,
-                        InterpolateMode::Linear,
-                        true,
+                        InterpolateMode::Linear {
+                            coordinate_transform:
+                                burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                        },
                     )));
             }),
             "levels[1].resample",

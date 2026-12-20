@@ -187,6 +187,7 @@ pub fn read_phonon1_archive(path: &Path) -> BunsenResult<Phonon1Archive> {
                 .with_context(|| shard.name.clone())?
                 .values()
                 .cloned()
+                .map(burn::store::StoreTensor::into_pack)
                 .collect::<Vec<_>>();
             stored.extend(tensors);
         }

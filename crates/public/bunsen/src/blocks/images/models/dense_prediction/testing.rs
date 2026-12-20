@@ -310,8 +310,9 @@ pub fn toy_reassemble_dense_structure(
         PyramidStepConfig::new(
             PyramidResampleConfig::Resize(PyramidResizeConfig::new(
                 PyramidResizeTarget::Neighbour,
-                InterpolateMode::Linear,
-                true,
+                InterpolateMode::Linear {
+                    coordinate_transform: burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                },
             )),
             toy_conv(channels, 1, 1),
         )
@@ -405,8 +406,9 @@ pub fn toy_dpt_fusion(
         PyramidStepConfig::new(
             PyramidResampleConfig::Resize(PyramidResizeConfig::new(
                 PyramidResizeTarget::Neighbour,
-                InterpolateMode::Linear,
-                true,
+                InterpolateMode::Linear {
+                    coordinate_transform: burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                },
             )),
             MapSeq2dConfig::new(vec![toy_residual_conv_unit(width), out_conv()]),
         )
@@ -466,16 +468,19 @@ pub fn toy_dpt_head(
             PyramidResampleConfig::Interpolate(
                 Interpolate2dConfig::new()
                     .with_scale_factor(Some([2.0, 2.0]))
-                    .with_mode(InterpolateMode::Linear)
-                    .with_align_corners(true),
+                    .with_mode(InterpolateMode::Linear {
+                        coordinate_transform:
+                            burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                    }),
             ),
             MapSeq2dConfig::new(vec![conv([width, half], 3, None)]),
         ),
         PyramidMapStageConfig::new(
             PyramidResampleConfig::Resize(PyramidResizeConfig::new(
                 PyramidResizeTarget::Input,
-                InterpolateMode::Linear,
-                true,
+                InterpolateMode::Linear {
+                    coordinate_transform: burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                },
             )),
             MapSeq2dConfig::new(vec![
                 conv([half, hidden], 3, Some(BunsenActivationConfig::Relu)),
@@ -522,9 +527,13 @@ fn bilinear_corners(
 ) -> Tensor<4> {
     interpolate(
         x,
-        InterpolateOptions::new(InterpolateMode::Linear.into())
-            .with_align_corners(true)
-            .with_output_size(size),
+        InterpolateOptions::new(
+            InterpolateMode::Linear {
+                coordinate_transform: burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+            }
+            .into(),
+        )
+        .with_output_size(size),
     )
 }
 

@@ -8,7 +8,8 @@
 //! tensors ([`mlx`]), `FermionResearch`'s Phonon formats ([`fermion`]),
 //! `NeMo`'s `.nemo` archive ([`nemo`]), and
 //! [`apply_named_tensors`], which loads any of them into a module under a
-//! kit's names (through [`BunsenPyTorchToBurnAdapter`]), or [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to),
+//! kit's names (through [`BunsenPyTorchToBurnAdapter`]), or
+//! [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to),
 //! under a [`Rekey`](crate::burner::module::Rekey) whose targets may also
 //! change a tensor's data on the way. The parameters a load's tensors lack,
 //! and the tensors a loader refuses for having no parameter, are a

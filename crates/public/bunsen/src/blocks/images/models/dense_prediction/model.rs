@@ -2217,8 +2217,10 @@ mod tests {
             c.reassemble.as_mut().unwrap().levels[1].resample =
                 Some(PyramidResampleConfig::Resize(PyramidResizeConfig::new(
                     PyramidResizeTarget::Neighbour,
-                    InterpolateMode::Linear,
-                    true,
+                    InterpolateMode::Linear {
+                        coordinate_transform:
+                            burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                    },
                 )));
         });
         for result in [

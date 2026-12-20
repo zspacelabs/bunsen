@@ -1,6 +1,7 @@
 //! burn's `PyTorch`-to-burn adaptation, with bunsen's transpose.
 use alloc::{
     boxed::Box,
+    format,
     string::{
         String,
         ToString,
@@ -11,8 +12,8 @@ use burn::{
     store::{
         ModuleAdapter,
         ModuleContext,
+        StoreTensor,
         bridge,
-        burn_pack::Tensor as PackTensor,
     },
     tensor::{
         DType,
@@ -85,23 +86,23 @@ fn param_name(name: &str) -> &str {
 impl ModuleAdapter for BunsenPyTorchToBurnAdapter {
     fn adapt(
         &self,
-        mut tensor: PackTensor,
+        mut tensor: StoreTensor,
         ctx: ModuleContext<'_>,
-    ) -> PackTensor {
+    ) -> StoreTensor {
         let Some(module_type) = ctx.module_type() else {
             return tensor;
         };
-        let param = param_name(&tensor.name).to_string();
-        match Self::rule(module_type, &param, tensor.shape.len(), tensor.dtype) {
+        let param = param_name(tensor.name()).to_string();
+        match Self::rule(module_type, &param, tensor.shape().len(), tensor.dtype()) {
             (true, _) => {
-                let (name, dtype) = (tensor.name.clone(), tensor.dtype);
-                let shape = Shape::from([tensor.shape[1], tensor.shape[0]]);
+                let (name, dtype) = (tensor.name().to_string(), tensor.dtype());
+                let shape = Shape::from([tensor.shape()[1], tensor.shape()[0]]);
                 bridge::map_data(tensor, name, dtype, shape, transpose_data)
             }
             (false, Some(burn_name)) => {
-                let keep = tensor.name.len() - param.len();
-                tensor.name.truncate(keep);
-                tensor.name.push_str(burn_name);
+                let keep = tensor.name().len() - param.len();
+                let name = format!("{}{burn_name}", &tensor.name()[..keep]);
+                tensor.set_name(name);
                 tensor
             }
             (false, None) => tensor,
@@ -165,7 +166,7 @@ mod tests {
     }
 
     /// A state dict as `PyTorch` names and lays it out.
-    fn state_dict() -> alloc::vec::Vec<PackTensor> {
+    fn state_dict() -> alloc::vec::Vec<burn::store::burn_pack::Tensor> {
         let tensor = |name: &str, shape: alloc::vec::Vec<usize>| {
             let n: usize = shape.iter().product();
             let values: alloc::vec::Vec<f32> = (0..n).map(|v| v as f32 * 0.5 - 1.0).collect();

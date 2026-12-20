@@ -286,8 +286,7 @@ impl PyramidResampleConfig {
         Self::Interpolate(
             Interpolate2dConfig::new()
                 .with_scale_factor(Some([factor, factor]))
-                .with_mode(InterpolateMode::Nearest)
-                .with_align_corners(false),
+                .with_mode(InterpolateMode::Nearest),
         )
     }
 }
@@ -515,10 +514,6 @@ pub struct PyramidResizeConfig {
 
     /// The interpolation.
     pub mode: InterpolateMode,
-
-    /// Whether the input's and output's corner pixels align (torch's
-    /// `align_corners`); else half-pixel centres.
-    pub align_corners: bool,
 }
 
 impl PyramidResizeConfig {
@@ -527,7 +522,6 @@ impl PyramidResizeConfig {
         PyramidResize {
             target: self.target,
             mode: self.mode.clone(),
-            align_corners: self.align_corners,
         }
     }
 }
@@ -546,10 +540,6 @@ pub struct PyramidResize {
     /// The interpolation.
     #[module(skip)]
     pub mode: InterpolateMode,
-
-    /// Whether corner pixels align.
-    #[module(skip)]
-    pub align_corners: bool,
 }
 
 impl PyramidResize {
@@ -566,9 +556,7 @@ impl PyramidResize {
     ) -> Tensor<4> {
         interpolate(
             input,
-            InterpolateOptions::new(self.mode.clone().into())
-                .with_align_corners(self.align_corners)
-                .with_output_size(size),
+            InterpolateOptions::new(self.mode.clone().into()).with_output_size(size),
         )
     }
 }
@@ -1454,10 +1442,7 @@ mod tests {
             "an interpolation",
         );
         assert!(matches!(up.mode, InterpolateMode::Nearest), "{up:?}");
-        assert_eq!(
-            (up.scale_factor, up.output_size, up.align_corners),
-            (Some([3.0, 3.0]), None, false)
-        );
+        assert_eq!((up.scale_factor, up.output_size), (Some([3.0, 3.0]), None));
         ErrorMatcher::constraint()
             .constraint_on("PyramidResampleConfig", "Interpolate")
             .assert_err(&PyramidResampleConfig::nearest(0).try_init(&cpu_device()));
@@ -1468,8 +1453,9 @@ mod tests {
         PyramidResampleConfig::Interpolate(
             Interpolate2dConfig::new()
                 .with_scale_factor(Some([2.0, 2.0]))
-                .with_mode(InterpolateMode::Linear)
-                .with_align_corners(true),
+                .with_mode(InterpolateMode::Linear {
+                    coordinate_transform: burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                }),
         )
     }
 
@@ -1505,8 +1491,13 @@ mod tests {
     ) -> PyramidResampleConfig {
         PyramidResampleConfig::Resize(PyramidResizeConfig::new(
             target,
-            InterpolateMode::Linear,
-            align_corners,
+            InterpolateMode::Linear {
+                coordinate_transform: if align_corners {
+                    burn::tensor::ops::CoordinateTransformMode::AlignCorners
+                } else {
+                    burn::tensor::ops::CoordinateTransformMode::HalfPixel
+                },
+            },
         ))
     }
 
@@ -1518,9 +1509,17 @@ mod tests {
     ) -> Tensor<4> {
         interpolate(
             x,
-            InterpolateOptions::new(InterpolateMode::Linear.into())
-                .with_align_corners(align_corners)
-                .with_output_size(size),
+            InterpolateOptions::new(
+                InterpolateMode::Linear {
+                    coordinate_transform: if align_corners {
+                        burn::tensor::ops::CoordinateTransformMode::AlignCorners
+                    } else {
+                        burn::tensor::ops::CoordinateTransformMode::HalfPixel
+                    },
+                }
+                .into(),
+            )
+            .with_output_size(size),
         )
     }
 

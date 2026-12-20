@@ -93,8 +93,10 @@ pub fn toy_depth_model() -> DensePredictionModel {
                     PyramidResampleConfig::Interpolate(
                         Interpolate2dConfig::new()
                             .with_scale_factor(Some([2.0, 2.0]))
-                            .with_mode(InterpolateMode::Linear)
-                            .with_align_corners(true),
+                            .with_mode(InterpolateMode::Linear {
+                                coordinate_transform:
+                                    burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                            }),
                     ),
                     toy_conv([4, 4], 3, 1),
                 )

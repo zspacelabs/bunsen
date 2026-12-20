@@ -36,8 +36,8 @@ const HALF_TAPS: usize = 16;
 /// [`resample`](Self::resample) converts a whole signal.
 ///
 /// bunsen decodes files at a model's rate and declines to resample them
-/// ([`load_audio_mono_sr`](crate::support::audio::load_audio_mono_sr)), because a resample
-/// is a signal-processing decision the caller makes deliberately: a
+/// ([`load_audio_mono_sr`](crate::support::audio::load_audio_mono_sr)), because
+/// a resample is a signal-processing decision the caller makes deliberately: a
 /// microphone opened at another rate, or one model's output read by
 /// another.
 ///

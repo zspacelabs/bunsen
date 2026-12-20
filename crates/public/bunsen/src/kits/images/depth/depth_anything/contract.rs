@@ -416,8 +416,10 @@ impl DepthAnythingContractConfig {
             PyramidStepConfig::new(
                 PyramidResampleConfig::Resize(PyramidResizeConfig::new(
                     PyramidResizeTarget::Neighbour,
-                    InterpolateMode::Linear,
-                    true,
+                    InterpolateMode::Linear {
+                        coordinate_transform:
+                            burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                    },
                 )),
                 MapSeq2dConfig::new(vec![residual_conv_unit(f), out_conv()]),
             )
@@ -467,16 +469,20 @@ impl DepthAnythingContractConfig {
                 PyramidResampleConfig::Interpolate(
                     Interpolate2dConfig::new()
                         .with_scale_factor(Some([2.0, 2.0]))
-                        .with_mode(InterpolateMode::Linear)
-                        .with_align_corners(true),
+                        .with_mode(InterpolateMode::Linear {
+                            coordinate_transform:
+                                burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                        }),
                 ),
                 plain_convs(vec![biased_conv([f, half], 3, 1, None)]),
             ),
             PyramidMapStageConfig::new(
                 PyramidResampleConfig::Resize(PyramidResizeConfig::new(
                     PyramidResizeTarget::Input,
-                    InterpolateMode::Linear,
-                    true,
+                    InterpolateMode::Linear {
+                        coordinate_transform:
+                            burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                    },
                 )),
                 last,
             ),

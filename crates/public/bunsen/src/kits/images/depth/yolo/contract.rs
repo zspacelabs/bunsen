@@ -181,8 +181,10 @@ impl ToStructureConfig for YoloDepthEstimatorContractConfig {
                 PyramidResampleConfig::Interpolate(
                     Interpolate2dConfig::new()
                         .with_scale_factor(Some([2.0, 2.0]))
-                        .with_mode(InterpolateMode::Linear)
-                        .with_align_corners(true),
+                        .with_mode(InterpolateMode::Linear {
+                            coordinate_transform:
+                                burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                        }),
                 ),
                 MapSeq2dConfig::convs(vec![layers.conv([c, c], 3, 1), layers.conv([c, c], 3, 1)]),
             )

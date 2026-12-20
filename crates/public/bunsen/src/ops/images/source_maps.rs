@@ -129,13 +129,21 @@ impl SourceMapResize {
         &self,
         size: [usize; 2],
     ) -> InterpolateOptions {
-        let mode = match self.filter {
-            SourceMapFilter::Bilinear => InterpolateMode::Bilinear,
-            SourceMapFilter::Bicubic => InterpolateMode::Bicubic,
+        let coordinate_transform = if self.align_corners {
+            burn::tensor::ops::CoordinateTransformMode::AlignCorners
+        } else {
+            burn::tensor::ops::CoordinateTransformMode::HalfPixel
         };
-        InterpolateOptions::new(mode)
-            .with_align_corners(self.align_corners)
-            .with_output_size(size)
+        let mode = match self.filter {
+            SourceMapFilter::Bilinear => InterpolateMode::Bilinear {
+                coordinate_transform,
+            },
+            SourceMapFilter::Bicubic => InterpolateMode::Bicubic {
+                coordinate_transform,
+                a: -0.75,
+            },
+        };
+        InterpolateOptions::new(mode).with_output_size(size)
     }
 }
 

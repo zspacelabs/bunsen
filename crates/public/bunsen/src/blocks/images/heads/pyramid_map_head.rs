@@ -693,8 +693,9 @@ mod tests {
     fn resize(target: PyramidResizeTarget) -> PyramidResampleConfig {
         PyramidResampleConfig::Resize(PyramidResizeConfig::new(
             target,
-            InterpolateMode::Linear,
-            true,
+            InterpolateMode::Linear {
+                coordinate_transform: burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+            },
         ))
     }
 
@@ -723,8 +724,10 @@ mod tests {
                 PyramidResampleConfig::Interpolate(
                     Interpolate2dConfig::new()
                         .with_scale_factor(Some([2.0, 2.0]))
-                        .with_mode(InterpolateMode::Linear)
-                        .with_align_corners(true),
+                        .with_mode(InterpolateMode::Linear {
+                            coordinate_transform:
+                                burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                        }),
                 ),
                 conv([6, 3], 3),
             ),
@@ -826,9 +829,13 @@ mod tests {
     ) -> Tensor<4> {
         interpolate(
             x,
-            InterpolateOptions::new(InterpolateMode::Linear.into())
-                .with_align_corners(true)
-                .with_output_size(size),
+            InterpolateOptions::new(
+                InterpolateMode::Linear {
+                    coordinate_transform: burn::tensor::ops::CoordinateTransformMode::AlignCorners,
+                }
+                .into(),
+            )
+            .with_output_size(size),
         )
     }
 
@@ -856,9 +863,7 @@ mod tests {
         let to_finest = |x: Tensor<4>| {
             interpolate(
                 x,
-                InterpolateOptions::new(InterpolateMode::Nearest.into())
-                    .with_align_corners(false)
-                    .with_output_size([8, 12]),
+                InterpolateOptions::new(InterpolateMode::Nearest.into()).with_output_size([8, 12]),
             )
         };
         let refined: Vec<_> = head

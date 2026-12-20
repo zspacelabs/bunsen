@@ -63,7 +63,8 @@ pub trait TensorDataCheckExt {
 
     /// Try-Asserts element equality.
     ///
-    /// [`TensorData::assert_eq_elem`] with a [`Result`].
+    /// The element comparison of [`TensorData::assert_eq`] (burn's private
+    /// `check_eq_elem`), with a [`Result`].
     ///
     /// # Errors
     /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
@@ -134,11 +135,9 @@ impl TensorDataCheckExt for TensorData {
                 };
 
                 // Data equality mostly depends on input quantization type, but
-                // we also check the scale layout
-                if q.value == q_other.value
-                    && q.block_size() == q_other.block_size()
-                    && q.scale_dtype() == q_other.scale_dtype()
-                {
+                // we also check the scale layout: every level's block size and
+                // dtype
+                if q.value == q_other.value && q.levels().eq(q_other.levels()) {
                     self.try_assert_eq_elem::<i8>(other)
                 } else {
                     Err(ValueMismatch::Quantization {
@@ -293,7 +292,6 @@ mod tests {
             .assert_err(&a.try_assert_eq(&b, true));
     }
 
-    /// `try_assert_eq` refuses a shape difference, naming both shapes.
     #[test]
     fn test_try_assert_eq_shape() {
         let a = TensorData::from([1.0f32, 2.0]);
@@ -303,8 +301,6 @@ mod tests {
             .assert_err(&a.try_assert_eq(&b, true));
     }
 
-    /// A value mismatch counts every differing value but lists at most five,
-    /// saying how many more there are.
     #[test]
     fn test_try_assert_eq_lists_five_values() {
         let a = TensorData::from([0.0f32; 7]);
@@ -324,8 +320,6 @@ mod tests {
         assert!(!e.details().unwrap().contains("more"), "{e:#}");
     }
 
-    /// `try_assert_approx_eq` refuses a value outside tolerance, counting and
-    /// listing it.
     #[test]
     fn test_try_assert_approx_eq() {
         let a = TensorData::from([1.0f32, 2.0]);
