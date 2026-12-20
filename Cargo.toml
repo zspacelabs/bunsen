@@ -110,6 +110,13 @@ ctrlc = "3.5.2"
 # PATH (`bunsen`'s `ffmpeg` feature). `default-features = false` is the point:
 # its default, `download_ffmpeg`, fetches an ffmpeg build at run time.
 ffmpeg-sidecar = { version = "2.7.1", default-features = false }
+# A preview window that shows an RGB buffer (`bunsen-tool video depth live`,
+# feature `preview`): Cocoa on macOS, Win32 on Windows, and X11 on Linux,
+# `libX11` loaded at run time (no system `-dev` package to build). X11 alone:
+# a Wayland session runs it through Xwayland, whose windows the compositor
+# decorates (a title bar, a close button); minifb's own Wayland backend has no
+# decorations of its own, so under GNOME its window has neither.
+minifb = { version = "0.29.1", default-features = false, features = ["x11"] }
 
 arrow = "60.0.0"
 parquet = "60.0.0"

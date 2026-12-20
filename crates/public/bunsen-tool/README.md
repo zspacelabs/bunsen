@@ -16,7 +16,8 @@ bunsen-tool speech transcribe run recording.wav
 On Linux, the microphone and speaker commands link ALSA (`libasound2-dev`). The default features build every command;
 `--no-default-features --features speech` builds `speech` without audio devices, and `--no-default-features`
 alone builds the tool without `speech`. `--features ffmpeg` lets `video depth run` read a video file, through the
-`ffmpeg` on the `PATH`. `bunsen-tool devices` lists the backends a build has, and what each
+`ffmpeg` on the `PATH`; `--features ffmpeg,preview` adds `video depth live`, a camera's depth in a preview window.
+`bunsen-tool devices` lists the backends a build has, and what each
 device does with each float dtype; `bunsen-tool devices --audio`, the microphones and speakers that `--input-device`
 and `--output-device` name.
 
@@ -3600,6 +3601,37 @@ and depths (the least, the greatest, the mean and the median). `--maps` writes `
 (`png16`), `frame_00000.depth.safetensors` (`raw`, its metadata naming the frame, its image file or video file, the
 model, the `kind` and any `unit`) and `frame_00000.depth.color.png` (`color`). The PNGs span each frame's own range;
 `raw` keeps the clip's one scale.
+
+### video depth live: a camera's depth, as it captures
+
+`video depth live` shows a camera's depth in a window as the camera captures, with the `ffmpeg` and `preview` features
+(`cargo install bunsen-tool --features wgpu,ffmpeg,preview`); a build without either refuses it, naming the ones it
+lacks. The camera is read by the `ffmpeg` on the `PATH` (`v4l2` on Linux; `avfoundation` on macOS and `dshow` on
+Windows, untested), the window is `minifb`'s (X11 on Linux, through Xwayland in a Wayland session; `libX11` is loaded
+at run time).
+
+```sh
+bunsen-tool video depth live                                   # /dev/video0, windowed, frame and depth side by side
+bunsen-tool video depth live --camera /dev/video2 --fps 15 --size 640x480 --view depth
+bunsen-tool video depth live --mode streaming -v
+```
+
+`--camera` names the camera as `ffmpeg`'s capture device does (`/dev/video0` on Linux and `0` on macOS by default;
+Windows has no default); `--fps` and `--size WxH` ask the camera for a rate and a size it offers, its own by default.
+A thread reads the camera as fast as it captures and keeps only the newest frame; the model takes the newest when it
+is ready, and the frames that came while it ran are dropped (`-v` logs the counts every 5 s, and at the end).
+
+`--mode windowed` (the default, as `video depth run`'s) fills each window with the frames as they come, runs it and
+shows its final maps together, so a frame's map comes after the rest of its window (22 new frames) is captured and the
+window has run, and a window's last 8 frames' after the next window: seconds behind at 30 frames/s. `--mode streaming`
+runs the model a frame at a time, each map shown as soon as it is made: the lag is one frame's run.
+`--frame-chunk` is windowed mode's, as `video depth run`'s; streaming refuses it. Video Depth Anything's rows only: a
+model of single images is refused, with the hint to `images depth run`.
+
+`--view dual` (the default) shows the camera's frame and its depth side by side, `--view depth` the depth alone, in
+`--maps color`'s colours over each frame's own range: near bright and warm, far dark and cool. The window's title names
+the model and the mode, and the maps shown a second. Closing the window, Esc, or Ctrl-C stops the run: the camera's
+`ffmpeg` is stopped and reaped, and the reader thread joined. Nothing is recorded.
 
 ## text: normalization on its own
 

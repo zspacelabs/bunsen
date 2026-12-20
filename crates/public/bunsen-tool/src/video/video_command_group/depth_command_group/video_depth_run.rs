@@ -10,16 +10,9 @@ use std::{
 };
 
 use bunsen::{
-    errors::{
-        BunsenBlame,
-        BunsenError,
-        BunsenResult,
-    },
+    errors::BunsenResult,
     kits::images::{
-        depth::{
-            depth_anything::VIDEO_DEPTH_ANYTHING_FRAME_CHUNK,
-            driver::DepthMap,
-        },
+        depth::driver::DepthMap,
         support::card::DepthKind,
     },
 };
@@ -195,7 +188,7 @@ impl VideoDepthRunCommand {
         };
         // The inputs are checked, and a video file opened, before the model
         // loads.
-        let frame_chunk = self.try_frame_chunk()?;
+        let frame_chunk = self.mode.try_frame_chunk(self.frame_chunk)?;
         let VideoFrameInput { source, origin } = try_frame_input(&self.frames)?;
         let frame_rate = source.frame_rate();
         let frame_count = source.frames_left();
@@ -248,22 +241,6 @@ impl VideoDepthRunCommand {
         Ok(())
     }
 
-    /// The `--frame-chunk` of a windowed run, or its default.
-    ///
-    /// # Errors
-    /// A user [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)
-    /// error for a `--frame-chunk` with `--mode streaming`, which has no use
-    /// for it.
-    fn try_frame_chunk(&self) -> BunsenResult<usize> {
-        match (self.mode, self.frame_chunk) {
-            (VideoDepthMode::Streaming, Some(_)) => Err(BunsenError::constraint(
-                "--frame-chunk is a windowed run's: --mode streaming runs a frame at a time",
-            )
-            .with_blame(BunsenBlame::User)),
-            (_, chunk) => Ok(chunk.unwrap_or(VIDEO_DEPTH_ANYTHING_FRAME_CHUNK)),
-        }
-    }
-
     /// One frame's printed depth, its map files written under `--maps`;
     /// `origin` is its
     /// [`VideoFrameOrigin::try_frame`](crate::video::VideoFrameOrigin::try_frame).
@@ -302,7 +279,13 @@ impl VideoDepthRunCommand {
 
 #[cfg(test)]
 mod tests {
-    use bunsen::errors::testing::ErrorMatcher;
+    use bunsen::{
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
+        kits::images::depth::depth_anything::VIDEO_DEPTH_ANYTHING_FRAME_CHUNK,
+    };
     use clap::Parser;
 
     use super::*;
@@ -320,29 +303,34 @@ mod tests {
             .run
     }
 
+    /// The run's `--frame-chunk` under its `--mode`.
+    fn frame_chunk(args: &[&str]) -> BunsenResult<usize> {
+        let run = parse(args);
+        run.mode.try_frame_chunk(run.frame_chunk)
+    }
+
+    /// `--frame-chunk` is a windowed run's, 4 by default; `--mode streaming`
+    /// refuses it.
     #[test]
     fn test_frame_chunk_is_windowed_only() {
         assert_eq!(
-            parse(&["frames/"]).try_frame_chunk().unwrap(),
+            frame_chunk(&["frames/"]).unwrap(),
             VIDEO_DEPTH_ANYTHING_FRAME_CHUNK
         );
+        assert_eq!(frame_chunk(&["--frame-chunk", "8", "frames/"]).unwrap(), 8);
         assert_eq!(
-            parse(&["--frame-chunk", "8", "frames/"])
-                .try_frame_chunk()
-                .unwrap(),
-            8
-        );
-        assert_eq!(
-            parse(&["--mode", "streaming", "frames/"])
-                .try_frame_chunk()
-                .unwrap(),
+            frame_chunk(&["--mode", "streaming", "frames/"]).unwrap(),
             VIDEO_DEPTH_ANYTHING_FRAME_CHUNK
         );
         ErrorMatcher::constraint()
             .blame(BunsenBlame::User)
             .message_contains("--mode streaming")
-            .assert_err(
-                &parse(&["--mode", "streaming", "--frame-chunk", "8", "frames/"]).try_frame_chunk(),
-            );
+            .assert_err(&frame_chunk(&[
+                "--mode",
+                "streaming",
+                "--frame-chunk",
+                "8",
+                "frames/",
+            ]));
     }
 }

@@ -7,13 +7,16 @@ use bunsen::{
         BunsenResult,
     },
     kits::images::{
-        depth::driver::{
-            DepthMap,
-            video::{
-                VideoDepthConfig,
-                VideoDepthStreamConfig,
-                try_estimate_video_depth_frames,
-                try_stream_video_depth_frames,
+        depth::{
+            depth_anything::VIDEO_DEPTH_ANYTHING_FRAME_CHUNK,
+            driver::{
+                DepthMap,
+                video::{
+                    VideoDepthConfig,
+                    VideoDepthStreamConfig,
+                    try_estimate_video_depth_frames,
+                    try_stream_video_depth_frames,
+                },
             },
         },
         support::{
@@ -78,6 +81,28 @@ impl VideoDepthMode {
     }
 }
 
+impl VideoDepthMode {
+    /// The `--frame-chunk` of a windowed run, `frame_chunk` or its default
+    /// ([`VIDEO_DEPTH_ANYTHING_FRAME_CHUNK`]).
+    ///
+    /// # Errors
+    /// A user [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)
+    /// error for a `--frame-chunk` with `--mode streaming`, which has no use
+    /// for it.
+    pub fn try_frame_chunk(
+        self,
+        frame_chunk: Option<usize>,
+    ) -> BunsenResult<usize> {
+        match (self, frame_chunk) {
+            (Self::Streaming, Some(_)) => Err(BunsenError::constraint(
+                "--frame-chunk is a windowed run's: --mode streaming runs a frame at a time",
+            )
+            .with_blame(BunsenBlame::User)),
+            (_, chunk) => Ok(chunk.unwrap_or(VIDEO_DEPTH_ANYTHING_FRAME_CHUNK)),
+        }
+    }
+}
+
 /// The frames of `model`'s clip, from its
 /// [`dense_frames`](ImageDensePredictor::dense_frames) `frames`: a video
 /// depth model's window.
@@ -117,6 +142,26 @@ mod tests {
             .message_contains("ultralytics/yolo26n-depth estimates single images' depth")
             .report_contains("`images depth run`")
             .assert_err(&try_video_window("ultralytics/yolo26n-depth", None));
+    }
+
+    /// A frame chunk is windowed mode's, 4 by default; streaming refuses
+    /// one.
+    #[test]
+    fn test_frame_chunk_is_windowed_only() {
+        let windowed = VideoDepthMode::Windowed;
+        assert_eq!(
+            windowed.try_frame_chunk(None).unwrap(),
+            VIDEO_DEPTH_ANYTHING_FRAME_CHUNK
+        );
+        assert_eq!(windowed.try_frame_chunk(Some(8)).unwrap(), 8);
+        assert_eq!(
+            VideoDepthMode::Streaming.try_frame_chunk(None).unwrap(),
+            VIDEO_DEPTH_ANYTHING_FRAME_CHUNK
+        );
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_contains("--mode streaming")
+            .assert_err(&VideoDepthMode::Streaming.try_frame_chunk(Some(8)));
     }
 
     /// The modes' names, as `--mode` takes them and the summary prints them.

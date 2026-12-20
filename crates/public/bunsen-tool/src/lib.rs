@@ -4,15 +4,15 @@
 //! kit area: `bunsen-tool images` (one command group per task: `images
 //! classify`, `images embed`, `images detect` with instance masks, `images
 //! segment`, `images depth`), `bunsen-tool video` (`video depth`, a depth
-//! map per frame of a video), `bunsen-tool language` (`language chat` with a
-//! Qwen3, Qwen3.5, Gemma, Llama, nanochat or `OLMoE` checkpoint, `language
-//! generate`, a text continued by a base model, `language decide`, typed
-//! questions about a context answered by a Laya decision model) and
-//! `bunsen-tool speech` (`speech transcribe`, speech to text, `speech
-//! diarize`, who spoke when, `speech speak`, text to speech); beside them,
-//! `bunsen-tool text` (text normalization on its own), `bunsen-tool cache`
-//! (the weights cache), `bunsen-tool catalog`, `bunsen-tool summary` and
-//! `bunsen-tool devices`. Its README is the binary's guide.
+//! map per frame of a video, or of a camera's as it captures), `bunsen-tool
+//! language` (`language chat` with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or
+//! `OLMoE` checkpoint, `language generate`, a text continued by a base model,
+//! `language decide`, typed questions about a context answered by a Laya
+//! decision model) and `bunsen-tool speech` (`speech transcribe`, speech to
+//! text, `speech diarize`, who spoke when, `speech speak`, text to speech);
+//! beside them, `bunsen-tool text` (text normalization on its own),
+//! `bunsen-tool cache` (the weights cache), `bunsen-tool catalog`, `bunsen-tool
+//! summary` and `bunsen-tool devices`. Its README is the binary's guide.
 //!
 //! The library is all of it, its module tree the command tree: a module per
 //! kit area and, within it, one per task, each with what the task runs and
@@ -33,8 +33,8 @@
 //!   model families for speech to text, the stream drivers, the publishers),
 //!   `speech::diarize` (who spoke when, with Sortformer) and `speech::speak`
 //!   (text to speech with ZONOS3-Mini or Qwen3-TTS).
-//! - [`video`]: the image tasks over a video's frames, depth;
-//!   [`video::VideoCommandGroup`].
+//! - [`video`]: the image tasks over a video's frames, depth, and a camera's
+//!   live (features `ffmpeg` and `preview`); [`video::VideoCommandGroup`].
 //! - [`text`]: text normalization on its own; [`text::TextCommandGroup`].
 //! - [`summary`] and [`devices`]: the builds this binary runs, in brief, by
 //!   command, contract and publisher; the backends and their devices.
