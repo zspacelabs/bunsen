@@ -128,7 +128,11 @@ pub fn try_detect(
         })?
         .dims()[1];
     card.check_classes("try_detect", classes)?;
-    let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode)?;
+    let boxes = try_decode_boxes(
+        &box_set.maps,
+        &box_set.try_integral_strides()?,
+        &detection.decode,
+    )?;
     let scores = sigmoid(flatten_levels(&class_maps));
     let selected = try_select_boxes(boxes, scores, &detection.selection)?;
     let masks: Vec<Vec<Option<InstanceMask>>> = match mask_maps {
@@ -284,7 +288,8 @@ mod tests {
         let detection = card.detection().default_mode();
         let mut dense = model.forward_dense(images);
         let box_set = dense.try_take("boxes").unwrap();
-        let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode).unwrap();
+        let strides = box_set.try_integral_strides().unwrap();
+        let boxes = try_decode_boxes(&box_set.maps, &strides, &detection.decode).unwrap();
         let scores = sigmoid(flatten_levels(&dense.try_take("classes").unwrap().maps));
         let selected = try_select_boxes(boxes, scores, &detection.selection).unwrap();
         assert_eq!(detections.len(), 2);
@@ -340,11 +345,12 @@ mod tests {
         let detection = card.detection().default_mode();
         let mut dense = model.forward_dense(images);
         let box_set = dense.try_take("boxes").unwrap();
-        let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode).unwrap();
+        let strides = box_set.try_integral_strides().unwrap();
+        let boxes = try_decode_boxes(&box_set.maps, &strides, &detection.decode).unwrap();
         let scores = sigmoid(flatten_levels(&dense.try_take("classes").unwrap().maps));
         let coefficients = flatten_levels(&dense.try_take("mask_coefficients").unwrap().maps);
         let prototypes = dense.try_take("prototypes").unwrap();
-        assert_eq!(prototypes.strides, vec![[2, 2]]);
+        assert_eq!(prototypes.try_integral_strides().unwrap(), vec![[2, 2]]);
         let prototypes = prototypes.maps[0].clone();
         let selected = try_select_boxes(boxes, scores, &detection.selection).unwrap();
         let mut masked = 0;

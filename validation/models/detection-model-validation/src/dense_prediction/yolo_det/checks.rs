@@ -466,7 +466,10 @@ pub fn check_photo(
     let driver_input = segmenter.then(|| input.clone());
     let mut dense = model.forward_dense(input);
     let box_set = dense.take(&detection.box_set).expect("the box maps");
-    let (box_maps, box_strides) = (box_set.maps, box_set.strides);
+    let box_strides = box_set
+        .try_integral_strides()
+        .expect("the box maps at whole strides");
+    let box_maps = box_set.maps;
     let class_maps = dense
         .take(&detection.class_set)
         .expect("the class maps")
@@ -696,8 +699,14 @@ pub fn check_photo(
                 .find(|m| m.name == "suppression")
                 .expect("a suppression mode");
             let box_set = dense.take(&mode.box_set).expect("the box maps");
-            let boxes =
-                try_decode_boxes(&box_set.maps, &box_set.strides, &mode.decode).expect("decode");
+            let boxes = try_decode_boxes(
+                &box_set.maps,
+                &box_set
+                    .try_integral_strides()
+                    .expect("the box maps at whole strides"),
+                &mode.decode,
+            )
+            .expect("decode");
             let scores = sigmoid(
                 flatten_levels(&dense.take(&mode.class_set).expect("the class maps").maps)
                     .cast(DType::F32),
@@ -789,7 +798,8 @@ pub fn check_card(
         .iter()
         .map(|[h, w]| {
             assert_eq!(h, w, "{row}: square strides");
-            *h
+            assert!(h.is_integer(), "{row}: whole strides");
+            h.to_integer()
         })
         .collect();
     assert_eq!(strides, fixture.strides, "{row}: strides");

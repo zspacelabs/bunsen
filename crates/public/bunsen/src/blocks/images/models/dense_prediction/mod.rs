@@ -9,7 +9,14 @@
 //! The backbone ([`DenseBackbone`]) is a headless conv net (its stage maps),
 //! or a headless vision encoder ([`VisionEncoderDenseBackbone`]: each
 //! transformer layer's patch tokens as a map, through the final norm when
-//! asked, the prefix tokens dropped).
+//! asked, the prefix tokens dropped). Its
+//! [`input_multiple`](DenseBackbone::input_multiple) is the input rule:
+//! each side a multiple of a conv net's coarsest stride, or of a vision
+//! encoder's patch size.
+//!
+//! Level and set strides are exact rationals, `num_rational::Ratio<usize>`
+//! (re-exported as `bunsen::public::num_rational`): a backbone's are whole,
+//! a map finer than a whole stride is at a fraction (`7/2`).
 //!
 //! `testing` (behind the `testing` feature) holds `toy_conv`,
 //! `toy_dense_structure`, `toy_vision_encoder` and

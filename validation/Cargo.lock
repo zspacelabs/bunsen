@@ -875,6 +875,7 @@ dependencies = [
  "image",
  "indicatif",
  "log",
+ "num-rational",
  "num-traits",
  "rand 0.10.3",
  "ruzstd",

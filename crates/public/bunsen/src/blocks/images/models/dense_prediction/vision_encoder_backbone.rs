@@ -66,6 +66,14 @@ pub trait VisionEncoderDenseBackboneMeta {
         ]
     }
 
+    /// The multiple each side of the input must be, `[height, width]`: the
+    /// patch stride ([`stride`](Self::stride); a plain patch embedding's
+    /// patch size). The encoder runs at its own image size, one such
+    /// multiple.
+    fn input_multiple(&self) -> [usize; 2] {
+        self.stride()
+    }
+
     /// Each feature map's channels and total stride, in order: one per
     /// transformer layer, `d_model` channels at [`stride`](Self::stride).
     fn feature_maps(&self) -> Vec<(usize, [usize; 2])> {
@@ -302,6 +310,7 @@ mod tests {
         Distribution,
         s,
     };
+    use num_rational::Ratio;
     use serial_test::serial;
 
     use super::*;
@@ -409,6 +418,7 @@ mod tests {
             in_channels: 3,
             norm_taps: true,
             stride: [4, 4],
+            input_multiple: [4, 4],
             feature_maps: vec![(8, [4, 4]); 3],
         });
     }
@@ -461,12 +471,14 @@ mod tests {
         let model: DensePredictionModel = config.init(&device);
         assert_meta!([config, model] => {
             in_channels: 3,
+            input_multiple: [4, 4],
             taps: vec![0, 2],
             backbone_maps: vec![(8, [4, 4]); 3],
         });
         for meta in [&config as &dyn DensePredictionMeta, &model] {
-            assert_eq!(meta.try_level_strides().unwrap(), vec![[4, 4]; 2]);
-            assert_eq!(meta.try_set_strides().unwrap(), vec![vec![[4, 4]; 2]]);
+            let stride = [4, 4].map(Ratio::from);
+            assert_eq!(meta.try_level_strides().unwrap(), vec![stride; 2]);
+            assert_eq!(meta.try_set_strides().unwrap(), vec![vec![stride; 2]]);
         }
 
         let images = seeded_tensor::<4>(9, [2, 3, 16, 16], Distribution::Default, &device);

@@ -181,6 +181,8 @@ pub fn toy_vision_encoder_dense_structure(
 mod tests {
     use alloc::string::ToString;
 
+    use num_rational::Ratio;
+
     use super::*;
     use crate::blocks::{
         conv::ConvBlock2dMeta,
@@ -217,6 +219,10 @@ mod tests {
                 )],
             ))]);
         config.try_validate().unwrap();
-        assert_eq!(config.try_level_strides().unwrap(), vec![[4, 4], [8, 8]]);
+        assert_eq!(
+            config.try_level_strides().unwrap(),
+            vec![[4, 4].map(Ratio::from), [8, 8].map(Ratio::from)]
+        );
+        assert_eq!(config.input_multiple(), [8, 8]);
     }
 }

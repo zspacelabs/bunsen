@@ -11,6 +11,7 @@ use bunsen::{
             dense::ImageDensePredictor,
         },
     },
+    public::num_rational::Ratio,
     support::testing::{
         NamedBound,
         NamedTolerance,
@@ -216,7 +217,7 @@ pub fn check_card(
         model
             .dense_set_strides(&segmentation.class_set)
             .expect("the class set's strides"),
-        vec![[8, 8]],
+        vec![[Ratio::from(8); 2]],
         "{row}: the logits' stride"
     );
     assert_eq!(
