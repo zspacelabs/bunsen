@@ -58,6 +58,14 @@
 //!   caller.
 //! - [`VideoDepthStreamConfig`]: the cache's schedule (upstream's by default).
 //!
+//! ## Architecture
+#![doc = architecture_doc!("depth_outputs/summary")]
+//!
+//! See [Depth Outputs][mp:depth_outputs] for the rest: relative inverse and
+//! metric depth, least-squares scale and shift, the heads' tails, the resize
+//! back to the source, and how a clip's windows are aligned and blended.
+//!
+//! [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
 //! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 
 mod config;

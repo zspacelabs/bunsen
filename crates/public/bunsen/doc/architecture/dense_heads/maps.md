@@ -35,4 +35,4 @@ there: a 518-pixel image has 37 patches a side, the map 296 rows after the ×2,
 and 296 · 7/4 = 518. A resize reaches it at any input the backbone takes. A
 head with fixed factors, as YOLO's, ends at a stride of the levels. What each
 map holds is its own page's: [Mask Prototypes][mp:mask_prototypes],
-[Class Maps][mp:class_maps] and *Depth Outputs*.
+[Class Maps][mp:class_maps] and [Depth Outputs][mp:depth_outputs].

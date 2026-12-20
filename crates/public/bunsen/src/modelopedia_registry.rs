@@ -384,3 +384,9 @@
 //! - [`crate::ops::images::class_maps`]
 //! - [`crate::ops::images::source_maps`]
 //! - [`crate::kits::images::segmentation::driver::ClassMap`]
+//!
+//! `depth_outputs`:
+//! - [`crate::kits::images::depth::driver`]
+//! - [`crate::kits::images::depth::driver::video`]
+//! - [`crate::blocks::maps::MapExpAffine2d`]
+//! - [`crate::blocks::maps::MapScale2d`]

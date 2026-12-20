@@ -14,4 +14,4 @@ step kinds do that, both keeping the map's shape:
   scale by its maximum depth in metres.
 
 They are steps, not heads, so a head's tail is a sequence like any other.
-*Depth Outputs* covers what each kind of depth means.
+[Depth Outputs][mp:depth_outputs] covers what each kind of depth means.

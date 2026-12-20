@@ -59,6 +59,8 @@
 //! [mp:dense_heads/distances]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#distances
 //! [mp:dense_heads/one_to_one]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#one_to_one
 //! [mp:dense_prediction_algebra/strides]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html#strides
+//! [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
+//! [mp:depth_outputs/exp]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#exp
 //! [mp:mask_prototypes]: https://zspacelabs.ai/bunsen/book/modelopedia/d-masks.html
 //! [mp:pyramid_fusion/refine]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html#refine
 //! [ref:li2020gfl]: https://arxiv.org/abs/2006.04388

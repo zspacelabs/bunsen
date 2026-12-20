@@ -12,6 +12,7 @@
 #![doc = architecture_doc!("class_maps/masks")]
 //!
 //! [mp:dense_heads/maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#maps
+//! [mp:depth_outputs/source]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#source
 //! [mp:mask_prototypes]: https://zspacelabs.ai/bunsen/book/modelopedia/d-masks.html
 //! [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
 //! [ref:long2015fcn]: https://arxiv.org/abs/1411.4038

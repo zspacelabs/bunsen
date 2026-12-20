@@ -65,6 +65,7 @@
 //!
 //! [mp:class_maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-classmaps.html
 //! [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
+//! [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
 //! [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
 //! [mp:mask_prototypes]: https://zspacelabs.ai/bunsen/book/modelopedia/d-masks.html
 //! [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html

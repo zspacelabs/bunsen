@@ -608,3 +608,121 @@ def class_resize():
     o += K.text(480, H - 14, "bilinear interpolation is linear, so the edge between two classes is where the resized "
                 "difference of their logits crosses 0", "sm")
     return K.svg(W, H, o, "Resize, then argmax")
+
+
+def _plot(x0, y0, w, h, xs, ys, f, cls="curve", n=120):
+    """f over [xs[0], xs[1]] as a path in the box (x0, y0, w, h), its values over [ys[0], ys[1]] (bottom to top)."""
+    px = lambda x: x0 + (x - xs[0]) / (xs[1] - xs[0]) * w
+    py = lambda y: y0 + h - (y - ys[0]) / (ys[1] - ys[0]) * h
+    pts = [(xs[0] + (xs[1] - xs[0]) * k / n) for k in range(n + 1)]
+    d = " L".join(f"{px(x):.1f},{py(f(x)):.1f}" for x in pts)
+    return f'<path d="M{d}" class="{cls}"/>', px, py
+
+
+def depth_tails():
+    import math
+    W, H = 960, 288
+    PW, PH, TOP = 250, 150, 56
+    o = ""
+    sigmoid = lambda x: 1 / (1 + math.exp(-x))
+    lo, hi = math.exp(-4), math.exp(5)
+    assert abs(lo - 0.018) < 5e-4 and abs(hi - 148) < 0.5, "the labels' rounding"
+    panels = [
+        (60, "YOLO26: exp(clamp(x, −4, 5))", (-6, 7), (-2, 2.5),
+         lambda x: math.log10(math.exp(min(max(x, -4), 5))), [(-4, "−4"), (0, "0"), (5, "5")],
+         [(-2, "0.01 m"), (-1, "0.1"), (0, "1"), (1, "10"), (2, "100 m")]),
+        (375, "Depth Anything V2, indoor: 20 · σ(x)", (-6, 6), (0, 24), lambda x: 20 * sigmoid(x),
+         [(-5, "−5"), (0, "0"), (5, "5")], [(0, "0 m"), (10, "10"), (20, "20 m")]),
+        (690, "max(0, x): a ReLU", (-3, 6), (0, 6.6), lambda x: max(0.0, x),
+         [(-2, "−2"), (0, "0"), (5, "5")], [(0, "0"), (5, "5")]),
+    ]
+    for x0, title, xs, ys, f, xticks, yticks in panels:
+        curve, px, py = _plot(x0, TOP, PW, PH, xs, ys, f)
+        o += K.text(x0 + PW / 2, TOP - 26, title, "ttl")
+        o += f'<path d="M{x0},{TOP} L{x0},{TOP + PH} L{x0 + PW},{TOP + PH}" class="line"/>'
+        for v, label in xticks:
+            o += f'<path d="M{px(v):.1f},{TOP + PH} L{px(v):.1f},{TOP + PH + 4}" class="line"/>'
+            o += K.text(px(v), TOP + PH + 13, label, "xs")
+        for v, label in yticks:
+            o += f'<path d="M{x0 - 4},{py(v):.1f} L{x0},{py(v):.1f}" class="line"/>'
+            o += K.text(x0 - 7, py(v), label, "xs", "end")
+        o += K.text(x0 + PW + 6, TOP + PH, "x", "mt", "start")
+        if xs == (-6, 7):
+            for v in (-4, 5):
+                o += f'<path d="M{px(v):.1f},{TOP} L{px(v):.1f},{TOP + PH}" class="grid"/>'
+            o += curve
+            o += K.text(px(-3.2), py(f(-4)), "e⁻⁴ ≈ 0.018 m", "xs", "start")
+            o += K.text(px(4.2), py(f(5)), "e⁵ ≈ 148 m", "xs", "end")
+            o += K.text(x0 + PW / 2, TOP + PH + 30, "log-depth, clamped: a line between the ends, flat outside", "sm")
+        elif xs == (-6, 6):
+            o += f'<path d="M{x0},{py(20):.1f} L{x0 + PW},{py(20):.1f}" class="ar dash"/>'
+            o += curve
+            o += K.text(x0 + 6, py(20) - 9, "the bound: m = 20 m", "xs", "start")
+            o += K.text(x0 + PW / 2, TOP + PH + 30, "metres in (0, m): saturates, never passes it", "sm")
+        else:
+            o += curve
+            o += K.text(x0 + PW / 2, TOP + PH + 30, "0 below 0, no top", "sm")
+            o += K.text(x0 + 8, TOP + 14, "relative: inverse depth, 0 the farthest", "xs", "start")
+            o += K.text(x0 + 8, TOP + 28, "metric: metres, 0 at the camera", "xs", "start")
+    o += K.text(480, H - 34, "the depth each head gives for its last conv's value x: an exponential of the clamped log-depth "
+                "(a = 1, b = 0), a sigmoid times the largest depth, a ReLU", "sm")
+    o += K.text(480, H - 16, "the clamp and the sigmoid bound the depth on both sides; the ReLU bounds it below only", "sm")
+    return K.svg(W, H, o, "Three tails of a depth head")
+
+
+def depth_windows():
+    FRAMES, KEYFRAMES, BLEND, WINDOWS = 32, [0, 12, 24, 25, 26, 27, 28, 29, 30, 31], 8, 3
+    overlap = len(KEYFRAMES)
+    align, step, held = overlap - BLEND, FRAMES - overlap, FRAMES - BLEND
+    # Each window's inputs, as frames of the clip: the last window's at the keyframes, then new frames.
+    windows = [list(range(FRAMES))]
+    for _ in range(1, WINDOWS):
+        last = windows[-1]
+        windows.append([last[k] for k in KEYFRAMES] + list(range(last[-1] + 1, last[-1] + 1 + step)))
+    # The frames each window makes final: the first's but its last `BLEND`; each later one's blended and new ones.
+    finals = [windows[0][:held]] + [w[align:held] for w in windows[1:]]
+    assert sum(finals, []) == list(range(WINDOWS * step + held - step)), "each frame final once, in order"
+    assert all(w[0] == 0 for w in windows), "every window re-feeds the clip's first frame"
+    assert [w[1] for w in windows[1:]] == [12, step + 12], "the second align frame: the last window's thirteenth"
+    weights = [i / (BLEND - 1) for i in range(BLEND)]
+    W, H = 960, 290
+    X0, CW, RH = 112, 11, 18
+    ROWS = [50, 112, 174]
+    cx = lambda f: X0 + f * CW
+    o = K.text(480, 18, f"a clip in windows of {FRAMES}: {align} frames to align on, {BLEND} to blend over, {step} new",
+               "ttl")
+    for w, (inputs, y) in enumerate(zip(windows, ROWS)):
+        o += K.text(X0 - 16, y + RH / 2 - 5, f"window {w + 1}", "sm", "end")
+        o += K.text(X0 - 16, y + RH / 2 + 8, f"{FRAMES} inputs", "xs", "end")
+        for p, f in enumerate(inputs):
+            o += K.rect(cx(f) + 1, y, CW - 2, RH, "cell", 1)
+            if w > 0 and p < align:
+                o += K.rect(cx(f) + 1, y, CW - 2, RH, "on", 1)
+            elif w > 0 and p < overlap:
+                o += K.rect(cx(f) + 1, y, CW - 2, RH, "on2", 1, f'style="fill-opacity:{weights[p - align]:.2f}"')
+            elif p >= held:
+                o += K.rect(cx(f) + 1, y, CW - 2, RH, "on2", 1, f'style="fill-opacity:{1 - weights[p - held]:.2f}"')
+        first, last = finals[w][0], finals[w][-1]
+        o += K.arrow([(cx(first) + 1, y + RH + 7), (cx(last + 1) - 1, y + RH + 7)], hi=True, head=False)
+        o += K.text(cx(last + 1) - 2, y + RH + 17, f"final: {first} to {last}", "xs", "end")
+    # The alignment: each later window's align frames onto the reference, frame 0 always the first window's.
+    for w in range(1, WINDOWS):
+        y = ROWS[w]
+        o += K.arrow([(cx(0) - 1, y + RH / 2), (cx(0) - 6, y + RH / 2), (cx(0) - 6, ROWS[0] + RH / 2),
+                      (cx(0) - 1, ROWS[0] + RH / 2)], hi=True)
+        f = windows[w][1]
+        o += K.arrow([(cx(f) + CW / 2, y - 1), (cx(f) + CW / 2, ROWS[w - 1] + RH + 2)], hi=True)
+    for w in range(1, WINDOWS):
+        o += K.text(cx(windows[w][1]) - 2, ROWS[w] - 12, "fit s, t", "xs", "end")
+    # The clip's frames.
+    ay = ROWS[-1] + RH + 34
+    o += f'<path d="M{X0},{ay} L{cx(windows[-1][-1] + 1)},{ay}" class="line"/>'
+    for f in (0, 12, 24, 32, 46, 54, 68, 75):
+        o += f'<path d="M{cx(f) + CW / 2},{ay} L{cx(f) + CW / 2},{ay + 4}" class="line"/>'
+        o += K.text(cx(f) + CW / 2, ay + 13, str(f), "xs")
+    o += K.text(X0 - 16, ay + 6, "clip frame", "xs", "end")
+    o += K.text(480, H - 34, "orange: re-fed to align on, each window fit by least squares onto the reference (frame 0 "
+                "from window 1, the last window's thirteenth, aligned)", "sm")
+    o += K.text(480, H - 16, "blue: blended, the earlier window's copy fading out as the later's fades in, weight i / 7",
+                "sm")
+    return K.svg(W, H, o, "A clip in windows")

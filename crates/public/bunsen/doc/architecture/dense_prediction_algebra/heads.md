@@ -17,5 +17,5 @@ one of three kinds:
 A model may have several heads: a segmenting detector has towers and a map head
 for its prototypes. [Dense Heads][mp:dense_heads] covers the towers, box
 regression and selection; [Mask Prototypes][mp:mask_prototypes],
-[Class Maps][mp:class_maps] and *Depth Outputs* cover what the map heads
-predict.
+[Class Maps][mp:class_maps] and [Depth Outputs][mp:depth_outputs] cover what
+the map heads predict.
