@@ -151,6 +151,20 @@ impl<T> NewestFrameSlot<T> {
         }
     }
 
+    /// Takes the item waiting, if one is; never waits.
+    ///
+    /// # Returns
+    /// `None` when none waits, or once the slot is closed.
+    pub fn try_take(&self) -> Option<T> {
+        let mut state = self.lock();
+        if state.closed {
+            return None;
+        }
+        let item = state.item.take()?;
+        state.counts.taken += 1;
+        Some(item)
+    }
+
     /// The producer has no more items: a take gets the item waiting, then
     /// `None`.
     pub fn end(&self) {
@@ -433,6 +447,29 @@ mod tests {
             }
         );
         assert_eq!(counts.waiting(), 1);
+    }
+
+    /// A try-take takes the item waiting, counted, and never waits: `None`
+    /// on an empty slot, and once the slot is closed.
+    #[test]
+    fn test_try_take() {
+        let slot = NewestFrameSlot::new();
+        assert_eq!(slot.try_take(), None);
+        slot.post(1);
+        slot.post(2);
+        assert_eq!(slot.try_take(), Some(2));
+        assert_eq!(slot.try_take(), None);
+        slot.post(3);
+        slot.close();
+        assert_eq!(slot.try_take(), None);
+        assert_eq!(
+            slot.counts(),
+            LiveFrameCounts {
+                posted: 3,
+                taken: 1,
+                dropped: 2,
+            }
+        );
     }
 
     /// After the end, a take gets the item left, then `None`; posts still
