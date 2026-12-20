@@ -708,3 +708,12 @@ items = [
     "bunsen::blocks::maps::MapSeq2d",
     "bunsen::blocks::maps::MapAggregate2d",
 ]
+
+[pyramid_fusion]
+page = "d-pyramid"
+cites = ["lin2017fpn", "liu2018panet", "ranftl2021dpt", "lin2017refinenet"]
+items = [
+    "bunsen::blocks::images::pyramid",
+    "bunsen::blocks::images::pyramid::PyramidFusion",
+    "bunsen::blocks::images::pyramid::PyramidReassemble",
+]

@@ -49,9 +49,32 @@
 //!   bilinear interpolation (its weights sum to 1), so the two orders differ by
 //!   rounding. The finest block's x2 upsample is the head's.
 //!
+//! ## Architecture
+#![doc = architecture_doc!("pyramid_fusion/summary")]
+//!
+#![doc = architecture_doc!("pyramid_fusion/levels")]
+//!
+#![doc = architecture_doc!("pyramid_fusion/passes")]
+//!
+#![doc = architecture_doc!("pyramid_fusion/merges")]
+//!
+#![doc = architecture_doc!("pyramid_fusion/resamples")]
+//!
+#![doc = architecture_doc!("pyramid_fusion/necks")]
+//!
+#![doc = architecture_doc!("pyramid_fusion/reassemble")]
+//!
+#![doc = architecture_doc!("pyramid_fusion/refine")]
+//!
+//! [mp:dense_prediction_algebra/strides]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html#strides
+//! [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
+//! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 //! [ref:lin2017fpn]: https://arxiv.org/abs/1612.03144
+//! [ref:lin2017refinenet]: https://arxiv.org/abs/1611.06612
 //! [ref:liu2018panet]: https://arxiv.org/abs/1803.01534
 //! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
+#![doc = embed_doc_image::embed_image!("fig:dpt_refine", "doc/architecture/fig/dpt_refine.svg")]
+#![doc = embed_doc_image::embed_image!("fig:pyramid_passes", "doc/architecture/fig/pyramid_passes.svg")]
 
 mod pyramid_fusion;
 mod pyramid_levels;

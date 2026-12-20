@@ -20,4 +20,4 @@ The published necks are pass lists:
 | YOLO | none | top-down, then bottom-up | nearest ×2; bottom-up, a stride-2 `3x3` conv | concatenate |
 | [DPT][ref:ranftl2021dpt] | a `3x3` conv and a residual unit | top-down | a bilinear resize to the neighbour's size | add |
 
-*Pyramid Fusion* covers the passes, merges and resamples in full.
+[Pyramid Fusion][mp:pyramid_fusion] covers the passes, merges and resamples in full.

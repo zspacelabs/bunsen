@@ -348,6 +348,15 @@ impl ModuleInit<PyramidReassemble> for PyramidReassembleConfig {
 ///
 /// Built by [`PyramidReassembleConfig`].
 /// Implements [`PyramidReassembleMeta`].
+///
+/// ## Architecture
+#[doc = architecture_doc!("pyramid_fusion/summary")]
+///
+/// See [Pyramid Fusion][mp:pyramid_fusion] for the rest: the reassemble
+/// (DPT's stages, and the exact stride of each level), the resamples it
+/// shares with the fusion, and the fusion that reads its levels.
+///
+/// [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
 #[derive(Module, Debug)]
 pub struct PyramidReassemble {
     /// The input maps' channels, finest level first.

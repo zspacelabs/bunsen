@@ -8,4 +8,4 @@ disallowed-methods = [
 
 # Model names that the architecture fragments (`doc/architecture/`) write as
 # text, which the book shows as text too; `".."` keeps clippy's own list.
-doc-valid-idents = ["..", "CSPNet", "DINOv2", "ViT", "YOLOv8"]
+doc-valid-idents = ["..", "CSPNet", "DINOv2", "RefineNet", "ResNet", "ViT", "YOLOv8"]

@@ -1087,6 +1087,15 @@ impl ModuleInit<PyramidFusion> for PyramidFusionConfig {
 ///
 /// Built by [`PyramidFusionConfig`].
 /// Implements [`PyramidFusionMeta`].
+///
+/// ## Architecture
+#[doc = architecture_doc!("pyramid_fusion/summary")]
+///
+/// See [Pyramid Fusion][mp:pyramid_fusion] for the rest: levels and
+/// laterals, the top-down and bottom-up passes, merges, fuses and resamples,
+/// and FPN, PAN, YOLO's neck and DPT's refine as pass lists.
+///
+/// [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
 #[derive(Module, Debug)]
 pub struct PyramidFusion {
     /// The input levels' channels, finest first.
