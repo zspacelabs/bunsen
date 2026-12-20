@@ -40,4 +40,5 @@ A step's **carry** holds steps over the resampled carried level, before the
 merge, at the level's resolution. [Video Depth Anything][ref:chen2025vda]
 fills it: a frame attention after the resize and before the add, in the two
 coarsest steps, and another at the head of the two coarsest laterals. At those
-four sites each position attends across its clip's frames (*Frame Attention*).
+four sites each position attends across its clip's frames
+([Frame Attention][mp:frame_attention/clips]).

@@ -1,7 +1,8 @@
 ### Windows of a clip
 
-A video depth model mixes the frames of a clip (*Frame Attention*), and a
-clip of any length runs as **windows** of the model's frames, 32 for
+A video depth model mixes the frames of a clip
+([Frame Attention][mp:frame_attention]), and a clip of any length runs as
+**windows** of the model's frames, 32 for
 [Video Depth Anything][ref:chen2025vda]. Each window's maps of a relative
 model have a scale and shift of their own, so two windows' maps would jump
 where they meet. Video Depth Anything's windowed inference joins them three
@@ -37,5 +38,6 @@ The line under each row spans the frames that window makes final: 0 to 23,
 24 to 45, 46 to 67.
 
 The streaming mode runs one frame at a time, its frame attentions reading the
-cached features of earlier frames, and needs neither: each map goes back to
-the source as it is, with no alignment and no blend.
+cached features of earlier frames ([the cache][mp:frame_attention/stream]), and
+needs neither: each map goes back to the source as it is, with no alignment and
+no blend.

@@ -26,4 +26,4 @@ like any other and goes wherever a sequence does: Video Depth Anything puts
 frame attentions in its fusion. A forward can hand each frame attention it
 meets, nested ones included, to a runner of the caller's, in forward order,
 which is how a model runs one frame at a time against the cached features of
-earlier frames. *Frame Attention* covers it.
+earlier frames. [Frame Attention][mp:frame_attention] covers it.

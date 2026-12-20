@@ -105,6 +105,7 @@
 //! [`SelectiveKernel`]: crate::blocks::images::mixers::SelectiveKernel
 //!
 //! [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
+//! [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
 //! [mp:residual_unit]: https://zspacelabs.ai/bunsen/book/modelopedia/c-residual.html
 //! [mp:shortcut]: https://zspacelabs.ai/bunsen/book/modelopedia/c-shortcut.html
 //! [mp:structured_dropout]: https://zspacelabs.ai/bunsen/book/modelopedia/c-drop.html

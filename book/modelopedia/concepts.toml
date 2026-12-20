@@ -754,3 +754,14 @@ items = [
     "bunsen::blocks::maps::MapExpAffine2d",
     "bunsen::blocks::maps::MapScale2d",
 ]
+
+[frame_attention]
+page = "d-frames"
+cites = ["guo2024animatediff", "chen2025vda", "vaswani2017"]
+items = [
+    "bunsen::blocks::images::attention::FrameSelfAttention",
+    "bunsen::blocks::images::attention::FrameSelfAttentionCache",
+    "bunsen::blocks::maps::FrameAttentionRun",
+    "bunsen::blocks::images::models::dense_prediction::DenseFrameCache",
+    "bunsen::kits::images::depth::driver::video::VideoDepthStreamCaches",
+]

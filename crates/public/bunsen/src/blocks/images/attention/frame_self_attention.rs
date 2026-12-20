@@ -387,8 +387,29 @@ impl ModuleInit<FrameSelfAttention> for FrameSelfAttentionConfig {
 /// `transformer_blocks`), each with `norms`, `attentions` (its
 /// `attention_blocks`), `ff_norm` and `ff`, and `proj_out`.
 ///
+/// ## Architecture
+#[doc = architecture_doc!("frame_attention/summary")]
+///
+#[doc = architecture_doc!("frame_attention/across")]
+///
+#[doc = architecture_doc!("frame_attention/block")]
+///
+#[doc = architecture_doc!("frame_attention/clips")]
+///
+#[doc = architecture_doc!("frame_attention/keyframes")]
+///
+#[doc = architecture_doc!("frame_attention/stream")]
+///
+/// [mp:decoding_state/kv]: https://zspacelabs.ai/bunsen/book/modelopedia/l-cache.html#kv
+/// [mp:depth_outputs/video]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#video
+/// [mp:mlp/glu]: https://zspacelabs.ai/bunsen/book/modelopedia/t-mlp.html#glu
+/// [mp:pyramid_fusion/refine]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html#refine
+/// [mp:self_attention/cost]: https://zspacelabs.ai/bunsen/book/modelopedia/t-attention.html#cost
 /// [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 /// [ref:guo2024animatediff]: https://arxiv.org/abs/2307.04725
+/// [ref:vaswani2017]: https://arxiv.org/abs/1706.03762
+#[doc = embed_doc_image::embed_image!("fig:frame_attention", "doc/architecture/fig/frame_attention.svg")]
+#[doc = embed_doc_image::embed_image!("fig:frame_stream", "doc/architecture/fig/frame_stream.svg")]
 #[derive(Module, Debug)]
 pub struct FrameSelfAttention {
     /// The input map's norm.
@@ -496,6 +517,17 @@ impl FrameSelfAttentionLayer {
 /// layer: `[streams · positions, 1, channels]` each, a sequence per stream
 /// and position of the frame's maps. The keys and values are not cached: the
 /// position table a frame's tokens take moves as the history slides.
+///
+/// ## Architecture
+#[doc = architecture_doc!("frame_attention/summary")]
+///
+/// See [Frame Attention][mp:frame_attention] for the rest: attention across
+/// frames, the block, clips and windows, re-fed keyframes, and why a
+/// streamed frame caches its normed inputs and not its keys and values.
+///
+/// [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
+/// [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
+/// [ref:guo2024animatediff]: https://arxiv.org/abs/2307.04725
 #[derive(Debug, Clone)]
 pub struct FrameSelfAttentionCache {
     /// Each attention sublayer's normed input, `[streams · positions, 1,
