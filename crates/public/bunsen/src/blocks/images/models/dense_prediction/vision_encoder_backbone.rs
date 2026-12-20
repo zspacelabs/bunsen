@@ -68,8 +68,9 @@ pub trait VisionEncoderDenseBackboneMeta {
 
     /// The multiple each side of the input must be, `[height, width]`: the
     /// patch stride ([`stride`](Self::stride); a plain patch embedding's
-    /// patch size). The encoder runs at its own image size, one such
-    /// multiple.
+    /// patch size). An encoder whose position table resamples
+    /// ([`VisionEncoderMeta::pos_resample`]) runs at any such multiple; one
+    /// whose table is fixed, at its own image size alone.
     fn input_multiple(&self) -> [usize; 2] {
         self.stride()
     }
@@ -212,8 +213,10 @@ impl ModuleInit<VisionEncoderDenseBackbone> for VisionEncoderDenseBackboneConfig
 /// [`norm_taps`](Self::norm_taps), the prefix tokens (class, distillation,
 /// register) left out.
 ///
-/// The encoder runs at its own image size: the position embedding is learnt
-/// for its patch grid.
+/// The encoder runs at its own image size, its position table's grid; when
+/// the table resamples ([`VisionEncoderMeta::pos_resample`]), at any
+/// multiple of the patch size, the maps over the images' grid
+/// ([`input_grid`](VisionEncoderModel::input_grid)).
 ///
 /// Built by [`VisionEncoderDenseBackboneConfig`].
 /// Implements [`VisionEncoderDenseBackboneMeta`].
@@ -265,17 +268,20 @@ impl VisionEncoderDenseBackbone {
     ///
     /// # Arguments
     ///
-    /// - `images`: `[batch, in_channels, height, width]` at the encoder's image
-    ///   size, in any float dtype: cast to the backbone's.
+    /// - `images`: `[batch, in_channels, height, width]` at a size the encoder
+    ///   takes ([`input_grid`](VisionEncoderModel::input_grid)), in any float
+    ///   dtype: cast to the backbone's.
     ///
     /// # Returns
     ///
-    /// `n_layers` maps, `[batch, d_model, grid_h, grid_w]` each.
+    /// `n_layers` maps, `[batch, d_model, grid_h, grid_w]` each, over the
+    /// images' grid.
     ///
     /// # Panics
     ///
     /// With [`norm_taps`](Self::norm_taps) on a stack without a final norm
-    /// (a cross-covariance stack), which the config refuses.
+    /// (a cross-covariance stack), which the config refuses; as
+    /// [`input_grid`](VisionEncoderModel::input_grid).
     pub fn feature_maps_of(
         &self,
         images: Tensor<4>,
@@ -287,16 +293,18 @@ impl VisionEncoderDenseBackbone {
                 .final_norm()
                 .expect("norm_taps on a stack with a final norm")
         });
+        let [_, _, height, width] = images.dims();
+        let grid = encoder.input_grid([height, width]);
         encoder
             .stack
-            .layer_outputs(encoder.embed(self.coerce_input(images)), encoder.grid())
+            .layer_outputs(encoder.embed(self.coerce_input(images)), grid)
             .into_iter()
             .map(|tokens| {
                 let tokens = match norm {
                     Some(norm) => norm.forward(tokens),
                     None => tokens,
                 };
-                encoder.grid_map(tokens)
+                encoder.grid_map(tokens, grid)
             })
             .collect()
     }

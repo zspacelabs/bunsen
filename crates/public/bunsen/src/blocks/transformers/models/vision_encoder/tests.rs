@@ -156,7 +156,7 @@ fn test_class_tail() {
         assert_eq!(model.forward(images.clone()).dims(), [2, 5]);
         let tokens = model.feature_tokens(images.clone());
         assert_eq!(tokens.dims(), [2, 1 + 16, 8]);
-        assert_eq!(model.grid_map(tokens).dims(), [2, 8, 4, 4]);
+        assert_eq!(model.grid_map(tokens, [4, 4]).dims(), [2, 8, 4, 4]);
         let maps = model.layer_maps(images);
         assert_eq!(maps.len(), 2);
         assert_eq!(maps[1].dims(), [2, 8, 4, 4]);
@@ -299,8 +299,9 @@ fn test_steps_compose() {
                 .unwrap()
                 .norm
                 .forward(states[1].clone()),
+            model.grid(),
         ),
-        &model.grid_map(tokens.clone()),
+        &model.grid_map(tokens.clone(), model.grid()),
         tolerance,
     );
     assert_tensors_close(
@@ -470,4 +471,104 @@ fn test_backbone() {
     let mut headed = config;
     headed.backbone = Some(VisionBackboneConfig::new(net(5), [30, 32]));
     illegal(headed, "the backbone has a head of 5 classes");
+}
+
+/// A model whose position table resamples runs at another multiple of its
+/// patch size: on 16x24 images (a 4x6 grid) it is its twin built at that
+/// size, whose fixed table is the 4x4 table resampled to 4x6 by the rule;
+/// its pool, logits and layer maps run over the images' grid.
+#[test]
+#[serial]
+fn test_any_size_is_a_twin_with_the_resampled_table() {
+    use burn::module::Param;
+
+    use crate::blocks::images::patching::pos_embed_resample::PosEmbedResample;
+
+    let device = cpu_device();
+    for (rule, reg) in [
+        (PosEmbedResample::ToSize, 0),
+        (PosEmbedResample::ScaleOffset { offset: 0.1 }, 1),
+    ] {
+        let mut config = tiny(TokenPoolKind::Token, reg);
+        config.tokens.pos_resample = rule;
+        let model: VisionEncoderModel = config.init(&device);
+        assert_meta!([config, model] agree => pos_resample);
+        assert_eq!(model.input_grid([16, 24]), [4, 6]);
+        assert_eq!(model.input_grid([16, 16]), [4, 4]);
+
+        let mut twin = model.clone();
+        let VisionPatchEmbed::Patches(patches) = &mut twin.patch_embed else {
+            panic!("a patch conv");
+        };
+        patches.input_resolution = [16, 24];
+        twin.tokens.pos_embed = model
+            .tokens
+            .pos_embed_at([4, 4], [4, 6])
+            .map(Param::from_tensor);
+        twin.tokens.n_patches = 24;
+        twin.tokens.pos_resample = PosEmbedResample::Fixed;
+        assert_eq!(twin.grid(), [4, 6]);
+
+        let images: Tensor<4> = seeded_tensor(4, [2, 3, 16, 24], Distribution::Default, &device);
+        let tokens = model.feature_tokens(images.clone());
+        assert_eq!(tokens.dims(), [2, 1 + reg + 24, 8]);
+        assert_tensors_close(&tokens, &twin.feature_tokens(images.clone()), ROUNDING);
+        assert_tensors_close(
+            &model.forward(images.clone()),
+            &twin.forward(images.clone()),
+            ROUNDING,
+        );
+        let maps = model.layer_maps(images.clone());
+        assert_eq!(maps[1].dims(), [2, 8, 4, 6]);
+        assert_tensors_close(&maps[1], &twin.layer_maps(images)[1], ROUNDING);
+    }
+}
+
+/// A model whose table does not resample takes its own size alone.
+#[test]
+#[serial]
+#[should_panic(expected = "the model runs at its own size, [16, 16]")]
+fn test_a_fixed_table_refuses_another_size() {
+    let device = cpu_device();
+    let model: VisionEncoderModel = tiny(TokenPoolKind::Token, 0).init(&device);
+    let _ = model.feature_tokens(Tensor::zeros([1, 3, 16, 24], &device));
+}
+
+/// A resampling table takes sides that are multiples of the patch size.
+#[test]
+#[serial]
+#[should_panic(expected = "each side must be a positive multiple of the patch size, 4")]
+fn test_any_size_refuses_a_partial_patch() {
+    use crate::blocks::images::patching::pos_embed_resample::PosEmbedResample;
+
+    let device = cpu_device();
+    let mut config = tiny(TokenPoolKind::Token, 0);
+    config.tokens.pos_resample = PosEmbedResample::ToSize;
+    let model: VisionEncoderModel = config.init(&device);
+    let _ = model.feature_tokens(Tensor::zeros([1, 3, 16, 22], &device));
+}
+
+/// A resampling table under a conv backbone is `Constraint`: the grid of
+/// another size is a strided patch conv's over the images.
+#[test]
+fn test_any_size_refuses_a_backbone() {
+    use crate::blocks::images::patching::pos_embed_resample::PosEmbedResample;
+
+    let mut config = tiny(TokenPoolKind::Token, 0);
+    config.patch_embed = PatchEmbedConfig::new([8, 8], 2, 6, 8).into();
+    config.backbone = Some(VisionBackboneConfig::new(
+        ConvNetContractConfig::new(
+            ConvStemContractConfig::new(vec![6]).with_pool(ConvStemPoolKind::SameMax),
+            vec![],
+            0,
+        )
+        .with_layers(ConvLayersConfig::new().with_same_pad(true))
+        .to_structure(),
+        [30, 32],
+    ));
+    config.tokens.pos_resample = PosEmbedResample::ToSize;
+    ErrorMatcher::constraint()
+        .constraint_on("VisionEncoderStructureConfig", "backbone")
+        .message_contains("a resampled position table")
+        .assert_err(&config.try_validate());
 }

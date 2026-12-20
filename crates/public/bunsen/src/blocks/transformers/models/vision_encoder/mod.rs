@@ -23,7 +23,10 @@
 //!    hybrid's conv backbone runs first, and the patch embedding cuts its last
 //!    map;
 //! 2. the prefix tokens go before them, and the position embedding is added
-//!    (over the prefix too, or the patches alone);
+//!    (over the prefix too, or the patches alone); at another size than the
+//!    model's own, the table is first resampled to the images' patch grid by
+//!    the tokens' rule
+//!    ([`PosEmbedResample`](crate::blocks::images::patching::pos_embed_resample::PosEmbedResample));
 //! 3. the transformer: a decoder stack's input norm, its pre-norm layers
 //!    (attention over every token, then an MLP; layer scale on each), and its
 //!    final norm; or a cross-covariance stack's blocks over the patch grid; a
