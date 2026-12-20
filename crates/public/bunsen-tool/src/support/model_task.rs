@@ -404,6 +404,7 @@ mod tests {
             transcribe::SpeechTranscribeTask,
         },
         support::testing::choose_args,
+        video::VideoDepthTask,
     };
 
     /// A task's `list`, as the tool parses it.
@@ -553,6 +554,7 @@ mod tests {
         check::<ImagesDetectTask>(true);
         check::<ImagesSegmentTask>(true);
         check::<ImagesDepthTask>(true);
+        check::<VideoDepthTask>(true);
     }
 
     /// A fetch name is a model expression: its presets narrow the choice.

@@ -28,9 +28,13 @@
 //!   repo's image classifier, its build of the template class its
 //!   `config.json`'s architecture names.
 //! - [`output`]: the run commands' shared flags
-//!   ([`ImagesRunArgs`](output::ImagesRunArgs)) and the files they write.
+//!   ([`ImagesModelArgs`](output::ImagesModelArgs),
+//!   [`ImagesRunArgs`](output::ImagesRunArgs)) and the files they write.
+//! - [`DepthOutput`] and [`DepthSummary`]: the depth map files the depth runs
+//!   write (`images depth run`, `video depth run`), and a map's summary.
 
 mod dense_model;
+mod depth_output;
 mod image_model;
 mod image_task;
 mod images_command_group;
@@ -38,6 +42,7 @@ mod images_probe;
 pub mod output;
 
 pub use dense_model::*;
+pub use depth_output::*;
 pub use image_model::*;
 pub use image_task::*;
 pub use images_command_group::*;
