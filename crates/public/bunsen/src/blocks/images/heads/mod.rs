@@ -38,8 +38,34 @@
 //!   metric depth a `Sigmoid`, then a fixed scale by the largest depth
 //!   ([`MapScale2d`](crate::blocks::maps::MapScale2d)).
 //!
+//! ## Architecture
+#![doc = architecture_doc!("dense_heads/summary")]
+//!
+#![doc = architecture_doc!("dense_heads/towers")]
+//!
+#![doc = architecture_doc!("dense_heads/maps")]
+//!
+#![doc = architecture_doc!("dense_heads/fused")]
+//!
+#![doc = architecture_doc!("dense_heads/decode")]
+//!
+#![doc = architecture_doc!("dense_heads/distances")]
+//!
+#![doc = architecture_doc!("dense_heads/suppression")]
+//!
+#![doc = architecture_doc!("dense_heads/one_to_one")]
+//!
+//! [mp:dense_heads/distances]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#distances
+//! [mp:dense_heads/one_to_one]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#one_to_one
+//! [mp:dense_prediction_algebra/strides]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html#strides
+//! [mp:pyramid_fusion/refine]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html#refine
+//! [ref:li2020gfl]: https://arxiv.org/abs/2006.04388
 //! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
 //! [ref:tian2019fcos]: https://arxiv.org/abs/1904.01355
+//! [ref:wang2024yolov10]: https://arxiv.org/abs/2405.14458
+//! [ref:zheng2022cluster]: https://arxiv.org/abs/2005.03572
+#![doc = embed_doc_image::embed_image!("fig:box_decode", "doc/architecture/fig/box_decode.svg")]
+#![doc = embed_doc_image::embed_image!("fig:suppression_rounds", "doc/architecture/fig/suppression_rounds.svg")]
 
 mod pyramid_map_head;
 mod pyramid_tower_head;

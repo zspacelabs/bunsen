@@ -9,12 +9,13 @@
 //!   cell's centre in input pixels ([`try_grid_points`]); its four distances to
 //!   its box's sides (left, top, right, bottom) from the box tower
 //!   ([`BoxDistanceEncoding`]: binned, the expectation of a softmax over
-//!   `0..bins` cells, [`binned_distances`]); and the corners
-//!   ([`distances_to_boxes`]).
-//! - **Select** ([`try_select_boxes`]): on the device, the best points above a
-//!   confidence threshold, greedy suppression within each class by `IoU`
-//!   ([`pairwise_iou`]), and a cap ([`BoxSelectionConfig`]); only the selected
-//!   [`ScoredBox`]es are read back.
+//!   `0..bins` cells, [`binned_distances`]; or direct, the tower's values
+//!   themselves); and the corners ([`distances_to_boxes`]).
+//! - **Select** ([`try_select_boxes`]): on the device, by one of two modes
+//!   ([`BoxSelectionMode`]): greedy suppression within each class by `IoU`
+//!   ([`pairwise_iou`]) among the best points above a confidence threshold, or
+//!   the top-k (point, class) pairs above it; then a cap
+//!   ([`BoxSelectionConfig`]). Only the selected [`ScoredBox`]es are read back.
 //!
 //! ## Discussion
 //!
@@ -23,6 +24,15 @@
 //! - The device suppression's fixed point is greedy NMS's result: the iteration
 //!   Cluster-NMS describes ([Zheng et al. 2022][ref:zheng2022cluster]).
 //!
+//! ## Architecture
+#![doc = architecture_doc!("dense_heads/summary")]
+//!
+//! See [Dense Heads][mp:dense_heads] for the rest: grid points and the
+//! decode, distribution box regression, greedy suppression and why its
+//! device form's fixed point is the greedy result, and the top-k of a
+//! one-to-one head.
+//!
+//! [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
 //! [ref:li2020gfl]: https://arxiv.org/abs/2006.04388
 //! [ref:zheng2022cluster]: https://arxiv.org/abs/2005.03572
 

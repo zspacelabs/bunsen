@@ -32,9 +32,9 @@ ends in the out-conv) and the next step resizes. A bilinear interpolation's
 weights sum to 1, so it commutes with a `1x1` conv, bias and all, and the two
 orders differ by rounding alone. And the finest block's upsample, ×2, is not
 the fusion's: its levels leave at their own resolutions, and the depth head's
-first stage upsamples the finest (*Dense Heads*). DPT's blocks upsample by 2;
-Depth Anything's resize to the next finer level's size, which an odd side
-needs.
+first stage upsamples the finest ([Dense Heads][mp:dense_heads/maps]). DPT's
+blocks upsample by 2; Depth Anything's resize to the next finer level's size,
+which an odd side needs.
 
 A step's **carry** holds steps over the resampled carried level, before the
 merge, at the level's resolution. [Video Depth Anything][ref:chen2025vda]

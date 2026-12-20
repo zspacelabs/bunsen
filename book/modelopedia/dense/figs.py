@@ -292,3 +292,152 @@ def dpt_refine():
     o += K.text(480, H - 14, "DPT's block runs its 1×1 out-conv after its upsample; here each fuse ends in it, before the next "
                 "resize: equal but for rounding", "sm")
     return K.svg(W, H, o, "DPT's reassemble and refine")
+
+
+def _bins(mean, spread, n=16):
+    """A distribution over the distances 0 … n − 1: two neighbours sharing the mass for a sharp edge (spread 0), else
+    a discretized bell around `mean`; returns the probabilities and their expectation."""
+    if spread == 0:
+        lo = int(mean)
+        p = [0.0] * n
+        p[lo], p[lo + 1] = lo + 1 - mean, mean - lo
+    else:
+        p = [2.718281828 ** (-((i - mean) / spread) ** 2 / 2) for i in range(n)]
+    total = sum(p)
+    p = [v / total for v in p]
+    return p, sum(i * v for i, v in enumerate(p))
+
+
+def box_decode():
+    W, H = 960, 336
+    CELL, GX, GY, COLS, ROWS = 32, 56, 40, 10, 7
+    I, J = 3, 4  # the point's cell
+    o = ""
+    # The level's grid, the point's cell, the point.
+    o += K.text(GX + COLS * CELL / 2, 18, "a level at stride s", "ttl")
+    o += K.rect(GX + J * CELL, GY + I * CELL, CELL, CELL, "on3")
+    for c in range(COLS + 1):
+        o += f'<path d="M{GX + c * CELL},{GY} L{GX + c * CELL},{GY + ROWS * CELL}" class="grid"/>'
+    for r in range(ROWS + 1):
+        o += f'<path d="M{GX},{GY + r * CELL} L{GX + COLS * CELL},{GY + r * CELL}" class="grid"/>'
+    px, py = GX + (J + 0.5) * CELL, GY + (I + 0.5) * CELL
+    # The four sides: a sharp edge for three, a spread one at the bottom.
+    sides = [("left", "l", 2.3, 0), ("top", "t", 1.6, 0), ("right", "r", 2.7, 0), ("bottom", "b", 2.4, 0.9)]
+    dists = {}
+    for name, sym, mean, spread in sides:
+        dists[name] = _bins(mean, spread)
+    l, t, r, b = (dists[k][1] for k in ("left", "top", "right", "bottom"))
+    x1, y1, x2, y2 = px - l * CELL, py - t * CELL, px + r * CELL, py + b * CELL
+    o += K.arrow([(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)], hi=True, head=False)
+    for (name, sym, _, _), end, lab in zip(sides, [(x1 + 3, py), (px, y1 + 3), (x2 - 3, py), (px, y2 - 3)],
+                                         [(px - l * CELL / 2, py - 9), (px + 9, py - t * CELL / 2),
+                                          (px + r * CELL / 2, py - 9), (px + 9, py + b * CELL / 2)]):
+        o += K.arrow([(px, py), end])
+        o += K.text(*lab, sym, "mt")
+    o += _dot(px, py)
+    o += K.text(px + 10, py + 12, "(x, y)", "xs", "start")
+    o += K.text(GX + COLS * CELL / 2, GY + ROWS * CELL + 14, "the point: its cell's centre, ((j + ½)·s, (i + ½)·s)", "xs")
+    o += K.text(GX + COLS * CELL / 2, GY + ROWS * CELL + 28, "the box: (x − l·s, y − t·s, x + r·s, y + b·s)", "xs")
+    # Each side's distribution over 0 … 15 cells, its expectation marked.
+    o += K.text(700, 18, "the box tower: per side, 16 logits → softmax → expectation", "ttl")
+    HW, HH, BW = 192, 64, 12
+    for k, (name, sym, mean, spread) in enumerate(sides):
+        p, e = dists[name]
+        hx, hy = 478 + (k % 2) * 246, 60 + (k // 2) * 130
+        top = max(p)
+        for i, v in enumerate(p):
+            h = HH * v / top
+            if h > 0.2:
+                o += K.rect(hx + i * BW + 1.5, hy + HH - h, BW - 3, h, "on2")
+        o += f'<path d="M{hx},{hy + HH} L{hx + 16 * BW},{hy + HH}" class="line"/>'
+        for i in (0, 5, 10, 15):
+            o += K.text(hx + i * BW + BW / 2, hy + HH + 10, str(i), "xs")
+        ex = hx + e * BW + BW / 2
+        o += K.arrow([(ex, hy - 4), (ex, hy + HH)], hi=True, head=False)
+        o += K.text(ex + 4, hy - 4, f"{sym} = {e:.1f}", "xs", "start")
+        o += K.text(hx, hy - 20, name, "sm", "start")
+        note = "a sharp edge: two bins share it" if spread == 0 else "an unsure edge: spread"
+        o += K.text(hx + 8 * BW, hy + HH + 24, note, "xs")
+    o += K.text(480, H - 14, "d = Σ i · softmax(z)ᵢ over i = 0 … n − 1, in cells, times the stride in pixels · YOLOv8 and YOLO11: "
+                "n = 16 · YOLO26: the distance itself", "sm")
+    return K.svg(W, H, o, "A grid point's box, from four distributions")
+
+
+def _iou(a, b):
+    """Two boxes' intersection over union, each (x1, y1, x2, y2)."""
+    w = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+    h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return w * h / (area(a) + area(b) - w * h)
+
+
+def suppression_rounds():
+    W, H = 960, 330
+    names = "ABCDE"
+    scores = [0.92, 0.88, 0.81, 0.74, 0.66]
+    # Five boxes of one class in a chain: each overlaps the next above the threshold, and no other.
+    BX, BY, BW, BH, STEP, DROP = 30, 84, 160, 120, 34, 16
+    boxes = [(BX + i * STEP, BY + i * DROP, BX + i * STEP + BW, BY + i * DROP + BH) for i in range(5)]
+    THRESHOLD = 0.5
+    n = len(boxes)
+    S = [[i < j and _iou(boxes[i], boxes[j]) > THRESHOLD for j in range(n)] for i in range(n)]
+    assert all(S[i][j] == (j == i + 1) for i in range(n) for j in range(n)), "the chain: each box suppresses the next only"
+    # The rounds, from every candidate kept, to the fixed point; and greedy NMS, to check it.
+    rounds = [[True] * n]
+    while True:
+        k = rounds[-1]
+        nxt = [not any(k[i] and S[i][j] for i in range(n)) for j in range(n)]
+        rounds.append(nxt)
+        if nxt == k:
+            break
+    greedy = []
+    for j in range(n):
+        greedy.append(not any(greedy[i] and S[i][j] for i in range(j)))
+    assert rounds[-1] == greedy
+    o = ""
+    # The candidates on the image.
+    o += K.text(BX + (BW + 4 * STEP) / 2, 22, "five candidates of one class", "ttl")
+    o += K.text(BX + (BW + 4 * STEP) / 2, 40, f"each overlaps the next by more than {THRESHOLD}", "xs")
+    for i, (x1, y1, x2, y2) in enumerate(boxes):
+        o += K.arrow([(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)], hi=greedy[i], head=False)
+        # Top left, clear of the next box's edges; the last box's bottom right, clear of the first's.
+        label = f"{names[i]} {scores[i]:.2f}".replace("0.", ".")
+        o += K.text(x1 + 4, y1 + 9, label, "xs", "start") if i < n - 1 else K.text(x2 - 4, y2 - 8, label, "xs", "end")
+    o += K.text(BX + (BW + 4 * STEP) / 2, 288, "kept by greedy NMS: highlighted", "xs")
+    # The suppression matrix.
+    MX, MY, C = 362, 84, 30
+    o += K.text(MX + n * C / 2, 22, "suppression matrix S", "ttl")
+    o += K.text(MX + n * C / 2, 40, "Sᵢⱼ: i better, same class, overlapping j", "xs")
+    for j in range(n):
+        o += K.text(MX + j * C + C / 2, MY - 12, names[j], "sm")
+    for i in range(n):
+        o += K.text(MX - 12, MY + i * C + C / 2, names[i], "sm")
+        for j in range(n):
+            o += K.rect(MX + j * C, MY + i * C, C, C, "cell" if i < j else "grid")
+            if S[i][j]:
+                o += K.rect(MX + j * C + 6, MY + i * C + 6, C - 12, C - 12, "on", 2)
+    o += K.text(MX + n * C / 2, MY + n * C + 16, "row i suppresses column j", "xs")
+    o += K.text(MX + n * C / 2, MY + n * C + 30, "below the diagonal: never", "xs")
+    # The rounds.
+    RX, RY, RC, RH = 612, 84, 40, 30
+    o += K.text(RX + 40 + n * RC / 2, 22, "rounds: kₜ₊₁ = c ∧ ¬(kₜ S > 0)", "ttl")
+    o += K.text(RX + 40 + n * RC / 2, 40, "start with every candidate kept", "xs")
+    for j in range(n):
+        o += K.text(RX + 40 + j * RC + RC / 2, RY - 12, names[j], "sm")
+    for t, kept in enumerate(rounds):
+        y = RY + t * RH
+        o += K.text(RX + 30, y + RH / 2, f"round {t}" if t else "start", "xs", "end")
+        for j in range(n):
+            x = RX + 40 + j * RC
+            o += K.rect(x, y, RC, RH, "cell")
+            if j < t:
+                o += K.rect(x, y, RC, RH, "on3")
+            if kept[j]:
+                o += _dot(x + RC / 2, y + RH / 2)
+    last = RY + (len(rounds) - 1) * RH
+    o += K.text(RX + 44 + n * RC, last + RH / 2, "= round 4: fixed", "xs", "start")
+    o += K.text(RX + 44 + n * RC, RY + RH + RH / 2, "one round alone", "xs", "start")
+    o += K.text(RX + 44 + n * RC, RY + RH + RH / 2 + 12, "removes too many", "xs", "start")
+    o += K.text(480, H - 14, "a dot is a kept candidate · shaded: decisions already final, one more each round · the fixed "
+                "point is greedy NMS's result: A, C, E", "sm")
+    return K.svg(W, H, o, "Suppression rounds over a chain of five boxes")

@@ -17,7 +17,8 @@ concatenations, over the last three stages of a conv net. Its semantic
 segmenter stops after the top-down pass, so its coarsest level is the
 backbone's own, and its head reads the finest. The depth estimator then fuses
 the neck's levels again, in its head: a fusion inside a head reads the levels
-the model's fusion returned, as any head does (*Dense Heads*).
+the model's fusion returned, as any head does
+([Dense Heads][mp:dense_heads/fused]).
 
 The rows differ in parts, not in shape: a list of passes over the levels,
 each step a resample, a merge and a fuse. A new neck is a new row, built from

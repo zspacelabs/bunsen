@@ -66,6 +66,8 @@
 //!
 #![doc = architecture_doc!("pyramid_fusion/refine")]
 //!
+//! [mp:dense_heads/fused]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#fused
+//! [mp:dense_heads/maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#maps
 //! [mp:dense_prediction_algebra/strides]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html#strides
 //! [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
 //! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375

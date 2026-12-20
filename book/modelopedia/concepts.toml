@@ -717,3 +717,13 @@ items = [
     "bunsen::blocks::images::pyramid::PyramidFusion",
     "bunsen::blocks::images::pyramid::PyramidReassemble",
 ]
+
+[dense_heads]
+page = "d-heads"
+cites = ["tian2019fcos", "li2020gfl", "zheng2022cluster", "wang2024yolov10"]
+items = [
+    "bunsen::blocks::images::heads",
+    "bunsen::blocks::images::heads::PyramidTowerHead",
+    "bunsen::blocks::images::heads::PyramidMapHead",
+    "bunsen::ops::images::boxes",
+]

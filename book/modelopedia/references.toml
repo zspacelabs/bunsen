@@ -1039,6 +1039,13 @@ title = "Auxiliary-Loss-Free Load Balancing Strategy for Mixture-of-Experts"
 venue = "arXiv"
 url = "https://arxiv.org/abs/2408.15664"
 
+[wang2024yolov10]
+authors = "A. Wang, H. Chen, L. Liu, K. Chen, Z. Lin, J. Han, G. Ding"
+year = 2024
+title = "YOLOv10: Real-Time End-to-End Object Detection"
+venue = "NeurIPS 2024"
+url = "https://arxiv.org/abs/2405.14458"
+
 [warner2024]
 authors = "B. Warner, A. Chaffin, B. Clavié, et al."
 year = 2024
