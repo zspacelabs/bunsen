@@ -115,7 +115,8 @@ pub struct OlmicroContractConfig {
     pub linear_norm_eps: f64,
 
     /// The RMS normalization epsilon: every sublayer's norm, the QK-norms
-    /// and the final norm.
+    /// and the final norm; the embedding's norm has its own,
+    /// [`embed_norm_eps`](Self::embed_norm_eps).
     #[config(default = 1e-6)]
     pub rms_eps: f64,
 
@@ -125,7 +126,8 @@ pub struct OlmicroContractConfig {
     #[config(default = "None")]
     pub embed_scale: Option<f64>,
 
-    /// The embedding norm's epsilon (`embedding_norm_eps`).
+    /// The embedding norm's epsilon (`embedding_norm_eps`), apart from
+    /// [`rms_eps`](Self::rms_eps).
     #[config(default = 1e-6)]
     pub embed_norm_eps: f64,
 
@@ -263,12 +265,15 @@ impl OlmicroContractConfig {
             .unwrap_or_else(|| (self.d_model as f64).sqrt())
     }
 
-    /// The token embedding: scaled, then RMS-normalized with a gain.
+    /// The token embedding: scaled, then RMS-normalized with a gain, at
+    /// [`embed_norm_eps`](Self::embed_norm_eps).
     pub fn embedding(&self) -> TokenEmbeddingConfig {
         self.plain_embedding()
             .with_scale(Some(self.applied_embed_scale()))
             .with_scale_order(EmbeddingScaleOrder::BeforeNorm)
-            .with_norm(Some(self.rms(0)))
+            .with_norm(Some(BunsenNormalizationConfig::Rms(
+                RmsNormConfig::new(0).with_epsilon(self.embed_norm_eps),
+            )))
     }
 
     /// The rotary embedding: none (`NoPE`); it rotates no head dimension.
@@ -444,6 +449,35 @@ mod tests {
         assert_eq!(embedding.scale_order, EmbeddingScaleOrder::BeforeNorm);
         assert!(embedding.norm.is_some());
         assert_eq!(model.rotary(5, &device).tables[0].cos.dims()[3], 0);
+    }
+
+    /// The embedding's norm takes [`embed_norm_eps`](OlmicroContractConfig::embed_norm_eps),
+    /// the sublayers' norms and the final norm [`rms_eps`](OlmicroContractConfig::rms_eps).
+    #[test]
+    #[serial]
+    fn test_embedding_norm_eps() {
+        let config = config().with_rms_eps(1e-5).with_embed_norm_eps(1e-3);
+        match config.embedding().norm {
+            Some(BunsenNormalizationConfig::Rms(rms)) => assert_eq!(rms.epsilon, 1e-3),
+            other => panic!("the embedding's norm is an RMS norm: {other:?}"),
+        }
+        let model: LmDecoderModel = config.init(&cpu_device());
+        assert_eq!(
+            model.embedding.norm.as_ref().and_then(|n| n.epsilon()),
+            Some(1e-3)
+        );
+        let stack = &model.decoder.stack;
+        assert_eq!(stack.norm.epsilon(), Some(1e-5));
+        for layer in &stack.layers {
+            for norm in [
+                &layer.attn.pre,
+                &layer.attn.post,
+                &layer.mlp.pre,
+                &layer.mlp.post,
+            ] {
+                assert_eq!(norm.as_ref().and_then(|n| n.epsilon()), Some(1e-5));
+            }
+        }
     }
 
     /// Without an output gate, the full layers' attention is ungated.
