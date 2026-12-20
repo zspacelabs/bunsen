@@ -20,8 +20,9 @@ use std::{
     str::FromStr,
 };
 
+#[cfg(target_os = "linux")]
+use bunsen::errors::BunsenBlame;
 use bunsen::errors::{
-    BunsenBlame,
     BunsenError,
     BunsenResult,
 };
