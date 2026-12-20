@@ -3611,8 +3611,8 @@ Windows, untested), the window is `minifb`'s (X11 on Linux, through Xwayland in 
 at run time).
 
 ```sh
-bunsen-tool video depth live                                   # /dev/video0, windowed, frame and depth side by side
-bunsen-tool video depth live --camera /dev/video2 --fps 15 --size 640x480 --view depth
+bunsen-tool video depth live                                   # /dev/video0, windowed, depth alone
+bunsen-tool video depth live --camera /dev/video2 --fps 15 --size 640x480 --view dual
 bunsen-tool video depth live --mode streaming -v
 ```
 
@@ -3628,7 +3628,7 @@ runs the model a frame at a time, each map shown as soon as it is made: the lag 
 `--frame-chunk` is windowed mode's, as `video depth run`'s; streaming refuses it. Video Depth Anything's rows only: a
 model of single images is refused, with the hint to `images depth run`.
 
-`--view dual` (the default) shows the camera's frame and its depth side by side, `--view depth` the depth alone, in
+`--view depth` (the default) shows the depth alone, `--view dual` the camera's frame and its depth side by side, in
 `--maps color`'s colours over each frame's own range: near bright and warm, far dark and cool. The window's title names
 the model and the mode, and the maps shown a second. Closing the window, Esc, or Ctrl-C stops the run: the camera's
 `ffmpeg` is stopped and reaped, and the reader thread joined. Nothing is recorded.

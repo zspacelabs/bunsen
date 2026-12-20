@@ -22,12 +22,12 @@ use crate::images::depth_color_preview;
 #[derive(clap::ValueEnum, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LiveDepthView {
-    /// The camera's frame, and its depth beside it in colour.
-    #[default]
-    Dual,
-
     /// The depth alone, in colour.
+    #[default]
     Depth,
+
+    /// The camera's frame, and its depth beside it in colour.
+    Dual,
 }
 
 impl LiveDepthView {
@@ -155,8 +155,8 @@ mod tests {
             .iter()
             .map(|v| v.to_possible_value().unwrap().get_name().to_string())
             .collect();
-        assert_eq!(names, ["dual", "depth"]);
-        assert_eq!(LiveDepthView::default(), LiveDepthView::Dual);
+        assert_eq!(names, ["depth", "dual"]);
+        assert_eq!(LiveDepthView::default(), LiveDepthView::Depth);
     }
 
     /// A view's picture: the colour preview alone, or beside the frame; the
