@@ -744,3 +744,13 @@ items = [
     "bunsen::ops::images::source_maps",
     "bunsen::kits::images::segmentation::driver::ClassMap",
 ]
+
+[depth_outputs]
+page = "d-depth"
+cites = ["ranftl2020midas", "yang2024dav2", "chen2025vda"]
+items = [
+    "bunsen::kits::images::depth::driver",
+    "bunsen::kits::images::depth::driver::video",
+    "bunsen::blocks::maps::MapExpAffine2d",
+    "bunsen::blocks::maps::MapScale2d",
+]

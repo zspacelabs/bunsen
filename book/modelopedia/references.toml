@@ -808,6 +808,13 @@ title = "Searching for Activation Functions"
 venue = "arXiv"
 url = "https://arxiv.org/abs/1710.05941"
 
+[ranftl2020midas]
+authors = "R. Ranftl, K. Lasinger, D. Hafner, K. Schindler, V. Koltun"
+year = 2020
+title = "Towards Robust Monocular Depth Estimation: Mixing Datasets for Zero-shot Cross-dataset Transfer"
+venue = "TPAMI 2020"
+url = "https://arxiv.org/abs/1907.01341"
+
 [ranftl2021dpt]
 authors = "R. Ranftl, A. Bochkovskiy, V. Koltun"
 year = 2021

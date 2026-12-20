@@ -12,7 +12,7 @@ that in three steps:
 then takes the argmax at each pixel. The two resizes are kept apart: their
 composition is not one resize, and the cut sits between them. A depth map
 comes back by the same three steps, with its model's own resize and no argmax
-(*Depth Outputs*).
+([Depth Outputs][mp:depth_outputs/source]).
 
 A class map covers the whole source image, so an image its transform
 cropped is refused: the part cut away has no logits to resize.

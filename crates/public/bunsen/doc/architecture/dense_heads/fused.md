@@ -13,7 +13,7 @@ conv block on each level to `c`, then one top-down pass that upsamples by
 bilinear ×2, adds, and fuses each sum with two `3x3` conv blocks. A map head
 reads the finest result alone: a `3x3` conv block to `c / 2`, a ×2 transposed
 conv to stride 4, a `3x3` conv block to `c / 4`, and a `1x1` conv to one
-channel, the log-depth (*Depth Outputs*).
+channel, the log-depth ([Depth Outputs][mp:depth_outputs/exp]).
 
 A map head's collapse and a fusion's pass both bring the coarser levels into
 the finest, in different ways. A collapse adds each coarser level once, from

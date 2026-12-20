@@ -16,7 +16,8 @@ sockets each family fills, and the combinators that fill them, each with its the
   Realtime, Parakeet TDT, Qwen3-TTS and ZONOS3.
 - **V · Dense prediction**: backbone taps, reassemble, pyramid fusion, heads and named sets of maps; the map algebra
   of steps, residuals and cross-stage aggregations; box decoding, suppression and one-to-one heads; instance masks from
-  prototypes and class maps; the YOLO line, DPT, Depth Anything V2 and Video Depth Anything.
+  prototypes and class maps; relative and metric depth, and their scale and shift; the YOLO line, DPT, Depth Anything
+  V2 and Video Depth Anything.
 
 It documents architecture, not APIs: for those, see [Kits](kits.md) and the API docs. It is HTML rather than
 chapters of this book, built from `book/modelopedia/` by an mdBook preprocessor on every book build.
