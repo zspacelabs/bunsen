@@ -77,11 +77,11 @@ pub struct VideoDepthLiveCommand {
     #[arg(long, value_enum, default_value_t = VideoDepthMode::Windowed)]
     mode: VideoDepthMode,
 
-    /// What the window shows: the frame and its depth side by side, or depth.
+    /// What the window shows: depth, or the frame and its depth side by side.
     ///
-    /// `dual`: the camera's frame, and its depth on its right. `depth`: the
-    /// depth alone.
-    #[arg(long, value_enum, default_value_t = LiveDepthView::Dual)]
+    /// `depth` (the default): the depth alone. `dual`: the camera's frame,
+    /// and its depth on its right.
+    #[arg(long, value_enum, default_value_t = LiveDepthView::Depth)]
     view: LiveDepthView,
 
     /// The frames a window's per-frame parts run at once [default: 4].
@@ -347,7 +347,7 @@ mod tests {
     }
 
     /// The flags' defaults: no camera (the platform's at run time), no rate
-    /// or size (the camera's), windowed, the dual view, no frame chunk.
+    /// or size (the camera's), windowed, the depth view, no frame chunk.
     #[test]
     fn test_defaults() {
         let live = parse(&[]).unwrap();
@@ -355,7 +355,7 @@ mod tests {
         assert_eq!(live.fps, None);
         assert_eq!(live.size, None);
         assert_eq!(live.mode, VideoDepthMode::Windowed);
-        assert_eq!(live.view, LiveDepthView::Dual);
+        assert_eq!(live.view, LiveDepthView::Depth);
         assert_eq!(live.frame_chunk, None);
     }
 
