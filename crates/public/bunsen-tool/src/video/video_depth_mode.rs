@@ -29,6 +29,8 @@ use bunsen::{
 use burn::tensor::Device;
 use serde::Serialize;
 
+use crate::video::LiveBlockShape;
+
 /// The depth maps a video depth run yields, one per frame, in order.
 pub type VideoDepthMaps<'a> = Box<dyn Iterator<Item = BunsenResult<DepthMap>> + 'a>;
 
@@ -82,6 +84,23 @@ impl VideoDepthMode {
 }
 
 impl VideoDepthMode {
+    /// The blocks a live run samples for this mode's driver over a model's
+    /// `window` frames: windowed, the window, then its step (32, then 22),
+    /// shifted by the blend (8), by the schedule
+    /// [`try_estimate`](Self::try_estimate) runs; streaming, a frame each.
+    ///
+    /// # Errors
+    /// [`LiveBlockShape::try_windowed`]'s, windowed.
+    pub fn try_live_block_shape(
+        self,
+        window: usize,
+    ) -> BunsenResult<LiveBlockShape> {
+        match self {
+            Self::Windowed => LiveBlockShape::try_windowed(window, &VideoDepthConfig::new()),
+            Self::Streaming => Ok(LiveBlockShape::streaming()),
+        }
+    }
+
     /// The `--frame-chunk` of a windowed run, `frame_chunk` or its default
     /// ([`VIDEO_DEPTH_ANYTHING_FRAME_CHUNK`]).
     ///
@@ -162,6 +181,24 @@ mod tests {
             .blame(BunsenBlame::User)
             .message_contains("--mode streaming")
             .assert_err(&VideoDepthMode::Streaming.try_frame_chunk(Some(8)));
+    }
+
+    /// The live blocks: windowed 32 then 22, shifted 8; streaming 1.
+    #[test]
+    fn test_live_block_shape() {
+        assert_eq!(
+            VideoDepthMode::Windowed.try_live_block_shape(32).unwrap(),
+            LiveBlockShape {
+                first_frames: 32,
+                frames: 22,
+                shift: 8,
+            }
+        );
+        assert_eq!(
+            VideoDepthMode::Streaming.try_live_block_shape(32).unwrap(),
+            LiveBlockShape::streaming()
+        );
+        ErrorMatcher::constraint().assert_err(&VideoDepthMode::Windowed.try_live_block_shape(4));
     }
 
     /// The modes' names, as `--mode` takes them and the summary prints them.
