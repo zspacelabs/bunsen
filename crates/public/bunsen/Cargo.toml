@@ -221,7 +221,8 @@ catalog-build = [
 ## Image files, `support::images`: decoding them (`image`: JPEG, PNG and GIF),
 ## resizing them with one of `image`'s filters, their pixels as a tensor. With
 ## `kits`, also an image model's eval transform from a file to its input
-## (`kits::images::support::eval`); the transform's settings and its tensor
+## (`kits::images::support::eval`) and a video's frame sources
+## (`kits::images::support::frames`); the transform's settings and its tensor
 ## half (`kits::images::support::transform`, `ops::images`) need no feature.
 images = [
     "std",
