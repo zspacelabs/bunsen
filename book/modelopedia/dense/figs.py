@@ -726,3 +726,112 @@ def depth_windows():
     o += K.text(480, H - 16, "blue: blended, the earlier window's copy fading out as the later's fades in, weight i / 7",
                 "sm")
     return K.svg(W, H, o, "A clip in windows")
+
+
+def frame_attention():
+    W, H = 960, 344
+    T = 6
+    o = K.text(480, 18, "a frame attention: each position's frames are a sequence; space and clips never mix", "ttl")
+    # The clip: T maps, one behind the other, the same position marked in each.
+    SIDE, DX, DY, X0, Y0 = 64, 14, 10, 30, 46
+    for f in reversed(range(T)):
+        x, y = X0 + f * DX, Y0 + f * DY
+        o += K.rect(x, y, SIDE, SIDE, "b conv", 3)
+    for f in range(T):
+        o += f'<circle cx="{X0 + f * DX + 40}" cy="{Y0 + f * DY + 22}" r="3.5" class="dot"/>'
+    o += K.text(X0 + (SIDE + (T - 1) * DX) / 2, Y0 + SIDE + (T - 1) * DY + 16, f"a clip: T maps of C × H × W (T = {T})", "sm")
+    # One position's tokens, a sequence of T, every token attending to every other.
+    TX, TY, TW = 330, 92, 46
+    o += K.arrow([(X0 + SIDE + (T - 1) * DX + 12, TY), (TX - 8, TY)])
+    o += K.text((X0 + SIDE + (T - 1) * DX + TX) / 2 + 6, TY - 12, "one position", "xs")
+    for f in range(T):
+        o += K.rect(TX + f * (TW + 10), TY - 14, TW, 28, "b io", 4) + K.text(TX + f * (TW + 10) + TW / 2, TY, f"frame {f}", "xs")
+    for a in range(T):
+        for b in range(a + 1, T):
+            xa, xb = TX + a * (TW + 10) + TW / 2, TX + b * (TW + 10) + TW / 2
+            o += f'<path d="M{xa},{TY + 16} Q{(xa + xb) / 2},{TY + 16 + 9 * (b - a)} {xb},{TY + 16}" class="line"/>'
+    o += K.text(TX + T * (TW + 10) / 2 - 5, TY + 76, "T tokens of width C, each attending to every frame of its clip, earlier "
+                "and later", "xs")
+    o += K.text(TX + T * (TW + 10) / 2 - 5, TY - 30, "clips · H · W such sequences, each attended alone", "sm")
+    # The block, left to right, its residuals drawn over it.
+    CY, BH, DXB = 272, 36, 48
+    o += K.text(14 + DXB, CY, "x", "mt", "start")
+    o += K.arrow([(26 + DXB, CY), (40 + DXB, CY)])
+    steps = [("group norm", "norm", 78), ("linear in", "conv", 66), ("layer norm", "norm", 74), ("+ P", None, 0),
+             ("attention", "attn", 82), ("+", None, 0), ("layer norm", "norm", 74), ("GEGLU", "mix", 66), ("+", None, 0),
+             ("linear out", "conv", 70), ("+", None, 0)]
+    x, at = 42 + DXB, {}
+    for i, (label, k, w) in enumerate(steps):
+        if k is None:
+            at[i] = x + 13
+            o += _merge(x + 13, CY, "+")
+            if label == "+ P":
+                o += K.text(x + 13, CY + 26, "table P", "xs")
+            x += 26
+        else:
+            at[i] = x
+            o += K.box(x, CY - BH / 2, w, BH, label, k)
+            x += w
+        if i < len(steps) - 1:
+            o += K.arrow([(x, CY), (x + 14, CY)])
+            x += 16
+    o += K.arrow([(x, CY), (x + 16, CY)]) + K.text(x + 22, CY, "y", "mt", "start")
+    # The residuals: around each attention sublayer, around the feed-forward, around the whole block.
+    for src, dst, lift, label in [(2, 5, 32, "an attention sublayer, × 2: its own norm, one table"), (6, 8, 32, "feed-forward"),
+                                  (None, 10, 58, "the input added back")]:
+        x0 = (at[src] - 8) if src is not None else 32 + DXB
+        o += K.arrow([(x0, CY), (x0, CY - lift), (at[dst], CY - lift), (at[dst], CY - 14)], hi=src is None)
+        o += K.text((x0 + at[dst]) / 2, CY - lift - 9, label, "xs")
+    o += K.text(480, H - 12, "the table P, a row of sinusoids per frame, is added to each attention's normed input, not to "
+                "the tokens the attention's output adds to", "sm")
+    return K.svg(W, H, o, "A frame attention")
+
+
+def frame_stream():
+    FRAMES, GAP = 32, 41
+    KEYFRAMES, STEP = [0, 12, 24, 25, 26, 27, 28, 29, 30, 31], 22
+    # Upstream's list: the first frame's cache as FRAMES copies, then each frame's appended, the second entry dropped
+    # once a frame's index plus FRAMES passes GAP + 1. Each frame reads the first two and the last FRAMES - 3.
+    seqs, caches = {}, []
+    for k in range(64):
+        history = (caches[:2] + caches[len(caches) - (FRAMES - 3):]) if caches else []
+        seqs[k] = history + [k]
+        caches = [k] * FRAMES if not caches else caches + [k]
+        if k + FRAMES > GAP + 1:
+            caches.pop(1)
+        assert len(caches) <= GAP + 1, "at most gap + 1 caches held"
+    for k in range(GAP + 1, 64):
+        assert seqs[k] == [0, k - GAP] + list(range(k - FRAMES + 3, k + 1)), "steady state: first, far, last, itself"
+    # The gap is the farthest a window's last frame lies from its second keyframe.
+    windows = [list(range(FRAMES))]
+    for _ in range(3):
+        windows.append([windows[-1][p] for p in KEYFRAMES] + list(range(windows[-1][-1] + 1, windows[-1][-1] + 1 + STEP)))
+    assert {w[-1] - w[1] for w in windows[1:]} == {GAP}, "41 = a window's last frame less its second keyframe"
+    W, H = 960, 312
+    X0, CW, RH, GAPY = 120, 25, 24, 12
+    KS = [1, 2, 13, 41, 42, 53]
+    TRACK = 12
+    o = K.text(480, 18, f"the streaming cache: what frame k attends to, by table row (window of {FRAMES}, gap {GAP})", "ttl")
+    for r in range(FRAMES):
+        o += K.text(X0 + r * CW + CW / 2, 40, str(r), "xs")
+    o += K.text(X0 - 12, 40, "table row", "xs", "end")
+    for i, k in enumerate(KS):
+        y = 52 + i * (RH + GAPY)
+        o += K.text(X0 - 12, y + RH / 2, f"frame {k}", "sm", "end")
+        seq = seqs[k]
+        for r, f in enumerate(seq):
+            x = X0 + r * CW + 1
+            cls = "on2" if r == len(seq) - 1 else "on" if r == 0 else "on3" if r == 1 else "cell"
+            o += K.rect(x, y, CW - 2, RH, "cell", 2)
+            if f == 0 and 0 < r < len(seq) - 1:
+                cls = "off"
+            o += K.rect(x, y, CW - 2, RH, cls, 2)
+            o += K.text(x + (CW - 2) / 2, y + RH / 2, str(f), "xs")
+            if f == TRACK and r < len(seq) - 1:
+                o += _outline(x - 1, y - 1, CW, RH + 2, hi=True)
+    y = 52 + len(KS) * (RH + GAPY) + 6
+    o += K.text(480, y, "orange: the first frame, row 0 · purple: the far frame, row 1 · grey: copies of the first frame's "
+                "cache, the list's start · blue: the frame itself", "sm")
+    o += K.text(480, y + 20, f"outlined: frame {TRACK}, a row earlier each frame, then out of reach, then the far frame at row "
+                "1: its keys and values move with its row", "sm")
+    return K.svg(W, H, o, "The streaming frame cache")

@@ -21,5 +21,6 @@ without the bottom-up pass. Masks, class maps and depth are YOLO26's.
 relative or a metric depth head. [Video Depth Anything][ref:chen2025vda] adds
 frame attentions to the fusion, so its
 batch is clips of frames, and it also runs a frame at a time, attending to the
-cached features of earlier frames (*Frame Attention*). *YOLO* and *Depth
-Anything* tell the two lines as generations of a policy.
+cached features of earlier frames
+([Frame Attention][mp:frame_attention/stream]). *YOLO* and *Depth Anything*
+tell the two lines as generations of a policy.

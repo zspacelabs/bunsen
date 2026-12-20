@@ -19,6 +19,18 @@ use crate::blocks::images::{
 /// fusion, in their forward order
 /// ([`frame_windows`](PyramidFusionMeta::frame_windows)). Its tensors are
 /// handles: a clone shares their memory.
+///
+/// ## Architecture
+#[doc = architecture_doc!("frame_attention/summary")]
+///
+/// See [Frame Attention][mp:frame_attention] for the rest: attention across
+/// frames, the block, clips and windows, re-fed keyframes, and the
+/// streaming frame cache: what a frame reads, and why its normed inputs are
+/// cached.
+///
+/// [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
+/// [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
+/// [ref:guo2024animatediff]: https://arxiv.org/abs/2307.04725
 #[derive(Debug, Clone, Default)]
 pub struct DenseFrameCache {
     /// Each frame attention's cache of the frame, in forward order.

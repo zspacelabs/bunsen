@@ -390,3 +390,10 @@
 //! - [`crate::kits::images::depth::driver::video`]
 //! - [`crate::blocks::maps::MapExpAffine2d`]
 //! - [`crate::blocks::maps::MapScale2d`]
+//!
+//! `frame_attention`:
+//! - [`crate::blocks::images::attention::FrameSelfAttention`]
+//! - [`crate::blocks::images::attention::FrameSelfAttentionCache`]
+//! - [`crate::blocks::maps::FrameAttentionRun`]
+//! - [`crate::blocks::images::models::dense_prediction::DenseFrameCache`]
+//! - [`crate::kits::images::depth::driver::video::VideoDepthStreamCaches`]

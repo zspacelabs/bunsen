@@ -116,6 +116,18 @@ impl VideoDepthStreamConfig {
 /// [`history`](Self::history) is what the next frame attends to; its cache
 /// is then [`push`](Self::push)ed. The list holds at most `gap + 1` caches,
 /// the first frame's copies counted (they share their tensors).
+///
+/// ## Architecture
+#[doc = architecture_doc!("frame_attention/summary")]
+///
+/// See [Frame Attention][mp:frame_attention] for the rest: attention across
+/// frames, the block, clips and windows, re-fed keyframes, and this
+/// schedule: the first frame's copies, the far frame, the recent ones, and
+/// the table row each takes.
+///
+/// [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
+/// [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
+/// [ref:guo2024animatediff]: https://arxiv.org/abs/2307.04725
 #[derive(Debug, Clone)]
 pub struct VideoDepthStreamCaches {
     frames: usize,

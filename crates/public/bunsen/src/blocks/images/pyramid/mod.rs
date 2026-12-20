@@ -69,6 +69,7 @@
 //! [mp:dense_heads/fused]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#fused
 //! [mp:dense_heads/maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#maps
 //! [mp:dense_prediction_algebra/strides]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html#strides
+//! [mp:frame_attention/clips]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html#clips
 //! [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
 //! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 //! [ref:lin2017fpn]: https://arxiv.org/abs/1612.03144

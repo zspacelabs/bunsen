@@ -40,6 +40,8 @@
 //! [mp:dense_heads/maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#maps
 //! [mp:depth_outputs/alignment]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#alignment
 //! [mp:depth_outputs/video]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html#video
+//! [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
+//! [mp:frame_attention/stream]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html#stream
 //! [mp:map_algebra/tails]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html#tails
 //! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 //! [ref:ranftl2020midas]: https://arxiv.org/abs/1907.01341
