@@ -397,3 +397,9 @@
 //! - [`crate::blocks::maps::FrameAttentionRun`]
 //! - [`crate::blocks::images::models::dense_prediction::DenseFrameCache`]
 //! - [`crate::kits::images::depth::driver::video::VideoDepthStreamCaches`]
+//!
+//! `yolo`:
+//! - [`crate::kits::images::support::yolo`]
+//! - [`crate::kits::images::detection::yolo`]
+//! - [`crate::kits::images::segmentation::yolo`]
+//! - [`crate::kits::images::depth::yolo`]

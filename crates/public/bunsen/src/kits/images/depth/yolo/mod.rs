@@ -26,6 +26,18 @@
 //! ([`yolo_depth_estimator_rekey`](interop::ultralytics::yolo_depth_estimator_rekey)).
 //!
 //! The release files are AGPL-3.0; bunsen ships none of them.
+//!
+//! ## Architecture
+#![doc = architecture_doc!("yolo/summary")]
+//!
+//! See [YOLO][mp:yolo] for the rest: the YOLO generations as one policy, the
+//! scale rule, and the depth estimator beside the other tasks over one body:
+//! the detector's, read by a fused head.
+//!
+//! [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
+//! [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
+//! [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
+//! [mp:yolo]: https://zspacelabs.ai/bunsen/book/modelopedia/f-yolo.html
 
 pub mod interop;
 pub mod pretrained;

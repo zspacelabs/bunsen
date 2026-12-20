@@ -107,7 +107,11 @@ PARTS = [
          "Self-attention across a clip's frames at every position; clips and windows; re-fed keyframes; a streaming "
          "cache of normed inputs.", "dense"),
     ]),
-    ("V · Dense families", []),  # no page yet: nav() leaves an empty part out
+    ("V · Dense families", [
+        ("f-yolo", "YOLO", "Family",
+         "One-stage detectors as one policy: v8, 11 and 26 by generation and scale; detection, masks, class maps and "
+         "depth over one body.", "dense"),
+    ]),
     ("Back matter", [("references", "References", "Back matter", "The papers behind every family and combinator.", "atlas")]),
 ]
 FLAT = [p for _, ps in PARTS for p in ps]
@@ -164,8 +168,15 @@ def img_links(s):
 # ------------------------------------------------------------------ the unified tree and the map
 DENSE_TREE = IB.N("Dense predictors", "", "every model below is one generic dense model: a backbone's taps, a pyramid fusion, "
                   "heads", "dense-algebra.html", [], [
-    IB.N("YOLO", "2023–25", "a conv net's last three stages, fused top-down then bottom-up; towers and map heads over one body",
-         "dense-algebra.html#lines", flags="kit"),
+    IB.N("YOLO", "2016", "one network, one pass: a box and class scores at every cell of a grid", "f-yolo.html#lineage", [], [
+        IB.N("YOLOv8", "2023", "C2f aggregations; anchor-free, decoupled towers; box sides as distributions",
+             "f-yolo.html#v8", [], [
+            IB.N("YOLO11", "2024", "C3k2 and C2PSA aggregations; depthwise class towers", "f-yolo.html#v11", [], [
+                IB.N("YOLO26", "2026", "one-to-one towers beside the others, no DFL; instance, semantic and depth heads",
+                     "f-yolo.html#v26"),
+            ]),
+        ], flags="kit"),
+    ], flags="boundary"),
     IB.N("DPT", "2021", "a ViT's layers reassembled into a pyramid, refined top-down, read by one map head",
          "dense-algebra.html#lines", [], [
         IB.N("Depth Anything V2 · Video Depth Anything", "2024–25", "DPT on DINOv2; frame attention in the fusion",
@@ -278,11 +289,13 @@ SEE_ALSO = {
                 ("d-maps", "the steps a conv net's stem, stages and units are made of")],
     "tx-algebra": [("lm-algebra", "the same algebra for language models"), ("sp-algebra", "and for speech"),
                    ("dense-algebra", "the vision encoder as a dense predictor's backbone")],
-    "dense-algebra": [("algebra", "the conv net, one of its backbones"), ("tx-algebra", "the vision encoder, the other")],
+    "dense-algebra": [("algebra", "the conv net, one of its backbones"), ("tx-algebra", "the vision encoder, the other"),
+                      ("f-yolo", "the YOLO line, the dense model on a conv net")],
     "d-maps": [("algebra", "the conv net, built of these steps"), ("c-residual", "why the add trains"),
                ("c-drop", "drop path and DropBlock"), ("d-pyramid", "the fusion whose laterals and fuses are sequences"),
                ("d-depth", "what the regression tails' depth means"),
-               ("d-frames", "the step kind that mixes a clip's frames")],
+               ("d-frames", "the step kind that mixes a clip's frames"),
+               ("f-yolo", "the YOLO generations, which choose among the aggregations")],
     "d-pyramid": [("d-maps", "the steps its laterals, resamples and fuses are made of"),
                   ("tx-algebra", "the one-resolution encoder a reassemble makes a pyramid of"),
                   ("c-residual", "the residual unit DPT's conv units descend from"),
@@ -293,7 +306,8 @@ SEE_ALSO = {
                 ("c-head", "the conv net's head: one vector, where a dense head returns maps"),
                 ("d-masks", "what a segmenter's prototypes and mask coefficients make"),
                 ("d-classmaps", "what a semantic segmenter's class map holds"),
-                ("d-depth", "what a depth head's map holds")],
+                ("d-depth", "what a depth head's map holds"),
+                ("f-yolo", "the towers each YOLO generation chooses")],
     "d-masks": [("d-heads", "the prototype head, the coefficient towers, and the selection before assembly"),
                 ("d-classmaps", "the other way to label pixels: a class each, no instances")],
     "d-classmaps": [("d-heads", "the map head that returns the logits"),
@@ -309,6 +323,12 @@ SEE_ALSO = {
                  ("d-maps", "the step kinds a frame attention is one of"),
                  ("t-attention", "self-attention over a map's patches, where this one is over frames"),
                  ("l-cache", "the KV cache, which a frame cache is not")],
+    "f-yolo": [("dense-algebra", "the dense model every YOLO task lowers to"),
+               ("d-maps", "the cross-stage aggregations: C2f, C3k2, C3k, SPPF, C2PSA"),
+               ("d-pyramid", "the neck: top-down, then bottom-up, concatenating"),
+               ("d-heads", "the towers, distribution box regression, suppression and one-to-one heads"),
+               ("d-masks", "the instance segmenter's prototypes"), ("d-classmaps", "the semantic segmenter's class map"),
+               ("d-depth", "the depth estimator's metric depth"), ("algebra", "the conv net, the YOLO backbone")],
     "lm-algebra": [("tx-algebra", "the vision encoder's version"), ("sp-algebra", "speech models built on it")],
     "s-encoder": [("t-patch", "patch embedding, vision's stem")],
     "s-stem": [("t-patch", "patch embedding, vision's stem"), ("t-merge", "patch merging")],

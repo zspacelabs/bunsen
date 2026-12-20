@@ -444,6 +444,13 @@ title = "Mistral 7B"
 venue = "arXiv"
 url = "https://arxiv.org/abs/2310.06825"
 
+[jocher2026yolo26]
+authors = "G. Jocher, J. Qiu, M. Liu, S. Lyu, F. C. Akyon, M. E. Kalfaoglu"
+year = 2026
+title = "Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2606.03748"
+
 [jordan2024]
 authors = "K. Jordan, et al."
 year = 2024
@@ -829,6 +836,13 @@ title = "AM-RADIO: Agglomerative Vision Foundation Model — Reduce All Domains 
 venue = "CVPR 2024"
 url = "https://arxiv.org/abs/2312.06709"
 
+[redmon2016yolo]
+authors = "J. Redmon, S. Divvala, R. Girshick, A. Farhadi"
+year = 2016
+title = "You Only Look Once: Unified, Real-Time Object Detection"
+venue = "CVPR 2016"
+url = "https://arxiv.org/abs/1506.02640"
+
 [rekesh2023]
 authors = "D. Rekesh, N. R. Koluguri, S. Kriman, et al."
 year = 2023
@@ -1010,6 +1024,20 @@ year = 2023
 title = "Llama 2: Open Foundation and Fine-Tuned Chat Models"
 venue = "arXiv"
 url = "https://arxiv.org/abs/2307.09288"
+
+[ultralytics2023yolov8]
+authors = "G. Jocher, A. Chaurasia, J. Qiu"
+year = 2023
+title = "Ultralytics YOLOv8"
+venue = "Ultralytics Docs"
+url = "https://docs.ultralytics.com/models/yolov8/"
+
+[ultralytics2024yolo11]
+authors = "G. Jocher, J. Qiu"
+year = 2024
+title = "Ultralytics YOLO11"
+venue = "Ultralytics Docs"
+url = "https://docs.ultralytics.com/models/yolo11/"
 
 [vaswani2017]
 authors = "A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, Ł. Kaiser, I. Polosukhin"

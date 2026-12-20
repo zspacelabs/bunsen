@@ -70,6 +70,7 @@
 //! [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
 //! [mp:mask_prototypes]: https://zspacelabs.ai/bunsen/book/modelopedia/d-masks.html
 //! [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
+//! [mp:yolo]: https://zspacelabs.ai/bunsen/book/modelopedia/f-yolo.html
 //! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 //! [ref:lin2017fpn]: https://arxiv.org/abs/1612.03144
 //! [ref:liu2018panet]: https://arxiv.org/abs/1803.01534
