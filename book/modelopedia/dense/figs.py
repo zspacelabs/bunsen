@@ -835,3 +835,59 @@ def frame_stream():
     o += K.text(480, y + 20, f"outlined: frame {TRACK}, a row earlier each frame, then out of reach, then the far frame at row "
                 "1: its keys and values move with its row", "sm")
     return K.svg(W, H, o, "The streaming frame cache")
+
+
+def yolo_tasks():
+    W, H = 960, 330
+    cy = 112
+    o = ""
+    # The image, the backbone and its taps.
+    o += K.rect(14, cy - 30, 60, 60, "cell", 2)
+    for i in (1, 2):
+        o += f'<path d="M{14 + 20 * i},{cy - 30} L{14 + 20 * i},{cy + 30} M14,{cy - 30 + 20 * i} L74,{cy - 30 + 20 * i}" class="line"/>'
+    o += K.text(44, cy + 44, "image", "sm")
+    o += K.arrow([(78, cy), (94, cy)])
+    o += _box(96, cy - 40, 128, 80, "backbone", "conv", "stem · 4 stages · SPPF")
+    o += K.text(160, cy + 26, "C2PSA from YOLO11", "xs")
+    o += K.arrow([(224, cy), (246, cy)])
+    o += K.text(235, cy - 12, "taps", "xs")
+    # The neck: the top-down pass, then the bottom-up pass, each returning three levels.
+    levels = lambda x, cls: _pyramid(x, cy, [40, 28, 18], cls, ["8", "16", "32"])
+    o += levels(270, "b conv")
+    o += K.arrow([(300, cy), (316, cy)])
+    o += _box(318, cy - 34, 104, 68, "top-down pass", "mix", "nearest ×2 · cat")
+    o += K.arrow([(422, cy), (438, cy)])
+    o += levels(462, "b mix")
+    o += K.arrow([(492, cy), (508, cy)])
+    o += _box(510, cy - 34, 104, 68, "bottom-up pass", "mix", "3×3 stride 2 · cat")
+    o += K.arrow([(614, cy), (630, cy)])
+    o += levels(654, "b mix")
+    o += K.text(462, cy - 66, "levels, by stride", "xs")
+    o += K.text(462, 18, "one body: the classifier's conv net, headless, and a PAN neck", "sm")
+    # The heads, one column, and their named sets.
+    HX, HW, SX, SW, RH = 700, 120, 834, 118, 50
+    o += K.text(HX + HW / 2, 18, "heads", "sm") + K.text(SX + SW / 2, 18, "named sets", "sm")
+    tasks = [
+        (30, ("detection", "box, class towers"), ("boxes · classes", "strides 8, 16, 32", "YOLOv8, 11 and 26")),
+        (92, ("instance masks", "+ prototype head"), ("+ mask_coefficients", "+ prototypes: stride 4", "YOLO26 -seg")),
+        (154, ("depth", "fused head"), ("depth", "stride 4", "YOLO26 -depth")),
+        (218, ("semantic", "class map head"), ("classes", "stride 8", "YOLO26 -sem")),
+    ]
+    for y, (label, sub), (names, strides, builds) in tasks:
+        o += _box(HX, y, HW, RH, label, "pool", sub)
+        o += K.arrow([(HX + HW, y + RH / 2), (SX - 2, y + RH / 2)])
+        o += K.rect(SX, y, SW, RH, "b io", 4)
+        o += K.text(SX + SW / 2, y + 12, names, "xs") + K.text(SX + SW / 2, y + 25, strides, "xs")
+        o += K.text(SX + SW / 2, y + 39, builds, "xs")
+        if y < 200:
+            o += K.arrow([(684, cy), (HX - 2, y + RH / 2)])
+    # The semantic segmenter: the top-down pass's levels, with no bottom-up pass; its head reads the finest.
+    sy = 218 + RH / 2
+    o += _wire([(462, cy + 53), (462, sy)])
+    o += K.arrow([(462, sy), (HX - 2, sy)])
+    o += K.text(581, sy - 10, "the top-down pass's levels: the head reads the finest", "xs")
+    o += K.text(480, H - 34, "the tasks share the backbone and the neck, and differ in their heads; the semantic segmenter "
+                "has no bottom-up pass", "sm")
+    o += K.text(480, H - 14, "YOLO26's detection towers come twice, one copy for suppression and one for top-k; its "
+                "segmenter's mask coefficients too", "sm")
+    return K.svg(W, H, o, "One body, four tasks")

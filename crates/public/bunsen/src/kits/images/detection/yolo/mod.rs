@@ -31,6 +31,18 @@
 //! ([`yolo_detector_rekey`](interop::ultralytics::yolo_detector_rekey)).
 //!
 //! The release files are AGPL-3.0; bunsen ships none of them.
+//!
+//! ## Architecture
+#![doc = architecture_doc!("yolo/summary")]
+//!
+//! See [YOLO][mp:yolo] for the rest: the YOLO generations as one policy, the
+//! scale rule, what YOLOv8, YOLO11 and YOLO26 each change, and the four tasks
+//! over one body.
+//!
+//! [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
+//! [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
+//! [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
+//! [mp:yolo]: https://zspacelabs.ai/bunsen/book/modelopedia/f-yolo.html
 
 pub mod pretrained;
 

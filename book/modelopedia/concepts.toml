@@ -765,3 +765,15 @@ items = [
     "bunsen::blocks::images::models::dense_prediction::DenseFrameCache",
     "bunsen::kits::images::depth::driver::video::VideoDepthStreamCaches",
 ]
+
+# V · Dense families
+
+[yolo]
+page = "f-yolo"
+cites = ["redmon2016yolo", "ultralytics2023yolov8", "ultralytics2024yolo11", "jocher2026yolo26"]
+items = [
+    "bunsen::kits::images::support::yolo",
+    "bunsen::kits::images::detection::yolo",
+    "bunsen::kits::images::segmentation::yolo",
+    "bunsen::kits::images::depth::yolo",
+]
