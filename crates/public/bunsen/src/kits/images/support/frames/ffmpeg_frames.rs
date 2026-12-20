@@ -72,9 +72,14 @@ const OUTPUT_ARGS: [&str; 9] = [
 /// platform's `ffmpeg` capture device: `v4l2` on Linux, `avfoundation` on
 /// macOS, `dshow` on Windows.
 ///
-/// Only the Linux (`v4l2`) form is tested; the macOS and Windows forms follow
-/// `ffmpeg`'s device documentation (<https://ffmpeg.org/ffmpeg-devices.html>)
-/// and are untested.
+/// The Linux (`v4l2`) and macOS (`avfoundation`) forms are tested; the
+/// Windows form follows `ffmpeg`'s device documentation
+/// (<https://ffmpeg.org/ffmpeg-devices.html>) and is untested.
+///
+/// On macOS, [`FfmpegFrames::try_open_camera`] first lists the camera's modes
+/// (each a size and a range of rates), and captures at a mode's top rate:
+/// `avfoundation` opens a camera at no other, and its default (29.97) is one
+/// few Mac cameras offer.
 #[derive(Config, Debug, PartialEq)]
 pub struct FfmpegCameraConfig {
     /// The camera, as the platform's capture device names it: a device file
@@ -92,6 +97,10 @@ pub struct FfmpegCameraConfig {
 
     /// The capture rate, frames a second: one the camera offers; its default
     /// when `None`.
+    ///
+    /// On macOS, [`FfmpegFrames::try_open_camera`] asks the camera for the
+    /// lowest of its modes' top rates at or above it (the highest of them when
+    /// none is, or when `None`).
     #[config(default = "None")]
     pub frame_rate: Option<f64>,
 }
@@ -111,6 +120,12 @@ impl FfmpegCameraConfig {
     /// The `ffmpeg` input arguments that open the camera:
     /// `-f <device> [-framerate <rate>] [-video_size <width>x<height>] -i
     /// <input>`.
+    ///
+    /// On macOS, a rate is also the input's `-r <rate>`: `avfoundation`
+    /// stamps frames in microseconds, and with no `-r` its stream's rate is
+    /// `1000k`, which `ffmpeg-sidecar` does not parse (its frames would never
+    /// be read). The frames are stamped at the rate, each still passed through
+    /// once.
     ///
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
@@ -144,12 +159,46 @@ impl FfmpegCameraConfig {
         let mut args = vec!["-f".to_string(), format.to_string()];
         if let Some(rate) = self.frame_rate {
             args.extend(["-framerate".to_string(), rate.to_string()]);
+            if cfg!(target_os = "macos") {
+                args.extend(["-r".to_string(), rate.to_string()]);
+            }
         }
         if let Some([height, width]) = self.size {
             args.extend(["-video_size".to_string(), format!("{width}x{height}")]);
         }
         args.extend(["-i".to_string(), input]);
         Ok(args)
+    }
+
+    /// The config to open on macOS: its rate one of the camera's modes' top
+    /// rates ([`avfoundation_rate`]), from the modes `ffmpeg` lists for it;
+    /// 30 when it lists none.
+    ///
+    /// # Errors
+    /// The [`FfmpegFrames`] spawn errors of `ffmpeg`.
+    fn try_avfoundation_config(&self) -> BunsenResult<Self> {
+        let modes = try_avfoundation_modes(FFMPEG_PROGRAM, &self.device)?;
+        let rate = avfoundation_rate(&modes, self.size, self.frame_rate);
+        let rate = match rate {
+            Some(rate) => rate,
+            None => {
+                log::warn!(
+                    "camera {}: ffmpeg lists no modes for it; asking for 30 frames/s",
+                    self.device
+                );
+                AVFOUNDATION_FALLBACK_RATE
+            }
+        };
+        if let Some(wanted) = self.frame_rate
+            && (wanted - rate).abs() >= AVFOUNDATION_RATE_TOLERANCE
+        {
+            log::info!(
+                "camera {}: captures at {rate} frames/s, not {wanted}: avfoundation opens a \
+                 camera only at a mode's top rate",
+                self.device
+            );
+        }
+        Ok(self.clone().with_frame_rate(Some(rate)))
     }
 
     /// The platform's capture device, and `device` as its input names it.
@@ -173,6 +222,97 @@ impl FfmpegCameraConfig {
             ))),
         }
     }
+}
+
+/// The rate a macOS camera is asked for when `ffmpeg` lists no modes for it.
+const AVFOUNDATION_FALLBACK_RATE: f64 = 30.0;
+
+/// How near a rate is to a mode's top rate for `avfoundation` to take it.
+const AVFOUNDATION_RATE_TOLERANCE: f64 = 0.01;
+
+/// A capture mode `avfoundation` lists for a camera: its size, and its top
+/// rate (the only one it opens the mode at).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct AvfoundationMode {
+    /// `[height, width]`.
+    size: [usize; 2],
+    /// Frames a second.
+    max_rate: f64,
+}
+
+/// The modes in `ffmpeg`'s log of a camera it would not open:
+/// `  1280x720@[15.000000 30.000000]fps` lines.
+fn parse_avfoundation_modes(log: &str) -> Vec<AvfoundationMode> {
+    log.lines()
+        .filter_map(|line| {
+            // `<width>x<height>@[<min>` and `<max>]fps`, the line's last two
+            // words.
+            let mut words = line.split_whitespace().rev();
+            let max = words.next()?.strip_suffix("]fps")?;
+            let (size, _min) = words.next()?.split_once("@[")?;
+            let (width, height) = size.split_once('x')?;
+            let mode = AvfoundationMode {
+                size: [height.parse().ok()?, width.parse().ok()?],
+                max_rate: max.parse().ok()?,
+            };
+            (mode.max_rate.is_finite() && mode.max_rate > 0.0).then_some(mode)
+        })
+        .collect()
+}
+
+/// The top rate to ask of a camera of `modes`: of the modes of `size` (all
+/// of them when `None`, or when none is that size), the lowest top rate at or
+/// above `wanted`, or the highest when none is or `wanted` is `None`; `None`
+/// when there are no modes.
+fn avfoundation_rate(
+    modes: &[AvfoundationMode],
+    size: Option<[usize; 2]>,
+    wanted: Option<f64>,
+) -> Option<f64> {
+    let sized: Vec<f64> = modes
+        .iter()
+        .filter(|m| size.is_none_or(|s| m.size == s))
+        .map(|m| m.max_rate)
+        .collect();
+    let rates = if sized.is_empty() {
+        modes.iter().map(|m| m.max_rate).collect()
+    } else {
+        sized
+    };
+    let highest = rates.iter().copied().reduce(f64::max)?;
+    let Some(wanted) = wanted else {
+        return Some(highest);
+    };
+    Some(
+        rates
+            .iter()
+            .copied()
+            .filter(|&r| r >= wanted - AVFOUNDATION_RATE_TOLERANCE)
+            .reduce(f64::min)
+            .unwrap_or(highest),
+    )
+}
+
+/// The modes `program` lists for the `avfoundation` camera `device`: asked
+/// for a rate no camera offers, `ffmpeg` refuses it, and lists them.
+///
+/// # Errors
+/// The [`FfmpegFrames`] spawn errors of `program`.
+fn try_avfoundation_modes(
+    program: &str,
+    device: &str,
+) -> BunsenResult<Vec<AvfoundationMode>> {
+    let output = Command::new(program)
+        .args(["-hide_banner", "-nostdin", "-f", "avfoundation"])
+        .args(["-framerate", "0.001", "-i", device])
+        .args(["-frames:v", "0", "-f", "null", "-"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .output()
+        .map_err(FfmpegFrames::spawn_error(program))?;
+    Ok(parse_avfoundation_modes(&String::from_utf8_lossy(
+        &output.stderr,
+    )))
 }
 
 /// What an [`FfmpegFrames`] reads, which sorts its failures.
@@ -290,6 +430,15 @@ impl FfmpegFrames {
     ///   `ffmpeg` cannot open (busy, or no such size or rate), with `ffmpeg`'s
     ///   error lines as details.
     pub fn try_open_camera(config: &FfmpegCameraConfig) -> BunsenResult<Self> {
+        // Checked before `ffmpeg` lists a macOS camera's modes.
+        config.try_input_args()?;
+        let macos;
+        let config = if cfg!(target_os = "macos") {
+            macos = config.try_avfoundation_config()?;
+            &macos
+        } else {
+            config
+        };
         let input = config.try_input_args()?;
         if cfg!(target_os = "linux") {
             fs::metadata(&config.device).map_err(sys_at("open", &config.device))?;
@@ -877,6 +1026,24 @@ mod tests {
             );
             assert_eq!(FfmpegCameraConfig::default_device(), Some("/dev/video0"));
         }
+        if cfg!(target_os = "macos") {
+            assert_eq!(
+                args,
+                [
+                    "-f",
+                    "avfoundation",
+                    "-framerate",
+                    "30",
+                    "-r",
+                    "30",
+                    "-video_size",
+                    "640x480",
+                    "-i",
+                    "/dev/video0"
+                ]
+            );
+            assert_eq!(FfmpegCameraConfig::default_device(), Some("0"));
+        }
         let bare = FfmpegCameraConfig::new("0".into())
             .try_input_args()
             .unwrap();
@@ -892,6 +1059,66 @@ mod tests {
                 .message_contains("frame_rate")
                 .assert_err(&config.clone().with_frame_rate(Some(rate)).try_input_args());
         }
+    }
+
+    /// The modes in `ffmpeg`'s log of an `avfoundation` camera it would not
+    /// open, as a FaceTime HD Camera's (`ffmpeg` 8): sizes and top rates;
+    /// other lines skipped.
+    #[test]
+    fn test_parse_avfoundation_modes() {
+        let log = "\
+[in#0 @ 0x74bb010000] Selected framerate (0.001000) is not supported by the device.
+[in#0 @ 0x74bb010000] Supported modes:
+[in#0 @ 0x74bb010000]   1920x1080@[15.000000 30.000000]fps
+[in#0 @ 0x74bb010000]   640x480@[1.000000 29.970030]fps
+[in#0 @ 0x74bac20000] Error opening input: Input/output error
+Error opening input file 0.
+";
+        assert_eq!(
+            parse_avfoundation_modes(log),
+            [
+                AvfoundationMode {
+                    size: [1080, 1920],
+                    max_rate: 30.0
+                },
+                AvfoundationMode {
+                    size: [480, 640],
+                    max_rate: 29.97003
+                },
+            ]
+        );
+        assert_eq!(parse_avfoundation_modes(""), []);
+    }
+
+    /// A macOS camera's rate: the lowest top rate at or above the one wanted,
+    /// of the modes of the size; else the highest.
+    #[test]
+    fn test_avfoundation_rate() {
+        let mode = |height, width, max_rate| AvfoundationMode {
+            size: [height, width],
+            max_rate,
+        };
+        let modes = [
+            mode(720, 1280, 30.0),
+            mode(720, 1280, 60.0),
+            mode(480, 640, 15.0),
+        ];
+        assert_eq!(avfoundation_rate(&modes, None, None), Some(60.0));
+        assert_eq!(avfoundation_rate(&modes, None, Some(10.0)), Some(15.0));
+        assert_eq!(avfoundation_rate(&modes, None, Some(20.0)), Some(30.0));
+        assert_eq!(avfoundation_rate(&modes, None, Some(29.995)), Some(30.0));
+        assert_eq!(avfoundation_rate(&modes, None, Some(120.0)), Some(60.0));
+        assert_eq!(
+            avfoundation_rate(&modes, Some([720, 1280]), Some(10.0)),
+            Some(30.0)
+        );
+        assert_eq!(
+            avfoundation_rate(&modes, Some([480, 640]), None),
+            Some(15.0)
+        );
+        // No mode of the size: every mode's.
+        assert_eq!(avfoundation_rate(&modes, Some([1, 1]), None), Some(60.0));
+        assert_eq!(avfoundation_rate(&[], None, Some(30.0)), None);
     }
 
     /// A camera device file that is not there is `Absent`, naming it.

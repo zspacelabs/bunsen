@@ -59,11 +59,12 @@ pub struct VideoDepthLiveCommand {
     /// The most frames a second to sample [default: the model's pace].
     ///
     /// It is the capture rate asked of the camera, too (the camera's own by
-    /// default). The run samples the camera's newest frame every D/W, or
-    /// every 1/N when that is longer, whatever rate the camera keeps. While N
-    /// binds, a map is shown W/N + D + 8/N after its frame's capture windowed
-    /// (1/N + D streaming), not 2D + 8·D/W: a block's W frames take W/N to
-    /// capture before it runs.
+    /// default); on macOS, the camera's nearest mode rate at or above it,
+    /// the only rates it opens at. The run samples the camera's newest frame
+    /// every D/W, or every 1/N when that is longer, whatever rate the camera
+    /// keeps. While N binds, a map is shown W/N + D + 8/N after its frame's
+    /// capture windowed (1/N + D streaming), not 2D + 8·D/W: a block's W frames
+    /// take W/N to capture before it runs.
     #[arg(long, value_name = "N", value_parser = parse_frame_rate)]
     fps: Option<f64>,
 
