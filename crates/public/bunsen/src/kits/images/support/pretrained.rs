@@ -8,6 +8,7 @@ use alloc::{
     vec::Vec,
 };
 use core::fmt::Debug;
+use std::path::Path;
 
 use burn::tensor::Device;
 
@@ -112,6 +113,27 @@ pub trait ImageKitContract:
         )))
     }
 
+    /// The config of a build's `config.json` (its [`CONFIG`] resource, at
+    /// `path`), over `stated`, the geometry the build states, when it states
+    /// one. By default, a timm `config.json`:
+    /// [`try_with_timm_config`](Self::try_with_timm_config) onto the stated
+    /// geometry, else [`from_timm_config`](Self::from_timm_config). A kit
+    /// whose rows bind another ecosystem's `config.json` reads it here.
+    ///
+    /// # Errors
+    /// As [`timm_model_config_from_path`] and the two conversions; the
+    /// kit's, for its own file.
+    fn try_from_config_file(
+        path: &Path,
+        stated: Option<Self>,
+    ) -> BunsenResult<Self> {
+        let timm = timm_model_config_from_path(path)?;
+        match stated {
+            Some(config) => config.try_with_timm_config(&timm),
+            None => Self::from_timm_config(&timm),
+        }
+    }
+
     /// The model of `loaded`'s checkpoint, built from `config`.
     ///
     /// # Errors
@@ -179,13 +201,15 @@ impl<C: ImageKitContract> ImageConstructConfig<C> {
         self
     }
 
-    /// The config `model` is built from: the explicit one, else the
-    /// geometry the build states (its template class's, for a timm row),
-    /// with its loaded timm `config.json`'s per-weights settings onto it
-    /// when it has one, else that `config.json`'s architecture's.
+    /// The config `model` is built from: the explicit one, else, when the
+    /// build binds a `config.json`, the kit's reading of it over the geometry
+    /// the build states ([`ImageKitContract::try_from_config_file`]: for a
+    /// timm row, its template class's geometry with the file's per-weights
+    /// settings onto it, else the file's architecture's), else the stated
+    /// geometry.
     ///
     /// # Errors
-    /// As [`ImageKitContract::from_timm_config`];
+    /// As [`ImageKitContract::try_from_config_file`];
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause ([`Rule::Missing`] on `config`), when there
     /// is none: a given checkpoint needs [`with_config`](Self::with_config).
@@ -197,21 +221,17 @@ impl<C: ImageKitContract> ImageConstructConfig<C> {
         if let Some(config) = &self.config {
             return Ok(config.clone());
         }
-        if let Some(config) = model.stated(GEOMETRY)? {
-            return match loaded.and_then(|l| l.get(CONFIG)) {
-                Some(timm) => {
-                    C::try_with_timm_config(config, &timm_model_config_from_path(&timm.path)?)
-                }
-                None => Ok(config),
-            };
+        let stated = model.stated(GEOMETRY)?;
+        if let Some(file) = loaded.and_then(|l| l.get(CONFIG)) {
+            return C::try_from_config_file(&file.path, stated);
         }
-        if let Some(timm) = loaded.and_then(|l| l.get(CONFIG)) {
-            return C::from_timm_config(&timm_model_config_from_path(&timm.path)?);
+        if let Some(config) = stated {
+            return Ok(config);
         }
         Err(
             BunsenError::from(ConstraintError::new(C::CONSTRUCT, "config", Rule::Missing)).context(
                 format!(
-                    "{}: states no geometry and has no timm `config.json`; a given checkpoint \
+                    "{}: states no geometry and has no `config.json`; a given checkpoint \
                      needs `with_config`",
                     model.id()
                 ),

@@ -434,6 +434,27 @@ $contracts:
       $description: "A `YoloDepthEstimatorContractConfig`, as it serializes: the loader verifies it
         against the weights."
       $type: $object
+  depth-anything:
+    $kind: contract
+    $description: "A Depth Anything depth estimator: a `transformers`
+      `DepthAnythingForDepthEstimation` checkpoint (a Hub `-hf` repo's `model.safetensors`) and its
+      `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The state dict: a `-hf` repo's `model.safetensors`."
+        $format:
+          - safetensors
+      config:
+        $description: "The repo's `config.json`: a `DepthAnythingConfig`, its `DINOv2` backbone
+          section, the neck's and the head's widths, and the head's kind, which the model is built
+          from."
+        $format:
+          - json
+    $args:
+      eval_transform:
+        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
+          it serializes."
+        $type: $object
   gemma-lm:
     $kind: contract
     $description: "A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry from

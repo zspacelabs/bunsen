@@ -1,5 +1,12 @@
-// `ResNetV2`'s policy: timm's `ResNetV2` knobs, and their lowering onto the
-// generic conv net.
+//! # The `ResNetV2` policy
+//!
+//! [`ResNetV2ContractConfig`]: the pre-activation `ResNet` and `BiT` in
+//! timm's knobs, lowered to the generic
+//! [`ConvNetStructureConfig`].
+//! The image kits share it: the
+//! [`classification::resnetv2`](crate::kits::images::classification::resnetv2)
+//! kit's classifiers, and the hybrid `ViT`'s backbone (not pre-activation,
+//! SAME-padded), which the shared `ViT` policy, [`vit`](super::vit), builds.
 
 use alloc::{
     vec,
