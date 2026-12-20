@@ -997,6 +997,13 @@ title = "Residual Networks Behave Like Ensembles of Relatively Shallow Networks"
 venue = "NeurIPS 2016"
 url = "https://arxiv.org/abs/1605.06431"
 
+[wang2020cspnet]
+authors = "C.-Y. Wang, H.-Y. M. Liao, I.-H. Yeh, Y.-H. Wu, P.-Y. Chen, J.-W. Hsieh"
+year = 2020
+title = "CSPNet: A New Backbone that can Enhance Learning Capability of CNN"
+venue = "CVPR Workshops 2020"
+url = "https://arxiv.org/abs/1911.11929"
+
 [wang2020eca]
 authors = "Q. Wang, B. Wu, P. Zhu, P. Li, W. Zuo, Q. Hu"
 year = 2020

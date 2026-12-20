@@ -12,7 +12,6 @@
 //! - [`crate::blocks::images::models::conv_net`]
 //! - [`crate::blocks::images::models::conv_net::ConvNetModel`]
 //! - [`crate::blocks::images::models::conv_net::ConvNetContractConfig`]
-//! - [`crate::blocks::maps`]
 //!
 //! `convolution`:
 //! - [`crate::blocks::conv::ConvBlock2d`]
@@ -360,3 +359,8 @@
 //! `dense_prediction_algebra`:
 //! - [`crate::blocks::images::models::dense_prediction`]
 //! - [`crate::blocks::images::models::dense_prediction::DensePredictionModel`]
+//!
+//! `map_algebra`:
+//! - [`crate::blocks::maps`]
+//! - [`crate::blocks::maps::MapSeq2d`]
+//! - [`crate::blocks::maps::MapAggregate2d`]

@@ -300,10 +300,20 @@ impl ModuleInit<MapSeq2d> for MapSeq2dConfig {
 }
 
 /// A sequence of [`MapStep2d`]s on a `[batch, channels, height, width]`
-/// feature map: conv blocks and max pools.
+/// feature map, run in order.
 ///
 /// Built (and validated) by [`Self::try_new`] or [`MapSeq2dConfig`].
 /// Implements [`MapSeq2dMeta`].
+///
+/// ## Architecture
+#[doc = architecture_doc!("map_algebra/summary")]
+///
+/// See [The Map Algebra][mp:map_algebra] for the rest: the step kinds,
+/// how a sequence folds its steps' channels and geometry, its taps and
+/// regularizer site, and the residual, aggregation and drop steps that hold
+/// sequences of their own.
+///
+/// [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
 #[derive(Module, Debug)]
 pub struct MapSeq2d {
     /// The steps, in order.
