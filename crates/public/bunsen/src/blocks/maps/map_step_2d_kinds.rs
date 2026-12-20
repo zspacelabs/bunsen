@@ -31,6 +31,9 @@ use crate::{
             attention::{
                 ChannelAttention,
                 ChannelAttentionConfig,
+                FrameSelfAttention,
+                FrameSelfAttentionConfig,
+                FrameSelfAttentionMeta,
                 SpatialSelfAttention,
                 SpatialSelfAttentionConfig,
                 SpatialSelfAttentionMeta,
@@ -236,6 +239,13 @@ step_meta!([ChannelAttentionConfig, ChannelAttention] |s| {
 
 step_meta!([SpatialSelfAttentionConfig, SpatialSelfAttention] |s| {
     in_channels: Some(SpatialSelfAttentionMeta::channels(s)),
+    out_channels_for(c): c,
+    stride: [1, 1],
+    try_output_resolution(r): Ok(r),
+});
+
+step_meta!([FrameSelfAttentionConfig, FrameSelfAttention] |s| {
+    in_channels: Some(FrameSelfAttentionMeta::channels(s)),
     out_channels_for(c): c,
     stride: [1, 1],
     try_output_resolution(r): Ok(r),

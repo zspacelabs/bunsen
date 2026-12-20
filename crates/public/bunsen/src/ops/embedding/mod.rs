@@ -11,7 +11,9 @@
 //! - [`inverse_frequency_table`] and [`positional_frequency_table`] build the
 //!   rotary position embedding (`RoPE`) angle tables.
 //! - [`sinusoid_table`] builds the sinusoidal position table of Whisper-style
-//!   audio encoders.
+//!   audio encoders; [`interleaved_sinusoid_table`] the Transformer's absolute
+//!   position table, each frequency's sine and cosine side by side (a frame
+//!   attention's).
 //! - [`fourier_grid_features`] builds the sine and cosine features of a 2-d
 //!   grid's rows and columns, which `XCiT`'s position encoding projects.
 //! - [`timestep_embedding`] embeds one scalar sinusoidally: a diffusion model's

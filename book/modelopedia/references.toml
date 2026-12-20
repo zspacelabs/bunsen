@@ -101,6 +101,13 @@ title = "Extending Context Window of Large Language Models via Positional Interp
 venue = "arXiv"
 url = "https://arxiv.org/abs/2306.15595"
 
+[chen2025vda]
+authors = "S. Chen, H. Guo, S. Zhu, F. Zhang, Z. Huang, J. Feng, B. Kang"
+year = 2025
+title = "Video Depth Anything: Consistent Depth Estimation for Super-Long Videos"
+venue = "CVPR 2025"
+url = "https://arxiv.org/abs/2501.12375"
+
 [child2019]
 authors = "R. Child, S. Gray, A. Radford, I. Sutskever"
 year = 2019
@@ -338,6 +345,13 @@ year = 2017
 title = "On Calibration of Modern Neural Networks"
 venue = "ICML 2017"
 url = "https://arxiv.org/abs/1706.04599"
+
+[guo2024animatediff]
+authors = "Y. Guo, C. Yang, A. Rao, Z. Liang, Y. Wang, Y. Qiao, M. Agrawala, D. Lin, B. Dai"
+year = 2024
+title = "AnimateDiff: Animate Your Personalized Text-to-Image Diffusion Models without Specific Tuning"
+venue = "ICLR 2024"
+url = "https://arxiv.org/abs/2307.04725"
 
 [he2016]
 authors = "K. He, X. Zhang, S. Ren, J. Sun"

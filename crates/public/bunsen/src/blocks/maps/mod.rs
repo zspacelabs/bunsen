@@ -13,7 +13,9 @@
 //!   - a constant pad ([`ConstantPad2d`]);
 //!   - a binomial blur that strides ([`BlurPool2d`]);
 //!   - a channel attention ([`ChannelAttention`]);
-//!   - self-attention over the map's positions ([`SpatialSelfAttention`]);
+//!   - self-attention over the map's positions ([`SpatialSelfAttention`]), or
+//!     over a clip's frames at each position ([`FrameSelfAttention`]): a batch
+//!     of clips;
 //!   - a spatial mixer ([`Res2Conv`], [`SplitAttn`], [`SelectiveKernel`]);
 //!   - a residual around an inner sequence ([`MapResidual2d`]);
 //!   - an aggregation over a chain of steps ([`MapAggregate2d`]);
@@ -79,6 +81,7 @@
 //! [`DropBlock2d`]: crate::blocks::images::drop::drop_block::DropBlock2d
 //! [`ChannelAttention`]: crate::blocks::images::attention::ChannelAttention
 //! [`SpatialSelfAttention`]: crate::blocks::images::attention::SpatialSelfAttention
+//! [`FrameSelfAttention`]: crate::blocks::images::attention::FrameSelfAttention
 //! [`Res2Conv`]: crate::blocks::images::mixers::Res2Conv
 //! [`SplitAttn`]: crate::blocks::images::mixers::SplitAttn
 //! [`SelectiveKernel`]: crate::blocks::images::mixers::SelectiveKernel

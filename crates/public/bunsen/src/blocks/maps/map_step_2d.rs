@@ -43,6 +43,8 @@ use crate::{
             attention::{
                 ChannelAttention,
                 ChannelAttentionConfig,
+                FrameSelfAttention,
+                FrameSelfAttentionConfig,
                 SpatialSelfAttention,
                 SpatialSelfAttentionConfig,
             },
@@ -164,6 +166,10 @@ pub enum MapStep2dConfig {
     /// Self-attention over the map's positions.
     SpatialAttention(SpatialSelfAttentionConfig),
 
+    /// Self-attention over a clip's frames at each position: the batch is
+    /// clips of the config's `frames`.
+    FrameAttention(FrameSelfAttentionConfig),
+
     /// A scale split (a spatial mixer).
     Res2(Res2ConvConfig),
 
@@ -227,6 +233,7 @@ impl MapStep2dConfig {
             Self::Drop(c) => c,
             Self::ChannelAttention(c) => c,
             Self::SpatialAttention(c) => c,
+            Self::FrameAttention(c) => c,
             Self::Res2(c) => c,
             Self::SplitAttn(c) => c,
             Self::SelectiveKernel(c) => c,
@@ -312,6 +319,7 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
             Self::Drop(c) => MapStep2d::Drop(c.try_init(device)?),
             Self::ChannelAttention(c) => MapStep2d::ChannelAttention(c.try_init(device)?),
             Self::SpatialAttention(c) => MapStep2d::SpatialAttention(c.try_init(device)?),
+            Self::FrameAttention(c) => MapStep2d::FrameAttention(c.try_init(device)?),
             Self::Res2(c) => MapStep2d::Res2(c.try_init(device)?),
             Self::SplitAttn(c) => MapStep2d::SplitAttn(c.try_init(device)?),
             Self::SelectiveKernel(c) => MapStep2d::SelectiveKernel(c.try_init(device)?),
@@ -325,8 +333,8 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
 
 /// One step of a [`MapSeq2d`](super::MapSeq2d): a conv block (norm after, or
 /// before), a norm and activation, an activation, a pool, a pad, a blur, a
-/// channel attention, a self-attention over the map's positions, a spatial
-/// mixer, a residual around an inner sequence,
+/// channel attention, a self-attention over the map's positions or over a
+/// clip's frames, a spatial mixer, a residual around an inner sequence,
 /// an aggregation over a chain of steps, a drop block at wrapped steps'
 /// regularizer site, a per-channel affine, exponentiated, or a fixed scale.
 ///
@@ -368,6 +376,9 @@ pub enum MapStep2d {
 
     /// Self-attention over the map's positions.
     SpatialAttention(SpatialSelfAttention),
+
+    /// Self-attention over a clip's frames at each position.
+    FrameAttention(FrameSelfAttention),
 
     /// A scale split.
     Res2(Res2Conv),
@@ -431,6 +442,7 @@ impl MapStep2d {
             Self::Drop(m) => m,
             Self::ChannelAttention(m) => m,
             Self::SpatialAttention(m) => m,
+            Self::FrameAttention(m) => m,
             Self::Res2(m) => m,
             Self::SplitAttn(m) => m,
             Self::SelectiveKernel(m) => m,
@@ -467,6 +479,7 @@ impl MapStep2d {
             Self::Drop(d) => d.forward(input),
             Self::ChannelAttention(a) => a.forward(input),
             Self::SpatialAttention(a) => a.forward(input),
+            Self::FrameAttention(a) => a.forward(input),
             Self::Res2(m) => m.forward(input),
             Self::SplitAttn(m) => m.forward(input),
             Self::SelectiveKernel(m) => m.forward(input),
