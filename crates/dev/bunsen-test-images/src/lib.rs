@@ -2,8 +2,11 @@
 //!
 //! The open images the workspace's tests read: photos of `ImageNet`-1k
 //! classes, each released under CC0 1.0 by its author, found through
-//! Openverse and downscaled to 512 pixels on the longer side.
-//! `testdata/README.md` has each one's source, author and licence.
+//! Openverse and downscaled to 512 pixels on the longer side; and a short
+//! video clip ([`CALLE_MORELOS`]), released under CC0 1.0 by its author,
+//! found on Wikimedia Commons, trimmed and downscaled.
+//! `testdata/README.md` has each one's source, author and licence, and the
+//! commands that made the clip.
 //!
 //! They are for basic local tests (decoding, preprocessing, a classifier's
 //! top class) and may be committed and shipped. `ImageNet`'s own images,
@@ -19,7 +22,8 @@
 //!
 //! The crate is a leaf: it depends on nothing in the workspace, so `bunsen`
 //! itself can take it as a dev-dependency. It hands out paths, not pixels:
-//! decoding is `bunsen::support::images`'.
+//! decoding is `bunsen::support::images`', and a clip's frames are a video
+//! decoder's.
 
 use std::path::{
     Path,
@@ -136,6 +140,55 @@ pub const BANANA: ImageFixture = ImageFixture {
     sha256: "da6fdf8cac8508aef31ddc49836ce5b9ba23eb1a5b9a89c1f583c79e9cf8ef5b",
 };
 
+/// One committed video clip, under `testdata/`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClipFixture {
+    /// The clip's file name.
+    pub file: &'static str,
+    /// Its width, in pixels.
+    pub width: usize,
+    /// Its height, in pixels.
+    pub height: usize,
+    /// Its frames.
+    pub frames: usize,
+    /// Its frame rate, frames per second, as a ratio: `[numerator,
+    /// denominator]`.
+    pub frame_rate: [usize; 2],
+    /// The clip's licence.
+    pub licence: &'static str,
+    /// The SHA-256 of the file.
+    pub sha256: &'static str,
+}
+
+impl ClipFixture {
+    /// The clip's path.
+    pub fn path(&self) -> PathBuf {
+        testdata_dir().join(self.file)
+    }
+
+    /// The clip's name: its file's stem (`calle_morelos`).
+    pub fn stem(&self) -> &'static str {
+        self.file.split('.').next().unwrap_or(self.file)
+    }
+}
+
+/// A walk down a street towards a parked car (CC0 1.0): 50 frames of
+/// 640x360 at 355/12 (29.6) frames a second, VP9 in a `.webm` file. The camera
+/// moves forward and pans; the scene runs from a car at arm's length to the far
+/// end of the street.
+pub const CALLE_MORELOS: ClipFixture = ClipFixture {
+    file: "calle_morelos.webm",
+    width: 640,
+    height: 360,
+    frames: 50,
+    frame_rate: [355, 12],
+    licence: "CC0 1.0",
+    sha256: "9eaed623a8acf2188e42f55f753b7794c57fdeb869c819dd4655531e4877e008",
+};
+
+/// Every clip.
+pub const CLIPS: [ClipFixture; 1] = [CALLE_MORELOS];
+
 /// Every image, in the order above.
 pub const ALL: [ImageFixture; 6] = [
     GOLDEN_RETRIEVER,
@@ -155,16 +208,32 @@ mod tests {
 
     use super::*;
 
+    /// The SHA-256 of a file, in hex.
+    fn sha256_of(path: &Path) -> String {
+        let bytes = std::fs::read(path).unwrap();
+        Sha256::digest(&bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+
     /// Every image is on disk with its digest.
     #[test]
     fn test_every_image_is_pinned() {
         for image in ALL {
-            let bytes = std::fs::read(image.path()).unwrap();
-            let digest: String = Sha256::digest(&bytes)
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
-            assert_eq!(digest, image.sha256, "{}", image.file);
+            assert_eq!(sha256_of(&image.path()), image.sha256, "{}", image.file);
         }
+    }
+
+    /// Every clip is on disk with its digest, under 2 MB, and named by its
+    /// stem.
+    #[test]
+    fn test_every_clip_is_pinned() {
+        for clip in CLIPS {
+            assert_eq!(sha256_of(&clip.path()), clip.sha256, "{}", clip.file);
+            let size = std::fs::metadata(clip.path()).unwrap().len();
+            assert!(size < 2 << 20, "{}: {size} bytes", clip.file);
+        }
+        assert_eq!(CALLE_MORELOS.stem(), "calle_morelos");
     }
 }

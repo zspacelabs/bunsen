@@ -1,6 +1,6 @@
 [package]
 name = "bunsen-test-images"
-description = "The open images the workspace's tests read: committed CC0 photos of ImageNet-1k classes, with their provenance. A leaf: it does not depend on bunsen."
+description = "The open images and clips the workspace's tests read: committed CC0 photos of ImageNet-1k classes and a CC0 video clip, with their provenance. A leaf: it does not depend on bunsen."
 publish = false
 
 authors.workspace = true

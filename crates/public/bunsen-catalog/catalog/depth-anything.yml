@@ -317,3 +317,275 @@ depth-anything:
           - $hub:
               $repo: depth-anything/Depth-Anything-V2-Metric-Outdoor-Large-hf
               $revision: 4eab4cf1983c2801c515804005214de56a4b67cc
+  video-depth-anything:
+    $kind: namespace
+    $description: "Video Depth Anything: Depth Anything V2's model with frame attention in its
+      fusion, over clips of 32 frames, as upstream publishes it."
+    $facet: family
+    video:
+      $kind: template_class
+      $description: "What every Video Depth Anything model shares: upstream DINOv2's position table
+        resampling (by scale, offset 0.1), frame attention over clips of 32 frames, and
+        `infer_video_depth`'s eval transform: 518 pixels, the aspect kept, each side at least 518
+        and a multiple of 14, OpenCV's unantialiased bicubic."
+      $args:
+        eval_transform:
+          channels: 3
+          crop_mode:
+            FitMultiple:
+              multiple: 14
+              rule: LowerBound
+          crop_pct: 1.0
+          interpolation: BicubicUnaliased
+          mean:
+            - 0.485
+            - 0.456
+            - 0.406
+          size:
+            - 518
+            - 518
+          std:
+            - 0.229
+            - 0.224
+            - 0.225
+        geometry:
+          encoder:
+            act: Gelu
+            backbone: null
+            class_token: true
+            drop_rate: 0.0
+            embed_norm: false
+            fc_norm: null
+            final_norm: true
+            global_pool: Token
+            image_size: 518
+            in_channels: 3
+            layer_scale: true
+            mlp_layer: Mlp
+            mlp_ratio: 4.0
+            no_embed_class: false
+            norm:
+              Layer:
+                bias: true
+                d_model: 0
+                epsilon: 1.0e-6
+            norm_placement: Pre
+            num_classes: 0
+            patch_size: 14
+            pre_norm: false
+            proj_bias: true
+            qkv_bias: true
+            reg_tokens: 0
+            scale_attn_norm: false
+            scale_mlp_norm: false
+          head_hidden_size: 32
+          norm_taps: true
+          output: Relative
+          pos_resample:
+            ScaleOffset:
+              offset: 0.1
+          reassemble_factors:
+            - 4.0
+            - 2.0
+            - 1.0
+            - 0.5
+          temporal:
+            frames: 32
+    vits:
+      $kind: template_class
+      $description: >-
+        Video Depth Anything on a ViT-S/14 DINOv2 encoder (384 wide, 12 layers of 6
+        heads), tapped after layers 3, 6, 9 and 12, its neck 48, 96, 192 and 384 wide, fused
+        at 64.
+      $base: video
+      $contract: depth-anything
+      $resources:
+        checkpoint: $own
+      $args:
+        geometry:
+          encoder:
+            depth: 12
+            embed_dim: 384
+            num_heads: 6
+          fusion_hidden_size: 64
+          neck_hidden_sizes:
+            - 48
+            - 96
+            - 192
+            - 384
+          taps:
+            - 2
+            - 5
+            - 8
+            - 11
+    vitb:
+      $kind: template_class
+      $description: >-
+        Video Depth Anything on a ViT-B/14 DINOv2 encoder (768 wide, 12 layers of 12
+        heads), tapped after layers 3, 6, 9 and 12, its neck 96, 192, 384 and 768 wide,
+        fused at 128.
+      $base: video
+      $contract: depth-anything
+      $resources:
+        checkpoint: $own
+      $args:
+        geometry:
+          encoder:
+            depth: 12
+            embed_dim: 768
+            num_heads: 12
+          fusion_hidden_size: 128
+          neck_hidden_sizes:
+            - 96
+            - 192
+            - 384
+            - 768
+          taps:
+            - 2
+            - 5
+            - 8
+            - 11
+    vitl:
+      $kind: template_class
+      $description: >-
+        Video Depth Anything on a ViT-L/14 DINOv2 encoder (1024 wide, 24 layers of 16
+        heads), tapped after layers 5, 12, 18 and 24, its neck 256, 512, 1024 and 1024
+        wide, fused at 256.
+      $base: video
+      $contract: depth-anything
+      $resources:
+        checkpoint: $own
+      $args:
+        geometry:
+          encoder:
+            depth: 24
+            embed_dim: 1024
+            num_heads: 16
+          fusion_hidden_size: 256
+          neck_hidden_sizes:
+            - 256
+            - 512
+            - 1024
+            - 1024
+          taps:
+            - 4
+            - 11
+            - 17
+            - 23
+    video-depth-anything-small:
+      $kind: build
+      $description: "Video Depth Anything Small: relative depth over clips of 32 frames, a ViT-S/14
+        encoder (28.4M parameters)."
+      $template_class: vits
+      $license: apache-2.0
+      $origin: https://huggingface.co/depth-anything/Video-Depth-Anything-Small
+      checkpoint:
+        $kind: resource
+        $file: video_depth_anything_vits.pth
+        $format: pytorch
+        $sha256: 13379300b739e659f076a59d52e9801bd8d38c541a7e71f73bbca4dcfb013609
+        $size: 116440756
+        $dtype: float32
+        $sources:
+          - $hub:
+              $repo: depth-anything/Video-Depth-Anything-Small
+              $revision: 256875362cff76724b920335dfb4b29dd611f66e
+    video-depth-anything-base:
+      $kind: build
+      $description: "Video Depth Anything Base: relative depth over clips of 32 frames, a ViT-B/14
+        encoder (113.1M parameters)."
+      $template_class: vitb
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Video-Depth-Anything-Base
+      checkpoint:
+        $kind: resource
+        $file: video_depth_anything_vitb.pth
+        $format: pytorch
+        $sha256: 775e578e8f9431ec0496514aa466bd0a1f67c28d0f518267809f35a43c04329b
+        $size: 458247082
+        $dtype: float32
+        $sources:
+          - $hub:
+              $repo: depth-anything/Video-Depth-Anything-Base
+              $revision: 7231d0c6e260f54f103eba5005d01f6efa4f43db
+    video-depth-anything-large:
+      $kind: build
+      $description: "Video Depth Anything Large: relative depth over clips of 32 frames, a ViT-L/14
+        encoder (381.8M parameters)."
+      $template_class: vitl
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Video-Depth-Anything-Large
+      checkpoint:
+        $kind: resource
+        $file: video_depth_anything_vitl.pth
+        $format: pytorch
+        $sha256: 43df27c6b396042ba34ff7b798ab279f64d204d2e86d7a373968f8fa36d0e6fa
+        $size: 1538392012
+        $dtype: float32
+        $sources:
+          - $hub:
+              $repo: depth-anything/Video-Depth-Anything-Large
+              $revision: 7aafbcb5c6af0bac741aad2b6471894fb4761afa
+    metric-video-depth-anything-small:
+      $kind: build
+      $description: "Metric Video Depth Anything Small: depth in metres over clips of 32 frames
+        (trained on Virtual KITTI and IRS), a ReLU head, a ViT-S/14 encoder (28.4M parameters)."
+      $template_class: vits
+      $license: apache-2.0
+      $origin: https://huggingface.co/depth-anything/Metric-Video-Depth-Anything-Small
+      $args:
+        geometry:
+          output: MetricRelu
+      checkpoint:
+        $kind: resource
+        $file: metric_video_depth_anything_vits.pth
+        $format: pytorch
+        $sha256: 3c28432b4e1f0d7bb31cad5151b6313b49457db5aa58d82e85bfb0f8b1311b33
+        $size: 116444063
+        $dtype: float32
+        $sources:
+          - $hub:
+              $repo: depth-anything/Metric-Video-Depth-Anything-Small
+              $revision: 273d090f2ce17df50c2872d82c8322c45da5b4dd
+    metric-video-depth-anything-base:
+      $kind: build
+      $description: "Metric Video Depth Anything Base: depth in metres over clips of 32 frames
+        (trained on Virtual KITTI and IRS), a ReLU head, a ViT-B/14 encoder (113.1M parameters)."
+      $template_class: vitb
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Metric-Video-Depth-Anything-Base
+      $args:
+        geometry:
+          output: MetricRelu
+      checkpoint:
+        $kind: resource
+        $file: metric_video_depth_anything_vitb.pth
+        $format: pytorch
+        $sha256: f6f58576b9680a112f2428d4f39aff92656d3ae85745b0164675ace8d5b1fade
+        $size: 458249567
+        $dtype: float32
+        $sources:
+          - $hub:
+              $repo: depth-anything/Metric-Video-Depth-Anything-Base
+              $revision: f6a245abad4b5a5b0d26722c8e1767ef310c547d
+    metric-video-depth-anything-large:
+      $kind: build
+      $description: "Metric Video Depth Anything Large: depth in metres over clips of 32 frames
+        (trained on Virtual KITTI and IRS), a ReLU head, a ViT-L/14 encoder (381.8M parameters)."
+      $template_class: vitl
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Metric-Video-Depth-Anything-Large
+      $args:
+        geometry:
+          output: MetricRelu
+      checkpoint:
+        $kind: resource
+        $file: metric_video_depth_anything_vitl.pth
+        $format: pytorch
+        $sha256: 24eba25342e7ee0f054be25da6a852ebd7cfa40cd6bf41a353ecb6abfe24e620
+        $size: 1538348216
+        $dtype: float32
+        $sources:
+          - $hub:
+              $repo: depth-anything/Metric-Video-Depth-Anything-Large
+              $revision: 607fcdbd454b95c3bd39abbd3054142869a527d3

@@ -81,8 +81,9 @@ records where each clip came from and under what licence; a fixture that is a
 model's output on a clip stays in the `testdata/` of that model's validation
 crate.
 
-Images come in two tiers. Basic tests read open images, CC0 photos collected
-in `bunsen-test-images`. The image validation reads `ImageNet`'s own
+Images come in two tiers. Basic tests read open images, CC0 photos (and a
+CC0 video clip, its frames extracted to the local cache when a check needs
+them) collected in `bunsen-test-images`. The image validation reads `ImageNet`'s own
 validation images, which may not be redistributed: they are pulled at run
 time from a gated Hub mirror with the user's token, and only the reference's
 outputs on them, and a digest of its preprocessed input, are committed. The

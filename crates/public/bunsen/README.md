@@ -2357,7 +2357,9 @@ run them.
 # contract: depth-anything
 # A Depth Anything depth estimator: a `transformers`
 # `DepthAnythingForDepthEstimation` checkpoint (a Hub `-hf` repo's
-# `model.safetensors`) and its `config.json`.
+# `model.safetensors`) and its `config.json`, or an upstream Video Depth
+# Anything checkpoint (a `.pth` state dict) in the geometry its build
+# states.
 # publisher: depth-anything - Depth Anything's authors (the `depth-anything` Hub organisation).
 
 * depth-anything/depth-anything-v2/depth-anything-v2-small: [99.2 MB f32]
@@ -2395,6 +2397,33 @@ run them.
 * depth-anything/depth-anything-v2/depth-anything-v2-metric-outdoor-large: [1.34 GB f32]
   Depth Anything V2 Metric Outdoor Large: outdoor metric depth to 80 metres
   (fine-tuned on Virtual KITTI 2), a ViT-L/14 encoder (335.3M parameters).
+
+* depth-anything/video-depth-anything/video-depth-anything-small: [116.4 MB f32]
+  Video Depth Anything Small: relative depth over clips of 32 frames, a
+  ViT-S/14 encoder (28.4M parameters).
+
+* depth-anything/video-depth-anything/video-depth-anything-base: [458.2 MB f32]
+  Video Depth Anything Base: relative depth over clips of 32 frames, a
+  ViT-B/14 encoder (113.1M parameters).
+
+* depth-anything/video-depth-anything/video-depth-anything-large: [1.54 GB f32]
+  Video Depth Anything Large: relative depth over clips of 32 frames, a
+  ViT-L/14 encoder (381.8M parameters).
+
+* depth-anything/video-depth-anything/metric-video-depth-anything-small: [116.4 MB f32]
+  Metric Video Depth Anything Small: depth in metres over clips of 32
+  frames (trained on Virtual KITTI and IRS), a ReLU head, a ViT-S/14
+  encoder (28.4M parameters).
+
+* depth-anything/video-depth-anything/metric-video-depth-anything-base: [458.2 MB f32]
+  Metric Video Depth Anything Base: depth in metres over clips of 32 frames
+  (trained on Virtual KITTI and IRS), a ReLU head, a ViT-B/14 encoder
+  (113.1M parameters).
+
+* depth-anything/video-depth-anything/metric-video-depth-anything-large: [1.54 GB f32]
+  Metric Video Depth Anything Large: depth in metres over clips of 32
+  frames (trained on Virtual KITTI and IRS), a ReLU head, a ViT-L/14
+  encoder (381.8M parameters).
 
 # bunsen-tool language chat ...
 # Chat and Text Generation

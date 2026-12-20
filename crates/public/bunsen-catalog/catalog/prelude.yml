@@ -438,23 +438,36 @@ $contracts:
     $kind: contract
     $description: "A Depth Anything depth estimator: a `transformers`
       `DepthAnythingForDepthEstimation` checkpoint (a Hub `-hf` repo's `model.safetensors`) and its
-      `config.json`."
+      `config.json`, or an upstream Video Depth Anything checkpoint (a `.pth` state dict) in the
+      geometry its build states."
     $resources:
       checkpoint:
-        $description: "The state dict: a `-hf` repo's `model.safetensors`."
+        $description: "The state dict: a `-hf` repo's `model.safetensors`, or a Video Depth Anything
+          repo's `.pth`."
         $format:
           - safetensors
+          - pytorch
       config:
-        $description: "The repo's `config.json`: a `DepthAnythingConfig`, its `DINOv2` backbone
+        $description: "A `-hf` repo's `config.json`: a `DepthAnythingConfig`, its `DINOv2` backbone
           section, the neck's and the head's widths, and the head's kind, which the model is built
-          from."
+          from. A Video Depth Anything build has none: it states its geometry."
         $format:
           - json
+        $optional: true
     $args:
       eval_transform:
         $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
           it serializes."
         $type: $object
+      geometry:
+        $description: The model's policy; without it, `config.json`'s.
+        $type: geometry
+        $optional: true
+    geometry:
+      $kind: type
+      $description: "A `DepthAnythingContractConfig`, as it serializes: a Video Depth Anything
+        build's, which no `config.json` carries."
+      $type: $object
   gemma-lm:
     $kind: contract
     $description: "A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry from

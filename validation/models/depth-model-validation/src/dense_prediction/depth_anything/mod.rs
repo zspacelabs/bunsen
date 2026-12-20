@@ -5,7 +5,8 @@
 //! Depth Anything V2 rows (`depth-anything/depth-anything-v2-small` …) and the
 //! metric ones (`depth-anything/depth-anything-v2-metric-indoor-small` …),
 //! parameterised by catalog row. Their fixtures come from
-//! `validation/tools/gen_depth_anything_fixtures.py`.
+//! `validation/tools/gen_depth_anything_fixtures.py`. The Video Depth Anything
+//! rows, against upstream's own code over a clip, are [`video`]'s.
 //!
 //! The images are the workspace's committed CC0 photos ([`PHOTOS`]), each
 //! fitted with its aspect kept, each side a multiple of 14 near 518: five
@@ -56,6 +57,10 @@
 /// The family's rows, fixtures and loaders, shared by its checks.
 #[macro_use]
 mod support;
+
+/// The Video Depth Anything rows, their fixtures and checks.
+#[macro_use]
+pub mod video;
 
 pub use support::*;
 

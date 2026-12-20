@@ -2,7 +2,8 @@
 //!
 //! What the image validation crates share of their fixtures (feature
 //! `photos`): the dense crates (detection, segmentation, depth), each over
-//! the workspace's committed photos, and timm, over `ImageNet`'s.
+//! the workspace's committed photos (and the depth crate's video checks over
+//! its committed clip), and timm, over `ImageNet`'s.
 //!
 //! - [`SafetensorsFixture`]: a safetensors file read whole, a committed fixture
 //!   or the reference's cached inputs: its tensors by name, its `__metadata__`
@@ -25,13 +26,19 @@
 //! - [`compare`]: a check's values against the reference's under a
 //!   [`NamedTolerance`](bunsen::support::testing::NamedTolerance), as a
 //!   [`Comparison`].
+//! - [`CLIP`], the committed clip a video fixture covers; where its frames are
+//!   extracted ([`frames_dir`](PhotoFixtureLayout::frames_dir)), how a plan
+//!   lists it ([`plan_clip`]), and [`CheckedFrames`], a frame source held to a
+//!   fixture's frames as a driver reads it.
 
+mod clips;
 mod comparison;
 mod header;
 mod layout;
 mod preprocess;
 mod safetensors_fixture;
 
+pub use clips::*;
 pub use comparison::*;
 pub use header::*;
 pub use layout::*;
