@@ -77,6 +77,21 @@
 //!   SAME max pool, `BiT`'s zero-padded pool a zero pad then a max pool, and
 //!   the anti-aliased stem pool a stride-1 max pool then a blur.
 //!
+//! ## Architecture
+#![doc = architecture_doc!("map_algebra/summary")]
+//!
+#![doc = architecture_doc!("map_algebra/steps")]
+//!
+#![doc = architecture_doc!("map_algebra/sequences")]
+//!
+#![doc = architecture_doc!("map_algebra/residual")]
+//!
+#![doc = architecture_doc!("map_algebra/aggregation")]
+//!
+#![doc = architecture_doc!("map_algebra/drop")]
+//!
+#![doc = architecture_doc!("map_algebra/tails")]
+//!
 //! [`ConvBlock2d`]: crate::blocks::conv::ConvBlock2d
 //! [`PreActConv`]: crate::blocks::conv::PreActConv
 //! [`NormAct`]: crate::blocks::conv::NormAct
@@ -88,6 +103,16 @@
 //! [`Res2Conv`]: crate::blocks::images::mixers::Res2Conv
 //! [`SplitAttn`]: crate::blocks::images::mixers::SplitAttn
 //! [`SelectiveKernel`]: crate::blocks::images::mixers::SelectiveKernel
+//!
+//! [mp:residual_unit]: https://zspacelabs.ai/bunsen/book/modelopedia/c-residual.html
+//! [mp:shortcut]: https://zspacelabs.ai/bunsen/book/modelopedia/c-shortcut.html
+//! [mp:structured_dropout]: https://zspacelabs.ai/bunsen/book/modelopedia/c-drop.html
+//! [ref:ghiasi2018]: https://arxiv.org/abs/1810.12890
+//! [ref:he2016]: https://arxiv.org/abs/1512.03385
+//! [ref:liu2022convnext]: https://arxiv.org/abs/2201.03545
+//! [ref:touvron2021cait]: https://arxiv.org/abs/2103.17239
+//! [ref:wang2020cspnet]: https://arxiv.org/abs/1911.11929
+#![doc = embed_doc_image::embed_image!("fig:map_aggregate", "doc/architecture/fig/map_aggregate.svg")]
 
 mod constant_pad_2d;
 mod map_aggregate_2d;

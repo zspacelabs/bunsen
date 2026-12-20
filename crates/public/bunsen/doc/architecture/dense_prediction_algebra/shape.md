@@ -14,5 +14,5 @@ reassemble turns maps into levels one for one, the fusion returns as many
 levels as it reads, each at its own resolution, and every head is given all of
 them. Inside, every projection, lateral, fuse, tower and refine is a sequence
 of map steps (a conv block, a residual unit, a cross-stage aggregation, a frame
-attention), the steps a conv net's stages are made of. *The Map Algebra* covers
-them.
+attention), the steps a conv net's stages are made of.
+[The Map Algebra][mp:map_algebra] covers them.

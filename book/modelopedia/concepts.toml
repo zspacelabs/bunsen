@@ -27,7 +27,6 @@ items = [
     "bunsen::blocks::images::models::conv_net",
     "bunsen::blocks::images::models::conv_net::ConvNetModel",
     "bunsen::blocks::images::models::conv_net::ConvNetContractConfig",
-    "bunsen::blocks::maps",
 ]
 
 [convolution]
@@ -699,4 +698,13 @@ cites = ["lin2017fpn", "ranftl2021dpt"]
 items = [
     "bunsen::blocks::images::models::dense_prediction",
     "bunsen::blocks::images::models::dense_prediction::DensePredictionModel",
+]
+
+[map_algebra]
+page = "d-maps"
+cites = ["wang2020cspnet", "he2016", "ghiasi2018"]
+items = [
+    "bunsen::blocks::maps",
+    "bunsen::blocks::maps::MapSeq2d",
+    "bunsen::blocks::maps::MapAggregate2d",
 ]
