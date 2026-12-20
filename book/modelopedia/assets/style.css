@@ -218,3 +218,10 @@ svg .ct { font-size: 11.5px; font-weight: 600; }
 svg a:hover rect.b { stroke-width: 2.4; }
 .circuit-key { font: 13px/1.5 var(--sans); color: var(--fg-2); margin: .4em 0 1em; }
 .circuit-key b { color: var(--k-hi); }
+
+/* the overview's map: laid out wide, and again narrow for a phone */
+.atlas-narrow { display: none; }
+@media (max-width: 640px) {
+  .atlas-wide { display: none; }
+  .atlas-narrow { display: block; max-width: 420px; }
+}

@@ -5,3 +5,7 @@
 disallowed-methods = [
     { path = "bunsen_errors::BunsenError::other", reason = "give the error its category: `from_cause(category, e)`, or a constructor" },
 ]
+
+# Model names that the architecture fragments (`doc/architecture/`) write as
+# text, which the book shows as text too; `".."` keeps clippy's own list.
+doc-valid-idents = ["..", "DINOv2", "ViT"]

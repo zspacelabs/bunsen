@@ -690,3 +690,13 @@ items = [
     "bunsen::kits::speech::tts::zonos3::blocks::Zonos3Lm",
     "bunsen::kits::speech::tts::zonos3::blocks::Zonos3SpeakerEncoder",
 ]
+
+# V · Dense prediction
+
+[dense_prediction_algebra]
+page = "dense-algebra"
+cites = ["lin2017fpn", "ranftl2021dpt"]
+items = [
+    "bunsen::blocks::images::models::dense_prediction",
+    "bunsen::blocks::images::models::dense_prediction::DensePredictionModel",
+]

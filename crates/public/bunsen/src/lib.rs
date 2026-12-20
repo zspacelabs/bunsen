@@ -227,10 +227,6 @@
 #[cfg_attr(not(feature = "std"), macro_use)]
 extern crate alloc;
 extern crate core;
-// The figures' embeds (`architecture_doc!`'s docs) use `embed_doc_image`. Until
-// a fragment shows the first figure, this keeps cargo's `unused_dependencies`
-// lint quiet; the layer that adds the first figure deletes it.
-extern crate embed_doc_image as _;
 
 /// The Markdown of the architecture fragment `id` (`<concept>/<section>`),
 /// for a doc attribute among an item's `///` lines,
@@ -245,10 +241,6 @@ extern crate embed_doc_image as _;
 /// `doc/architecture/fig/<name>.svg`; the tool also writes its definition, a
 /// doc attribute that embeds the file as a data URI,
 /// `#[doc = embed_doc_image::embed_image!(..)]`, after the include.
-#[expect(
-    unused_macros,
-    reason = "a doc attribute uses it once a fragment is in the tree"
-)]
 macro_rules! architecture_doc {
     ($id:literal) => {
         include_str!(concat!(
