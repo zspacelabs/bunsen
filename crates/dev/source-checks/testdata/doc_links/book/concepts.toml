@@ -1,0 +1,18 @@
+[pyramid_fusion]
+page = "d-pyramid"
+cites = ["lin2017fpn"]
+items = [
+    "bunsen::blocks::pyramid",
+    "bunsen::blocks::pyramid::PyramidFusion",
+    "bunsen::blocks::pyramid::PyramidReassemble",
+]
+
+[dense_heads]
+page = "d-heads"
+cites = []
+items = ["bunsen::blocks::heads::TowerHead", "bunsen::blocks::heads::Gone"]
+
+[dense_algebra]
+page = "d-algebra"
+cites = []
+items = []

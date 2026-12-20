@@ -134,8 +134,16 @@ the kits, is hand-built HTML and SVG, not chapters of this book. Its sources
 are in `book/modelopedia/` (its `README.md` maps them). An mdBook
 preprocessor, `modelopedia/preprocess.py`, regenerates it into
 `book/src/modelopedia/` (gitignored) on every build, and mdBook copies it into
-the published book as static files. Every task above builds it, and it needs
-only Python 3. To build it alone, run `python3 book/modelopedia/build.py`.
+the published book as static files. Every task above builds it. It needs
+Python 3, and cargo: it renders bunsen's architecture fragments to HTML with
+`source-checks doc-links --render` first, with the URLs of the registry's
+items in the API docs, for each page's "In bunsen" box. Those point at
+docs.rs, pinned as the book's own API links are: to bunsen's version when
+`CI` is set, to `latest` otherwise. To build it alone, run `build.py` with
+`--snippets` (its `README.md` explains). The figures the fragments show are
+committed SVG files in bunsen, which docs.rs embeds too: after changing a
+figure's generator or the modelopedia's stylesheet, run
+`cargo make modelopedia-figures`, or CI's book job fails.
 
 ## Writing a page
 

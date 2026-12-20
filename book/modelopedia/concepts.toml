@@ -3,7 +3,8 @@
 #
 # One table per page but the overview and the references, in the book's page order. A concept id
 # names the concept, not a page or a type, and outlives both; rustdoc links to it as `[mp:<id>]`.
-# `items` are paths from the crate root, public, most central first; a module is an item.
+# `items` are paths from the crate root, public, most central first; a module is an item. The page's
+# "In bunsen" box links each to its page in the API docs.
 # `cargo make doc-links` writes the registry module from it, whose intra-doc links fail
 # `cargo doc` on an item a rename left behind.
 
@@ -26,7 +27,6 @@ items = [
     "bunsen::blocks::images::models::conv_net",
     "bunsen::blocks::images::models::conv_net::ConvNetModel",
     "bunsen::blocks::images::models::conv_net::ConvNetContractConfig",
-    "bunsen::blocks::maps",
 ]
 
 [convolution]
@@ -688,4 +688,102 @@ items = [
     "bunsen::kits::speech::tts::zonos3",
     "bunsen::kits::speech::tts::zonos3::blocks::Zonos3Lm",
     "bunsen::kits::speech::tts::zonos3::blocks::Zonos3SpeakerEncoder",
+]
+
+# V · Dense prediction
+
+[dense_prediction_algebra]
+page = "dense-algebra"
+cites = ["lin2017fpn", "ranftl2021dpt"]
+items = [
+    "bunsen::blocks::images::models::dense_prediction",
+    "bunsen::blocks::images::models::dense_prediction::DensePredictionModel",
+]
+
+[map_algebra]
+page = "d-maps"
+cites = ["wang2020cspnet", "he2016", "ghiasi2018"]
+items = [
+    "bunsen::blocks::maps",
+    "bunsen::blocks::maps::MapSeq2d",
+    "bunsen::blocks::maps::MapAggregate2d",
+]
+
+[pyramid_fusion]
+page = "d-pyramid"
+cites = ["lin2017fpn", "liu2018panet", "ranftl2021dpt", "lin2017refinenet"]
+items = [
+    "bunsen::blocks::images::pyramid",
+    "bunsen::blocks::images::pyramid::PyramidFusion",
+    "bunsen::blocks::images::pyramid::PyramidReassemble",
+]
+
+[dense_heads]
+page = "d-heads"
+cites = ["tian2019fcos", "li2020gfl", "zheng2022cluster", "wang2024yolov10"]
+items = [
+    "bunsen::blocks::images::heads",
+    "bunsen::blocks::images::heads::PyramidTowerHead",
+    "bunsen::blocks::images::heads::PyramidMapHead",
+    "bunsen::ops::images::boxes",
+]
+
+[mask_prototypes]
+page = "d-masks"
+cites = ["bolya2019yolact"]
+items = [
+    "bunsen::ops::images::masks",
+    "bunsen::kits::images::detection::driver::InstanceMask",
+]
+
+[class_maps]
+page = "d-classmaps"
+cites = ["long2015fcn"]
+items = [
+    "bunsen::ops::images::class_maps",
+    "bunsen::ops::images::source_maps",
+    "bunsen::kits::images::segmentation::driver::ClassMap",
+]
+
+[depth_outputs]
+page = "d-depth"
+cites = ["ranftl2020midas", "yang2024dav2", "chen2025vda"]
+items = [
+    "bunsen::kits::images::depth::driver",
+    "bunsen::kits::images::depth::driver::video",
+    "bunsen::blocks::maps::MapExpAffine2d",
+    "bunsen::blocks::maps::MapScale2d",
+]
+
+[frame_attention]
+page = "d-frames"
+cites = ["guo2024animatediff", "chen2025vda", "vaswani2017"]
+items = [
+    "bunsen::blocks::images::attention::FrameSelfAttention",
+    "bunsen::blocks::images::attention::FrameSelfAttentionCache",
+    "bunsen::blocks::maps::FrameAttentionRun",
+    "bunsen::blocks::images::models::dense_prediction::DenseFrameCache",
+    "bunsen::kits::images::depth::driver::video::VideoDepthStreamCaches",
+]
+
+# V · Dense families
+
+[yolo]
+page = "f-yolo"
+cites = ["redmon2016yolo", "ultralytics2023yolov8", "ultralytics2024yolo11", "jocher2026yolo26"]
+items = [
+    "bunsen::kits::images::support::yolo",
+    "bunsen::kits::images::detection::yolo",
+    "bunsen::kits::images::segmentation::yolo",
+    "bunsen::kits::images::depth::yolo",
+]
+
+[depth_anything]
+page = "f-depth-anything"
+cites = ["ranftl2021dpt", "yang2024dav1", "yang2024dav2", "chen2025vda"]
+items = [
+    "bunsen::kits::images::depth::depth_anything",
+    "bunsen::kits::images::depth::depth_anything::DepthAnythingContractConfig",
+    "bunsen::kits::images::depth::depth_anything::DepthAnythingTemporalConfig",
+    "bunsen::kits::images::depth::depth_anything::DepthAnythingOutput",
 ]

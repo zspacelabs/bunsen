@@ -468,6 +468,17 @@ impl MapStep2dMeta for MapStep2d {
 /// order. Their plain forwards run [`FrameSelfAttention::forward`]; a
 /// streaming forward runs each on one frame with its cached history
 /// ([`FrameSelfAttention::forward_streaming`]).
+///
+/// ## Architecture
+#[doc = architecture_doc!("frame_attention/summary")]
+///
+/// See [Frame Attention][mp:frame_attention] for the rest: attention across
+/// frames, the block, clips and windows (and where Video Depth Anything puts
+/// its four), re-fed keyframes, and the streaming frame cache.
+///
+/// [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
+/// [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
+/// [ref:guo2024animatediff]: https://arxiv.org/abs/2307.04725
 pub type FrameAttentionRun<'a> = dyn FnMut(&FrameSelfAttention, Tensor<4>) -> Tensor<4> + 'a;
 
 impl MapStep2d {

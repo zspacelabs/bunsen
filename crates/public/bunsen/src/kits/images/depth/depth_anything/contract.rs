@@ -85,6 +85,21 @@ use crate::{
 pub const DEPTH_ANYTHING_SET: &str = "depth";
 
 /// What a Depth Anything model's head computes, and so what its map holds.
+///
+/// ## Architecture
+#[doc = architecture_doc!("depth_anything/summary")]
+///
+/// See [Depth Anything][mp:depth_anything] for the rest: DPT, the releases
+/// from V1 to Video Depth Anything, and the output among the policy's three
+/// choices.
+///
+/// [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
+/// [mp:dense_prediction_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html
+/// [mp:depth_anything]: https://zspacelabs.ai/bunsen/book/modelopedia/f-depth-anything.html
+/// [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
+/// [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
+/// [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
+/// [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
 #[derive(Config, Debug, Copy, PartialEq)]
 pub enum DepthAnythingOutput {
     /// Relative inverse depth: the last conv through a `ReLU`
@@ -139,7 +154,21 @@ const TEMPORAL_HEADS: usize = 8;
 /// before their `3x3` convs, then the carry of the fusion steps into the
 /// next two levels, after its resize, before the add.
 ///
+/// ## Architecture
+#[doc = architecture_doc!("depth_anything/summary")]
+///
+/// See [Depth Anything][mp:depth_anything] for the rest: DPT, the releases
+/// from V1 to Video Depth Anything, and why Video Depth Anything trains its
+/// head alone.
+///
+/// [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
+/// [mp:dense_prediction_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html
+/// [mp:depth_anything]: https://zspacelabs.ai/bunsen/book/modelopedia/f-depth-anything.html
+/// [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
+/// [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
+/// [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
 /// [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
+/// [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
 #[derive(Config, Debug, PartialEq)]
 pub struct DepthAnythingTemporalConfig {
     /// The frames of one clip (`num_frames`; its position tables' rows):
@@ -198,6 +227,21 @@ impl DepthAnythingTemporalConfig {
 ///   [`Metric`](DepthAnythingOutput::Metric), a `Sigmoid`, then a fixed scale
 ///   by its `max_depth` ([`MapScale2d`](crate::blocks::maps::MapScale2d)), the
 ///   map in metres.
+///
+/// ## Architecture
+#[doc = architecture_doc!("depth_anything/summary")]
+///
+/// See [Depth Anything][mp:depth_anything] for the rest: DPT, the releases
+/// from V1 to Video Depth Anything, and the policy's three choices: size,
+/// output and frames.
+///
+/// [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
+/// [mp:dense_prediction_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html
+/// [mp:depth_anything]: https://zspacelabs.ai/bunsen/book/modelopedia/f-depth-anything.html
+/// [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
+/// [mp:frame_attention]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html
+/// [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
+/// [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
 #[derive(Config, Debug)]
 pub struct DepthAnythingContractConfig {
     /// The vision encoder (`transformers`' `backbone_config`): headless, a

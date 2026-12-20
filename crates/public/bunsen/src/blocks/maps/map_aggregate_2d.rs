@@ -387,6 +387,16 @@ impl MapAggregateEntry {
 ///   projections, keep last, chain first.
 /// - A serial pooling pyramid is a whole entry and a chain of stride-1 max
 ///   pools, keep all.
+///
+/// ## Architecture
+#[doc = architecture_doc!("map_algebra/summary")]
+///
+/// See [The Map Algebra][mp:map_algebra] for the rest: cross-stage
+/// aggregation (CSPNet's split and merge, the entries, what is kept and in
+/// which order, and the YOLO line's blocks as aggregations), with the steps,
+/// sequences, residuals and drops around it.
+///
+/// [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
 #[derive(Module, Debug)]
 pub struct MapAggregate2d {
     /// The entry.

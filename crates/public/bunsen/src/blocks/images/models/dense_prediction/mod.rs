@@ -43,6 +43,42 @@
 //! `toy_dpt_head`, the toy dense models tests build on, and
 //! `dpt_fusion_reference` and `dpt_head_reference`, DPT computed directly in
 //! transformers' order.
+//!
+//! ## Architecture
+#![doc = architecture_doc!("dense_prediction_algebra/summary")]
+//!
+#![doc = architecture_doc!("dense_prediction_algebra/shape")]
+//!
+#![doc = architecture_doc!("dense_prediction_algebra/backbone")]
+//!
+#![doc = architecture_doc!("dense_prediction_algebra/reassemble")]
+//!
+#![doc = architecture_doc!("dense_prediction_algebra/fusion")]
+//!
+#![doc = architecture_doc!("dense_prediction_algebra/heads")]
+//!
+#![doc = architecture_doc!("dense_prediction_algebra/sets")]
+//!
+#![doc = architecture_doc!("dense_prediction_algebra/strides")]
+//!
+#![doc = architecture_doc!("dense_prediction_algebra/lines")]
+//!
+//! [mp:class_maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-classmaps.html
+//! [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
+//! [mp:depth_anything]: https://zspacelabs.ai/bunsen/book/modelopedia/f-depth-anything.html
+//! [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
+//! [mp:frame_attention/stream]: https://zspacelabs.ai/bunsen/book/modelopedia/d-frames.html#stream
+//! [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
+//! [mp:mask_prototypes]: https://zspacelabs.ai/bunsen/book/modelopedia/d-masks.html
+//! [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
+//! [mp:yolo]: https://zspacelabs.ai/bunsen/book/modelopedia/f-yolo.html
+//! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
+//! [ref:lin2017fpn]: https://arxiv.org/abs/1612.03144
+//! [ref:liu2018panet]: https://arxiv.org/abs/1803.01534
+//! [ref:oquab2023dinov2]: https://arxiv.org/abs/2304.07193
+//! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
+//! [ref:yang2024dav2]: https://arxiv.org/abs/2406.09414
+#![doc = embed_doc_image::embed_image!("fig:dense_macro", "doc/architecture/fig/dense_macro.svg")]
 
 mod model;
 mod streaming;

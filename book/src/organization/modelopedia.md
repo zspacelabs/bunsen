@@ -2,8 +2,8 @@
 
 The kits' architectures have a book of their own:
 **[The Bunsen Modelopedia](../modelopedia/index.html)**. It reads every model family bunsen builds, from ResNet and ViT
-to Llama, Gemma, Qwen3.5, Whisper and ZONOS3, as one modular algebra: four generic models, the sockets each family fills,
-and the combinators that fill them, each with its theory and diagrams.
+to Llama, Gemma, Qwen3.5, Whisper, ZONOS3, YOLO and Depth Anything, as one modular algebra: five generic models, the
+sockets each family fills, and the combinators that fill them, each with its theory and diagrams.
 
 - **I · Conv nets**: the residual unit, conv blocks, norms, spatial mixers and channel attention; ResNet through
   RegNet.
@@ -14,6 +14,11 @@ and the combinators that fill them, each with its theory and diagrams.
   Qwen3.5, Olmicro, OLMoE, ModernBERT and Laya.
 - **IV · Speech**: front ends, audio encoders, bridges, transducers and codecs; Whisper, Qwen3-ASR, Voxtral
   Realtime, Parakeet TDT, Qwen3-TTS and ZONOS3.
+- **V · Dense prediction**: backbone taps, reassemble, pyramid fusion, heads and named sets of maps; the map algebra
+  of steps, residuals and cross-stage aggregations; box decoding, suppression and one-to-one heads; instance masks from
+  prototypes and class maps; relative and metric depth, and their scale and shift; attention across a clip's frames,
+  its windows and a streaming cache; YOLOv8, YOLO11 and YOLO26 as one policy of generation and scale; DPT and the
+  Depth Anything line, V1 to Video Depth Anything, as one policy of size, output and frames.
 
 It documents architecture, not APIs: for those, see [Kits](kits.md) and the API docs. It is HTML rather than
 chapters of this book, built from `book/modelopedia/` by an mdBook preprocessor on every book build.

@@ -73,6 +73,13 @@ title = "PaliGemma: A versatile 3B VLM for transfer"
 venue = "arXiv"
 url = "https://arxiv.org/abs/2407.07726"
 
+[bolya2019yolact]
+authors = "D. Bolya, C. Zhou, F. Xiao, Y. J. Lee"
+year = 2019
+title = "YOLACT: Real-time Instance Segmentation"
+venue = "ICCV 2019"
+url = "https://arxiv.org/abs/1904.02689"
+
 [chen2017deeplab]
 authors = "L.-C. Chen, G. Papandreou, I. Kokkinos, K. Murphy, A. L. Yuille"
 year = 2017
@@ -437,6 +444,13 @@ title = "Mistral 7B"
 venue = "arXiv"
 url = "https://arxiv.org/abs/2310.06825"
 
+[jocher2026yolo26]
+authors = "G. Jocher, J. Qiu, M. Liu, S. Lyu, F. C. Akyon, M. E. Kalfaoglu"
+year = 2026
+title = "Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2606.03748"
+
 [jordan2024]
 authors = "K. Jordan, et al."
 year = 2024
@@ -542,6 +556,13 @@ title = "Feature Pyramid Networks for Object Detection"
 venue = "CVPR 2017"
 url = "https://arxiv.org/abs/1612.03144"
 
+[lin2017refinenet]
+authors = "G. Lin, A. Milan, C. Shen, I. Reid"
+year = 2017
+title = "RefineNet: Multi-Path Refinement Networks for High-Resolution Semantic Segmentation"
+venue = "CVPR 2017"
+url = "https://arxiv.org/abs/1611.06612"
+
 [liu2018panet]
 authors = "S. Liu, L. Qi, H. Qin, J. Shi, J. Jia"
 year = 2018
@@ -576,6 +597,13 @@ year = 2022
 title = "Swin Transformer V2: Scaling Up Capacity and Resolution"
 venue = "CVPR 2022"
 url = "https://arxiv.org/abs/2111.09883"
+
+[long2015fcn]
+authors = "J. Long, E. Shelhamer, T. Darrell"
+year = 2015
+title = "Fully Convolutional Networks for Semantic Segmentation"
+venue = "CVPR 2015"
+url = "https://arxiv.org/abs/1411.4038"
 
 [marone2025]
 authors = "M. Marone, O. Weller, W. Fleshman, E. Yang, D. Lawrie, B. Van Durme"
@@ -787,6 +815,13 @@ title = "Searching for Activation Functions"
 venue = "arXiv"
 url = "https://arxiv.org/abs/1710.05941"
 
+[ranftl2020midas]
+authors = "R. Ranftl, K. Lasinger, D. Hafner, K. Schindler, V. Koltun"
+year = 2020
+title = "Towards Robust Monocular Depth Estimation: Mixing Datasets for Zero-shot Cross-dataset Transfer"
+venue = "TPAMI 2020"
+url = "https://arxiv.org/abs/1907.01341"
+
 [ranftl2021dpt]
 authors = "R. Ranftl, A. Bochkovskiy, V. Koltun"
 year = 2021
@@ -800,6 +835,13 @@ year = 2024
 title = "AM-RADIO: Agglomerative Vision Foundation Model — Reduce All Domains Into One"
 venue = "CVPR 2024"
 url = "https://arxiv.org/abs/2312.06709"
+
+[redmon2016yolo]
+authors = "J. Redmon, S. Divvala, R. Girshick, A. Farhadi"
+year = 2016
+title = "You Only Look Once: Unified, Real-Time Object Detection"
+venue = "CVPR 2016"
+url = "https://arxiv.org/abs/1506.02640"
 
 [rekesh2023]
 authors = "D. Rekesh, N. R. Koluguri, S. Kriman, et al."
@@ -983,6 +1025,20 @@ title = "Llama 2: Open Foundation and Fine-Tuned Chat Models"
 venue = "arXiv"
 url = "https://arxiv.org/abs/2307.09288"
 
+[ultralytics2023yolov8]
+authors = "G. Jocher, A. Chaurasia, J. Qiu"
+year = 2023
+title = "Ultralytics YOLOv8"
+venue = "Ultralytics Docs"
+url = "https://docs.ultralytics.com/models/yolov8/"
+
+[ultralytics2024yolo11]
+authors = "G. Jocher, J. Qiu"
+year = 2024
+title = "Ultralytics YOLO11"
+venue = "Ultralytics Docs"
+url = "https://docs.ultralytics.com/models/yolo11/"
+
 [vaswani2017]
 authors = "A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, Ł. Kaiser, I. Polosukhin"
 year = 2017
@@ -996,6 +1052,13 @@ year = 2016
 title = "Residual Networks Behave Like Ensembles of Relatively Shallow Networks"
 venue = "NeurIPS 2016"
 url = "https://arxiv.org/abs/1605.06431"
+
+[wang2020cspnet]
+authors = "C.-Y. Wang, H.-Y. M. Liao, I.-H. Yeh, Y.-H. Wu, P.-Y. Chen, J.-W. Hsieh"
+year = 2020
+title = "CSPNet: A New Backbone that can Enhance Learning Capability of CNN"
+venue = "CVPR Workshops 2020"
+url = "https://arxiv.org/abs/1911.11929"
 
 [wang2020eca]
 authors = "Q. Wang, B. Wu, P. Zhu, P. Li, W. Zuo, Q. Hu"
@@ -1024,6 +1087,13 @@ year = 2024
 title = "Auxiliary-Loss-Free Load Balancing Strategy for Mixture-of-Experts"
 venue = "arXiv"
 url = "https://arxiv.org/abs/2408.15664"
+
+[wang2024yolov10]
+authors = "A. Wang, H. Chen, L. Liu, K. Chen, Z. Lin, J. Han, G. Ding"
+year = 2024
+title = "YOLOv10: Real-Time End-to-End Object Detection"
+venue = "NeurIPS 2024"
+url = "https://arxiv.org/abs/2405.14458"
 
 [warner2024]
 authors = "B. Warner, A. Chaffin, B. Clavié, et al."
@@ -1101,6 +1171,13 @@ year = 2024
 title = "Parallelizing Linear Transformers with the Delta Rule over Sequence Length"
 venue = "NeurIPS 2024"
 url = "https://arxiv.org/abs/2406.06484"
+
+[yang2024dav1]
+authors = "L. Yang, B. Kang, Z. Huang, X. Xu, J. Feng, H. Zhao"
+year = 2024
+title = "Depth Anything: Unleashing the Power of Large-Scale Unlabeled Data"
+venue = "CVPR 2024"
+url = "https://arxiv.org/abs/2401.10891"
 
 [yang2024dav2]
 authors = "L. Yang, B. Kang, Z. Huang, Z. Zhao, X. Xu, J. Feng, H. Zhao"

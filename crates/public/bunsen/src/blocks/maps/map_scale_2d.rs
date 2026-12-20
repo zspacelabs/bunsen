@@ -73,6 +73,16 @@ impl ModuleInit<MapScale2d> for MapScale2dConfig {
 ///
 /// A bounded regression's output range: a sigmoid's `(0, 1)` times the
 /// largest value, as a metric depth head reads its depth in metres.
+///
+/// ## Architecture
+#[doc = architecture_doc!("depth_outputs/summary")]
+///
+/// See [Depth Outputs][mp:depth_outputs] for the rest: relative inverse and
+/// metric depth, least-squares scale and shift, the bounded metric head (a
+/// sigmoid, then this scale) beside the exponential and ReLU tails, the
+/// resize back to the source, and a clip's windows.
+///
+/// [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
 #[derive(Module, Debug)]
 pub struct MapScale2d {
     /// The constant every value is multiplied by.

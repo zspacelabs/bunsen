@@ -444,6 +444,11 @@ thiserror = { workspace = true }
 dyn-clone = { workspace = true, optional = true }
 
 document-features = { workspace = true }
+# The architecture fragments' figures (`doc/architecture/fig/<name>.svg`),
+# embedded in the docs as data URIs by the
+# `#[doc = embed_doc_image::embed_image!(..)]` lines `source-checks doc-links`
+# writes, so docs.rs shows them with no file beside the HTML.
+embed-doc-image = { workspace = true }
 
 spanned_error_message = { workspace = true, optional = true }
 xot = { workspace = true, optional = true }

@@ -12,7 +12,6 @@
 //! - [`crate::blocks::images::models::conv_net`]
 //! - [`crate::blocks::images::models::conv_net::ConvNetModel`]
 //! - [`crate::blocks::images::models::conv_net::ConvNetContractConfig`]
-//! - [`crate::blocks::maps`]
 //!
 //! `convolution`:
 //! - [`crate::blocks::conv::ConvBlock2d`]
@@ -356,3 +355,57 @@
 //! - [`crate::kits::speech::tts::zonos3`]
 //! - [`crate::kits::speech::tts::zonos3::blocks::Zonos3Lm`]
 //! - [`crate::kits::speech::tts::zonos3::blocks::Zonos3SpeakerEncoder`]
+//!
+//! `dense_prediction_algebra`:
+//! - [`crate::blocks::images::models::dense_prediction`]
+//! - [`crate::blocks::images::models::dense_prediction::DensePredictionModel`]
+//!
+//! `map_algebra`:
+//! - [`crate::blocks::maps`]
+//! - [`crate::blocks::maps::MapSeq2d`]
+//! - [`crate::blocks::maps::MapAggregate2d`]
+//!
+//! `pyramid_fusion`:
+//! - [`crate::blocks::images::pyramid`]
+//! - [`crate::blocks::images::pyramid::PyramidFusion`]
+//! - [`crate::blocks::images::pyramid::PyramidReassemble`]
+//!
+//! `dense_heads`:
+//! - [`crate::blocks::images::heads`]
+//! - [`crate::blocks::images::heads::PyramidTowerHead`]
+//! - [`crate::blocks::images::heads::PyramidMapHead`]
+//! - [`crate::ops::images::boxes`]
+//!
+//! `mask_prototypes`:
+//! - [`crate::ops::images::masks`]
+//! - [`crate::kits::images::detection::driver::InstanceMask`]
+//!
+//! `class_maps`:
+//! - [`crate::ops::images::class_maps`]
+//! - [`crate::ops::images::source_maps`]
+//! - [`crate::kits::images::segmentation::driver::ClassMap`]
+//!
+//! `depth_outputs`:
+//! - [`crate::kits::images::depth::driver`]
+//! - [`crate::kits::images::depth::driver::video`]
+//! - [`crate::blocks::maps::MapExpAffine2d`]
+//! - [`crate::blocks::maps::MapScale2d`]
+//!
+//! `frame_attention`:
+//! - [`crate::blocks::images::attention::FrameSelfAttention`]
+//! - [`crate::blocks::images::attention::FrameSelfAttentionCache`]
+//! - [`crate::blocks::maps::FrameAttentionRun`]
+//! - [`crate::blocks::images::models::dense_prediction::DenseFrameCache`]
+//! - [`crate::kits::images::depth::driver::video::VideoDepthStreamCaches`]
+//!
+//! `yolo`:
+//! - [`crate::kits::images::support::yolo`]
+//! - [`crate::kits::images::detection::yolo`]
+//! - [`crate::kits::images::segmentation::yolo`]
+//! - [`crate::kits::images::depth::yolo`]
+//!
+//! `depth_anything`:
+//! - [`crate::kits::images::depth::depth_anything`]
+//! - [`crate::kits::images::depth::depth_anything::DepthAnythingContractConfig`]
+//! - [`crate::kits::images::depth::depth_anything::DepthAnythingTemporalConfig`]
+//! - [`crate::kits::images::depth::depth_anything::DepthAnythingOutput`]

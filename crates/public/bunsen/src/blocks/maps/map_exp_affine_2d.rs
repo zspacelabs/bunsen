@@ -94,6 +94,16 @@ impl ModuleInit<MapExpAffine2d> for MapExpAffine2dConfig {
 /// ## Discussion
 ///
 /// YOLO26's depth head reads its log-depth this way, clamped to `[-4, 5]`.
+///
+/// ## Architecture
+#[doc = architecture_doc!("depth_outputs/summary")]
+///
+/// See [Depth Outputs][mp:depth_outputs] for the rest: relative inverse and
+/// metric depth, least-squares scale and shift, this calibrated exponential
+/// beside the sigmoid and ReLU tails, the resize back to the source, and a
+/// clip's windows.
+///
+/// [mp:depth_outputs]: https://zspacelabs.ai/bunsen/book/modelopedia/d-depth.html
 #[derive(Module, Debug)]
 pub struct MapExpAffine2d {
     /// Each channel's scale.
