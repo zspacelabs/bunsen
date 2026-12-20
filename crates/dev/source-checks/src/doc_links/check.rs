@@ -2,7 +2,10 @@
 //! doc comments and the registry module.
 
 use std::{
-    collections::BTreeSet,
+    collections::{
+        BTreeMap,
+        BTreeSet,
+    },
     fs,
     path::{
         Path,
@@ -14,6 +17,7 @@ use super::{
     bibliography::Bibliography,
     doc_comments::{
         self,
+        FIGURE_PREFIX,
         INCLUDE_MACRO,
     },
     fragments::Fragments,
@@ -125,6 +129,7 @@ pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
         }
     }
     let mut docs = Vec::new();
+    let mut embeds: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut files = Vec::new();
     collect_rs(&args.sources, &mut files)?;
     files.sort();
@@ -135,7 +140,14 @@ pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
             if let Some(key) = used.label.strip_prefix("ref:") {
                 cited.insert(key.to_string());
             }
-            if resolve(&used.label).is_none() {
+            if used.label.starts_with(FIGURE_PREFIX) {
+                findings.push(format!(
+                    "{}:{}: `[{}]`: a figure is shown by a fragment, not a doc comment's own lines",
+                    file.display(),
+                    used.line,
+                    used.label
+                ));
+            } else if resolve(&used.label).is_none() {
                 findings.push(format!(
                     "{}:{}: `[{}]` names no concept, section or work",
                     file.display(),
@@ -159,6 +171,13 @@ pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
         if text.contains(INCLUDE_MACRO) {
             docs.extend(items::item_docs(&file, &text)?);
         }
+        for embed in &rewrite.embeds {
+            embeds.entry(embed.name.clone()).or_default().push(format!(
+                "{}:{}",
+                file.display(),
+                embed.line
+            ));
+        }
         if rewrite.text != text {
             if args.write {
                 fs::write(&file, rewrite.text).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -180,6 +199,15 @@ pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
     }
     findings.extend(fragments.findings(&registry, resolve, &included));
     findings.extend(fragments.extent_findings(&registry, &docs));
+    for (name, places) in &embeds {
+        if places.len() > 1 {
+            findings.push(format!(
+                "`[{FIGURE_PREFIX}{name}]` is embedded by {} doc comments ({}); a figure is embedded once, by its concept's home item",
+                places.len(),
+                places.join(", ")
+            ));
+        }
+    }
     for finding in bibliography.findings(&cited) {
         findings.push(format!("references.toml: {finding}"));
     }
@@ -202,7 +230,8 @@ pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
 
 /// The URL a label names, if it names anything: `mp:<concept>` a concept's
 /// page, `mp:<concept>/<section>` a section of it (an anchor on the page, or
-/// a fragment, whose file name is its anchor), `ref:<key>` a work.
+/// a fragment, whose file name is its anchor), `ref:<key>` a work; and for
+/// `fig:<name>`, the figure's file, by its path in its crate.
 pub fn resolve(
     label: &str,
     bibliography: &Bibliography,
@@ -212,6 +241,9 @@ pub fn resolve(
 ) -> Option<String> {
     if let Some(key) = label.strip_prefix("ref:") {
         return bibliography.url(key).map(str::to_string);
+    }
+    if let Some(name) = label.strip_prefix(FIGURE_PREFIX) {
+        return fragments.figure(name);
     }
     let name = label.strip_prefix("mp:")?;
     let (id, section) = match name.split_once('/') {
@@ -267,7 +299,15 @@ mod tests {
         let mut fragments = Fragments::default();
         fragments.add("residual_unit/summary", "s.md".into(), "S.\n");
         fragments.add("residual_unit/preact", "p.md".into(), "### Pre\n");
+        fragments
+            .figures
+            .insert("post_vs_pre".into(), "fig/post_vs_pre.svg".into());
         let url = |label| resolve(label, &bibliography, &registry, &pages, &fragments);
+        assert_eq!(
+            url("fig:post_vs_pre").as_deref(),
+            Some("doc/architecture/fig/post_vs_pre.svg")
+        );
+        assert_eq!(url("fig:gone"), None);
         assert_eq!(
             url("ref:he2016").as_deref(),
             Some("https://arxiv.org/abs/1512.03385")
@@ -310,8 +350,11 @@ mod tests {
             .map(|f| f.replace(&prefix, ""))
             .collect();
         let pyramid = "crates/bunsen/src/blocks/pyramid/mod.rs";
+        let tower = "crates/bunsen/src/blocks/heads/tower.rs";
         let tree = "crates/bunsen/doc/architecture";
         // `dense_algebra` has no items: only its page includes its fragments.
+        // `pyramid_fusion/passes` shows `fig:passes`, which its home item
+        // embeds; so does `dense_heads/summary`, out of place.
         assert_eq!(
             found,
             [
@@ -319,12 +362,22 @@ mod tests {
                     "book/pages/d-algebra.html: `{{{{frag:dense_algebra/gone}}}}`, and there is no `{tree}/dense_algebra/gone.md`"
                 ),
                 format!(
-                    "{pyramid}:42: includes `pyramid_fusion/gone`, and there is no `{tree}/pyramid_fusion/gone.md`"
+                    "{tower}:4: `[fig:passes]`: a figure is shown by a fragment, not a doc comment's own lines"
+                ),
+                format!(
+                    "{pyramid}:43: includes `pyramid_fusion/gone`, and there is no `{tree}/pyramid_fusion/gone.md`"
                 ),
                 format!("{tree}/stray.md: not a fragment: `<concept>/<section>.md`"),
+                format!(
+                    "{tree}/dense_algebra/taps.md:7: `[fig:dense_taps]`, and there is no `{tree}/fig/dense_taps.svg`"
+                ),
+                format!(
+                    "{tree}/dense_heads/summary.md:2: `[fig:passes]` in `summary`, which every item of the concept includes; a figure goes in a section, which its home item alone includes"
+                ),
                 format!("{tree}/pyramid_fusion/unused.md: nothing includes `pyramid_fusion/unused`"),
                 format!("{tree}/unregistered/summary.md: no concept `unregistered` in the registry"),
                 format!("{tree}/unregistered/summary.md: nothing includes `unregistered/summary`"),
+                format!("{tree}/fig/unused.svg: no fragment shows `[fig:unused]`"),
                 format!(
                     "{pyramid}: `bunsen::blocks::pyramid::PyramidReassemble` includes `pyramid_fusion/summary`, and links no `[mp:pyramid_fusion]` for the rest"
                 ),
@@ -336,6 +389,9 @@ mod tests {
                 ),
                 "`pyramid_fusion`: its home item, `bunsen::blocks::pyramid`, doesn't include `pyramid_fusion/merges`".to_string(),
                 "`pyramid_fusion`: its home item, `bunsen::blocks::pyramid`, doesn't include `pyramid_fusion/unused`".to_string(),
+                format!(
+                    "`[fig:passes]` is embedded by 2 doc comments ({tower}:3, {pyramid}:1); a figure is embedded once, by its concept's home item"
+                ),
             ]
         );
     }

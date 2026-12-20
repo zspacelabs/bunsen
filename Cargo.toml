@@ -86,6 +86,9 @@ toml = "1.2.0"
 # The Bunsen Modelopedia's architecture fragments, rendered for the book with the
 # Markdown parser rustdoc uses (`crates/dev/source-checks`).
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
+# The figures of the architecture fragments, embedded in bunsen's docs as data
+# URIs (`crates/public/bunsen/doc/architecture/fig/`).
+embed-doc-image = "0.1.4"
 
 dashmap = "6.2.1"
 

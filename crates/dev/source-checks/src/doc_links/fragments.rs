@@ -16,6 +16,13 @@
 //! the registry's first item for a concept, its home, includes the summary
 //! and every section; any other of its items includes the summary alone, and
 //! links the concept's page (`[mp:<concept>]`) for the rest.
+//!
+//! A fragment shows a figure as a Markdown image, `![..][fig:<name>]`. The
+//! figure is `fig/<name>.svg` in the tree, written by the book's generators
+//! (`book/modelopedia/figures.py`); a doc comment that includes the fragment
+//! embeds it ([`EMBED_MACRO`](super::doc_comments::EMBED_MACRO)), and the
+//! book inlines it. A figure sits in a section, never the summary: the home
+//! item alone includes the sections, so each figure is embedded once.
 
 use std::{
     collections::{
@@ -31,6 +38,7 @@ use std::{
 
 use super::{
     doc_comments::{
+        FIGURE_PREFIX,
         LabelUse,
         MarkdownLine,
         MarkdownLines,
@@ -44,6 +52,13 @@ use super::{
 
 /// The section that opens a concept, with no heading of its own.
 pub const SUMMARY: &str = "summary";
+
+/// The tree's path in its crate, as `architecture_doc!` and a figure's
+/// embed name it.
+pub const CRATE_TREE: &str = "doc/architecture";
+
+/// The tree's directory of figures, `<name>.svg` each.
+pub const FIGURES: &str = "fig";
 
 /// One fragment.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,10 +106,19 @@ impl Fragment {
                 MarkdownLine::Definition(label) => findings.push(format!(
                     "{path}:{line_no}: defines `[{label}]`; the doc comments that include it hold the definitions"
                 )),
-                MarkdownLine::Text(_) if line_no > 1 || section == SUMMARY => match level {
-                    Some(_) if section == SUMMARY => findings.push(format!(
-                        "{path}:{line_no}: a heading in `{SUMMARY}`, which has none"
-                    )),
+                MarkdownLine::Text(labels) if section == SUMMARY => {
+                    if level.is_some() {
+                        findings.push(format!(
+                            "{path}:{line_no}: a heading in `{SUMMARY}`, which has none"
+                        ));
+                    }
+                    for label in labels.iter().filter(|l| l.starts_with(FIGURE_PREFIX)) {
+                        findings.push(format!(
+                            "{path}:{line_no}: `[{label}]` in `{SUMMARY}`, which every item of the concept includes; a figure goes in a section, which its home item alone includes"
+                        ));
+                    }
+                }
+                MarkdownLine::Text(_) if line_no > 1 => match level {
                     Some(3) => findings.push(format!(
                         "{path}:{line_no}: a second `###` heading; a section has one, on its first line"
                     )),
@@ -113,29 +137,65 @@ impl Fragment {
     }
 }
 
-/// The fragment tree: each fragment by id, and the files in it that aren't
-/// fragments.
+/// The fragment tree: each fragment by id, each figure by name, and the
+/// files in it that are neither.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Fragments {
+    /// The tree's root, for findings.
+    pub root: PathBuf,
+
     /// Each fragment, by id: `<concept>/<section>`.
     pub by_id: BTreeMap<String, Fragment>,
 
     /// The `.md` files that aren't `<concept>/<section>.md`.
     pub misplaced: Vec<PathBuf>,
+
+    /// Each figure's file, by name: `fig/<name>.svg`.
+    pub figures: BTreeMap<String, PathBuf>,
+
+    /// The files in `fig/` that aren't `<name>.svg`, `<name>` snake case.
+    pub misplaced_figures: Vec<PathBuf>,
 }
 
 impl Fragments {
-    /// Reads the tree at `root`: none, if there is no `root`. Only `.md`
-    /// files are read; the tree may hold others (figures).
+    /// Reads the tree at `root`: none, if there is no `root`. Outside
+    /// `fig/`, only `.md` files are read; in it, every file is a figure, or
+    /// out of place.
     ///
     /// # Errors
     /// When a directory or a fragment can't be read.
     pub fn load(root: &Path) -> Result<Self, String> {
-        let mut fragments = Self::default();
+        let mut fragments = Self {
+            root: root.to_path_buf(),
+            ..Self::default()
+        };
         if root.exists() {
             fragments.load_dir(root, root)?;
         }
         Ok(fragments)
+    }
+
+    /// Reads `dir`, the tree's figures.
+    fn load_figures(
+        &mut self,
+        dir: &Path,
+    ) -> Result<(), String> {
+        let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        for entry in entries {
+            let path = entry.map_err(|e| format!("{}: {e}", dir.display()))?.path();
+            let name = path
+                .file_stem()
+                .and_then(|n| n.to_str())
+                .filter(|n| is_snake_case(n));
+            match name {
+                Some(name) if path.is_file() && path.extension().is_some_and(|e| e == "svg") => {
+                    self.figures.insert(name.to_string(), path);
+                }
+                _ => self.misplaced_figures.push(path),
+            }
+        }
+        self.misplaced_figures.sort();
+        Ok(())
     }
 
     fn load_dir(
@@ -150,6 +210,10 @@ impl Fragments {
         }
         paths.sort();
         for path in paths {
+            if dir == root && path.file_name().is_some_and(|n| n == FIGURES) {
+                self.load_figures(&path)?;
+                continue;
+            }
             if path.is_dir() {
                 self.load_dir(root, &path)?;
                 continue;
@@ -204,6 +268,17 @@ impl Fragments {
         section != SUMMARY && self.contains(&format!("{concept}/{section}"))
     }
 
+    /// The path, in its crate, of the figure `name`'s file, if there is one:
+    /// what its embed names.
+    pub fn figure(
+        &self,
+        name: &str,
+    ) -> Option<String> {
+        self.figures
+            .contains_key(name)
+            .then(|| format!("{CRATE_TREE}/{FIGURES}/{name}.svg"))
+    }
+
     /// The labels the fragment `id` uses (none, if there is no such
     /// fragment).
     pub fn labels(
@@ -229,9 +304,10 @@ impl Fragments {
 
     /// What is wrong with the tree: a file out of place, a fragment whose
     /// concept the registry lacks, a name that isn't one, a heading out of
-    /// place, a definition, a label `resolve` doesn't know, a concept with
-    /// sections and no summary; and a fragment no doc comment or page
-    /// includes (`included`: every id included anywhere).
+    /// place, a definition, a figure in a summary, a label `resolve` doesn't
+    /// know (a figure with no file), a concept with sections and no summary;
+    /// a fragment no doc comment or page includes (`included`: every id
+    /// included anywhere); and a figure no fragment uses.
     pub fn findings(
         &self,
         registry: &Registry,
@@ -245,7 +321,14 @@ impl Fragments {
                 path.display()
             ));
         }
+        for path in &self.misplaced_figures {
+            findings.push(format!(
+                "{}: not a figure: `{FIGURES}/<name>.svg`, `<name>` lowercase ASCII, digits and `_`",
+                path.display()
+            ));
+        }
         let mut summarised = BTreeMap::new();
+        let mut shown = BTreeSet::new();
         for (id, fragment) in &self.by_id {
             let path = fragment.path.display();
             let (concept, section) = id.split_once('/').expect("a fragment id has a `/`");
@@ -260,12 +343,28 @@ impl Fragments {
             *summarised.entry(concept).or_insert(false) |= section == SUMMARY;
             findings.extend(fragment.findings(section));
             for used in fragment.uses() {
-                if resolve(&used.label).is_none() {
-                    findings.push(format!(
+                let figure = used.label.strip_prefix(FIGURE_PREFIX);
+                if let Some(name) = figure {
+                    shown.insert(name.to_string());
+                }
+                if resolve(&used.label).is_some() {
+                    continue;
+                }
+                findings.push(match figure {
+                    Some(name) => format!(
+                        "{path}:{}: `[{}]`, and there is no `{}`",
+                        used.line,
+                        used.label,
+                        self.root
+                            .join(FIGURES)
+                            .join(format!("{name}.svg"))
+                            .display()
+                    ),
+                    None => format!(
                         "{path}:{}: `[{}]` names no concept, section or work",
                         used.line, used.label
-                    ));
-                }
+                    ),
+                });
             }
             if !included.contains(id) {
                 findings.push(format!("{path}: nothing includes `{id}`"));
@@ -274,6 +373,14 @@ impl Fragments {
         for (concept, summarised) in summarised {
             if !summarised {
                 findings.push(format!("`{concept}`: fragments, but no `{SUMMARY}.md`"));
+            }
+        }
+        for (name, path) in &self.figures {
+            if !shown.contains(name) {
+                findings.push(format!(
+                    "{}: no fragment shows `[{FIGURE_PREFIX}{name}]`",
+                    path.display()
+                ));
             }
         }
         findings
@@ -441,12 +548,43 @@ items = ["bunsen::blocks::pyramid", "bunsen::blocks::pyramid::PyramidFusion"]
             "{:?}",
             fragments.misplaced
         );
+        assert_eq!(
+            fragments.figures.keys().collect::<Vec<_>>(),
+            ["passes", "unused"]
+        );
+        assert!(fragments.misplaced_figures.is_empty());
+        assert_eq!(
+            fragments.figure("passes").as_deref(),
+            Some("doc/architecture/fig/passes.svg")
+        );
+        assert!(!fragments.contains("fig/passes"));
         assert!(
             Fragments::load(&root.join("gone"))
                 .unwrap()
                 .by_id
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn test_load_figures() {
+        // `fig/` holds `<name>.svg` files only, `<name>` snake case.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/source-checks-tests/load-figures");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("fig/sub")).unwrap();
+        fs::create_dir_all(root.join("c")).unwrap();
+        for file in ["fig/a_1.svg", "fig/Bad.svg", "fig/notes.md", "c/summary.md"] {
+            fs::write(root.join(file), "x\n").unwrap();
+        }
+        let fragments = Fragments::load(&root).unwrap();
+        assert_eq!(fragments.figures.keys().collect::<Vec<_>>(), ["a_1"]);
+        assert_eq!(
+            fragments.misplaced_figures,
+            ["fig/Bad.svg", "fig/notes.md", "fig/sub"].map(|f| root.join(f))
+        );
+        assert_eq!(fragments.by_id.keys().collect::<Vec<_>>(), ["c/summary"]);
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -467,8 +605,27 @@ items = ["bunsen::blocks::pyramid", "bunsen::blocks::pyramid::PyramidFusion"]
             ("pyramid_fusion/Bad", "### Bad\n"),
             ("gone/levels", "### Levels\n"),
             ("headed/summary", "### Summary\n"),
+            (
+                "shown/summary",
+                "![A][fig:a] in a summary.\n\n`![B][fig:unshown]` in code.\n",
+            ),
+            ("shown/levels", "### Levels\n\n![A][fig:a]\n\n![C][fig:c]\n"),
         ]);
-        let resolve = |label: &str| (label == "ref:a").then(|| "https://a".to_string());
+        let mut fragments = fragments;
+        fragments
+            .misplaced_figures
+            .push(PathBuf::from("a/fig/Bad.svg"));
+        for name in ["a", "unshown"] {
+            fragments
+                .figures
+                .insert(name.into(), PathBuf::from(format!("a/fig/{name}.svg")));
+        }
+        fragments.root = PathBuf::from("a");
+        let resolve = |label: &str| match label {
+            "ref:a" => Some("https://a".to_string()),
+            "fig:a" => Some("a/fig/a.svg".to_string()),
+            _ => None,
+        };
         let included = BTreeSet::from(
             [
                 "pyramid_fusion/summary",
@@ -476,12 +633,15 @@ items = ["bunsen::blocks::pyramid", "bunsen::blocks::pyramid::PyramidFusion"]
                 "pyramid_fusion/heads",
                 "pyramid_fusion/Bad",
                 "headed/summary",
+                "shown/summary",
+                "shown/levels",
             ]
             .map(String::from),
         );
         assert_eq!(
             fragments.findings(&registry(), resolve, &included),
             [
+                "a/fig/Bad.svg: not a figure: `fig/<name>.svg`, `<name>` lowercase ASCII, digits and `_`",
                 "a/gone/levels.md: no concept `gone` in the registry",
                 "a/gone/levels.md: nothing includes `gone/levels`",
                 "a/headed/summary.md: no concept `headed` in the registry",
@@ -492,7 +652,12 @@ items = ["bunsen::blocks::pyramid", "bunsen::blocks::pyramid::PyramidFusion"]
                 "a/pyramid_fusion/heads.md:5: a second `###` heading; a section has one, on its first line",
                 "a/pyramid_fusion/passes.md:5: defines `[ref:a]`; the doc comments that include it hold the definitions",
                 "a/pyramid_fusion/summary.md:1: `[ref:gone]` names no concept, section or work",
+                "a/shown/levels.md: no concept `shown` in the registry",
+                "a/shown/levels.md:5: `[fig:c]`, and there is no `a/fig/c.svg`",
+                "a/shown/summary.md: no concept `shown` in the registry",
+                "a/shown/summary.md:1: `[fig:a]` in `summary`, which every item of the concept includes; a figure goes in a section, which its home item alone includes",
                 "`gone`: fragments, but no `summary.md`",
+                "a/fig/unshown.svg: no fragment shows `[fig:unshown]`",
             ]
         );
         assert_eq!(

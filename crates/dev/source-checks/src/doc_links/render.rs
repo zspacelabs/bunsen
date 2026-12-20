@@ -14,9 +14,10 @@
 //!   book numbers per page; `[ref:<key>]` alone is the citation alone;
 //! - `[..][mp:<concept>]` and `[..][mp:<concept>/<section>]` link the page,
 //!   relative to the book's pages (`d-pyramid.html#passes`);
-//! - `![..][fig:<name>]` is `{{fig:<name>}}`. Alone in its paragraph, it is a
-//!   figure, `<figure class="fig">`, and a next paragraph that opens in bold is
-//!   its `<figcaption>`; rustdoc shows the image, then that paragraph;
+//! - `![..][fig:<name>]` is `{{fig:<name>}}`, which the book fills from the
+//!   figure's file, `fig/<name>.svg` in the tree. Alone in its paragraph, it is
+//!   a figure, `<figure class="fig">`, and a next paragraph that opens in bold
+//!   is its `<figcaption>`; rustdoc shows the image, then that paragraph;
 //! - bold and italics are `<b>` and `<i>`, a table sits in `<div
 //!   class="tbl-wrap">`, and a `{` in the text is `&#123;`, which no
 //!   placeholder reads.
@@ -43,6 +44,10 @@ use pulldown_cmark::{
 
 use super::{
     check::BOOK_URL,
+    doc_comments::{
+        FIGURE_PREFIX,
+        PREFIXES,
+    },
     fragments::{
         Fragment,
         Fragments,
@@ -56,12 +61,6 @@ pub const RUSTDOC_OPTIONS: Options = Options::ENABLE_TABLES
     .union(Options::ENABLE_STRIKETHROUGH)
     .union(Options::ENABLE_TASKLISTS)
     .union(Options::ENABLE_SMART_PUNCTUATION);
-
-/// The label prefixes the renderer reads: the tool's own, and figures'.
-pub const RENDERED_PREFIXES: [&str; 3] = ["mp:", "ref:", "fig:"];
-
-/// A figure's label prefix: `![..][fig:<name>]`.
-const FIGURE: &str = "fig:";
 
 impl Fragments {
     /// Writes each fragment's HTML ([`Fragment::html`]) to
@@ -100,7 +99,7 @@ impl Fragment {
     ) -> String {
         let labels = |link: BrokenLink<'_>| {
             let label = link.reference.to_string();
-            RENDERED_PREFIXES
+            PREFIXES
                 .iter()
                 .any(|p| label.starts_with(p))
                 .then(|| (CowStr::from(label), CowStr::Borrowed("")))
@@ -236,8 +235,10 @@ impl<'a, F: Fn(&str) -> Option<String>> Snippet<'a, F> {
                 link_type,
                 dest_url,
                 ..
-            }) if is_resolved_label(link_type, &dest_url) && dest_url.starts_with(FIGURE) => {
-                let name = &dest_url[FIGURE.len()..];
+            }) if is_resolved_label(link_type, &dest_url)
+                && dest_url.starts_with(FIGURE_PREFIX) =>
+            {
+                let name = &dest_url[FIGURE_PREFIX.len()..];
                 self.push_html(format!("{{{{fig:{name}}}}}"));
                 self.figure = true;
             }
@@ -331,7 +332,7 @@ fn is_resolved_label(
     matches!(
         link_type,
         LinkType::ReferenceUnknown | LinkType::CollapsedUnknown | LinkType::ShortcutUnknown
-    ) && RENDERED_PREFIXES.iter().any(|p| dest_url.starts_with(p))
+    ) && PREFIXES.iter().any(|p| dest_url.starts_with(p))
 }
 
 /// If a paragraph holding a figure alone opens at `events[i]`, the figure's
@@ -355,7 +356,7 @@ fn lone_figure(
     if !is_resolved_label(*link_type, dest_url) {
         return None;
     }
-    let name = dest_url.strip_prefix(FIGURE)?.to_string();
+    let name = dest_url.strip_prefix(FIGURE_PREFIX)?.to_string();
     let end = i + events[i..]
         .iter()
         .position(|e| matches!(e, Event::End(TagEnd::Image)))?;

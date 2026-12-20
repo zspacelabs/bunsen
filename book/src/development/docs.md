@@ -138,7 +138,10 @@ the published book as static files. Every task above builds it. It needs
 Python 3, and cargo: it renders bunsen's architecture fragments to HTML with
 `source-checks doc-links --render` first. To build it alone, run
 `python3 book/modelopedia/build.py`; a page that takes in a fragment needs
-`--snippets` (its `README.md` explains).
+`--snippets` (its `README.md` explains). The figures the fragments show are
+committed SVG files in bunsen, which docs.rs embeds too: after changing a
+figure's generator or the modelopedia's stylesheet, run
+`cargo make modelopedia-figures`, or CI's book job fails.
 
 ## Writing a page
 

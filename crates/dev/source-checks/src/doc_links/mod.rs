@@ -26,12 +26,21 @@
 //! `{{frag:<concept>/<section>}}`; `--render <dir>` writes each fragment's
 //! HTML for it ([`render`]), which the book's build takes in.
 //!
+//! A fragment shows a figure, `![..][fig:<name>]`, from the tree's
+//! `fig/<name>.svg`, which the book's generators write: the doc comment that
+//! includes the fragment embeds it by an `embed_doc_image::embed_image!`
+//! attribute, this tool's to write like the other definitions, and the book
+//! inlines it.
+//!
 //! The check fails on a finding in either file; on a label that names no
-//! concept, section (an anchor on the page, or a fragment) or work; on a
-//! fragment out of place, whose concept the registry lacks, or that nothing
-//! (no doc comment, no page) includes; on an include of a fragment that isn't
-//! there, in a doc comment or a page, or one the registry's items don't call
-//! for; and on what is out of date with them: a
+//! concept, section (an anchor on the page, or a fragment), work or figure
+//! file; on a fragment out of place, whose concept the registry lacks, or
+//! that nothing (no doc comment, no page) includes; on an include of a
+//! fragment that isn't there, in a doc comment or a page, or one the
+//! registry's items don't call for; on a figure out of place: a file in
+//! `fig/` that no fragment shows or that isn't `<name>.svg`, a figure in a
+//! summary or in a doc comment's own lines, or one embedded by two doc
+//! comments; and on what is out of date with them: a
 //! doc comment's definitions, or the registry module ([`registry_module`]),
 //! a `#[cfg(doc)]` module in bunsen whose docs intra-doc-link every registry
 //! item, so `cargo doc` fails on a rename that missed the registry. `--write`

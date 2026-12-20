@@ -65,6 +65,18 @@ description = "Rewrite what follows the modelopedia's bibliography and concept r
 command = "cargo"
 args = ["run", "-q", "-p", "source-checks", "--", "doc-links", "--write"]
 
+[tasks.modelopedia-figures]
+description = "Write the figures the architecture fragments show (`crates/public/bunsen/doc/architecture/fig/`) from the modelopedia's generators"
+workspace = false
+command = "python3"
+args = ["book/modelopedia/figures.py", "--write"]
+
+[tasks.modelopedia-figures-check]
+description = "Fail if a figure the architecture fragments show is stale, missing or extra"
+workspace = false
+command = "python3"
+args = ["book/modelopedia/figures.py"]
+
 [tasks.clippy]
 description = "Lint (treat warnings as errors)"
 command = "cargo"
