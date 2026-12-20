@@ -369,3 +369,9 @@
 //! - [`crate::blocks::images::pyramid`]
 //! - [`crate::blocks::images::pyramid::PyramidFusion`]
 //! - [`crate::blocks::images::pyramid::PyramidReassemble`]
+//!
+//! `dense_heads`:
+//! - [`crate::blocks::images::heads`]
+//! - [`crate::blocks::images::heads::PyramidTowerHead`]
+//! - [`crate::blocks::images::heads::PyramidMapHead`]
+//! - [`crate::ops::images::boxes`]

@@ -91,6 +91,9 @@ PARTS = [
         ("d-pyramid", "Pyramid Fusion", "Combinator",
          "Levels mixed along passes: laterals, top-down and bottom-up walks, merges and resamples; FPN, PAN, YOLO and DPT.",
          "dense"),
+        ("d-heads", "Dense Heads", "Combinator",
+         "Towers, map heads and fused heads; boxes from grid points and distributions; suppression, and one-to-one heads "
+         "without it.", "dense"),
     ]),
     ("V · Dense families", []),  # no page yet: nav() leaves an empty part out
     ("Back matter", [("references", "References", "Back matter", "The papers behind every family and combinator.", "atlas")]),
@@ -268,7 +271,11 @@ SEE_ALSO = {
                ("c-drop", "drop path and DropBlock"), ("d-pyramid", "the fusion whose laterals and fuses are sequences")],
     "d-pyramid": [("d-maps", "the steps its laterals, resamples and fuses are made of"),
                   ("tx-algebra", "the one-resolution encoder a reassemble makes a pyramid of"),
-                  ("c-residual", "the residual unit DPT's conv units descend from")],
+                  ("c-residual", "the residual unit DPT's conv units descend from"),
+                  ("d-heads", "the heads that read the fused levels")],
+    "d-heads": [("d-pyramid", "the levels heads read, and the fusion inside a fused head"),
+                ("d-maps", "the steps towers, collapses and stages are made of"),
+                ("c-head", "the conv net's head: one vector, where a dense head returns maps")],
     "lm-algebra": [("tx-algebra", "the vision encoder's version"), ("sp-algebra", "speech models built on it")],
     "s-encoder": [("t-patch", "patch embedding, vision's stem")],
     "s-stem": [("t-patch", "patch embedding, vision's stem"), ("t-merge", "patch merging")],

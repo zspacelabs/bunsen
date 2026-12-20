@@ -222,6 +222,15 @@ impl ModuleInit<PyramidTowerHead> for PyramidTowerHeadConfig {
 ///
 /// Built by [`PyramidTowerHeadConfig`].
 /// Implements [`PyramidTowerHeadMeta`].
+///
+/// ## Architecture
+#[doc = architecture_doc!("dense_heads/summary")]
+///
+/// See [Dense Heads][mp:dense_heads] for the rest: towers and decoupled
+/// heads, the YOLO tower sets, and how a detector decodes and selects what
+/// its box and class sets return.
+///
+/// [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
 #[derive(Module, Debug)]
 pub struct PyramidTowerHead {
     /// The input levels' channels, finest first.

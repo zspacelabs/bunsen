@@ -15,6 +15,6 @@ one of three kinds:
   depth head with a feature pyramid of its own is one.
 
 A model may have several heads: a segmenting detector has towers and a map head
-for its prototypes. *Dense Heads* covers the towers, box regression and
-selection; *Mask Prototypes*, *Class Maps* and *Depth Outputs* cover what the
-map heads predict.
+for its prototypes. [Dense Heads][mp:dense_heads] covers the towers, box
+regression and selection; *Mask Prototypes*, *Class Maps* and *Depth Outputs*
+cover what the map heads predict.

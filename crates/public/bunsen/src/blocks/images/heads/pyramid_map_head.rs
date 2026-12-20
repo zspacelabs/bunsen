@@ -482,6 +482,15 @@ impl ModuleInit<PyramidMapHead> for PyramidMapHeadConfig {
 ///
 /// Built by [`PyramidMapHeadConfig`].
 /// Implements [`PyramidMapHeadMeta`].
+///
+/// ## Architecture
+#[doc = architecture_doc!("dense_heads/summary")]
+///
+/// See [Dense Heads][mp:dense_heads] for the rest: the collapse, the
+/// stages and the map's stride; the map heads of YOLO26 and DPT, and the
+/// resize that sizes DPT's to the input; and the fused head.
+///
+/// [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
 #[derive(Module, Debug)]
 pub struct PyramidMapHead {
     /// What the map predicts.
