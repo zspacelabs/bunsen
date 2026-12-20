@@ -20,30 +20,22 @@ use super::{
     try_estimate_video_depth_frames,
 };
 use crate::{
-    blocks::images::{
-        models::dense_prediction::DensePredictionModel,
-        patching::pos_embed_resample::PosEmbedResample,
-    },
-    burner::module::ModuleInit,
+    blocks::images::models::dense_prediction::DensePredictionModel,
     errors::{
         BunsenError,
         BunsenResult,
         testing::ErrorMatcher,
     },
     kits::images::{
-        depth::{
-            depth_anything::{
-                DepthAnythingContractConfig,
-                DepthAnythingTemporalConfig,
+        depth::driver::{
+            DepthMap,
+            testing::{
+                toy_depth_model,
+                toy_depth_model_card,
+                toy_video_depth_model,
+                toy_video_depth_model_card,
             },
-            driver::{
-                DepthMap,
-                testing::{
-                    toy_depth_model,
-                    toy_depth_model_card,
-                },
-                try_estimate_depth,
-            },
+            try_estimate_depth,
         },
         support::{
             card::{
@@ -56,13 +48,6 @@ use crate::{
                 ImageFrameSource,
                 ImageTensorFrames,
             },
-            transform::{
-                ImageCropMode,
-                ImageEvalTransformConfig,
-                ImageFitRule,
-                ImageInterpolation,
-            },
-            vit::ViTContractConfig,
         },
     },
     support::testing::{
@@ -77,33 +62,10 @@ const CLIP: usize = 50;
 /// The frames' `[height, width]`: 28x42 inputs, a 2x3 patch grid.
 const SOURCE: [usize; 2] = [20, 30];
 
-/// A toy Video Depth Anything model, seeded: a 16-wide `DINOv2` of five
-/// layers in 14x14 patches, reassembled to 8, 16, 32 and 32, fused at 32,
-/// temporal over Video Depth Anything's 32 frames; and its card, the frames
-/// fit to a multiple of 14 at least 28 a side.
+/// The toy Video Depth Anything model and its card
+/// ([`toy_video_depth_model`], [`toy_video_depth_model_card`]).
 fn toy() -> (DensePredictionModel, ImageModelCard) {
-    let device = cpu_device();
-    device.seed(31);
-    let policy = DepthAnythingContractConfig::new(
-        ViTContractConfig::new(28, 14, 16, 5, 2, 0).with_layer_scale(true),
-        vec![0, 1, 3, 4],
-        vec![8, 16, 32, 32],
-        32,
-    )
-    .with_pos_resample(PosEmbedResample::ScaleOffset { offset: 0.1 })
-    .with_temporal(Some(DepthAnythingTemporalConfig::new()));
-    let card = ImageModelCard::new(
-        ImageEvalTransformConfig::new()
-            .with_size([28, 28])
-            .with_crop_pct(1.0)
-            .with_crop_mode(ImageCropMode::FitMultiple {
-                multiple: 14,
-                rule: ImageFitRule::LowerBound,
-            })
-            .with_interpolation(ImageInterpolation::BicubicUnaliased),
-    )
-    .with_task(policy.depth_card());
-    (policy.init(&device), card)
+    (toy_video_depth_model(), toy_video_depth_model_card())
 }
 
 /// The clip: `[CLIP, 3, 20, 30]` seeded pixels in `[0, 1)`.

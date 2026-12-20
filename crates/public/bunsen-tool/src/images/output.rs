@@ -102,11 +102,29 @@ impl<T: ImagesTaskKind> ImagesModelArgs<T> {
     /// # Errors
     /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
     /// for a run with no `inputs`, its message `none`; as
-    /// [`ModelRunArgs::open`] and [`ChooseArgs::choose`].
+    /// [`ImagesModelArgs::start_checked`].
     pub fn start(
         &self,
         inputs: &[PathBuf],
         none: &'static str,
+    ) -> BunsenResult<Option<ImagesRun>> {
+        self.start_checked(|| {
+            if inputs.is_empty() {
+                return Err(BunsenError::constraint(none).with_blame(BunsenBlame::User));
+            }
+            Ok(())
+        })
+    }
+
+    /// Starts the run as [`start`](Self::start) does, the run's own `check`
+    /// of its flags and inputs in place of its inputs': after `--select-help`
+    /// and `--model list` are answered, before the device opens.
+    ///
+    /// # Errors
+    /// `check`'s; as [`ModelRunArgs::open`] and [`ChooseArgs::choose`].
+    pub fn start_checked(
+        &self,
+        check: impl FnOnce() -> BunsenResult<()>,
     ) -> BunsenResult<Option<ImagesRun>> {
         self.run
             .try_init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
@@ -118,9 +136,7 @@ impl<T: ImagesTaskKind> ImagesModelArgs<T> {
         )? {
             return Ok(None);
         }
-        if inputs.is_empty() {
-            return Err(BunsenError::constraint(none).with_blame(BunsenBlame::User));
-        }
+        check()?;
         let run = self.run.open()?;
         let fit = self.choose.fit(&run.device, run.policy);
         let model = self.choose.choose(T::menu(self.family)?, &[], fit)?.spec;

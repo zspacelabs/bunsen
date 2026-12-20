@@ -54,8 +54,14 @@ wgpu = ["bunsen-app/wgpu"]
 fusion = ["bunsen-app/fusion"]
 ## `video depth run` on a video file (`clip.mp4`), its frames decoded by an
 ## `ffmpeg` binary on the `PATH` (bunsen's `ffmpeg`); without it, a video's
-## frames are read from image files.
+## frames are read from image files. With `preview`, `video depth live`'s
+## camera.
 ffmpeg = ["bunsen/ffmpeg"]
+## A preview window (`minifb`: X11 on Linux, `libX11` loaded at run time,
+## through Xwayland in a Wayland session; Cocoa on macOS; Win32 on Windows),
+## and Ctrl-C as a clean stop: with `ffmpeg`, `video depth live` shows a
+## camera's depth as it captures.
+preview = ["dep:minifb", "dep:ctrlc"]
 
 [dependencies]
 burn = { workspace = true }
@@ -81,6 +87,7 @@ clap = { workspace = true, features = ["derive"] }
 cpal = { workspace = true, optional = true }
 ctrlc = { workspace = true, optional = true }
 log = { workspace = true }
+minifb = { workspace = true, optional = true }
 # Qwen3's chat template renders through `minijinja`, with Python's string
 # methods (`minijinja-contrib`'s `pycompat`); a map keeps its keys' order, as
 # a Python dict does (Llama Guard 3's categories).

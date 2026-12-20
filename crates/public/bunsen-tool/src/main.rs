@@ -46,16 +46,16 @@ use clap::{
 /// A command group per kit area: `bunsen-tool images` classifies images,
 /// computes their features, finds the objects in them, labels their pixels and
 /// estimates their depth; `bunsen-tool video` estimates the depth of a
-/// video's frames; `bunsen-tool language` chats with a Qwen3, Qwen3.5,
-/// Gemma, Llama, nanochat or `OLMoE` checkpoint, continues a text with a base
-/// model, and answers typed questions about a context with a Laya decision
-/// model; `bunsen-tool speech` transcribes speech, by preset or by model
-/// family, says who spoke when, and speaks a text with ZONOS3-Mini or
-/// Qwen3-TTS. Beside them, the utilities: `bunsen-tool text` normalizes text on
-/// its own; `bunsen-tool cache` manages the weights cache every command loads
-/// through; `bunsen-tool summary` lists the builds it runs, in brief;
-/// `bunsen-tool devices` lists the backends and their devices; `bunsen-tool
-/// catalog` browses, resolves and selects over the model catalog.
+/// video's frames, or shows a camera's as it captures; `bunsen-tool language`
+/// chats with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or `OLMoE` checkpoint,
+/// continues a text with a base model, and answers typed questions about a
+/// context with a Laya decision model; `bunsen-tool speech` transcribes speech,
+/// by preset or by model family, says who spoke when, and speaks a text with
+/// ZONOS3-Mini or Qwen3-TTS. Beside them, the utilities: `bunsen-tool text`
+/// normalizes text on its own; `bunsen-tool cache` manages the weights cache
+/// every command loads through; `bunsen-tool summary` lists the builds it runs,
+/// in brief; `bunsen-tool devices` lists the backends and their devices;
+/// `bunsen-tool catalog` browses, resolves and selects over the model catalog.
 ///
 /// `--catalog-ext-path` and `--catalog-ext-yaml`, before the command, extend
 /// the catalog every command reads: a model outside the built-in catalog is a
@@ -93,7 +93,8 @@ enum Command {
     /// Video: depth over a video's frames.
     ///
     /// One command group per task over a video's frames: a depth per pixel of
-    /// each frame, consistent from frame to frame (`video depth`).
+    /// each frame, consistent from frame to frame, of a saved video or a live
+    /// camera (`video depth`).
     Video(VideoCommandGroup),
 
     /// Language models: chat, text continuation and typed decisions.
@@ -468,6 +469,48 @@ mod tests {
             &["bunsen-tool", "video", "run", "frames/"],
         ] {
             assert!(Args::try_parse_from(gone).is_err(), "{gone:?}");
+        }
+    }
+
+    /// `video depth live` parses in every build, whatever its features (a
+    /// build without them refuses it when it runs): the camera, its rate and
+    /// size, the mode, the view and the frame chunk; it takes no frames.
+    #[test]
+    fn test_video_depth_live_parses() {
+        let head = ["bunsen-tool", "video", "depth", "live"];
+        let parse = |rest: &[&str]| Args::try_parse_from([&head[..], rest].concat());
+        for rest in [
+            &[][..],
+            &[
+                "--model",
+                "video-depth-anything-small",
+                "--camera",
+                "/dev/video0",
+                "--fps",
+                "15",
+                "--size",
+                "640x480",
+                "--mode",
+                "windowed",
+                "--view",
+                "depth",
+                "--frame-chunk",
+                "8",
+                "-v",
+            ],
+            &["--mode", "streaming", "--view", "dual"],
+            &["--model", "list"],
+        ] {
+            parse(rest).unwrap_or_else(|e| panic!("{rest:?}: {e}"));
+        }
+        for refused in [
+            &["frames/"][..],
+            &["--view", "both"],
+            &["--fps", "0"],
+            &["--size", "640"],
+            &["--maps", "color"],
+        ] {
+            assert!(parse(refused).is_err(), "{refused:?}");
         }
     }
 

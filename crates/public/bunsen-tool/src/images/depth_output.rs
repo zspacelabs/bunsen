@@ -72,7 +72,10 @@ impl DepthOutput {
                 metadata.extend(kind.unit().map(|unit| ("unit", unit.to_string())));
                 write_f32_safetensors(path, "depth", map.size().to_vec(), map.values(), &metadata)
             }
-            Self::Color => write_png(color_preview(map, summary, kind), path),
+            Self::Color => write_png(
+                depth_color_preview(map, [summary.least, summary.greatest], kind),
+                path,
+            ),
         }
     }
 }
@@ -134,18 +137,20 @@ fn png16_levels(
     }
 }
 
-/// `map`'s colour preview over the `summary`'s range, near bright: an
-/// inverse depth's values as they are, a metric depth's inverses.
-fn color_preview(
+/// `map`'s colour preview over its depth `range` (`[least, greatest]`, of
+/// the model's `kind`), near bright and warm, far dark and cool: an inverse
+/// depth's values as they are, a metric depth's inverses. `--maps color`'s
+/// files, and `video depth live`'s view.
+pub fn depth_color_preview(
     map: &DepthMap,
-    summary: &DepthSummary,
+    [least, greatest]: [f32; 2],
     kind: DepthKind,
 ) -> RgbImage {
     if kind.near_is_large() {
-        map.to_ramp_rgb([summary.least, summary.greatest])
+        map.to_ramp_rgb([least, greatest])
     } else {
         let inverse = map.map_values(|d| d.recip());
-        inverse.to_ramp_rgb([summary.greatest.recip(), summary.least.recip()])
+        inverse.to_ramp_rgb([greatest.recip(), least.recip()])
     }
 }
 
@@ -266,7 +271,7 @@ mod tests {
             (&metric, DepthKind::Metric),
             (&inverse, DepthKind::RelativeInverse),
         ] {
-            let preview = color_preview(m, &DepthSummary::try_of(m).unwrap(), kind);
+            let preview = depth_color_preview(m, m.range().unwrap(), kind);
             assert_eq!(preview.get_pixel(0, 0).0, warm, "{kind:?}");
             assert_ne!(preview.get_pixel(2, 0).0, warm, "{kind:?}");
         }
