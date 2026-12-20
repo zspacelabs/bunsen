@@ -375,3 +375,12 @@
 //! - [`crate::blocks::images::heads::PyramidTowerHead`]
 //! - [`crate::blocks::images::heads::PyramidMapHead`]
 //! - [`crate::ops::images::boxes`]
+//!
+//! `mask_prototypes`:
+//! - [`crate::ops::images::masks`]
+//! - [`crate::kits::images::detection::driver::InstanceMask`]
+//!
+//! `class_maps`:
+//! - [`crate::ops::images::class_maps`]
+//! - [`crate::ops::images::source_maps`]
+//! - [`crate::kits::images::segmentation::driver::ClassMap`]

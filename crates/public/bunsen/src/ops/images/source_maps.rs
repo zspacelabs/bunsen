@@ -1,5 +1,15 @@
 //! Source maps: a dense model's maps over its input, back on the source
 //! image.
+//!
+//! ## Architecture
+#![doc = architecture_doc!("class_maps/summary")]
+//!
+//! See [Class Maps][mp:class_maps] for the rest: per-pixel classification,
+//! why the logits are resized before the argmax, the three steps back to the
+//! source image, and how a class map differs from instance masks.
+//!
+//! [mp:class_maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-classmaps.html
+//! [ref:long2015fcn]: https://arxiv.org/abs/1411.4038
 
 use alloc::format;
 

@@ -55,9 +55,11 @@
 //!
 #![doc = architecture_doc!("dense_heads/one_to_one")]
 //!
+//! [mp:class_maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-classmaps.html
 //! [mp:dense_heads/distances]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#distances
 //! [mp:dense_heads/one_to_one]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#one_to_one
 //! [mp:dense_prediction_algebra/strides]: https://zspacelabs.ai/bunsen/book/modelopedia/dense-algebra.html#strides
+//! [mp:mask_prototypes]: https://zspacelabs.ai/bunsen/book/modelopedia/d-masks.html
 //! [mp:pyramid_fusion/refine]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html#refine
 //! [ref:li2020gfl]: https://arxiv.org/abs/2006.04388
 //! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413

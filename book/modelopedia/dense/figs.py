@@ -441,3 +441,170 @@ def suppression_rounds():
     o += K.text(480, H - 14, "a dot is a kept candidate · shaded: decisions already final, one more each round · the fixed "
                 "point is greedy NMS's result: A, C, E", "sm")
     return K.svg(W, H, o, "Suppression rounds over a chain of five boxes")
+
+
+def _heat(x, y, grid, cell, cls, levels=4):
+    """A map of values in [0, 1] as cells of `cls`, shaded in `levels` steps: one path per step, each row's runs of
+    equal shade merged, so a figure of many maps stays small."""
+    o = ""
+    for level in range(1, levels + 1):
+        d = ""
+        for i, row in enumerate(grid):
+            j = 0
+            while j < len(row):
+                if round(row[j] * levels) != level:
+                    j += 1
+                    continue
+                start = j
+                while j < len(row) and round(row[j] * levels) == level:
+                    j += 1
+                d += f"M{x + start * cell},{y + i * cell}h{(j - start) * cell}v{cell}h-{(j - start) * cell}z"
+        if d:
+            o += f'<path d="{d}" class="{cls}" style="stroke:none" opacity="{level / levels:.2f}"/>'
+    return o
+
+
+def _outline(x, y, w, h, hi=False):
+    """A box's outline, without a fill."""
+    return K.arrow([(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y)], hi=hi, head=False)
+
+
+def mask_assembly():
+    W, H = 960, 356
+    N, CELL = 24, 4
+    SIDE = N * CELL
+    # Two touching objects, A and B, as ellipses (centre, radii) over the unit square.
+    objects = {"A": (0.33, 0.56, 0.17, 0.30), "B": (0.69, 0.50, 0.17, 0.27)}
+
+    def blob(u, v, e):
+        cx, cy, rx, ry = e
+        return min(1.0, max(0.0, 3 * (1 - ((u - cx) / rx) ** 2 - ((v - cy) / ry) ** 2)))
+
+    def protos(u, v):
+        fg = max(blob(u, v, e) for e in objects.values())
+        left = 1 / (1 + 2.718281828 ** (14 * (u - 0.5)))
+        return [fg, left, 1 - left, 1 - fg]
+
+    centres = [[((j + 0.5) / N, (i + 0.5) / N) for j in range(N)] for i in range(N)]
+    P = [[[protos(u, v)[k] for u, v in row] for row in centres] for k in range(4)]
+    coefficients = {"A": [2.0, 0.5, -2.2, -1.5], "B": [2.0, -2.2, 0.5, -1.5]}
+    o = ""
+    # The prototypes: one set for the image.
+    o += K.text(118, 20, "prototypes P: one set per image", "ttl")
+    o += K.text(118, 38, "k = 4 here, 32 in YOLO26; drawn by hand", "xs")
+    for k in range(4):
+        px, py = 20 + (k % 2) * (SIDE + 6), 62 + (k // 2) * (SIDE + 26)
+        o += K.rect(px, py, SIDE, SIDE, "cell") + _heat(px, py, P[k], CELL, "on2")
+        o += K.text(px + SIDE / 2, py + SIDE + 11, f"P{'₁₂₃₄'[k]}", "xs")
+    o += K.text(118, 312, "a map head's output, at stride 4", "xs")
+    # Per detection: its coefficients, the combination, its sign, the cut.
+    heads = [("coefficients c", 290), ("c · P", 430), ("σ(c · P) > ½", 580), ("cut to the box", 730)]
+    for label, cx in heads:
+        o += K.text(cx + (50 if cx == 290 else SIDE / 2), 20, label, "ttl")
+    o += K.text(340, 38, "one vector per detection", "xs")
+    o += K.text(478, 38, "logits: + blue, − grey", "xs")
+    o += K.text(628, 38, "sign of the logit = sigmoid > ½", "xs")
+    o += K.text(778, 38, "the instance mask", "xs")
+    for r, (name, c) in enumerate(coefficients.items()):
+        y0 = 62 + r * (SIDE + 26)
+        cx0, cy0, rx, ry = objects[name]
+        box = [cx0 - rx, cy0 - ry, cx0 + rx, cy0 + ry]
+        z = [[sum(a * p for a, p in zip(c, protos(u, v))) for u, v in row] for row in centres]
+        top = max(abs(v) for row in z for v in row)
+        pos = [[v > 0 for v in row] for row in z]
+        cut = [[pos[i][j] and box[0] <= u < box[2] and box[1] <= v < box[3] for j, (u, v) in enumerate(row)]
+               for i, row in enumerate(centres)]
+        # The figure's point: the combination reaches past the box, onto the other object, and the cut removes it.
+        assert sum(map(sum, pos)) > sum(map(sum, cut)) > 0
+        o += K.text(272, y0 + SIDE / 2, name, "ttl", "end")
+        # The coefficients as signed bars, one per prototype.
+        base = y0 + SIDE / 2
+        o += f'<path d="M290,{base} L390,{base}" class="line"/>'
+        for k, a in enumerate(c):
+            h = 18 * a
+            o += K.rect(296 + k * 24, min(base, base - h), 16, abs(h), "on2" if a > 0 else "off")
+            o += K.text(304 + k * 24, base + (12 if a > 0 else -12), f"{a:+.1f}".replace("-", "−"), "xs")
+            o += K.text(304 + k * 24, y0 + SIDE + 4, f"c{'₁₂₃₄'[k]}", "xs")
+        o += K.arrow([(398, base), (424, base)])
+        # The combination, signed.
+        hx = 430
+        o += K.rect(hx, y0, SIDE, SIDE, "cell")
+        o += _heat(hx, y0, [[max(0, v) / top for v in row] for row in z], CELL, "on2", 6)
+        o += _heat(hx, y0, [[max(0, -v) / top for v in row] for row in z], CELL, "off", 6)
+        o += K.arrow([(hx + SIDE + 6, base), (574, base)])
+        # Its sign, the box over it; then the cut.
+        bx, by, bw, bh = (box[0] * SIDE, box[1] * SIDE, (box[2] - box[0]) * SIDE, (box[3] - box[1]) * SIDE)
+        o += K.rect(580, y0, SIDE, SIDE, "cell") + _heat(580, y0, [[float(b) for b in row] for row in pos], CELL, "on2", 1)
+        o += _outline(580 + bx, y0 + by, bw, bh, hi=True)
+        o += K.arrow([(580 + SIDE + 6, base), (724, base)])
+        o += K.rect(730, y0, SIDE, SIDE, "cell") + _heat(730, y0, [[float(b) for b in row] for row in cut], CELL, "on", 1)
+        o += _outline(730 + bx, y0 + by, bw, bh, hi=True)
+        spill = "B" if name == "A" else "A"
+        o += K.text(850, y0 + SIDE / 2 - 8, f"{name}'s box removes", "xs", "start")
+        o += K.text(850, y0 + SIDE / 2 + 6, f"what spills onto {spill}", "xs", "start")
+    o += K.text(480, H - 14, "the same prototypes, two coefficient vectors: each detection's own combination, thresholded at 0 "
+                "and cut to its box", "sm")
+    return K.svg(W, H, o, "Two instance masks from one set of prototypes")
+
+
+def class_resize():
+    W, H = 960, 312
+    S, CELLS = 8, 8  # the map's stride, and its cells along the row
+    X0, PX = 160, 10  # the row's left edge, and one input pixel's width
+    n = S * CELLS
+    # Three classes' logits at the cells' centres, along one row of a stride-8 map.
+    classes = [("road", [2.0, 1.8, 1.2, 0.3, -0.6, -1.0, -0.8, -1.2], "curve", "on2"),
+               ("car", [-0.5, 0.0, 0.9, 1.3, 1.6, 0.8, -0.2, -0.8], "curve2", "on"),
+               ("sky", [-1.0, -1.2, -0.9, -0.6, 0.1, 1.0, 1.5, 1.8], "ar dash", "off")]
+
+    def resized(z, p):
+        """Pixel p's logit: half-pixel bilinear from the cells, the edges held."""
+        t = min(max((p + 0.5) / S - 0.5, 0), CELLS - 1)
+        i = min(int(t), CELLS - 2)
+        return z[i] + (t - i) * (z[i + 1] - z[i])
+
+    def argmax(values):
+        return max(range(len(values)), key=lambda k: values[k])
+
+    coarse = [argmax([z[p // S] for _, z, _, _ in classes]) for p in range(n)]
+    fine = [argmax([resized(z, p) for _, z, _, _ in classes]) for p in range(n)]
+    assert coarse != fine, "the figure's point: the two orders label some pixels differently"
+    o = ""
+    # The logits: the samples at the cells' centres, and their bilinear resize to every pixel.
+    TOP, UNIT = 96, 24  # logit 0's height, and one logit's
+    o += K.text(X0 + n * PX / 2, 18, "one row of a class map at stride 8: three classes' logits", "ttl")
+    for c in range(CELLS + 1):
+        o += f'<path d="M{X0 + c * S * PX},{TOP - 2.2 * UNIT} L{X0 + c * S * PX},{TOP + 1.5 * UNIT}" class="grid"/>'
+    o += f'<path d="M{X0},{TOP} L{X0 + n * PX},{TOP}" class="line"/>'
+    o += K.text(X0 - 8, TOP, "0", "xs", "end")
+    for (name, z, curve, _), at in zip(classes, (1, 4, 7)):
+        pts = " L".join(f"{X0 + (p + 0.5) * PX:.1f},{TOP - UNIT * resized(z, p):.1f}" for p in range(n))
+        o += f'<path d="M{pts}" class="{curve}"/>'
+        for c, v in enumerate(z):
+            o += _dot(X0 + (c + 0.5) * S * PX, TOP - UNIT * v)
+        o += K.text(X0 + (at + 0.5) * S * PX, TOP - UNIT * z[at] - 12, name, "sm")
+    o += K.text(X0 - 8, TOP - 2 * UNIT, "logit", "xs", "end")
+    o += K.text(X0 + n * PX / 2, TOP + 1.5 * UNIT + 14, "a dot: the map's logit at a cell's centre · a line: the logit "
+                "resized to each input pixel", "xs")
+
+    # The two labelings, pixel by pixel.
+    def strip(y, labels, title, note):
+        s = K.text(X0 - 8, y + 9, title, "sm", "end") + K.text(X0 + n * PX + 8, y + 9, note, "xs", "start")
+        for p, k in enumerate(labels):
+            s += K.rect(X0 + p * PX, y, PX, 18, classes[k][3])
+        for c in range(CELLS + 1):
+            s += f'<path d="M{X0 + c * S * PX},{y - 3} L{X0 + c * S * PX},{y + 21}" class="line"/>'
+        return s
+
+    o += strip(170, coarse, "argmax, then ×8", "edges on the cells")
+    o += strip(204, fine, "resize, then argmax", "edges where lines cross")
+    for p in range(n):
+        if coarse[p] != fine[p]:
+            o += K.rect(X0 + p * PX + 2, 230, PX - 4, 4, "hi-t")
+    o += K.text(X0 + n * PX / 2, 246, "marked: the pixels the two orders label differently", "xs")
+    legend = "  ·  ".join(f"{name}: {'blue' if k == 0 else 'orange' if k == 1 else 'grey'}" for k, (name, *_)
+                          in enumerate(classes))
+    o += K.text(X0 + n * PX / 2, 266, legend, "xs")
+    o += K.text(480, H - 14, "bilinear interpolation is linear, so the edge between two classes is where the resized "
+                "difference of their logits crosses 0", "sm")
+    return K.svg(W, H, o, "Resize, then argmax")

@@ -73,6 +73,13 @@ title = "PaliGemma: A versatile 3B VLM for transfer"
 venue = "arXiv"
 url = "https://arxiv.org/abs/2407.07726"
 
+[bolya2019yolact]
+authors = "D. Bolya, C. Zhou, F. Xiao, Y. J. Lee"
+year = 2019
+title = "YOLACT: Real-time Instance Segmentation"
+venue = "ICCV 2019"
+url = "https://arxiv.org/abs/1904.02689"
+
 [chen2017deeplab]
 authors = "L.-C. Chen, G. Papandreou, I. Kokkinos, K. Murphy, A. L. Yuille"
 year = 2017
@@ -583,6 +590,13 @@ year = 2022
 title = "Swin Transformer V2: Scaling Up Capacity and Resolution"
 venue = "CVPR 2022"
 url = "https://arxiv.org/abs/2111.09883"
+
+[long2015fcn]
+authors = "J. Long, E. Shelhamer, T. Darrell"
+year = 2015
+title = "Fully Convolutional Networks for Semantic Segmentation"
+venue = "CVPR 2015"
+url = "https://arxiv.org/abs/1411.4038"
 
 [marone2025]
 authors = "M. Marone, O. Weller, W. Fleshman, E. Yang, D. Lawrie, B. Van Durme"

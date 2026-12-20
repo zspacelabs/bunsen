@@ -63,8 +63,10 @@
 //!
 #![doc = architecture_doc!("dense_prediction_algebra/lines")]
 //!
+//! [mp:class_maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-classmaps.html
 //! [mp:dense_heads]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html
 //! [mp:map_algebra]: https://zspacelabs.ai/bunsen/book/modelopedia/d-maps.html
+//! [mp:mask_prototypes]: https://zspacelabs.ai/bunsen/book/modelopedia/d-masks.html
 //! [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
 //! [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
 //! [ref:lin2017fpn]: https://arxiv.org/abs/1612.03144

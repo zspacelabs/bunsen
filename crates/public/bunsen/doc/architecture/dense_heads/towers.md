@@ -25,5 +25,6 @@ values. The widths are set by the finest level's width `c₁` and hold on every
 level: b = max(16, c₁ / 4, 4 · bins) and k = max(c₁, min(classes, 100)). From
 YOLO11 on, a class tower is two pairs of a depthwise `3x3` conv block and a
 `1x1` conv block, a cheaper tower for the wider set. The mask coefficients
-meet a map head's prototypes (*Mask Prototypes*), and YOLO26 has two copies of
-each set ([one-to-one heads][mp:dense_heads/one_to_one]).
+meet a map head's prototypes ([Mask Prototypes][mp:mask_prototypes]), and
+YOLO26 has two copies of each set
+([one-to-one heads][mp:dense_heads/one_to_one]).

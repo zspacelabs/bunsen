@@ -1,4 +1,22 @@
 //! Instance masks: mask coefficients over prototypes, cut to boxes.
+//!
+//! ## Architecture
+#![doc = architecture_doc!("mask_prototypes/summary")]
+//!
+#![doc = architecture_doc!("mask_prototypes/prototypes")]
+//!
+#![doc = architecture_doc!("mask_prototypes/head")]
+//!
+#![doc = architecture_doc!("mask_prototypes/assembly")]
+//!
+#![doc = architecture_doc!("mask_prototypes/source")]
+//!
+//! [mp:class_maps/source]: https://zspacelabs.ai/bunsen/book/modelopedia/d-classmaps.html#source
+//! [mp:dense_heads/decode]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#decode
+//! [mp:dense_heads/maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#maps
+//! [mp:dense_heads/one_to_one]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#one_to_one
+//! [ref:bolya2019yolact]: https://arxiv.org/abs/1904.02689
+#![doc = embed_doc_image::embed_image!("fig:mask_assembly", "doc/architecture/fig/mask_assembly.svg")]
 
 use burn::{
     Tensor,
