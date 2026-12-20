@@ -41,6 +41,9 @@ use crate::{
             PyramidFusion,
             PyramidFusionConfig,
             PyramidFusionMeta,
+            PyramidReassemble,
+            PyramidReassembleConfig,
+            PyramidReassembleMeta,
         },
     },
     burner::module::{
@@ -63,7 +66,9 @@ use crate::{
 /// Strides are exact rationals, `[height, width]`: a map's stride is the
 /// input's size over the map's. The backbone's are whole numbers; a level's
 /// or a set's may be a fraction (a map at twice the resolution of a stride-7
-/// level is at stride `7/2`).
+/// level is at stride `7/2`). A level's stride is nominal where a
+/// reassemble's downsample rounds an odd side (a padded stride-2 conv takes
+/// 37 rows to 19: stride 28 is nominal at 518).
 ///
 /// Implemented by [`DensePredictionStructureConfig`] and
 /// [`DensePredictionModel`].
@@ -85,20 +90,28 @@ pub trait DensePredictionMeta {
     /// width]`, in its order.
     fn backbone_maps(&self) -> Vec<(usize, [usize; 2])>;
 
+    /// The reassemble's meta, between the taps and the fusion; `None` when
+    /// the taps are the levels.
+    fn reassemble_meta(&self) -> Option<&dyn PyramidReassembleMeta>;
+
     /// The heads' metas, in order.
     fn head_metas(&self) -> Vec<&dyn DenseHeadMeta>;
 
-    /// Each level's stride: the backbone's total stride at its tap,
-    /// `[height, width]`, finest first.
+    /// Each level's stride, `[height, width]`, finest first: the backbone's
+    /// total stride at its tap, times the reassemble's
+    /// [stride scale](PyramidReassembleMeta::try_stride_scales) for it when
+    /// there is one (a x4 upsample of a stride-14 tap is at `7/2`).
     ///
     /// # Errors
     ///
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a tap past the backbone's feature
-    /// maps.
+    /// maps, a reassemble of other than one level per tap, or a reassemble
+    /// level with no exact stride scale (under a `reassemble` frame).
     fn try_level_strides(&self) -> BunsenResult<Vec<[Ratio<usize>; 2]>> {
         let maps = self.backbone_maps();
-        self.taps()
+        let strides = self
+            .taps()
             .iter()
             .enumerate()
             .map(|(i, &tap)| {
@@ -114,7 +127,31 @@ pub trait DensePredictionMeta {
                         .into()
                     })
             })
-            .collect()
+            .collect::<BunsenResult<Vec<_>>>()?;
+        let Some(reassemble) = self.reassemble_meta() else {
+            return Ok(strides);
+        };
+        let scales = reassemble.try_stride_scales().context("reassemble")?;
+        if scales.len() != strides.len() {
+            return Err(ConstraintError::new(
+                "DensePredictionStructureConfig",
+                "reassemble.levels",
+                Rule::Relation {
+                    lhs: (
+                        "the reassemble's levels".into(),
+                        format!("{}", scales.len()),
+                    ),
+                    op: "==",
+                    rhs: ("taps".into(), format!("{}", strides.len())),
+                },
+            )
+            .into());
+        }
+        Ok(strides
+            .into_iter()
+            .zip(scales)
+            .map(|([h, w], [sh, sw])| [h * sh, w * sw])
+            .collect())
     }
 
     /// The heads' sets' names, in order: each head's, in the heads' order.
@@ -677,8 +714,8 @@ impl DenseBackbone {
     }
 }
 
-/// [`DensePredictionModel`]'s structure: its backbone, taps, fusion and
-/// heads, step by step.
+/// [`DensePredictionModel`]'s structure: its backbone, taps, reassemble,
+/// fusion and heads, step by step.
 ///
 /// The target of its policies'
 /// [`ToStructureConfig`](crate::burner::module::ToStructureConfig): the tree
@@ -695,7 +732,14 @@ pub struct DensePredictionStructureConfig {
     /// increasing indices into its feature maps.
     pub taps: Vec<usize>,
 
-    /// The fusion over the tapped maps.
+    /// The reassemble of the tapped maps into the levels the fusion reads,
+    /// one level per tap (projections, then upsamples or downsamples: maps
+    /// of one stride made a pyramid); `None` when the tapped maps are the
+    /// levels.
+    #[config(default = "None")]
+    pub reassemble: Option<PyramidReassembleConfig>,
+
+    /// The fusion over the levels: the tapped maps, or the reassemble's.
     pub fusion: PyramidFusionConfig,
 
     /// The heads over the fused levels, in order; their sets' names
@@ -706,8 +750,10 @@ pub struct DensePredictionStructureConfig {
 impl DensePredictionStructureConfig {
     /// Validates the model: each part valid; the taps strictly increasing
     /// within the backbone's feature maps; the tapped maps' channels the
-    /// fusion's inputs, and its outputs every head's; at least one head, the
-    /// heads' sets' names distinct.
+    /// reassemble's inputs when there is one; the levels' channels (the
+    /// reassemble's outputs, else the tapped maps') the fusion's inputs, and
+    /// its outputs every head's; at least one head, the heads' sets' names
+    /// distinct.
     ///
     /// # Errors
     ///
@@ -740,13 +786,39 @@ impl DensePredictionStructureConfig {
             }
         }
         let tapped: Vec<usize> = self.taps.iter().map(|&t| maps[t].0).collect();
+        let (levels_name, level_channels) = match &self.reassemble {
+            None => ("the tapped maps' channels", tapped),
+            Some(reassemble) => {
+                reassemble.try_validate().context("reassemble")?;
+                let reassemble_in = reassemble.in_channels();
+                if tapped != reassemble_in {
+                    return Err(ConstraintError::new(
+                        OWNER,
+                        "reassemble.in_channels",
+                        Rule::Relation {
+                            lhs: ("the tapped maps' channels".into(), format!("{tapped:?}")),
+                            op: "==",
+                            rhs: (
+                                "reassemble.in_channels".into(),
+                                format!("{reassemble_in:?}"),
+                            ),
+                        },
+                    )
+                    .into());
+                }
+                (
+                    "the reassembled levels' channels",
+                    reassemble.try_out_channels().context("reassemble")?,
+                )
+            }
+        };
         let fusion_in = self.fusion.in_channels();
-        if tapped != fusion_in {
+        if level_channels != fusion_in {
             return Err(ConstraintError::new(
                 OWNER,
                 "fusion.in_channels",
                 Rule::Relation {
-                    lhs: ("the tapped maps' channels".into(), format!("{tapped:?}")),
+                    lhs: (levels_name.into(), format!("{level_channels:?}")),
                     op: "==",
                     rhs: ("fusion.in_channels".into(), format!("{fusion_in:?}")),
                 },
@@ -812,6 +884,12 @@ impl DensePredictionMeta for DensePredictionStructureConfig {
         self.backbone.feature_maps()
     }
 
+    fn reassemble_meta(&self) -> Option<&dyn PyramidReassembleMeta> {
+        self.reassemble
+            .as_ref()
+            .map(|r| r as &dyn PyramidReassembleMeta)
+    }
+
     fn head_metas(&self) -> Vec<&dyn DenseHeadMeta> {
         self.heads.iter().map(|h| h as &dyn DenseHeadMeta).collect()
     }
@@ -826,6 +904,12 @@ impl ModuleInit<DensePredictionModel> for DensePredictionStructureConfig {
         Ok(DensePredictionModel {
             backbone: self.backbone.try_init(device).context("backbone")?,
             taps: self.taps.clone(),
+            reassemble: self
+                .reassemble
+                .as_ref()
+                .map(|r| r.try_init(device))
+                .transpose()
+                .context("reassemble")?,
             fusion: self.fusion.try_init(device).context("fusion")?,
             heads: self
                 .heads
@@ -838,10 +922,11 @@ impl ModuleInit<DensePredictionModel> for DensePredictionStructureConfig {
 }
 
 /// A dense prediction model: a backbone's feature maps at several strides,
-/// a [`PyramidFusion`] over the tapped ones, and heads ([`DenseHead`]) over
-/// the fused levels, each its named sets of raw maps. It returns the heads'
-/// raw maps; turning them into predictions (boxes, masks) is a decoder's,
-/// outside the model.
+/// an optional [`PyramidReassemble`] of the tapped ones into levels (else
+/// they are the levels), a [`PyramidFusion`] over the levels, and heads
+/// ([`DenseHead`]) over the fused levels, each its named sets of raw maps.
+/// It returns the heads' raw maps; turning them into predictions (boxes,
+/// masks) is a decoder's, outside the model.
 ///
 /// Built by [`DensePredictionStructureConfig`].
 /// Implements [`DensePredictionMeta`].
@@ -853,6 +938,9 @@ pub struct DensePredictionModel {
     /// The backbone feature maps the fusion reads, finest first.
     #[module(skip)]
     pub taps: Vec<usize>,
+
+    /// The reassemble of the tapped maps into the levels; none when `None`.
+    pub reassemble: Option<PyramidReassemble>,
 
     /// The fusion.
     pub fusion: PyramidFusion,
@@ -878,6 +966,12 @@ impl DensePredictionMeta for DensePredictionModel {
         self.backbone.feature_maps()
     }
 
+    fn reassemble_meta(&self) -> Option<&dyn PyramidReassembleMeta> {
+        self.reassemble
+            .as_ref()
+            .map(|r| r as &dyn PyramidReassembleMeta)
+    }
+
     fn head_metas(&self) -> Vec<&dyn DenseHeadMeta> {
         self.heads.iter().map(|h| h as &dyn DenseHeadMeta).collect()
     }
@@ -895,7 +989,8 @@ impl InputDTypes for DensePredictionModel {
 impl CoercesInput for DensePredictionModel {}
 
 impl DensePredictionModel {
-    /// The backbone's tapped feature maps, finest first: the fusion's input.
+    /// The backbone's tapped feature maps, finest first: the reassemble's
+    /// input, or the levels when there is none.
     ///
     /// # Arguments
     ///
@@ -916,6 +1011,24 @@ impl DensePredictionModel {
             .collect()
     }
 
+    /// The levels before the fusion, finest first: the tapped maps through
+    /// the reassemble, or the tapped maps when there is none. The fusion's
+    /// input.
+    ///
+    /// # Arguments
+    ///
+    /// - `images`: `[batch, in_channels, height, width]`, in any float dtype.
+    pub fn forward_reassembled(
+        &self,
+        images: Tensor<4>,
+    ) -> Vec<Tensor<4>> {
+        let taps = self.forward_taps(images);
+        match &self.reassemble {
+            Some(reassemble) => reassemble.forward(taps),
+            None => taps,
+        }
+    }
+
     /// The fused levels, finest first: the heads' input.
     ///
     /// # Arguments
@@ -925,7 +1038,7 @@ impl DensePredictionModel {
         &self,
         images: Tensor<4>,
     ) -> Vec<Tensor<4>> {
-        self.fusion.forward(self.forward_taps(images))
+        self.fusion.forward(self.forward_reassembled(images))
     }
 
     /// The heads' raw maps, each head's sets in turn.
@@ -935,9 +1048,11 @@ impl DensePredictionModel {
     /// - `images`: `[batch, in_channels, height, width]`, in any float dtype;
     ///   each side a multiple of the
     ///   [`input_multiple`](DensePredictionMeta::input_multiple), so every
-    ///   feature map is a whole fraction of it and every fixed resample meets
-    ///   its neighbour's resolution (a vision encoder backbone's own image
-    ///   size).
+    ///   backbone feature map is a whole fraction of it (a vision encoder
+    ///   backbone's own image size). A reassemble's downsample rounds an odd
+    ///   side as its steps do, where a fusion meets it with a resize to the
+    ///   neighbour's size; every fixed resample must meet its neighbour's
+    ///   resolution.
     ///
     /// # Returns
     ///
@@ -964,7 +1079,10 @@ mod tests {
     };
 
     use burn::{
-        nn::conv::ConvTranspose2dConfig,
+        nn::{
+            conv::ConvTranspose2dConfig,
+            interpolate::InterpolateMode,
+        },
         tensor::Distribution,
     };
     use serial_test::serial;
@@ -981,6 +1099,8 @@ mod tests {
                 dense_prediction::testing::{
                     toy_conv,
                     toy_dense_structure,
+                    toy_reassemble,
+                    toy_reassemble_dense_structure,
                     toy_vision_encoder_dense_structure,
                 },
             },
@@ -990,9 +1110,12 @@ mod tests {
                 PyramidMerge,
                 PyramidPassConfig,
                 PyramidResampleConfig,
+                PyramidResizeConfig,
+                PyramidResizeTarget,
                 PyramidStepConfig,
             },
         },
+        burner::module::module_param_shapes,
         errors::testing::ErrorMatcher,
         support::testing::{
             ROUNDING,
@@ -1475,5 +1598,197 @@ mod tests {
                 map.collapse = vec![collapse([12, 6], 2), collapse([32, 6], 4)];
                 map.pre = toy_conv([6, 4], 3, 1);
             }));
+    }
+
+    /// [`toy_reassemble_dense_structure`] under towers of 3 channels over its
+    /// levels (6, 6, 6 and 7 channels).
+    fn reassemble_config() -> DensePredictionStructureConfig {
+        let levels = [6, 6, 6, 7];
+        toy_reassemble_dense_structure(vec![DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
+            levels.to_vec(),
+            vec![PyramidTowerSetConfig::new(
+                "boxes".to_string(),
+                levels.iter().map(|&c| toy_conv([c, 3], 1, 1)).collect(),
+            )],
+        ))])
+    }
+
+    /// A vision encoder's four taps at stride 14, reassembled: the levels
+    /// are at strides `7/2`, 7, 14 and 28, exactly; config and model agree.
+    /// Without a reassemble the taps are the levels.
+    #[test]
+    fn test_reassemble_meta() {
+        let config = reassemble_config();
+        let model: DensePredictionModel = config.init(&cpu_device());
+        let levels = vec![
+            [Ratio::new(7, 2); 2],
+            whole([7, 7]),
+            whole([14, 14]),
+            whole([28, 28]),
+        ];
+        assert_meta!([config, model] => {
+            input_multiple: [14, 14],
+            taps: vec![0, 1, 2, 3],
+            backbone_maps: vec![(8, [14, 14]); 4],
+        });
+        for meta in [&config as &dyn DensePredictionMeta, &model] {
+            assert_eq!(meta.try_level_strides().unwrap(), levels);
+            assert_eq!(meta.try_set_strides().unwrap(), vec![levels.clone()]);
+            let reassemble = meta.reassemble_meta().expect("a reassemble");
+            assert_eq!(reassemble.in_channels(), vec![8; 4]);
+            assert_eq!(reassemble.try_out_channels().unwrap(), vec![4, 5, 6, 7]);
+        }
+        let plain = self::config();
+        assert!(plain.reassemble_meta().is_none());
+        let plain_model: DensePredictionModel = plain.init(&cpu_device());
+        assert!(plain_model.reassemble_meta().is_none());
+    }
+
+    /// The levels are the reassemble over the taps (3x3 maps of 42x42
+    /// images) at 12x12, 6x6, 3x3 and 2x2: each side times its level's
+    /// stride is the input's, but the coarsest's, where the stride-2 conv
+    /// rounds the odd 3 up to 2 (stride 28 nominal); the fusion and the
+    /// heads run over them.
+    #[test]
+    #[serial]
+    fn test_reassemble_forward_composes() {
+        let device = cpu_device();
+        let model: DensePredictionModel = reassemble_config().init(&device);
+        let images = seeded_tensor::<4>(5, [2, 3, 42, 42], Distribution::Default, &device);
+
+        let taps = model.forward_taps(images.clone());
+        let tap_dims: Vec<_> = taps.iter().map(|t| t.dims()).collect();
+        assert_eq!(tap_dims, vec![[2, 8, 3, 3]; 4]);
+        let expected = model
+            .reassemble
+            .as_ref()
+            .expect("a reassemble")
+            .forward(taps);
+        let reassembled = model.forward_reassembled(images.clone());
+        let dims: Vec<_> = reassembled.iter().map(|t| t.dims()).collect();
+        assert_eq!(
+            dims,
+            vec![[2, 4, 12, 12], [2, 5, 6, 6], [2, 6, 3, 3], [2, 7, 2, 2]]
+        );
+        let strides = model.try_level_strides().unwrap();
+        for ((level, expected), [sh, sw]) in reassembled.iter().zip(&expected).zip(&strides[..3]) {
+            let [_, _, h, w] = level.dims();
+            assert_eq!([*sh * h, *sw * w], whole([42, 42]));
+            assert_tensors_close(level, expected, ROUNDING);
+        }
+        assert_eq!((3usize.div_ceil(2), strides[3]), (2, whole([28, 28])));
+        assert_tensors_close(&reassembled[3], &expected[3], ROUNDING);
+
+        let levels = model.fusion.forward(reassembled);
+        for (level, fused) in levels.iter().zip(model.forward_levels(images.clone())) {
+            assert_tensors_close(&fused, level, ROUNDING);
+        }
+        let out = model.forward(images);
+        let expected = model.heads[0].forward(levels);
+        assert_eq!(out.len(), 1);
+        for (map, expected) in out[0].iter().zip(&expected[0]) {
+            assert_tensors_close(map, expected, ROUNDING);
+        }
+        let out_dims: Vec<_> = out[0].iter().map(|t| t.dims()).collect();
+        assert_eq!(
+            out_dims,
+            vec![[2, 3, 12, 12], [2, 3, 6, 6], [2, 3, 3, 3], [2, 3, 2, 2]]
+        );
+    }
+
+    /// The reassemble's parameters sit under `reassemble.levels.{i}`: the
+    /// projection's conv at `project.steps.0.conv`, a transposed conv at
+    /// `resample`, a strided conv at `resample.steps.0.conv`; a model
+    /// without one has none.
+    #[test]
+    fn test_reassemble_param_paths() {
+        let model: DensePredictionModel = reassemble_config().init(&cpu_device());
+        let mut paths: Vec<_> = module_param_shapes(&model)
+            .into_iter()
+            .map(|p| p.path)
+            .filter(|p| p.starts_with("reassemble."))
+            .collect();
+        paths.sort();
+        let mut expected = Vec::new();
+        for i in 0..4 {
+            for param in ["weight", "bias"] {
+                expected.push(format!(
+                    "reassemble.levels.{i}.project.steps.0.conv.{param}"
+                ));
+                match i {
+                    0 | 1 => expected.push(format!("reassemble.levels.{i}.resample.{param}")),
+                    3 => expected.push(format!(
+                        "reassemble.levels.{i}.resample.steps.0.conv.{param}"
+                    )),
+                    _ => {}
+                }
+            }
+        }
+        expected.sort();
+        assert_eq!(paths, expected);
+
+        let plain: DensePredictionModel = config().init(&cpu_device());
+        assert!(
+            module_param_shapes(&plain)
+                .iter()
+                .all(|p| !p.path.starts_with("reassemble"))
+        );
+    }
+
+    /// A reassemble that does not take the tapped maps' channels, a fusion
+    /// that does not take its levels', its own errors (under a `reassemble`
+    /// frame), and a reassemble of other than one level per tap are
+    /// `Constraint`.
+    #[test]
+    fn test_reassemble_illegal() {
+        let with = |f: fn(&mut DensePredictionStructureConfig)| {
+            let mut config = reassemble_config();
+            f(&mut config);
+            config
+        };
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "reassemble.in_channels")
+            .assert_err(&with(|c| c.reassemble = Some(toy_reassemble(9))).try_validate());
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "fusion.in_channels")
+            .message_contains("reassembled")
+            .assert_err(&with(|c| c.fusion.in_channels[0] = 5).try_validate());
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidReassembleConfig", "levels")
+            .frame_contains("reassemble")
+            .assert_err(
+                &with(|c| {
+                    c.reassemble.as_mut().unwrap().levels.pop();
+                })
+                .try_validate(),
+            );
+        let resized = with(|c| {
+            c.reassemble.as_mut().unwrap().levels[1].resample =
+                Some(PyramidResampleConfig::Resize(PyramidResizeConfig::new(
+                    PyramidResizeTarget::Neighbour,
+                    InterpolateMode::Linear,
+                    true,
+                )));
+        });
+        for result in [
+            resized.try_validate(),
+            resized.try_level_strides().map(|_| ()),
+        ] {
+            ErrorMatcher::constraint()
+                .constraint_on("PyramidReassembleConfig", "levels[1].resample")
+                .frame_contains("reassemble")
+                .assert_err(&result);
+        }
+        let short = with(|c| {
+            let reassemble = c.reassemble.as_mut().unwrap();
+            reassemble.levels.pop();
+            reassemble.in_channels.pop();
+        });
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "reassemble.levels")
+            .assert_err(&short.try_level_strides());
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "reassemble.in_channels")
+            .assert_err(&short.try_validate());
     }
 }

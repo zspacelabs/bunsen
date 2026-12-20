@@ -773,6 +773,13 @@ title = "Searching for Activation Functions"
 venue = "arXiv"
 url = "https://arxiv.org/abs/1710.05941"
 
+[ranftl2021dpt]
+authors = "R. Ranftl, A. Bochkovskiy, V. Koltun"
+year = 2021
+title = "Vision Transformers for Dense Prediction"
+venue = "ICCV 2021"
+url = "https://arxiv.org/abs/2103.13413"
+
 [ranzinger2024radio]
 authors = "M. Ranzinger, G. Heinrich, J. Kautz, P. Molchanov"
 year = 2024
