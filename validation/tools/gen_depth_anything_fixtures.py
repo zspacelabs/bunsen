@@ -11,17 +11,18 @@ photos of `crates/dev/bunsen-test-images`. The plan holds the YOLO depth rows to
 takes the rows of its family (`"family": "depth_anything"`) alone.
 
 Per photo, `DPTImageProcessor` at the `-hf` repos' `preprocessor_config.json` (`PROCESSOR`: the
-three repos' files are the same) reads the photo as Pillow decodes it (RGB) and builds its input:
-the aspect kept, each side a multiple of 14 near 518 (the scale nearer 1, each side rounded),
-Pillow's bicubic, divided by 255, normalized by the ImageNet mean and std. Every row's plan
-transform must be the one bunsen states for it (`STATED`); a row whose transform is another is
-refused. The inputs, `input_<photo>` `[1, 3, h, w]` float32, are written to the plan's `inputs`
+nine repos' files, relative and metric, are the same) reads the photo as Pillow decodes it (RGB)
+and builds its input: the aspect kept, each side a multiple of 14 near 518 (the scale nearer 1,
+each side rounded), Pillow's bicubic, divided by 255, normalized by the ImageNet mean and std.
+Every row's plan transform must be the one bunsen states for it (`STATED`); a row whose
+transform is another is refused. The inputs, `input_<photo>` `[1, 3, h, w]` float32, are written to the plan's `inputs`
 path, in the cache: local, never committed, as they are pixels. Every row of the same input key
 must build the same inputs.
 
 For each row, the model is loaded from the checkpoint by `from_pretrained` (eager attention) and
 runs in float64 on the CPU on each input (`predict`). Its `predicted_depth` is the relative
-inverse depth at the input's size, `[1, h, w]`. The source's depth map is the processor's
+inverse depth (a `relative` head) or the depth in metres (a `metric` head) at the input's size,
+`[1, h, w]`. The source's depth map is the processor's
 `post_process_depth_estimation` of it at the photo's size (bicubic, half-pixel), in float64. The
 row's fixture (committed) holds, per photo (`summaries`):
 
@@ -92,7 +93,7 @@ POOL = 14
 # The source's depth map is sampled on a grid of this side.
 GRID = 32
 
-# The `-hf` repos' `preprocessor_config.json` (Small's, Base's and Large's are the same).
+# The `-hf` repos' `preprocessor_config.json` (the relative and the metric repos' are the same).
 PROCESSOR = {
     "do_resize": True,
     "size": {"height": 518, "width": 518},

@@ -60,6 +60,8 @@ use crate::{
             MapResidual2d,
             MapResidual2dConfig,
             MapResidual2dMeta,
+            MapScale2d,
+            MapScale2dConfig,
             MapSeq2dMeta,
             MapStep2dMeta,
         },
@@ -282,6 +284,13 @@ step_meta!([MapAggregate2dConfig, MapAggregate2d] |s| {
 
 step_meta!([MapExpAffine2dConfig, MapExpAffine2d] |s| {
     in_channels: Some(MapExpAffine2dMeta::channels(s)),
+    out_channels_for(c): c,
+    stride: [1, 1],
+    try_output_resolution(r): Ok(r),
+});
+
+step_meta!([MapScale2dConfig, MapScale2d] |s| {
+    in_channels: None,
     out_channels_for(c): c,
     stride: [1, 1],
     try_output_resolution(r): Ok(r),

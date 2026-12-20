@@ -2372,6 +2372,30 @@ run them.
   Depth Anything V2 Large: relative depth, a ViT-L/14 encoder (335.3M
   parameters).
 
+* depth-anything/depth-anything-v2/depth-anything-v2-metric-indoor-small: [99.2 MB f32]
+  Depth Anything V2 Metric Indoor Small: indoor metric depth to 20 metres
+  (fine-tuned on Hypersim), a ViT-S/14 encoder (24.8M parameters).
+
+* depth-anything/depth-anything-v2/depth-anything-v2-metric-indoor-base: [389.9 MB f32]
+  Depth Anything V2 Metric Indoor Base: indoor metric depth to 20 metres
+  (fine-tuned on Hypersim), a ViT-B/14 encoder (97.5M parameters).
+
+* depth-anything/depth-anything-v2/depth-anything-v2-metric-indoor-large: [1.34 GB f32]
+  Depth Anything V2 Metric Indoor Large: indoor metric depth to 20 metres
+  (fine-tuned on Hypersim), a ViT-L/14 encoder (335.3M parameters).
+
+* depth-anything/depth-anything-v2/depth-anything-v2-metric-outdoor-small: [99.2 MB f32]
+  Depth Anything V2 Metric Outdoor Small: outdoor metric depth to 80 metres
+  (fine-tuned on Virtual KITTI 2), a ViT-S/14 encoder (24.8M parameters).
+
+* depth-anything/depth-anything-v2/depth-anything-v2-metric-outdoor-base: [389.9 MB f32]
+  Depth Anything V2 Metric Outdoor Base: outdoor metric depth to 80 metres
+  (fine-tuned on Virtual KITTI 2), a ViT-B/14 encoder (97.5M parameters).
+
+* depth-anything/depth-anything-v2/depth-anything-v2-metric-outdoor-large: [1.34 GB f32]
+  Depth Anything V2 Metric Outdoor Large: outdoor metric depth to 80 metres
+  (fine-tuned on Virtual KITTI 2), a ViT-L/14 encoder (335.3M parameters).
+
 # bunsen-tool language chat ...
 # Chat and Text Generation
 

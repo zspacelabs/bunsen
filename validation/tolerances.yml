@@ -329,6 +329,44 @@
       row: depth-anything/depth-anything-v2-base
       test: dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_base
       date: "2026-12-19"
+  depth_anything metric map:
+    Cuda f32:
+      used: 0.3487
+      relative: 0.0
+      absolute: 0.004
+      max_abs: 0.001395
+      row: depth-anything/depth-anything-v2-metric-outdoor-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_metric_outdoor_base
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3964
+      relative: 0.0
+      absolute: 0.00002
+      max_abs: 7.927e-6
+      row: depth-anything/depth-anything-v2-metric-outdoor-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_metric_outdoor_base
+      date: "2026-12-19"
+  depth_anything metric source map:
+    Cuda f32:
+      used: 0.374
+      relative: 0.0
+      absolute: 0.005
+      max_abs: 0.00187
+      row: depth-anything/depth-anything-v2-metric-outdoor-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_metric_outdoor_base
+      date: "2026-12-19"
+    WgpuVulkan f32:
+      used: 0.3417
+      relative: 0.0
+      absolute: 0.00003
+      max_abs: 0.00001025
+      row: depth-anything/depth-anything-v2-metric-outdoor-base
+      test: >-
+        dense_prediction::depth_anything::models::depth_anything::depth_anything_v2_metric_outdoor_base
+      date: "2026-12-19"
   depth_anything preprocess max:
     Cuda f32:
       used: 0.6419

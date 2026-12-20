@@ -19,7 +19,8 @@
 //!   - an aggregation over a chain of steps ([`MapAggregate2d`]);
 //!   - a drop around wrapped steps ([`MapDrop2d`]);
 //!   - a per-channel affine, exponentiated, after an optional clamp
-//!     ([`MapExpAffine2d`]): a log-space regression's output.
+//!     ([`MapExpAffine2d`]): a log-space regression's output;
+//!   - a fixed scale ([`MapScale2d`]): a bounded regression's range.
 //!
 //!   [`MapStep2dMeta`] gives a step's channels (a pool, pad, blur or
 //!   activation takes any and passes them through) and its geometry (stride,
@@ -87,6 +88,7 @@ mod map_aggregate_2d;
 mod map_drop_2d;
 mod map_exp_affine_2d;
 mod map_residual_2d;
+mod map_scale_2d;
 mod map_seq_1d;
 mod map_seq_2d;
 mod map_step_1d;
@@ -99,6 +101,7 @@ pub use map_aggregate_2d::*;
 pub use map_drop_2d::*;
 pub use map_exp_affine_2d::*;
 pub use map_residual_2d::*;
+pub use map_scale_2d::*;
 pub use map_seq_1d::*;
 pub use map_seq_2d::*;
 pub use map_step_1d::*;

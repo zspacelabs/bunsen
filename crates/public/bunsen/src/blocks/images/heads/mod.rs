@@ -34,8 +34,9 @@
 //!   bilinear corner-aligned interpolation (the finest fusion block's upsample)
 //!   and a `3x3` conv to half the width; a resize to the input's size
 //!   (bilinear, corner-aligned) and a `3x3` conv with `ReLU`, then a `1x1` conv
-//!   to one channel and its output activation (`ReLU` for relative depth; a
-//!   metric head's `Sigmoid` times its maximum depth is not modelled yet).
+//!   to one channel and its output activation: `ReLU` for relative depth; for
+//!   metric depth a `Sigmoid`, then a fixed scale by the largest depth
+//!   ([`MapScale2d`](crate::blocks::maps::MapScale2d)).
 //!
 //! [ref:ranftl2021dpt]: https://arxiv.org/abs/2103.13413
 //! [ref:tian2019fcos]: https://arxiv.org/abs/1904.01355

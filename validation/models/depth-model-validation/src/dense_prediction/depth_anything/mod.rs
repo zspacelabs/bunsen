@@ -2,7 +2,8 @@
 //!
 //! bunsen's `depth_anything` kit against `transformers`' own
 //! `DepthAnythingForDepthEstimation` and `DPTImageProcessor`: the relative
-//! Depth Anything V2 rows (`depth-anything/depth-anything-v2-small` …),
+//! Depth Anything V2 rows (`depth-anything/depth-anything-v2-small` …) and the
+//! metric ones (`depth-anything/depth-anything-v2-metric-indoor-small` …),
 //! parameterised by catalog row. Their fixtures come from
 //! `validation/tools/gen_depth_anything_fixtures.py`.
 //!
@@ -38,14 +39,16 @@
 //!
 //! Per row (`models::<publisher>::<segment>`), per photo, on the reference's
 //! preprocessed input (its digest the fixture's): bunsen's relative inverse
-//! depth at the input's size, its statistics and its block averages; and the
-//! source's depth map through the driver (bicubic, half-pixel, as
-//! `post_process_depth_estimation`), its statistics and its grid of pixels.
-//! Each value is compared over the reference map's greatest value: a
-//! relative depth has no unit, and its far pixels are near 0. bunsen's own
-//! preprocessing of the same photo is held to the reference's input: the
-//! same size, and the pixels at a tolerance, so a decoder difference never
-//! hides in the model check.
+//! depth, or its depth in metres, at the input's size, its statistics and its
+//! block averages; and the source's depth map through the driver (bicubic,
+//! half-pixel, as `post_process_depth_estimation`), its statistics and its
+//! grid of pixels. Each value is compared over the reference map's greatest
+//! value: a relative depth has no unit, and its far pixels are near 0; a
+//! metric depth's rounding grows with the photo's depths, so the peak is its
+//! scale too. The metric rows have their own bounds (`checks::METRIC_F32`).
+//! bunsen's own preprocessing of the same photo is held to the reference's
+//! input: the same size, and the pixels at a tolerance, so a decoder
+//! difference never hides in the model check.
 //!
 //! The checks run in f32: the rows' checkpoints store f32, and a load never
 //! narrows them.
