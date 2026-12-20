@@ -7,6 +7,7 @@ use alloc::{
     vec,
     vec::Vec,
 };
+use core::ops::Range;
 
 use burn::{
     config::Config,
@@ -31,6 +32,7 @@ use crate::{
             PreActConvConfig,
         },
         images::{
+            attention::FrameSelfAttentionConfig,
             heads::{
                 PyramidMapHeadConfig,
                 PyramidMapStageConfig,
@@ -108,6 +110,48 @@ impl DepthAnythingOutput {
     }
 }
 
+/// The frames of one clip a Video Depth Anything model reads: upstream's
+/// window (`num_frames`, `INFER_LEN`).
+pub const VIDEO_DEPTH_ANYTHING_FRAMES: usize = 32;
+
+/// The images per chunk upstream's head runs its finest levels in
+/// (`micro_batch_size`): the default `chunk` of a video driver's
+/// [`forward_chunked`](crate::blocks::images::models::dense_prediction::DensePredictionModel::forward_chunked).
+pub const VIDEO_DEPTH_ANYTHING_FRAME_CHUNK: usize = 4;
+
+/// The heads of each frame attention of a Video Depth Anything model.
+const TEMPORAL_HEADS: usize = 8;
+
+/// A Depth Anything model's temporal policy: Video Depth Anything's frame
+/// attention ([Chen et al. 2025][ref:chen2025vda]).
+///
+/// Its batch is clips of [`frames`](Self::frames) images, clip by clip, and
+/// a [`FrameSelfAttention`](crate::blocks::images::attention::FrameSelfAttention)
+/// of 8 heads (one layer of two attentions, a gated `GELU` feed-forward of
+/// four times the width, a group norm of 32 first) mixes each clip's frames
+/// at four sites of the fusion: the two coarsest levels' laterals first,
+/// before their `3x3` convs, then the carry of the fusion steps into the
+/// next two levels, after its resize, before the add.
+///
+/// [ref:chen2025vda]: https://arxiv.org/abs/2501.12375
+#[derive(Config, Debug, PartialEq)]
+pub struct DepthAnythingTemporalConfig {
+    /// The frames of one clip (`num_frames`; its position tables' rows):
+    /// [`VIDEO_DEPTH_ANYTHING_FRAMES`] by default.
+    #[config(default = "VIDEO_DEPTH_ANYTHING_FRAMES")]
+    pub frames: usize,
+}
+
+impl DepthAnythingTemporalConfig {
+    /// The frame attention over `channels`.
+    pub fn frame_attention(
+        &self,
+        channels: usize,
+    ) -> FrameSelfAttentionConfig {
+        FrameSelfAttentionConfig::new(channels, TEMPORAL_HEADS, self.frames)
+    }
+}
+
 /// A Depth Anything model's policy (`Depth-Anything-V2-*`): a `DINOv2` vision
 /// encoder under DPT's neck and depth head, by `transformers`'
 /// `DepthAnythingConfig`'s knobs where bunsen keeps them, lowered to the
@@ -126,6 +170,8 @@ impl DepthAnythingOutput {
 ///   biased `3x3` conv of stride `k`, padded 1. At `DAv2`'s `[4, 2, 1, 0.5]`,
 ///   the levels sit at strides `p / 4`, `p / 2`, `p` and `2 p` of the patch
 ///   `p`.
+/// - **Frame attention**, under [`temporal`](Self::temporal) (Video Depth
+///   Anything): see [`DepthAnythingTemporalConfig`].
 /// - **Fusion** (DPT's refine, to
 ///   [`fusion_hidden_size`](Self::fusion_hidden_size) `f`): each level's
 ///   lateral a bias-free `3x3` conv to `f` and its fusion block's first
@@ -184,19 +230,43 @@ pub struct DepthAnythingContractConfig {
     /// What the head computes (`depth_estimation_type`, `max_depth`).
     #[config(default = "DepthAnythingOutput::Relative")]
     pub output: DepthAnythingOutput,
+
+    /// Video Depth Anything's frame attention, over clips of frames; `None`
+    /// for a model of single images (Depth Anything V2). A temporal model's
+    /// output is [`Relative`](DepthAnythingOutput::Relative).
+    #[config(default = "None")]
+    pub temporal: Option<DepthAnythingTemporalConfig>,
 }
 
 /// The policy's name, in its errors.
 const OWNER: &str = "DepthAnythingContractConfig";
 
 impl DepthAnythingContractConfig {
+    /// The fusion steps (of its one pass) whose carry is a frame attention
+    /// under [`temporal`](Self::temporal): the two coarsest, into levels
+    /// `n - 2` and `n - 3`.
+    const TEMPORAL_STEPS: Range<usize> = 0..2;
+
     /// The card's depth data: the [`output`](Self::output)'s kind in
     /// [`DEPTH_ANYTHING_SET`], resized to the source bicubically, half-pixel
     /// (`SourceMapResize::bicubic(false)`), as `transformers`'
-    /// `post_process_depth_estimation` resizes it.
+    /// `post_process_depth_estimation` resizes it; under
+    /// [`temporal`](Self::temporal), bilinearly, corner-aligned
+    /// (`SourceMapResize::bilinear(true)`), as Video Depth Anything's
+    /// `infer_video_depth` resizes it.
     pub fn depth_card(&self) -> ImageDepthCard {
-        ImageDepthCard::new(DEPTH_ANYTHING_SET, self.output.depth_kind())
-            .with_resize(SourceMapResize::bicubic(false))
+        let resize = match self.temporal {
+            None => SourceMapResize::bicubic(false),
+            Some(_) => SourceMapResize::bilinear(true),
+        };
+        ImageDepthCard::new(DEPTH_ANYTHING_SET, self.output.depth_kind()).with_resize(resize)
+    }
+
+    /// The levels whose laterals open with a frame attention under
+    /// [`temporal`](Self::temporal): the two coarsest.
+    fn temporal_laterals(&self) -> Range<usize> {
+        let n = self.neck_hidden_sizes.len();
+        n.saturating_sub(2)..n
     }
 
     /// Tap `i`'s resample after its projection, by its factor: a transposed
@@ -255,27 +325,40 @@ impl DepthAnythingContractConfig {
         Ok(PyramidReassembleConfig::new(vec![d; levels.len()], levels))
     }
 
-    /// DPT's fusion of the reassembled levels to `f` channels each.
+    /// DPT's fusion of the reassembled levels to `f` channels each, with
+    /// the [`temporal`](Self::temporal) policy's frame attentions.
     fn fusion(&self) -> PyramidFusionConfig {
         let f = self.fusion_hidden_size;
         let out_conv = || MapStep2dConfig::Conv(biased_conv([f, f], 1, 1, None));
+        let frame_attention = |channels: usize, at: bool| {
+            self.temporal
+                .as_ref()
+                .filter(|_| at)
+                .map(|t| MapStep2dConfig::FrameAttention(t.frame_attention(channels)))
+        };
         let coarsest = self.neck_hidden_sizes.len() - 1;
         let laterals = self
             .neck_hidden_sizes
             .iter()
             .enumerate()
             .map(|(i, &c)| {
-                let mut steps = vec![
-                    MapStep2dConfig::Conv(ConvBlock2dConfig::padded([c, f], 3, 1)),
-                    residual_conv_unit(f),
-                ];
+                let mut steps: Vec<MapStep2dConfig> =
+                    frame_attention(c, self.temporal_laterals().contains(&i))
+                        .into_iter()
+                        .collect();
+                steps.push(MapStep2dConfig::Conv(ConvBlock2dConfig::padded(
+                    [c, f],
+                    3,
+                    1,
+                )));
+                steps.push(residual_conv_unit(f));
                 if i == coarsest {
                     steps.push(out_conv());
                 }
                 MapSeq2dConfig::new(steps)
             })
             .collect();
-        let step = || {
+        let step = |j: usize| {
             PyramidStepConfig::new(
                 PyramidResampleConfig::Resize(PyramidResizeConfig::new(
                     PyramidResizeTarget::Neighbour,
@@ -285,12 +368,16 @@ impl DepthAnythingContractConfig {
                 MapSeq2dConfig::new(vec![residual_conv_unit(f), out_conv()]),
             )
             .with_merge(PyramidMerge::Add)
+            .with_carry(
+                frame_attention(f, Self::TEMPORAL_STEPS.contains(&j))
+                    .map(|a| MapSeq2dConfig::new(vec![a])),
+            )
         };
         PyramidFusionConfig::new(
             self.neck_hidden_sizes.clone(),
             vec![PyramidPassConfig::new(
                 PyramidDirection::TopDown,
-                (0..coarsest).map(|_| step()).collect(),
+                (0..coarsest).map(step).collect(),
             )],
         )
         .with_laterals(laterals)
@@ -388,9 +475,11 @@ impl ToStructureConfig for DepthAnythingContractConfig {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no
     /// taps, taps, widths and factors of different counts, a factor that is
     /// neither a whole number nor one over one, an odd or zero fusion width,
-    /// a zero head width, or a metric output's `max_depth` that is not
-    /// positive and finite; as the encoder's lowering and the structure's
-    /// validation.
+    /// a zero head width, a metric output's `max_depth` that is not
+    /// positive and finite, or, under [`temporal`](Self::temporal), fewer
+    /// than 3 taps, no frames, or an output other than
+    /// [`Relative`](DepthAnythingOutput::Relative); as the encoder's
+    /// lowering and the structure's validation.
     ///
     /// Each error but the policy's own, which name it, comes under a frame
     /// naming the policy.
@@ -426,6 +515,32 @@ impl ToStructureConfig for DepthAnythingContractConfig {
         }
         if self.head_hidden_size == 0 {
             return Err(ConstraintError::zero_or_empty(OWNER, "head_hidden_size").into());
+        }
+        if let Some(temporal) = &self.temporal {
+            if self.taps.len() < 3 {
+                return Err(ConstraintError::custom(
+                    OWNER,
+                    "taps",
+                    format!(
+                        "{} taps: a temporal model's frame attention sits at its two coarsest \
+                         levels and the two steps below them, so at least 3",
+                        self.taps.len()
+                    ),
+                )
+                .into());
+            }
+            if temporal.frames == 0 {
+                return Err(ConstraintError::zero_or_empty(OWNER, "temporal.frames").into());
+            }
+            if self.output != DepthAnythingOutput::Relative {
+                return Err(ConstraintError::custom(
+                    OWNER,
+                    "output",
+                    "a temporal model's head is Video Depth Anything's: its last conv through a \
+                     ReLU (Relative)",
+                )
+                .into());
+            }
         }
         if let DepthAnythingOutput::Metric { max_depth } = self.output
             && !(max_depth.is_finite() && max_depth > 0.0)
@@ -463,16 +578,19 @@ mod tests {
 
     use super::*;
     use crate::{
-        blocks::images::{
-            heads::PyramidMapHeadMeta,
-            models::dense_prediction::{
-                DenseHeadMeta,
-                DensePredictionMeta,
+        blocks::{
+            images::{
+                heads::PyramidMapHeadMeta,
+                models::dense_prediction::{
+                    DenseHeadMeta,
+                    DensePredictionMeta,
+                },
+                pyramid::{
+                    PyramidFusionMeta,
+                    PyramidReassembleMeta,
+                },
             },
-            pyramid::{
-                PyramidFusionMeta,
-                PyramidReassembleMeta,
-            },
+            maps::MapSeq2dMeta,
         },
         errors::testing::ErrorMatcher,
         support::testing::expect_variant,
@@ -612,6 +730,86 @@ mod tests {
         ErrorMatcher::constraint()
             .constraint_on(OWNER, "taps")
             .assert_err(&untapped.try_to_structure());
+    }
+
+    /// A temporal model mixes clips of 32 frames: a frame attention opens
+    /// the two coarsest laterals (at their widths) and is the carry of the
+    /// fusion's first two steps (at the fusion's width); the rest is DPT's.
+    /// Its map resizes to the source bilinearly, corner-aligned.
+    #[test]
+    fn test_temporal_lowering() {
+        let temporal = small().with_temporal(Some(DepthAnythingTemporalConfig::new()));
+        let structure = temporal.try_to_structure().unwrap();
+        assert_eq!(structure.try_frames().unwrap(), Some(32));
+        let opened: Vec<Option<usize>> = structure
+            .fusion
+            .laterals
+            .iter()
+            .map(|l| match &l.steps[0] {
+                MapStep2dConfig::FrameAttention(a) => Some(a.channels),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(opened, [None, None, Some(192), Some(384)]);
+        let carried: Vec<Option<usize>> = structure.fusion.passes[0]
+            .steps
+            .iter()
+            .map(|s| {
+                s.carry.as_ref().map(|c| {
+                    expect_variant!(
+                        let [MapStep2dConfig::FrameAttention(a)] = c.steps.as_slice(),
+                        "one frame attention",
+                    );
+                    assert_eq!((a.heads, a.frames), (8, 32));
+                    a.channels
+                })
+            })
+            .collect();
+        assert_eq!(carried, [Some(64), Some(64), None]);
+        assert_eq!(temporal.depth_card().kind, DepthKind::RelativeInverse);
+        assert_eq!(
+            temporal.depth_card().resize,
+            SourceMapResize::bilinear(true)
+        );
+        assert_eq!(
+            small().try_to_structure().unwrap().try_frames().unwrap(),
+            None
+        );
+        let windows: Vec<usize> = structure
+            .fusion
+            .laterals
+            .iter()
+            .flat_map(|l| l.frame_windows())
+            .collect();
+        assert_eq!(windows, [32, 32]);
+    }
+
+    /// A temporal policy is refused with fewer than 3 taps, no frames, or a
+    /// metric head.
+    #[test]
+    fn test_temporal_refusals() {
+        let temporal = || small().with_temporal(Some(DepthAnythingTemporalConfig::new()));
+        let mut short = temporal();
+        short.taps.truncate(2);
+        short.neck_hidden_sizes.truncate(2);
+        short.reassemble_factors.truncate(2);
+        ErrorMatcher::constraint()
+            .constraint_on(OWNER, "taps")
+            .assert_err(&short.try_to_structure());
+        ErrorMatcher::constraint()
+            .constraint_on(OWNER, "temporal.frames")
+            .assert_err(
+                &small()
+                    .with_temporal(Some(DepthAnythingTemporalConfig::new().with_frames(0)))
+                    .try_to_structure(),
+            );
+        ErrorMatcher::constraint()
+            .constraint_on(OWNER, "output")
+            .assert_err(
+                &temporal()
+                    .with_output(DepthAnythingOutput::Metric { max_depth: 20.0 })
+                    .try_to_structure(),
+            );
     }
 
     /// The output's kind: relative inverse depth, or metres.

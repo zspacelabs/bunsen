@@ -14,9 +14,12 @@ use crate::{
     kits::images::{
         depth::depth_anything::{
             DepthAnythingContractConfig,
-            interop::transformers::{
-                depth_anything_config_from_path,
-                load_depth_anything,
+            interop::{
+                transformers::{
+                    depth_anything_config_from_path,
+                    load_depth_anything,
+                },
+                video_depth_anything::load_video_depth_anything,
             },
             pretrained::DEPTH_ANYTHING_KIT,
         },
@@ -35,7 +38,9 @@ use crate::{
 ///
 /// The kit's [`ConstructInit`](crate::data::builds::ConstructInit) hook. It
 /// builds a [`DensePredictionModel`] from the config, reads the checkpoint
-/// into it with [`load_depth_anything`], and reads the build's
+/// into it with [`load_depth_anything`] (with
+/// [`load_video_depth_anything`] for a temporal policy), and reads the
+/// build's
 /// [`ImageModelCard`]: its eval transform and its depth data (the depth set,
 /// its kind and its resize). A depth map has no labels.
 ///
@@ -70,13 +75,20 @@ impl ImageKitContract for DepthAnythingContractConfig {
         }
     }
 
+    /// A [temporal](DepthAnythingContractConfig::temporal) policy's
+    /// checkpoint is upstream Video Depth Anything's
+    /// ([`load_video_depth_anything`]); another's, `transformers`'
+    /// ([`load_depth_anything`]).
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
         policy: LoadPolicy,
     ) -> BunsenResult<DensePredictionModel> {
-        load_depth_anything(loaded, config, device, policy)
+        match config.temporal {
+            Some(_) => load_video_depth_anything(loaded, config, device, policy),
+            None => load_depth_anything(loaded, config, device, policy),
+        }
     }
 
     /// The depth data.

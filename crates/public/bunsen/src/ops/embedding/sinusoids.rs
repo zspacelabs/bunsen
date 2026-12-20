@@ -58,7 +58,7 @@ pub fn sinusoid_table(
 /// Position `p`, frequency `i`: `sin(p * f_i)` at column `2i` and
 /// `cos(p * f_i)` at column `2i + 1`, with
 /// `f_i = exp(2i * -ln(max_timescale) / channels)`. Computed in f64 and built
-/// in `options`' dtype.
+/// in `options`' dtype ([`interleaved_sinusoid_data`]'s values).
 ///
 /// Unlike [`sinusoid_table`], the sines and cosines interleave, and the
 /// frequencies divide by `channels`, not `channels / 2 - 1`.
@@ -81,11 +81,28 @@ pub fn interleaved_sinusoid_table(
     max_timescale: f64,
     options: impl Into<TensorCreationOptions>,
 ) -> Tensor<2> {
+    Tensor::from_data(
+        interleaved_sinusoid_data(length, channels, max_timescale),
+        options,
+    )
+}
+
+/// [`interleaved_sinusoid_table`]'s values on the host: `[length,
+/// channels]` f64 data, for a check against a stored table without a
+/// device.
+///
+/// # Panics
+/// If `channels` is odd or 0.
+pub fn interleaved_sinusoid_data(
+    length: usize,
+    channels: usize,
+    max_timescale: f64,
+) -> TensorData {
     // A sine and a cosine per frequency.
     let [half] = crate::contracts::unpack_shape_contract!([2 * "half"], &[channels], &["half"]);
     assert!(
         half > 0,
-        "interleaved_sinusoid_table: channels ({channels}) must be even and positive"
+        "interleaved_sinusoid_data: channels ({channels}) must be even and positive"
     );
     let increment = -max_timescale.ln() / channels as f64;
     let inv: Vec<f64> = (0..half)
@@ -99,7 +116,7 @@ pub fn interleaved_sinusoid_table(
             data.push(angle.cos());
         }
     }
-    Tensor::from_data(TensorData::new(data, [length, channels]), options)
+    TensorData::new(data, [length, channels])
 }
 
 #[cfg(test)]

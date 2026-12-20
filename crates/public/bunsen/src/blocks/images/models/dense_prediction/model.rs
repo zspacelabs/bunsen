@@ -94,6 +94,9 @@ pub trait DensePredictionMeta {
     /// the taps are the levels.
     fn reassemble_meta(&self) -> Option<&dyn PyramidReassembleMeta>;
 
+    /// The fusion's meta.
+    fn fusion_meta(&self) -> &dyn PyramidFusionMeta;
+
     /// The heads' metas, in order.
     fn head_metas(&self) -> Vec<&dyn DenseHeadMeta>;
 
@@ -152,6 +155,19 @@ pub trait DensePredictionMeta {
             .zip(scales)
             .map(|([h, w], [sh, sw])| [h * sh, w * sw])
             .collect())
+    }
+
+    /// The frames of one clip, when the model mixes a clip's frames: the
+    /// window its fusion's frame attentions take
+    /// ([`PyramidFusionMeta::try_frames`]). Its batch is then clips of that
+    /// many images, clip by clip; `None` for a model of single images.
+    ///
+    /// # Errors
+    ///
+    /// As [`PyramidFusionMeta::try_frames`], under a `fusion` frame: two
+    /// frame attentions of other windows.
+    fn try_frames(&self) -> BunsenResult<Option<usize>> {
+        self.fusion_meta().try_frames().context("fusion")
     }
 
     /// The heads' sets' names, in order: each head's, in the heads' order.
@@ -772,8 +788,9 @@ impl DensePredictionStructureConfig {
     /// within the backbone's feature maps; the tapped maps' channels the
     /// reassemble's inputs when there is one; the levels' channels (the
     /// reassemble's outputs, else the tapped maps') the fusion's inputs, and
-    /// its outputs every head's; at least one head, the heads' sets' names
-    /// distinct.
+    /// its outputs every head's; the fusion's frame attentions, if any,
+    /// taking one window ([`DensePredictionMeta::try_frames`]); at least one
+    /// head, the heads' sets' names distinct.
     ///
     /// # Errors
     ///
@@ -846,6 +863,7 @@ impl DensePredictionStructureConfig {
             .into());
         }
         let levels = self.fusion.try_out_channels().context("fusion")?;
+        self.try_frames()?;
         if self.heads.is_empty() {
             return Err(ConstraintError::zero_or_empty(OWNER, "heads").into());
         }
@@ -888,6 +906,10 @@ impl DensePredictionStructureConfig {
 }
 
 impl DensePredictionMeta for DensePredictionStructureConfig {
+    fn fusion_meta(&self) -> &dyn PyramidFusionMeta {
+        &self.fusion
+    }
+
     fn in_channels(&self) -> usize {
         self.backbone.in_channels()
     }
@@ -970,6 +992,10 @@ pub struct DensePredictionModel {
 }
 
 impl DensePredictionMeta for DensePredictionModel {
+    fn fusion_meta(&self) -> &dyn PyramidFusionMeta {
+        &self.fusion
+    }
+
     fn in_channels(&self) -> usize {
         self.backbone.in_channels()
     }
@@ -1089,6 +1115,88 @@ impl DensePredictionModel {
         self.heads
             .iter()
             .flat_map(|h| h.forward(levels.clone(), [height, width]))
+            .collect()
+    }
+
+    /// [`forward`](Self::forward), its batch run through the backbone, the
+    /// reassemble and the heads `chunk` images at a time, and through the
+    /// fusion whole: the same maps, for a smaller peak of memory where the
+    /// fusion mixes a clip's frames ([`try_frames`](DensePredictionMeta::try_frames))
+    /// and so must see every frame of a clip at once.
+    ///
+    /// Each image's maps are its own through the backbone, the reassemble
+    /// and the heads, so the chunks change no answer; a backend whose
+    /// kernels vary with the batch's size may round them otherwise. The
+    /// last chunk may be short; a `chunk` of the batch or more is
+    /// [`forward`](Self::forward).
+    ///
+    /// # Arguments
+    ///
+    /// - `images`: as [`forward`](Self::forward)'s.
+    /// - `chunk`: the images per chunk; at least 1.
+    ///
+    /// # Returns
+    ///
+    /// As [`forward`](Self::forward): `[set][map]`, each map over the whole
+    /// batch.
+    ///
+    /// # Panics
+    ///
+    /// When `chunk` is 0, and as [`forward`](Self::forward).
+    pub fn forward_chunked(
+        &self,
+        images: Tensor<4>,
+        chunk: usize,
+    ) -> Vec<Vec<Tensor<4>>> {
+        assert!(chunk > 0, "forward_chunked: a chunk of at least one image");
+        let [batch, _, height, width] = images.dims();
+        if chunk >= batch {
+            return self.forward(images);
+        }
+        let starts: Vec<usize> = (0..batch).step_by(chunk).collect();
+        let span = |start: usize| (start, chunk.min(batch - start));
+
+        let mut parts: Vec<Vec<Tensor<4>>> = Vec::new();
+        for &start in &starts {
+            let (start, len) = span(start);
+            let levels = self.forward_reassembled(images.clone().narrow(0, start, len));
+            if parts.is_empty() {
+                parts = levels.into_iter().map(|l| vec![l]).collect();
+            } else {
+                parts.iter_mut().zip(levels).for_each(|(p, l)| p.push(l));
+            }
+        }
+        drop(images);
+        let levels = self
+            .fusion
+            .forward(parts.into_iter().map(|p| Tensor::cat(p, 0)).collect());
+
+        // `[chunk][set][map]`, then each set's maps joined over the chunks.
+        let mut sets: Vec<Vec<Vec<Tensor<4>>>> = Vec::new();
+        for &start in &starts {
+            let (start, len) = span(start);
+            let levels: Vec<Tensor<4>> = levels
+                .iter()
+                .map(|l| l.clone().narrow(0, start, len))
+                .collect();
+            let maps = self
+                .heads
+                .iter()
+                .flat_map(|h| h.forward(levels.clone(), [height, width]));
+            if sets.is_empty() {
+                sets = maps
+                    .map(|set| set.into_iter().map(|m| vec![m]).collect())
+                    .collect();
+            } else {
+                sets.iter_mut().zip(maps).for_each(|(set, chunk_set)| {
+                    set.iter_mut()
+                        .zip(chunk_set)
+                        .for_each(|(m, part)| m.push(part))
+                });
+            }
+        }
+        sets.into_iter()
+            .map(|set| set.into_iter().map(|m| Tensor::cat(m, 0)).collect())
             .collect()
     }
 }
