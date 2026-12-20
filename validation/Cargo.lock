@@ -3013,6 +3013,7 @@ dependencies = [
  "bunsen",
  "burn",
  "serde",
+ "serde_json",
  "serial_test",
  "validation-support",
 ]

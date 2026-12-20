@@ -40,16 +40,10 @@ pub const FIXTURES: PhotoFixtureLayout = PhotoFixtureLayout {
 /// The side of the blocks the fixture averages the model's map over.
 pub const POOL: usize = 8;
 
-/// The side of the grid of source pixels the fixture samples.
-pub const GRID: usize = 32;
-
-/// The grid's positions along a side of `side` pixels: `(i · (side - 1) +
-/// 15) / 31` for `i` in `0..32`, the corners included (the fixture's).
-pub fn grid(side: usize) -> Vec<usize> {
-    (0..GRID)
-        .map(|i| (i * (side - 1) + (GRID - 1) / 2) / (GRID - 1))
-        .collect()
-}
+pub use crate::map_checks::{
+    GRID,
+    grid,
+};
 
 /// One photo's part of a row's fixture: the reference's answers on it.
 #[derive(Debug, Clone)]
@@ -224,14 +218,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    /// The grid holds both corners, in order.
-    #[test]
-    fn test_grid() {
-        let g = grid(341);
-        assert_eq!((g[0], g[GRID - 1]), (0, 340));
-        assert!(g.windows(2).all(|w| w[0] < w[1]));
     }
 
     /// Segments are distinct, as `cargo validate` needs them.

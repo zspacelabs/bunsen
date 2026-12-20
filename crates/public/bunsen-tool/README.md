@@ -2387,6 +2387,24 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   Ultralytics YOLO26x-depth (extra-large), a monocular depth estimator, in
   metres.
 
+# contract: depth-anything
+# A Depth Anything depth estimator: a `transformers`
+# `DepthAnythingForDepthEstimation` checkpoint (a Hub `-hf` repo's
+# `model.safetensors`) and its `config.json`.
+# publisher: depth-anything - Depth Anything's authors (the `depth-anything` Hub organisation).
+
+* depth-anything/depth-anything-v2/depth-anything-v2-small: [99.2 MB f32]
+  Depth Anything V2 Small: relative depth, a ViT-S/14 encoder (24.8M
+  parameters).
+
+* depth-anything/depth-anything-v2/depth-anything-v2-base: [389.9 MB f32]
+  Depth Anything V2 Base: relative depth, a ViT-B/14 encoder (97.5M
+  parameters).
+
+* depth-anything/depth-anything-v2/depth-anything-v2-large: [1.34 GB f32]
+  Depth Anything V2 Large: relative depth, a ViT-L/14 encoder (335.3M
+  parameters).
+
 # bunsen-tool language chat ...
 # Chat and Text Generation
 

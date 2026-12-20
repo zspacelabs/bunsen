@@ -1,0 +1,91 @@
+# The depth_anything kit's builds: a probe-contract source of the built-in catalog. Depth Anything
+# V2's relative depth estimators as `transformers` publishes them (the `depth-anything/*-hf` Hub
+# repos), each pinned to a revision. A template class states what they share: the contract and
+# `DPTImageProcessor`'s eval transform (the repos' `preprocessor_config.json`). Each build's
+# geometry is its `config.json`'s, read at load. Upstream:
+# https://github.com/DepthAnything/Depth-Anything-V2 (its README: Small Apache-2.0, Base and Large
+# CC-BY-NC-4.0, as each repo's card states).
+$description: The Depth Anything depth estimators bunsen knows by name.
+depth-anything:
+  $kind: namespace
+  $facet: publisher
+  $description: Depth Anything's authors (the `depth-anything` Hub organisation).
+  depth-anything-v2:
+    $kind: namespace
+    $facet: family
+    $description: "Depth Anything V2: a DINOv2 vision encoder under DPT's neck and head, as
+      transformers ships it."
+    relative:
+      $kind: template_class
+      $description: "The relative depth estimators: inverse depth up to scale and shift (near
+        large), at 518 pixels, the aspect kept, each side a multiple of 14."
+      $contract: depth-anything
+      $args:
+        eval_transform:
+          channels: 3
+          size: [518, 518]
+          interpolation: Bicubic
+          crop_pct: 1.0
+          crop_mode:
+            FitMultiple:
+              multiple: 14
+              rule: Nearest
+          mean: [0.485, 0.456, 0.406]
+          std: [0.229, 0.224, 0.225]
+      $resources:
+        checkpoint: $own
+        config: $own
+    depth-anything-v2-small:
+      $kind: build
+      $description: "Depth Anything V2 Small: relative depth, a ViT-S/14 encoder (24.8M
+        parameters)."
+      $license: apache-2.0
+      $origin: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+      $template_class: relative
+      $hub:
+        $repo: depth-anything/Depth-Anything-V2-Small-hf
+        $revision: 5426e4f0f36572d16453bbda7a8389317b1bef99
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+    depth-anything-v2-base:
+      $kind: build
+      $description: "Depth Anything V2 Base: relative depth, a ViT-B/14 encoder (97.5M
+        parameters)."
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Depth-Anything-V2-Base-hf
+      $template_class: relative
+      $hub:
+        $repo: depth-anything/Depth-Anything-V2-Base-hf
+        $revision: b1958afc87fb45a9e3746cb387596094de553ed8
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+    depth-anything-v2-large:
+      $kind: build
+      $description: "Depth Anything V2 Large: relative depth, a ViT-L/14 encoder (335.3M
+        parameters)."
+      $license: cc-by-nc-4.0
+      $origin: https://huggingface.co/depth-anything/Depth-Anything-V2-Large-hf
+      $template_class: relative
+      $hub:
+        $repo: depth-anything/Depth-Anything-V2-Large-hf
+        $revision: 7581137eff8d4e94f6e796d3baea0e9fa79b22d2
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
