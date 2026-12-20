@@ -11,3 +11,8 @@ items = [
 page = "d-heads"
 cites = []
 items = ["bunsen::blocks::heads::TowerHead"]
+
+[dense_algebra]
+page = "d-algebra"
+cites = []
+items = []

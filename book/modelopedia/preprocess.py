@@ -8,14 +8,37 @@ Wired up in book.toml:
     [preprocessor.modelopedia]
     command = "python3 modelopedia/preprocess.py"
 
-It needs only Python 3's standard library.
+First it renders the architecture fragments (crates/public/bunsen/doc/architecture/) to HTML with
+`cargo run -p source-checks -- doc-links --render`, into target/modelopedia/fragments/ (under CARGO_TARGET_DIR, if
+set), emptied first; then build.py takes them in for each {{frag:..}}. doc-links' findings don't stop the book (CI's
+Clippy job fails on them); they are shown on stderr. It needs Python 3's standard library and cargo.
 """
 import json
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def render_fragments():
+    """Renders the fragments' HTML into an emptied directory, and returns it."""
+    snippets = REPO / os.environ.get("CARGO_TARGET_DIR", "target") / "modelopedia" / "fragments"
+    shutil.rmtree(snippets, ignore_errors=True)
+    run = subprocess.run(
+        ["cargo", "run", "-q", "-p", "source-checks", "--", "doc-links", "--render", str(snippets)],
+        cwd=REPO, stdout=subprocess.PIPE, text=True)
+    # mdBook reads the book from stdout: doc-links' report goes to stderr. Exit 1 is findings, rendered all the same.
+    if run.returncode != 0:
+        sys.stderr.write(run.stdout)
+    if run.returncode not in (0, 1):
+        raise SystemExit(f"modelopedia: rendering the fragments failed (exit {run.returncode})")
+    return snippets
 
 
 def main():
@@ -25,7 +48,7 @@ def main():
     root = Path(context["root"])
     src = context["config"]["book"].get("src", "src")
     import build
-    build.build(root / src / "modelopedia")
+    build.build(root / src / "modelopedia", render_fragments())
     json.dump(book, sys.stdout)
     return 0
 

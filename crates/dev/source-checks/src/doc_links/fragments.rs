@@ -8,7 +8,9 @@
 //! with its own `###` heading (its level under an item's `## Architecture`)
 //! and holds none above it. Its file name is the section's anchor on the
 //! page. A fragment uses labels as a doc comment does, and defines none:
-//! each doc comment that includes it holds their definitions.
+//! each doc comment that includes it holds their definitions. A book page
+//! includes it too, by `{{frag:<concept>/<section>}}`, and the book takes in
+//! its HTML ([`render`](super::render)).
 //!
 //! Which items include which fragments ([`Fragments::extent_findings`]):
 //! the registry's first item for a concept, its home, includes the summary
@@ -228,8 +230,8 @@ impl Fragments {
     /// What is wrong with the tree: a file out of place, a fragment whose
     /// concept the registry lacks, a name that isn't one, a heading out of
     /// place, a definition, a label `resolve` doesn't know, a concept with
-    /// sections and no summary; and a fragment no doc comment includes
-    /// (`included`: every id included anywhere).
+    /// sections and no summary; and a fragment no doc comment or page
+    /// includes (`included`: every id included anywhere).
     pub fn findings(
         &self,
         registry: &Registry,

@@ -54,6 +54,12 @@ pub struct DocLinksArgs {
         default_value = "crates/public/bunsen/src/modelopedia_registry.rs"
     )]
     pub registry_module: PathBuf,
+
+    /// Also write each fragment's HTML for the book to
+    /// `<DIR>/<concept>/<section>.html`, which a page takes in by
+    /// `{{frag:<concept>/<section>}}`.
+    #[arg(long, value_name = "DIR")]
+    pub render: Option<PathBuf>,
 }
 
 /// Runs the check; `Ok(false)` when it finds anything.
@@ -70,10 +76,12 @@ pub fn run(args: &DocLinksArgs) -> Result<bool, String> {
 }
 
 /// The check's findings; with `--write`, what is out of date is rewritten
-/// (and said so) rather than found.
+/// (and said so) rather than found. With `--render`, the fragments' HTML is
+/// written too, findings or not.
 ///
 /// # Errors
-/// When a file can't be read or parsed, or (with `--write`) written.
+/// When a file can't be read or parsed, or (with `--write` or `--render`)
+/// written.
 pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
     let bibliography = Bibliography::load(&args.book.join("references.toml"))?;
     let registry = Registry::load(&args.book.join("concepts.toml"))?;
@@ -93,7 +101,29 @@ pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
     cited.extend(registry.cited());
 
     let resolve = |label: &str| resolve(label, &bibliography, &registry, &pages, &fragments);
+    if let Some(dir) = &args.render {
+        let rendered = fragments.render(dir, resolve)?;
+        println!("rendered {rendered} fragments into {}", dir.display());
+    }
+
+    // A page's `{{frag:..}}` includes the fragment, as a doc comment does.
     let mut included = BTreeSet::new();
+    for (id, slugs) in &pages.fragments {
+        if fragments.contains(id) {
+            included.insert(id.clone());
+            continue;
+        }
+        for slug in slugs {
+            findings.push(format!(
+                "{}: `{{{{frag:{id}}}}}`, and there is no `{}`",
+                args.book
+                    .join("pages")
+                    .join(format!("{slug}.html"))
+                    .display(),
+                args.fragments.join(format!("{id}.md")).display()
+            ));
+        }
+    }
     let mut docs = Vec::new();
     let mut files = Vec::new();
     collect_rs(&args.sources, &mut files)?;
@@ -271,6 +301,7 @@ mod tests {
             sources: root.join("crates"),
             fragments: root.join("crates/bunsen/doc/architecture"),
             registry_module: root.join("crates/bunsen/src/modelopedia_registry.rs"),
+            render: None,
         };
         let prefix = format!("{}/", root.display());
         let found: Vec<String> = findings(&args)
@@ -280,9 +311,13 @@ mod tests {
             .collect();
         let pyramid = "crates/bunsen/src/blocks/pyramid/mod.rs";
         let tree = "crates/bunsen/doc/architecture";
+        // `dense_algebra` has no items: only its page includes its fragments.
         assert_eq!(
             found,
             [
+                format!(
+                    "book/pages/d-algebra.html: `{{{{frag:dense_algebra/gone}}}}`, and there is no `{tree}/dense_algebra/gone.md`"
+                ),
                 format!(
                     "{pyramid}:42: includes `pyramid_fusion/gone`, and there is no `{tree}/pyramid_fusion/gone.md`"
                 ),
@@ -303,5 +338,72 @@ mod tests {
                 "`pyramid_fusion`: its home item, `bunsen::blocks::pyramid`, doesn't include `pyramid_fusion/unused`".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn test_render_on_the_fixture() {
+        // Every fragment of the fixture's tree is rendered, findings or not.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/doc_links");
+        let out = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/source-checks-tests/render-fixture");
+        let _ = fs::remove_dir_all(&out);
+        let args = DocLinksArgs {
+            write: false,
+            book: root.join("book"),
+            sources: root.join("crates"),
+            fragments: root.join("crates/bunsen/doc/architecture"),
+            registry_module: root.join("crates/bunsen/src/modelopedia_registry.rs"),
+            render: Some(out.clone()),
+        };
+        assert!(!findings(&args).unwrap().is_empty());
+        let mut rendered = Vec::new();
+        collect_files(&out, &mut rendered);
+        rendered.sort();
+        assert_eq!(
+            rendered,
+            [
+                "dense_algebra/summary.html",
+                "dense_algebra/taps.html",
+                "dense_heads/summary.html",
+                "pyramid_fusion/merges.html",
+                "pyramid_fusion/passes.html",
+                "pyramid_fusion/summary.html",
+                "pyramid_fusion/unused.html",
+                "unregistered/summary.html",
+            ]
+            .map(|f| out.join(f))
+        );
+        assert_eq!(
+            fs::read_to_string(out.join("dense_algebra/taps.html")).unwrap(),
+            r#"<section>
+<h2 id="taps">Backbone taps</h2>
+<p>A dense model reads its backbone at several <b>levels</b>, <i>each</i> a map with a
+level’s stride; see <a href="d-pyramid.html#passes">the passes</a> and
+<a href="d-algebra.html">the algebra</a>, after He et al. 2016{{cite:he2016}} {{cite:lin2017fpn}}.</p>
+<figure class="fig">{{fig:dense_taps}}
+<figcaption><b>Taps.</b> Each stage’s output is a level, as in Lin et al. 2017{{cite:lin2017fpn}}.</figcaption></figure>
+<h3>Strides</h3>
+<div class="tbl-wrap"><table><thead><tr><th>level</th><th>stride</th></tr></thead><tbody>
+<tr><td><code>P3</code></td><td>8</td></tr>
+</tbody></table>
+</div>
+</section>
+"#
+        );
+        fs::remove_dir_all(&out).unwrap();
+    }
+
+    fn collect_files(
+        dir: &Path,
+        out: &mut Vec<PathBuf>,
+    ) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                collect_files(&path, out);
+            } else {
+                out.push(path);
+            }
+        }
     }
 }

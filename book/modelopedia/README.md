@@ -4,7 +4,7 @@ An architecture book of bunsen's image, language and speech model families, read
 hand-built HTML and SVG, not mdBook Markdown, and is published beside the Bunsen Book at `modelopedia/`.
 
 - `pages/`: one HTML fragment per page, with placeholders: `{{fig:name}}`, `{{circuit:key|note}}`,
-  `{{cite:key}}`, `{{tree}}`, `{{matrix:…}}`, `{{refs}}`, `{{regnet:…}}`.
+  `{{cite:key}}`, `{{tree}}`, `{{matrix:…}}`, `{{refs}}`, `{{regnet:…}}`, `{{frag:concept/section}}`.
 - `references.toml`: the bibliography, one table per work, which `{{cite:key}}` names. Python's `tomllib` reads it.
 - `concepts.toml`: the concept registry, one table per page: its key citations and the bunsen items that
   realise it, the only file that maps the book's concepts to code.
@@ -14,7 +14,8 @@ hand-built HTML and SVG, not mdBook Markdown, and is published beside the Bunsen
 - `lng/`: language and speech models, laid out the same way, with the circuit boards in `board.py` and
   `board_sp.py`.
 - `assets/`: the stylesheet and the theme/tree script.
-- `preprocess.py`: an mdBook preprocessor that runs `build.py` on every `mdbook build`.
+- `preprocess.py`: an mdBook preprocessor that renders the architecture fragments and runs `build.py` on every
+  `mdbook build`.
 
 The crates' docs cite the book by link labels: `[The Residual Unit][mp:residual_unit]` (a concept's page),
 `[..][mp:residual_unit/geometry]` (a section of it), `[He et al. 2016][ref:he2016]` (a work). `cargo make doc-links`
@@ -37,6 +38,35 @@ nothing includes; on an include of a missing fragment; and on an include that br
 a fragment as the docs that include it (`doc_markdown`): a model name such as `YOLOv8` is either in backticks or in
 `crates/public/bunsen/clippy.toml`'s `doc-valid-idents`.
 
+A page takes in a fragment with `{{frag:<concept>/<section>}}`, which counts as an include: a concept whose fragments
+only the book shows is complete, and a `{{frag:..}}` of a missing fragment is a finding. `source-checks doc-links
+--render <dir>` writes each fragment's HTML to `<dir>/<concept>/<section>.html` with `pulldown-cmark`, the parser
+rustdoc uses, under rustdoc's options. It keeps the pages' HTML: the summary is a `<div class="prose">`, any other
+section a `<section>` whose `###` heading is the page's `<h2 id="<section>">` (headings below it move up a level);
+`[..][ref:key]` is its text followed by `{{cite:key}}` (`[ref:key]` alone is the citation alone), so the page numbers
+its citations as before; `[..][mp:concept/section]` is a relative link, `c-x.html#section`; `![..][fig:name]` is
+`{{fig:name}}`. An image alone in its paragraph is a `<figure class="fig">`, and a next paragraph that opens in bold is
+its `<figcaption>` (rustdoc shows the image, then the paragraph):
+
+```markdown
+![Post- versus pre-activation][fig:post_vs_pre]
+
+**Where the nonlinearity sits.** In v1 the sum passes through a ReLU …
+```
+
+Bold and italics are `<b>` and `<i>`, a table sits in a `<div class="tbl-wrap">`, and a `{` in the text is `&#123;`,
+so no fragment text reads as a placeholder.
+
 The output goes to `book/src/modelopedia/` (gitignored), which mdBook copies into the built book unchanged.
-`python3 build.py` builds it alone; open `../src/modelopedia/index.html`. Only the standard library of Python 3.11
-or later (for `tomllib`) is needed.
+`preprocess.py` renders the fragments into `target/modelopedia/fragments/` (emptied first) and passes that to
+`build.py`. doc-links' findings don't stop the book (CI's Clippy job fails on them); the preprocessor shows them.
+`python3 build.py` builds the book alone; open `../src/modelopedia/index.html`. A page that takes in a fragment
+needs its HTML: from the repository root,
+
+```sh
+cargo run -q -p source-checks -- doc-links --render target/modelopedia/fragments
+python3 book/modelopedia/build.py --snippets target/modelopedia/fragments
+```
+
+`build.py` itself runs no cargo. Only the standard library of Python 3.11 or later (for `tomllib`) is needed, and
+cargo for the fragments.

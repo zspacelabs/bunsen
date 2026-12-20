@@ -83,6 +83,9 @@ serde-saphyr = { version = "2", default-features = false, features = ["deseriali
 ciborium = "0.2.2"
 # The Bunsen Modelopedia's bibliography and concept registry (`crates/dev/source-checks`).
 toml = "1.2.0"
+# The Bunsen Modelopedia's architecture fragments, rendered for the book with the
+# Markdown parser rustdoc uses (`crates/dev/source-checks`).
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 
 dashmap = "6.2.1"
 
