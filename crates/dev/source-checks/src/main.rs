@@ -6,8 +6,9 @@
 //! - `interop`: in `bunsen::kits`, external-format code (upstream mirrors,
 //!   rekeys and loaders, `store`-gated code) lives in `interop` modules
 //!   ([`interop`]).
-//! - `doc-links`: the Bunsen Modelopedia's bibliography and concept registry
-//!   hold together, and the registry module is current ([`doc_links`]).
+//! - `doc-links`: the Bunsen Modelopedia's bibliography, concept registry and
+//!   architecture fragments hold together, and the registry module is current
+//!   ([`doc_links`]).
 
 pub mod doc_links;
 pub mod interop;
@@ -36,7 +37,8 @@ pub enum Command {
     /// Fails on any finding.
     Interop(interop::InteropArgs),
 
-    /// The modelopedia's bibliography and concept registry hold together.
+    /// The modelopedia's bibliography, concept registry and architecture
+    /// fragments hold together.
     ///
     /// Fails on any finding, or on a registry module out of date; `--write`
     /// rewrites that instead.

@@ -15,16 +15,30 @@
 //! a work as `[ref:<key>]`, each defined at the end of the doc comment that
 //! uses it, by this tool alone.
 //!
+//! A concept's text lives in architecture fragments ([`fragments`]),
+//! `crates/public/bunsen/doc/architecture/<concept>/<section>.md`, which
+//! bunsen's docs include, `#[doc = architecture_doc!("<concept>/<section>")]`,
+//! and the book renders. An include is part of the doc comment around it: the
+//! labels its fragment uses are defined at that doc comment's end. Which items
+//! include which fragments follows the registry ([`items`]): the concept's
+//! home item (its first) includes every fragment, and its other items the
+//! summary alone, with a link to the page.
+//!
 //! The check fails on a finding in either file; on a label that names no
-//! concept, section anchor or work; and on what is out of date with them: a
-//! doc comment's definitions, or the registry module ([`registry_module`]), a
-//! `#[cfg(doc)]` module in bunsen whose docs intra-doc-link every registry
+//! concept, section (an anchor on the page, or a fragment) or work; on a
+//! fragment out of place, whose concept the registry lacks, or that nothing
+//! includes; on an include of a fragment that isn't there, or one the
+//! registry's items don't call for; and on what is out of date with them: a
+//! doc comment's definitions, or the registry module ([`registry_module`]),
+//! a `#[cfg(doc)]` module in bunsen whose docs intra-doc-link every registry
 //! item, so `cargo doc` fails on a rename that missed the registry. `--write`
 //! rewrites what is out of date instead.
 
 pub mod bibliography;
 pub mod check;
 pub mod doc_comments;
+pub mod fragments;
+pub mod items;
 pub mod registry;
 pub mod registry_module;
 

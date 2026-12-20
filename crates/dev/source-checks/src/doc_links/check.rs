@@ -2,6 +2,7 @@
 //! doc comments and the registry module.
 
 use std::{
+    collections::BTreeSet,
     fs,
     path::{
         Path,
@@ -11,7 +12,12 @@ use std::{
 
 use super::{
     bibliography::Bibliography,
-    doc_comments,
+    doc_comments::{
+        self,
+        INCLUDE_MACRO,
+    },
+    fragments::Fragments,
+    items,
     registry::{
         Pages,
         Registry,
@@ -38,6 +44,10 @@ pub struct DocLinksArgs {
     #[arg(long, default_value = "crates/public")]
     pub sources: PathBuf,
 
+    /// The tree of architecture fragments: `<concept>/<section>.md`.
+    #[arg(long, default_value = "crates/public/bunsen/doc/architecture")]
+    pub fragments: PathBuf,
+
     /// The registry module.
     #[arg(
         long,
@@ -51,9 +61,24 @@ pub struct DocLinksArgs {
 /// # Errors
 /// When a file can't be read or parsed, or (with `--write`) written.
 pub fn run(args: &DocLinksArgs) -> Result<bool, String> {
+    let findings = findings(args)?;
+    for finding in &findings {
+        println!("{finding}");
+    }
+    println!("doc-links: {} findings", findings.len());
+    Ok(findings.is_empty())
+}
+
+/// The check's findings; with `--write`, what is out of date is rewritten
+/// (and said so) rather than found.
+///
+/// # Errors
+/// When a file can't be read or parsed, or (with `--write`) written.
+pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
     let bibliography = Bibliography::load(&args.book.join("references.toml"))?;
     let registry = Registry::load(&args.book.join("concepts.toml"))?;
     let pages = Pages::load(&args.book.join("pages"))?;
+    let fragments = Fragments::load(&args.fragments)?;
 
     let mut findings = Vec::new();
     for key in &pages.cited {
@@ -67,13 +92,15 @@ pub fn run(args: &DocLinksArgs) -> Result<bool, String> {
     let mut cited = pages.cited.clone();
     cited.extend(registry.cited());
 
-    let resolve = |label: &str| resolve(label, &bibliography, &registry, &pages);
+    let resolve = |label: &str| resolve(label, &bibliography, &registry, &pages, &fragments);
+    let mut included = BTreeSet::new();
+    let mut docs = Vec::new();
     let mut files = Vec::new();
     collect_rs(&args.sources, &mut files)?;
     files.sort();
     for file in files {
         let text = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let rewrite = doc_comments::rewrite(&text, resolve);
+        let rewrite = doc_comments::rewrite(&text, resolve, |id| fragments.labels(id));
         for used in &rewrite.uses {
             if let Some(key) = used.label.strip_prefix("ref:") {
                 cited.insert(key.to_string());
@@ -87,6 +114,21 @@ pub fn run(args: &DocLinksArgs) -> Result<bool, String> {
                 ));
             }
         }
+        for include in &rewrite.includes {
+            if !fragments.contains(&include.id) {
+                findings.push(format!(
+                    "{}:{}: includes `{}`, and there is no `{}`",
+                    file.display(),
+                    include.line,
+                    include.id,
+                    args.fragments.join(format!("{}.md", include.id)).display()
+                ));
+            }
+            included.insert(include.id.clone());
+        }
+        if text.contains(INCLUDE_MACRO) {
+            docs.extend(items::item_docs(&file, &text)?);
+        }
         if rewrite.text != text {
             if args.write {
                 fs::write(&file, rewrite.text).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -99,6 +141,15 @@ pub fn run(args: &DocLinksArgs) -> Result<bool, String> {
             }
         }
     }
+    for fragment in fragments.by_id.values() {
+        for used in fragment.uses() {
+            if let Some(key) = used.label.strip_prefix("ref:") {
+                cited.insert(key.to_string());
+            }
+        }
+    }
+    findings.extend(fragments.findings(&registry, resolve, &included));
+    findings.extend(fragments.extent_findings(&registry, &docs));
     for finding in bibliography.findings(&cited) {
         findings.push(format!("references.toml: {finding}"));
     }
@@ -116,21 +167,18 @@ pub fn run(args: &DocLinksArgs) -> Result<bool, String> {
             ));
         }
     }
-
-    for finding in &findings {
-        println!("{finding}");
-    }
-    println!("doc-links: {} findings", findings.len());
-    Ok(findings.is_empty())
+    Ok(findings)
 }
 
 /// The URL a label names, if it names anything: `mp:<concept>` a concept's
-/// page, `mp:<concept>/<section>` an anchor on it, `ref:<key>` a work.
+/// page, `mp:<concept>/<section>` a section of it (an anchor on the page, or
+/// a fragment, whose file name is its anchor), `ref:<key>` a work.
 pub fn resolve(
     label: &str,
     bibliography: &Bibliography,
     registry: &Registry,
     pages: &Pages,
+    fragments: &Fragments,
 ) -> Option<String> {
     if let Some(key) = label.strip_prefix("ref:") {
         return bibliography.url(key).map(str::to_string);
@@ -143,11 +191,12 @@ pub fn resolve(
     let page = &registry.concepts.get(id)?.page;
     match section {
         None => Some(format!("{BOOK_URL}{page}.html")),
-        Some(section) => pages
+        Some(section) => (pages
             .anchors
             .get(page)
-            .filter(|anchors| anchors.contains(section))
-            .map(|_| format!("{BOOK_URL}{page}.html#{section}")),
+            .is_some_and(|anchors| anchors.contains(section))
+            || fragments.has_section(id, section))
+        .then(|| format!("{BOOK_URL}{page}.html#{section}")),
     }
 }
 
@@ -185,7 +234,10 @@ mod tests {
                 .unwrap();
         let mut pages = Pages::default();
         pages.add("c-residual", "<h2 id=\"geometry\">");
-        let url = |label| resolve(label, &bibliography, &registry, &pages);
+        let mut fragments = Fragments::default();
+        fragments.add("residual_unit/summary", "s.md".into(), "S.\n");
+        fragments.add("residual_unit/preact", "p.md".into(), "### Pre\n");
+        let url = |label| resolve(label, &bibliography, &registry, &pages, &fragments);
         assert_eq!(
             url("ref:he2016").as_deref(),
             Some("https://arxiv.org/abs/1512.03385")
@@ -198,8 +250,58 @@ mod tests {
             url("mp:residual_unit/geometry").as_deref(),
             Some("https://zspacelabs.ai/bunsen/book/modelopedia/c-residual.html#geometry")
         );
+        assert_eq!(
+            url("mp:residual_unit/preact").as_deref(),
+            Some("https://zspacelabs.ai/bunsen/book/modelopedia/c-residual.html#preact")
+        );
+        assert_eq!(url("mp:residual_unit/summary"), None);
         assert_eq!(url("mp:residual_unit/gone"), None);
         assert_eq!(url("mp:gone"), None);
         assert_eq!(url("ref:gone"), None);
+    }
+
+    #[test]
+    fn test_findings_on_the_fixture() {
+        // `testdata/doc_links`: a book, a crate and its fragment tree, with
+        // the link definitions written and one of each fragment finding.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/doc_links");
+        let args = DocLinksArgs {
+            write: false,
+            book: root.join("book"),
+            sources: root.join("crates"),
+            fragments: root.join("crates/bunsen/doc/architecture"),
+            registry_module: root.join("crates/bunsen/src/modelopedia_registry.rs"),
+        };
+        let prefix = format!("{}/", root.display());
+        let found: Vec<String> = findings(&args)
+            .unwrap()
+            .iter()
+            .map(|f| f.replace(&prefix, ""))
+            .collect();
+        let pyramid = "crates/bunsen/src/blocks/pyramid/mod.rs";
+        let tree = "crates/bunsen/doc/architecture";
+        assert_eq!(
+            found,
+            [
+                format!(
+                    "{pyramid}:42: includes `pyramid_fusion/gone`, and there is no `{tree}/pyramid_fusion/gone.md`"
+                ),
+                format!("{tree}/stray.md: not a fragment: `<concept>/<section>.md`"),
+                format!("{tree}/pyramid_fusion/unused.md: nothing includes `pyramid_fusion/unused`"),
+                format!("{tree}/unregistered/summary.md: no concept `unregistered` in the registry"),
+                format!("{tree}/unregistered/summary.md: nothing includes `unregistered/summary`"),
+                format!(
+                    "{pyramid}: `bunsen::blocks::pyramid::PyramidReassemble` includes `pyramid_fusion/summary`, and links no `[mp:pyramid_fusion]` for the rest"
+                ),
+                format!(
+                    "{pyramid}: `bunsen::blocks::pyramid::PyramidReassemble` includes `pyramid_fusion/merges`: only `pyramid_fusion`'s home item, `bunsen::blocks::pyramid`, includes its sections"
+                ),
+                format!(
+                    "{pyramid}: `bunsen::blocks::pyramid::Unlisted` includes `pyramid_fusion/summary`, but isn't one of `pyramid_fusion`'s registry items"
+                ),
+                "`pyramid_fusion`: its home item, `bunsen::blocks::pyramid`, doesn't include `pyramid_fusion/merges`".to_string(),
+                "`pyramid_fusion`: its home item, `bunsen::blocks::pyramid`, doesn't include `pyramid_fusion/unused`".to_string(),
+            ]
+        );
     }
 }

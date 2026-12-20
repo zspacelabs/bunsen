@@ -110,6 +110,19 @@ jobs:
       # what follows them is current (`cargo make doc-links` rewrites it).
       - name: Doc links
         run: cargo run -q -p source-checks -- doc-links
+      # bunsen's docs include the architecture fragments under its `doc/`,
+      # and docs.rs builds from the published crate: every tracked file there
+      # is in it.
+      - name: Fragments are packaged
+        run: |
+          cargo package -p bunsen --list --allow-dirty > "$RUNNER_TEMP/packaged.txt"
+          missing=$(git ls-files crates/public/bunsen/doc | sed 's|^crates/public/bunsen/||' \
+            | grep -vxFf "$RUNNER_TEMP/packaged.txt" || true)
+          if [ -n "$missing" ]; then
+            echo "Not in bunsen's package:"
+            echo "$missing"
+            exit 1
+          fi
 
   book:
     name: Book
