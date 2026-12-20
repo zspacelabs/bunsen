@@ -35,6 +35,7 @@ use crate::{
     },
     support::images::{
         image_to_f32_tensor,
+        resize_image_bicubic_unaliased,
         resize_image_bilinear_unaliased,
         resize_image_exact,
         try_open_image,
@@ -55,8 +56,9 @@ use crate::{
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for `box` and
 /// `hamming`, which `image` does not have, and for
-/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased), which is not
-/// an `image` filter ([`try_resize_image`] resizes with it).
+/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased) and
+/// [`BicubicUnaliased`](ImageInterpolation::BicubicUnaliased), which are not
+/// `image` filters ([`try_resize_image`] resizes with them).
 pub fn try_filter_for(interpolation: ImageInterpolation) -> BunsenResult<FilterType> {
     match interpolation {
         ImageInterpolation::Nearest => Ok(FilterType::Nearest),
@@ -65,7 +67,8 @@ pub fn try_filter_for(interpolation: ImageInterpolation) -> BunsenResult<FilterT
         ImageInterpolation::Lanczos => Ok(FilterType::Lanczos3),
         ImageInterpolation::Box
         | ImageInterpolation::Hamming
-        | ImageInterpolation::BilinearUnaliased => Err(BunsenError::unsupported(format!(
+        | ImageInterpolation::BilinearUnaliased
+        | ImageInterpolation::BicubicUnaliased => Err(BunsenError::unsupported(format!(
             "an `image` filter for {}",
             interpolation.timm_name()
         ))),
@@ -74,9 +77,11 @@ pub fn try_filter_for(interpolation: ImageInterpolation) -> BunsenResult<FilterT
 
 /// Resizes `image` to exactly `size` (`[height, width]`) with timm's
 /// `interpolation` (or [`resize_image_bilinear_unaliased`] for
-/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased)); an image
-/// already that size is returned as it is, as torchvision's `Resize` returns
-/// it.
+/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased), and
+/// [`resize_image_bicubic_unaliased`], to float pixels, for
+/// [`BicubicUnaliased`](ImageInterpolation::BicubicUnaliased)); an image
+/// already that size is returned as it is, as torchvision's `Resize` and
+/// `OpenCV`'s `resize` return it.
 ///
 /// See the [errors convention](crate::errors#convention-try_x-and-x).
 ///
@@ -90,8 +95,14 @@ pub fn try_resize_image(
     if [image.height() as usize, image.width() as usize] == size {
         return Ok(image.clone());
     }
-    if interpolation == ImageInterpolation::BilinearUnaliased {
-        return Ok(resize_image_bilinear_unaliased(image, size));
+    match interpolation {
+        ImageInterpolation::BilinearUnaliased => {
+            return Ok(resize_image_bilinear_unaliased(image, size));
+        }
+        ImageInterpolation::BicubicUnaliased => {
+            return Ok(resize_image_bicubic_unaliased(image, size));
+        }
+        _ => {}
     }
     Ok(resize_image_exact(
         image,
@@ -327,6 +338,64 @@ mod tests {
         }));
         let out = try_resize_image(&image, [3, 4], ImageInterpolation::Bicubic).unwrap();
         assert_eq!(out, image);
+    }
+
+    /// `OpenCV`'s `INTER_CUBIC` of the fixture's `[0, 1]` pixels
+    /// (`gen_dpt_transform_fixtures.py`: up, down, and up one axis and down
+    /// the other) is the unaliased cubic's, overshoots kept: off by at most
+    /// `1.8e-7` (an f32 step at 1), held to `1e-6`. Upstream Depth
+    /// Anything's whole eval transform (`Resize(lower_bound)` to 28 at a
+    /// multiple of 14, normalise in f64) is the `FitMultiple` transform's:
+    /// off by at most `1.2e-6`, held to `5e-6`.
+    #[cfg(feature = "store")]
+    #[test]
+    fn test_bicubic_unaliased_is_opencvs() {
+        use crate::{
+            kits::images::support::transform::ImageFitRule,
+            support::testing::{
+                ToyFixture,
+                testdata,
+            },
+        };
+
+        let device = cpu_device();
+        let fixture = ToyFixture::load_io(testdata!("images/dpt_transform.safetensors"), &device);
+        let pixels: Vec<u8> = fixture
+            .usizes("image")
+            .into_iter()
+            .map(|v| v as u8)
+            .collect();
+        let image = DynamicImage::ImageRgb8(image::RgbImage::from_raw(37, 23, pixels).unwrap());
+        let close = |what: &str, got: Tensor<3>, key: &str, tolerance: f32| {
+            let want = fixture.io::<3>(key);
+            assert_eq!(got.dims(), want.dims(), "{what}");
+            let gap: f32 = (got - want).abs().max().into_scalar();
+            eprintln!("{what}: off by at most {gap:.2e}");
+            assert!(gap <= tolerance, "{what}: {gap}");
+        };
+        let mut overshoots = false;
+        for size @ [h, w] in [[29, 52], [11, 16], [40, 20]] {
+            let resized =
+                try_resize_image(&image, size, ImageInterpolation::BicubicUnaliased).unwrap();
+            assert!(matches!(resized, DynamicImage::ImageRgb32F(_)));
+            let got = image_to_f32_tensor(&resized, &device);
+            let values = got.to_data().try_to_vec::<f32>().unwrap();
+            overshoots |= values.iter().any(|v| !(0.0..=1.0).contains(v));
+            close(&format!("{h}x{w}"), got, &format!("bicubic_{h}x{w}"), 1e-6);
+        }
+        assert!(overshoots, "seeded noise overshoots [0, 1]");
+
+        let transform = ImageEvalTransformConfig::new()
+            .with_size([28, 28])
+            .with_crop_pct(1.0)
+            .with_crop_mode(ImageCropMode::FitMultiple {
+                multiple: 14,
+                rule: ImageFitRule::LowerBound,
+            })
+            .with_interpolation(ImageInterpolation::BicubicUnaliased);
+        let (input, geometry) = try_eval_input_with_geometry(&transform, &image, &device).unwrap();
+        assert_eq!((geometry.resized, geometry.offset), ([28, 42], [0, 0]));
+        close("the eval input", input, "eval_28", 5e-6);
     }
 
     /// The resizer has no `Box` or `Hamming` filter: each is `Unsupported`,

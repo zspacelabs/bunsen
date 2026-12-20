@@ -22,7 +22,10 @@ pub struct ImagesDepthCommandGroup {
 
 #[derive(clap::Subcommand, Debug)]
 pub enum ImagesDepthSubCommand {
-    /// Estimates each pixel's depth in image files, in metres.
+    /// Estimates each pixel's depth in image files.
+    ///
+    /// The depth is the model's kind: in metres, or a relative inverse depth
+    /// (near large); the summary prints which.
     ///
     /// Each image goes through the checkpoint's own eval transform (a YOLO
     /// depth estimator's stretch), and its depth map comes back at the

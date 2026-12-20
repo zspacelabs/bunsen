@@ -58,7 +58,10 @@ use crate::{
         ResultContext,
     },
     kits::images::support::{
-        card::ImageDepthCard,
+        card::{
+            DepthKind,
+            ImageDepthCard,
+        },
         yolo::{
             YOLO_TAPS,
             YoloBody,
@@ -120,13 +123,12 @@ pub struct YoloDepthEstimatorContractConfig {
 }
 
 impl YoloDepthEstimatorContractConfig {
-    /// The card's depth data: the depth in [`YOLO_DEPTH_SET`], resized to the
-    /// source with aligned corners.
+    /// The card's depth data: metric depth in [`YOLO_DEPTH_SET`], resized to
+    /// the source bilinearly with aligned corners (the
+    /// [`SourceMapResize`](crate::ops::images::source_maps::SourceMapResize)
+    /// default), as Ultralytics' predictor resizes it.
     pub fn depth_card(&self) -> ImageDepthCard {
-        ImageDepthCard {
-            depth_set: YOLO_DEPTH_SET.to_string(),
-            align_corners: true,
-        }
+        ImageDepthCard::new(YOLO_DEPTH_SET, DepthKind::Metric)
     }
 }
 
@@ -249,6 +251,7 @@ mod tests {
             maps::MapSeq2dMeta,
         },
         errors::testing::ErrorMatcher,
+        ops::images::source_maps::SourceMapResize,
         support::testing::expect_variant,
     };
 
@@ -292,7 +295,8 @@ mod tests {
             policy.depth_card(),
             ImageDepthCard {
                 depth_set: "depth".to_string(),
-                align_corners: true,
+                kind: DepthKind::Metric,
+                resize: SourceMapResize::bilinear(true),
             }
         );
     }

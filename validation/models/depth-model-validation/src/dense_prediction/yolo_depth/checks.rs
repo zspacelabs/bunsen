@@ -13,11 +13,15 @@ use bunsen::{
     kits::images::{
         depth::driver::try_estimate_depth,
         support::{
-            card::ImageModelCard,
+            card::{
+                DepthKind,
+                ImageModelCard,
+            },
             dense::ImageDensePredictor,
             transform::ImageCropMode,
         },
     },
+    ops::images::source_maps::SourceMapResize,
     public::num_rational::Ratio,
     support::testing::{
         NamedBound,
@@ -243,7 +247,12 @@ pub fn check_card(
     fixture: &RowFixture,
 ) {
     let depth = card.depth();
-    assert!(depth.align_corners, "{row}: corner-aligned resizes");
+    assert_eq!(depth.kind, DepthKind::Metric, "{row}: metric depth");
+    assert_eq!(
+        depth.resize,
+        SourceMapResize::bilinear(true),
+        "{row}: corner-aligned bilinear resizes"
+    );
     assert_eq!(
         model
             .dense_set_strides(&depth.depth_set)
