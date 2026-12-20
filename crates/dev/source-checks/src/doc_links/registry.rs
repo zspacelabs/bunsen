@@ -118,7 +118,8 @@ impl Registry {
     }
 }
 
-/// The book's pages: their anchors, and the works they cite.
+/// The book's pages: their anchors, the works they cite, and the fragments
+/// they take in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pages {
     /// Each page's `id` anchors, by slug.
@@ -126,6 +127,10 @@ pub struct Pages {
 
     /// Every key a page cites, by `{{cite:key[,key]}}`.
     pub cited: BTreeSet<String>,
+
+    /// Each fragment a page takes in by `{{frag:<concept>/<section>}}`, by
+    /// id, and the slugs of the pages that do.
+    pub fragments: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl Pages {
@@ -160,6 +165,12 @@ impl Pages {
         for list in delimited(text, "{{cite:", "}}") {
             self.cited
                 .extend(list.split(',').map(|k| k.trim().to_string()));
+        }
+        for id in delimited(text, "{{frag:", "}}") {
+            self.fragments
+                .entry(id.trim().to_string())
+                .or_default()
+                .insert(slug.to_string());
         }
     }
 }
@@ -204,7 +215,11 @@ mod tests {
         let mut pages = Pages::default();
         pages.add(
             "c-residual",
-            "<h2 id=\"geometry\">G</h2>x{{cite:he2016, he2016id}} <p id=\"roots\">{{cite:veit2016}}",
+            "<h2 id=\"geometry\">G</h2>x{{cite:he2016, he2016id}} <p id=\"roots\">{{cite:veit2016}}\n{{frag:residual_unit/summary}}",
+        );
+        pages.add(
+            "c-units",
+            "{{frag:residual_unit/summary}}{{frag:units/kinds}}",
         );
         assert_eq!(
             pages.anchors["c-residual"],
@@ -213,6 +228,19 @@ mod tests {
         assert_eq!(
             pages.cited,
             BTreeSet::from(["he2016", "he2016id", "veit2016"].map(String::from))
+        );
+        assert_eq!(
+            pages.fragments,
+            BTreeMap::from([
+                (
+                    "residual_unit/summary".to_string(),
+                    BTreeSet::from(["c-residual", "c-units"].map(String::from))
+                ),
+                (
+                    "units/kinds".to_string(),
+                    BTreeSet::from(["c-units".to_string()])
+                ),
+            ])
         );
     }
 

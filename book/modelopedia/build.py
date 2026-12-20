@@ -5,11 +5,17 @@ lng: language and speech models). This script owns the page list, the bibliograp
 tree and overview, and each page's placeholders. Fragments live in pages/<slug>.html; assets/ holds the stylesheet
 and script.
 
-Run:  python3 build.py [OUT]   (default OUT: ../src/modelopedia, where mdBook publishes it as static files)
+A page takes in an architecture fragment (crates/public/bunsen/doc/architecture/<concept>/<section>.md) by
+{{frag:<concept>/<section>}}, from its HTML, which `source-checks doc-links --render SNIPPETS` writes to
+SNIPPETS/<concept>/<section>.html.
 
-The mdBook preprocessor (preprocess.py) runs this on every `mdbook build`. Files are written only when their
-content changes, so `mdbook serve`, which watches src/, settles after one rebuild.
+Run:  python3 build.py [OUT] [--snippets SNIPPETS]   (default OUT: ../src/modelopedia, where mdBook publishes it as
+static files; SNIPPETS only for a page that takes in a fragment)
+
+The mdBook preprocessor (preprocess.py) renders the fragments and runs this on every `mdbook build`. Files are written
+only when their content changes, so `mdbook serve`, which watches src/, settles after one rebuild.
 """
+import argparse
 import html
 import re
 import shutil
@@ -264,9 +270,28 @@ SHELL = LB.SHELL.replace("rs-theme", "mp-theme").replace(
     f'<div class="tag">{TAG}</div><div class="tag"><a href="../index.html">← The Bunsen Book</a></div>')
 
 
-def render_page(i, slug, title, kicker, lede, src):
+FRAG = re.compile(r"\{\{frag:([a-z0-9_]+/[a-z0-9_-]+)\}\}")
+
+
+def render_frags(slug, body, snippets):
+    """Fills each {{frag:<concept>/<section>}} with the fragment's HTML, from the snippets directory.
+
+    The snippets' links name final page slugs, so this runs after a half's link rewriting."""
+    def frag(m):
+        if snippets is None:
+            raise ValueError(f"{slug}: {m.group(0)} needs the fragments' HTML: build.py --snippets SNIPPETS, after "
+                             "`cargo run -p source-checks -- doc-links --render SNIPPETS`")
+        path = Path(snippets) / f"{m.group(1)}.html"
+        if not path.is_file():
+            raise ValueError(f"{slug}: {m.group(0)}: no {path}")
+        return path.read_text()
+    return FRAG.sub(frag, body)
+
+
+def render_page(i, slug, title, kicker, lede, src, snippets=None):
     body = (HERE / "pages" / f"{slug}.html").read_text()
     body = {"img": render_img, "lng": render_lng, "atlas": render_atlas}[src](body)
+    body = render_frags(slug, body, snippets)
     body += see_also(slug)
     cited = []
 
@@ -302,13 +327,14 @@ def render_page(i, slug, title, kicker, lede, src):
     return out
 
 
-def build(out=OUT):
-    """Renders every page into `out`, copies the assets, and removes files no page or asset produces.
+def build(out=OUT, snippets=None):
+    """Renders every page into `out`, copies the assets, and removes files no page or asset produces. `snippets` is
+    the directory of the fragments' HTML, which a page's {{frag:..}} needs.
 
     Returns the number of files written (unchanged files are left alone)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    files = {f"{p[0]}.html": render_page(i, *p).encode() for i, p in enumerate(FLAT)}
+    files = {f"{p[0]}.html": render_page(i, *p, snippets=snippets).encode() for i, p in enumerate(FLAT)}
     for a in sorted((HERE / "assets").glob("*.[cj]s*")):
         files[a.name] = a.read_bytes()
     written = 0
@@ -324,6 +350,9 @@ def build(out=OUT):
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
-    n = build(target)
-    print(f"{len(FLAT)} pages in {target} ({n} files written)")
+    parser = argparse.ArgumentParser(description=f"Build {BOOK}.")
+    parser.add_argument("out", nargs="?", type=Path, default=OUT, help=f"the output directory (default: {OUT})")
+    parser.add_argument("--snippets", type=Path, help="the fragments' HTML, from `source-checks doc-links --render`")
+    args = parser.parse_args()
+    n = build(args.out, args.snippets)
+    print(f"{len(FLAT)} pages in {args.out} ({n} files written)")

@@ -22,13 +22,16 @@
 //! labels its fragment uses are defined at that doc comment's end. Which items
 //! include which fragments follows the registry ([`items`]): the concept's
 //! home item (its first) includes every fragment, and its other items the
-//! summary alone, with a link to the page.
+//! summary alone, with a link to the page. A book page includes a fragment by
+//! `{{frag:<concept>/<section>}}`; `--render <dir>` writes each fragment's
+//! HTML for it ([`render`]), which the book's build takes in.
 //!
 //! The check fails on a finding in either file; on a label that names no
 //! concept, section (an anchor on the page, or a fragment) or work; on a
 //! fragment out of place, whose concept the registry lacks, or that nothing
-//! includes; on an include of a fragment that isn't there, or one the
-//! registry's items don't call for; and on what is out of date with them: a
+//! (no doc comment, no page) includes; on an include of a fragment that isn't
+//! there, in a doc comment or a page, or one the registry's items don't call
+//! for; and on what is out of date with them: a
 //! doc comment's definitions, or the registry module ([`registry_module`]),
 //! a `#[cfg(doc)]` module in bunsen whose docs intra-doc-link every registry
 //! item, so `cargo doc` fails on a rename that missed the registry. `--write`
@@ -41,5 +44,6 @@ pub mod fragments;
 pub mod items;
 pub mod registry;
 pub mod registry_module;
+pub mod render;
 
 pub use check::*;
