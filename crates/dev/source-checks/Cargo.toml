@@ -16,6 +16,7 @@ proc-macro2 = { workspace = true }
 pulldown-cmark = { workspace = true }
 quote = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
 syn = { workspace = true, features = ["full", "visit", "printing"] }
 toml = { workspace = true }
 

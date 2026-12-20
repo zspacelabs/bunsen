@@ -26,6 +26,11 @@
 //! `{{frag:<concept>/<section>}}`; `--render <dir>` writes each fragment's
 //! HTML for it ([`render`]), which the book's build takes in.
 //!
+//! Each registry item has a page in the API docs ([`item_pages`]): its
+//! kind, and where rustdoc documents it, found with `syn`. `--render` writes
+//! each one's URL to `<dir>/items.json` too, for the "In bunsen" box that
+//! ends every concept's page.
+//!
 //! A fragment shows a figure, `![..][fig:<name>]`, from the tree's
 //! `fig/<name>.svg`, which the book's generators write: the doc comment that
 //! includes the fragment embeds it by an `embed_doc_image::embed_image!`
@@ -40,16 +45,17 @@
 //! registry's items don't call for; on a figure out of place: a file in
 //! `fig/` that no fragment shows or that isn't `<name>.svg`, a figure in a
 //! summary or in a doc comment's own lines, or one embedded by two doc
-//! comments; and on what is out of date with them: a
-//! doc comment's definitions, or the registry module ([`registry_module`]),
-//! a `#[cfg(doc)]` module in bunsen whose docs intra-doc-link every registry
-//! item, so `cargo doc` fails on a rename that missed the registry. `--write`
-//! rewrites what is out of date instead.
+//! comments; on a registry item that has no page; and on what is out of
+//! date with them: a doc comment's definitions, or the registry module
+//! ([`registry_module`]), a `#[cfg(doc)]` module in bunsen whose docs
+//! intra-doc-link every registry item, so `cargo doc` fails on a rename that
+//! missed the registry. `--write` rewrites what is out of date instead.
 
 pub mod bibliography;
 pub mod check;
 pub mod doc_comments;
 pub mod fragments;
+pub mod item_pages;
 pub mod items;
 pub mod registry;
 pub mod registry_module;

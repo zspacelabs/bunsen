@@ -21,6 +21,10 @@ use super::{
         INCLUDE_MACRO,
     },
     fragments::Fragments,
+    item_pages::{
+        ItemPages,
+        docs_rs_url,
+    },
     items,
     registry::{
         Pages,
@@ -31,6 +35,10 @@ use super::{
 
 /// Where the book is published: a concept's page is `<BOOK_URL><page>.html`.
 pub const BOOK_URL: &str = "https://zspacelabs.ai/bunsen/book/modelopedia/";
+
+/// The file `--render` writes the registry items' URLs to, in its
+/// directory: a JSON object, each item's path to its page's URL.
+pub const ITEMS_JSON: &str = "items.json";
 
 /// The `doc-links` check's arguments.
 #[derive(Debug, clap::Args)]
@@ -61,9 +69,15 @@ pub struct DocLinksArgs {
 
     /// Also write each fragment's HTML for the book to
     /// `<DIR>/<concept>/<section>.html`, which a page takes in by
-    /// `{{frag:<concept>/<section>}}`.
+    /// `{{frag:<concept>/<section>}}`, and `<DIR>/items.json`: each registry
+    /// item's page in the API docs, by its path.
     #[arg(long, value_name = "DIR")]
     pub render: Option<PathBuf>,
+
+    /// The bunsen version whose docs on docs.rs `items.json` links: a
+    /// release (`0.47.0`), or `latest`.
+    #[arg(long, value_name = "VERSION", default_value = "latest")]
+    pub api_version: String,
 }
 
 /// Runs the check; `Ok(false)` when it finds anything.
@@ -80,8 +94,8 @@ pub fn run(args: &DocLinksArgs) -> Result<bool, String> {
 }
 
 /// The check's findings; with `--write`, what is out of date is rewritten
-/// (and said so) rather than found. With `--render`, the fragments' HTML is
-/// written too, findings or not.
+/// (and said so) rather than found. With `--render`, the fragments' HTML and
+/// the registry items' URLs are written too, findings or not.
 ///
 /// # Errors
 /// When a file can't be read or parsed, or (with `--write` or `--render`)
@@ -130,11 +144,26 @@ pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
     }
     let mut docs = Vec::new();
     let mut embeds: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // The crates the registry's items are in, scanned for their pages.
+    let crates: BTreeSet<&str> = registry
+        .concepts
+        .values()
+        .flat_map(|c| &c.items)
+        .filter_map(|item| item.split("::").next())
+        .collect();
+    let mut item_pages = ItemPages::default();
     let mut files = Vec::new();
     collect_rs(&args.sources, &mut files)?;
     files.sort();
     for file in files {
         let text = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        if let Some(module) = items::module_path(&file)
+            && crates.contains(module[0].as_str())
+        {
+            item_pages
+                .add_file(&module, &text)
+                .map_err(|e| format!("{}: {e}", file.display()))?;
+        }
         let rewrite = doc_comments::rewrite(&text, resolve, |id| fragments.labels(id));
         for used in &rewrite.uses {
             if let Some(key) = used.label.strip_prefix("ref:") {
@@ -189,6 +218,27 @@ pub fn findings(args: &DocLinksArgs) -> Result<Vec<String>, String> {
                 ));
             }
         }
+    }
+    let mut urls = BTreeMap::new();
+    for id in &registry.order {
+        for item in &registry.concepts[id].items {
+            match item_pages.page(item) {
+                Ok(page) => {
+                    urls.insert(item.clone(), docs_rs_url(&args.api_version, &page));
+                }
+                Err(why) => findings.push(format!(
+                    "concepts.toml: `{id}`: `{item}`: {why}, so it has no page in the API docs"
+                )),
+            }
+        }
+    }
+    if let Some(dir) = &args.render {
+        let path = dir.join(ITEMS_JSON);
+        let mut json = serde_json::to_string_pretty(&urls).map_err(|e| e.to_string())?;
+        json.push('\n');
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        fs::write(&path, json).map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("wrote {} item URLs into {}", urls.len(), path.display());
     }
     for fragment in fragments.by_id.values() {
         for used in fragment.uses() {
@@ -342,6 +392,7 @@ mod tests {
             fragments: root.join("crates/bunsen/doc/architecture"),
             registry_module: root.join("crates/bunsen/src/modelopedia_registry.rs"),
             render: None,
+            api_version: "latest".to_string(),
         };
         let prefix = format!("{}/", root.display());
         let found: Vec<String> = findings(&args)
@@ -367,6 +418,7 @@ mod tests {
                 format!(
                     "{pyramid}:43: includes `pyramid_fusion/gone`, and there is no `{tree}/pyramid_fusion/gone.md`"
                 ),
+                "concepts.toml: `dense_heads`: `bunsen::blocks::heads::Gone`: no public item `Gone` in `bunsen::blocks::heads`, so it has no page in the API docs".to_string(),
                 format!("{tree}/stray.md: not a fragment: `<concept>/<section>.md`"),
                 format!(
                     "{tree}/dense_algebra/taps.md:7: `[fig:dense_taps]`, and there is no `{tree}/fig/dense_taps.svg`"
@@ -410,6 +462,7 @@ mod tests {
             fragments: root.join("crates/bunsen/doc/architecture"),
             registry_module: root.join("crates/bunsen/src/modelopedia_registry.rs"),
             render: Some(out.clone()),
+            api_version: "0.47.0".to_string(),
         };
         assert!(!findings(&args).unwrap().is_empty());
         let mut rendered = Vec::new();
@@ -421,6 +474,7 @@ mod tests {
                 "dense_algebra/summary.html",
                 "dense_algebra/taps.html",
                 "dense_heads/summary.html",
+                "items.json",
                 "pyramid_fusion/merges.html",
                 "pyramid_fusion/passes.html",
                 "pyramid_fusion/summary.html",
@@ -428,6 +482,19 @@ mod tests {
                 "unregistered/summary.html",
             ]
             .map(|f| out.join(f))
+        );
+        // Each registry item's page, on docs.rs at the version asked for;
+        // `TowerHead`'s module is private, so it is documented where
+        // `heads` re-exports it. `Gone` is not there.
+        assert_eq!(
+            fs::read_to_string(out.join(ITEMS_JSON)).unwrap(),
+            r#"{
+  "bunsen::blocks::heads::TowerHead": "https://docs.rs/bunsen/0.47.0/bunsen/blocks/heads/struct.TowerHead.html",
+  "bunsen::blocks::pyramid": "https://docs.rs/bunsen/0.47.0/bunsen/blocks/pyramid/index.html",
+  "bunsen::blocks::pyramid::PyramidFusion": "https://docs.rs/bunsen/0.47.0/bunsen/blocks/pyramid/struct.PyramidFusion.html",
+  "bunsen::blocks::pyramid::PyramidReassemble": "https://docs.rs/bunsen/0.47.0/bunsen/blocks/pyramid/struct.PyramidReassemble.html"
+}
+"#
         );
         assert_eq!(
             fs::read_to_string(out.join("dense_algebra/taps.html")).unwrap(),

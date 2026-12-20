@@ -7,7 +7,8 @@ hand-built HTML and SVG, not mdBook Markdown, and is published beside the Bunsen
   `{{cite:key}}`, `{{tree}}`, `{{matrix:…}}`, `{{refs}}`, `{{regnet:…}}`, `{{frag:concept/section}}`.
 - `references.toml`: the bibliography, one table per work, which `{{cite:key}}` names. Python's `tomllib` reads it.
 - `concepts.toml`: the concept registry, one table per page: its key citations and the bunsen items that
-  realise it, the only file that maps the book's concepts to code.
+  realise it, the only file that maps the book's concepts to code. Each concept's page ends with an "In bunsen"
+  box of its items, linked into the API docs.
 - `build.py`: the page list, the lineage tree and overview, and the page shell.
 - `img/`: conv nets and vision transformers: figures (`figs.py`, `figs_tx.py`), variant circuits
   (`circuits.py`), and the tree and slot matrices (`build.py`).
@@ -17,8 +18,8 @@ hand-built HTML and SVG, not mdBook Markdown, and is published beside the Bunsen
 - `figures.py`: the figures the architecture fragments show, written as standalone SVG files into bunsen, and the
   check that they are current.
 - `assets/`: the stylesheet and the theme/tree script.
-- `preprocess.py`: an mdBook preprocessor that renders the architecture fragments and runs `build.py` on every
-  `mdbook build`.
+- `preprocess.py`: an mdBook preprocessor that renders the architecture fragments and the registry items' URLs, and
+  runs `build.py` on every `mdbook build`.
 
 The crates' docs cite the book by link labels: `[The Residual Unit][mp:residual_unit]` (a concept's page),
 `[..][mp:residual_unit/geometry]` (a section of it), `[He et al. 2016][ref:he2016]` (a work). `cargo make doc-links`
@@ -79,11 +80,21 @@ section, never in `summary.md`: only the home item includes the sections, so eac
 `source-checks doc-links` fails on a figure with no file, a file no fragment shows (or that isn't `<name>.svg`), a
 figure in a summary or in a doc comment's own lines, and a figure two doc comments embed.
 
+Every concept's page ends with an "In bunsen" box: the concept's registry items, most central first, each a link to
+its page in the API docs on docs.rs (a module shows its path below `bunsen::`, any other item its name).
+`source-checks doc-links --render <dir>` also writes `<dir>/items.json`, each registry item's path to its page's URL.
+The page follows rustdoc: an item has its page where it is defined when every module on the way is public and not
+`#[doc(hidden)]`; an item defined out of sight, or re-exported `#[doc(inline)]`, has it where it is re-exported. The
+kind in the file name (`struct.X.html`, `enum.`, `trait.`, `fn.`, `type.`, `macro.`, `constant.`, a module's
+`X/index.html`) is found with `syn`. `source-checks doc-links` fails on a registry item it can't find that way.
+The URLs are pinned as the Bunsen Book's own API links are (`book/book.toml`): to bunsen's version when `CI` is set
+(`cargo make book-release`, and CI's book build), to `latest` otherwise (`--api-version`).
+
 The output goes to `book/src/modelopedia/` (gitignored), which mdBook copies into the built book unchanged.
-`preprocess.py` renders the fragments into `target/modelopedia/fragments/` (emptied first) and passes that to
-`build.py`. doc-links' findings don't stop the book (CI's Clippy job fails on them); the preprocessor shows them.
-`python3 build.py` builds the book alone; open `../src/modelopedia/index.html`. A page that takes in a fragment
-needs its HTML: from the repository root,
+`preprocess.py` renders the fragments and the items' URLs into `target/modelopedia/fragments/` (emptied first) and
+passes that to `build.py`. doc-links' findings don't stop the book (CI's Clippy job fails on them); the preprocessor
+shows them, and an item with no URL shows unlinked. To build the book alone, from the repository root (then open
+`book/src/modelopedia/index.html`):
 
 ```sh
 cargo run -q -p source-checks -- doc-links --render target/modelopedia/fragments
@@ -91,4 +102,4 @@ python3 book/modelopedia/build.py --snippets target/modelopedia/fragments
 ```
 
 `build.py` itself runs no cargo. Only the standard library of Python 3.11 or later (for `tomllib`) is needed, and
-cargo for the fragments.
+cargo for the fragments and the items' URLs.

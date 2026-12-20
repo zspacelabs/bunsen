@@ -3,7 +3,8 @@
 #
 # One table per page but the overview and the references, in the book's page order. A concept id
 # names the concept, not a page or a type, and outlives both; rustdoc links to it as `[mp:<id>]`.
-# `items` are paths from the crate root, public, most central first; a module is an item.
+# `items` are paths from the crate root, public, most central first; a module is an item. The page's
+# "In bunsen" box links each to its page in the API docs.
 # `cargo make doc-links` writes the registry module from it, whose intra-doc links fail
 # `cargo doc` on an item a rename left behind.
 

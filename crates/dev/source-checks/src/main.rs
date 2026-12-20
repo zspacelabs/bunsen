@@ -9,7 +9,7 @@
 //! - `doc-links`: the Bunsen Modelopedia's bibliography, concept registry and
 //!   architecture fragments hold together, and the registry module is current
 //!   ([`doc_links`]); `--render <dir>` also writes the fragments' HTML for the
-//!   book.
+//!   book, and the registry items' URLs in the API docs.
 
 pub mod doc_links;
 pub mod interop;
@@ -43,7 +43,7 @@ pub enum Command {
     ///
     /// Fails on any finding, or on a registry module out of date; `--write`
     /// rewrites that instead. `--render <DIR>` also writes the fragments'
-    /// HTML for the book.
+    /// HTML for the book, and the registry items' URLs in the API docs.
     DocLinks(doc_links::DocLinksArgs),
 }
 
