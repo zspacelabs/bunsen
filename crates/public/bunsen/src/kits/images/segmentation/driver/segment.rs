@@ -26,6 +26,17 @@ use crate::{
 ///
 /// A model of one class marks its pixels 1 and the rest 0; any other's
 /// indices are its classes.
+///
+/// ## Architecture
+#[doc = architecture_doc!("class_maps/summary")]
+///
+/// See [Class Maps][mp:class_maps] for the rest: per-pixel classification
+/// and YOLO26's semantic head, why the logits are resized before the argmax,
+/// the three steps back to the source image, and how a class map differs from
+/// instance masks.
+///
+/// [mp:class_maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-classmaps.html
+/// [ref:long2015fcn]: https://arxiv.org/abs/1411.4038
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClassMap {
     /// The model's class count.

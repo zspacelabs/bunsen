@@ -1,4 +1,21 @@
 //! Class maps: a semantic segmenter's logits to a class per source pixel.
+//!
+//! ## Architecture
+#![doc = architecture_doc!("class_maps/summary")]
+//!
+#![doc = architecture_doc!("class_maps/fcn")]
+//!
+#![doc = architecture_doc!("class_maps/resize")]
+//!
+#![doc = architecture_doc!("class_maps/source")]
+//!
+#![doc = architecture_doc!("class_maps/masks")]
+//!
+//! [mp:dense_heads/maps]: https://zspacelabs.ai/bunsen/book/modelopedia/d-heads.html#maps
+//! [mp:mask_prototypes]: https://zspacelabs.ai/bunsen/book/modelopedia/d-masks.html
+//! [mp:pyramid_fusion]: https://zspacelabs.ai/bunsen/book/modelopedia/d-pyramid.html
+//! [ref:long2015fcn]: https://arxiv.org/abs/1411.4038
+#![doc = embed_doc_image::embed_image!("fig:class_resize", "doc/architecture/fig/class_resize.svg")]
 
 use burn::{
     Tensor,

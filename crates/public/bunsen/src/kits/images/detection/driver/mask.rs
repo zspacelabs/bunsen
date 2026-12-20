@@ -14,6 +14,17 @@ use crate::kits::images::support::{
 /// A detection's instance mask, in its frame's pixels (the model input's, as
 /// the driver makes it): the pixels of a span holding every set pixel (its
 /// box's; outside it, nothing is set), row by row.
+///
+/// ## Architecture
+#[doc = architecture_doc!("mask_prototypes/summary")]
+///
+/// See [Mask Prototypes][mp:mask_prototypes] for the rest: what prototypes
+/// and coefficients learn, YOLO26's prototype head and coefficient towers,
+/// the steps that assemble a mask and why the box cuts it, and the way back
+/// to the source image.
+///
+/// [mp:mask_prototypes]: https://zspacelabs.ai/bunsen/book/modelopedia/d-masks.html
+/// [ref:bolya2019yolact]: https://arxiv.org/abs/1904.02689
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstanceMask {
     /// The frame's `[height, width]`: the model input's, or the source
