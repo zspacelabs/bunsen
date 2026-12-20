@@ -10,14 +10,18 @@ A page takes in an architecture fragment (crates/public/bunsen/doc/architecture/
 SNIPPETS/<concept>/<section>.html. A fragment's figure, {{fig:<name>}} in its HTML, is the committed file
 fig/<name>.svg in the same tree, inlined (figures.py writes and checks those files).
 
-Run:  python3 build.py [OUT] [--snippets SNIPPETS]   (default OUT: ../src/modelopedia, where mdBook publishes it as
-static files; SNIPPETS only for a page that takes in a fragment)
+Every concept's page ends with an "In bunsen" box: the concept's items in the registry (concepts.toml), each a link to
+its page in the API docs, from SNIPPETS/items.json, which the same `doc-links --render` writes.
+
+Run:  python3 build.py [OUT] --snippets SNIPPETS   (default OUT: ../src/modelopedia, where mdBook publishes it as
+static files)
 
 The mdBook preprocessor (preprocess.py) renders the fragments and runs this on every `mdbook build`. Files are written
 only when their content changes, so `mdbook serve`, which watches src/, settles after one rebuild.
 """
 import argparse
 import html
+import json
 import re
 import shutil
 import sys
@@ -96,6 +100,16 @@ def load_refs(path=HERE / "references.toml"):
 
 
 REFS = load_refs()
+
+
+def load_concepts(path=HERE / "concepts.toml"):
+    """Reads the concept registry as page slug -> the concept's items (bunsen paths), most central first."""
+    with open(path, "rb") as f:
+        return {c["page"]: c["items"] for c in tomllib.load(f).values()}
+
+
+CONCEPTS = load_concepts()
+ITEMS_JSON = "items.json"
 
 # ------------------------------------------------------------------ link rewriting for the language half
 def lng_links(s):
@@ -190,6 +204,35 @@ def see_also(slug):
     title = {p[0]: p[1] for p in FLAT}
     items = " · ".join(f'<a href="{s}.html">{html.escape(title[s])}</a> ({html.escape(why)})' for s, why in SEE_ALSO[slug])
     return f'<section><div class="callout defer"><span class="t">Elsewhere in the Bunsen Modelopedia</span>{items}</div></section>'
+
+
+# ------------------------------------------------------------------ the "In bunsen" box: a concept's items in the API docs
+def load_item_urls(snippets):
+    """Each registry item's page in the API docs, by its path: SNIPPETS/items.json, from `doc-links --render`."""
+    render = "`cargo run -p source-checks -- doc-links --render SNIPPETS`"
+    if snippets is None:
+        raise ValueError(f"the \"In bunsen\" boxes need the registry items' URLs: build.py --snippets SNIPPETS, after {render}")
+    path = Path(snippets) / ITEMS_JSON
+    if not path.is_file():
+        raise ValueError(f"no {path}: run {render}")
+    return json.loads(path.read_text())
+
+
+def in_bunsen(slug, urls):
+    """The page's "In bunsen" box: its concept's registry items, most central first, each linked to its page in the API
+    docs. A module shows its path below `bunsen::` (a line may break after each `::`), any other item its name; the
+    title is the full path. An item with no URL (doc-links reports it) is shown unlinked."""
+    if slug not in CONCEPTS:
+        return ""
+    links = []
+    for path in CONCEPTS[slug]:
+        url = urls.get(path)
+        below = path.removeprefix("bunsen::")
+        name = below if url is None or url.endswith("/index.html") else below.rpartition("::")[2]
+        code = f'<code>{html.escape(name).replace("::", "::<wbr>")}</code>'
+        links.append(f'<a href="{html.escape(url)}" title="{html.escape(path)}">{code}</a>' if url
+                     else f'<span title="{html.escape(path)}">{code}</span>')
+    return f'<section><div class="callout api"><span class="t">In bunsen</span>{" · ".join(links)}</div></section>'
 
 
 # ------------------------------------------------------------------ placeholders, per half
@@ -295,10 +338,11 @@ def render_frags(slug, body, snippets):
     return FRAG.sub(frag, body)
 
 
-def render_page(i, slug, title, kicker, lede, src, snippets=None):
+def render_page(i, slug, title, kicker, lede, src, snippets, urls):
     body = (HERE / "pages" / f"{slug}.html").read_text()
     body = {"img": render_img, "lng": render_lng, "atlas": render_atlas}[src](body)
     body = render_frags(slug, body, snippets)
+    body += in_bunsen(slug, urls)
     body += see_also(slug)
     cited = []
 
@@ -336,12 +380,14 @@ def render_page(i, slug, title, kicker, lede, src, snippets=None):
 
 def build(out=OUT, snippets=None):
     """Renders every page into `out`, copies the assets, and removes files no page or asset produces. `snippets` is
-    the directory of the fragments' HTML, which a page's {{frag:..}} needs.
+    the directory `doc-links --render` writes: the fragments' HTML, which a page's {{frag:..}} needs, and the registry
+    items' URLs, which every concept's "In bunsen" box needs.
 
     Returns the number of files written (unchanged files are left alone)."""
     out = Path(out)
+    urls = load_item_urls(snippets)
     out.mkdir(parents=True, exist_ok=True)
-    files = {f"{p[0]}.html": render_page(i, *p, snippets=snippets).encode() for i, p in enumerate(FLAT)}
+    files = {f"{p[0]}.html": render_page(i, *p, snippets=snippets, urls=urls).encode() for i, p in enumerate(FLAT)}
     for a in sorted((HERE / "assets").glob("*.[cj]s*")):
         files[a.name] = a.read_bytes()
     written = 0
@@ -359,7 +405,8 @@ def build(out=OUT, snippets=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=f"Build {BOOK}.")
     parser.add_argument("out", nargs="?", type=Path, default=OUT, help=f"the output directory (default: {OUT})")
-    parser.add_argument("--snippets", type=Path, help="the fragments' HTML, from `source-checks doc-links --render`")
+    parser.add_argument("--snippets", type=Path, required=True,
+                        help="the fragments' HTML and the items' URLs, from `source-checks doc-links --render`")
     args = parser.parse_args()
     n = build(args.out, args.snippets)
     print(f"{len(FLAT)} pages in {args.out} ({n} files written)")

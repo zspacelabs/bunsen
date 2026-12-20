@@ -11,3 +11,4 @@
 //!
 //! `dense_heads`:
 //! - [`crate::blocks::heads::TowerHead`]
+//! - [`crate::blocks::heads::Gone`]

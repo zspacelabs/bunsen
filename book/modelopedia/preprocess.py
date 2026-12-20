@@ -10,8 +10,12 @@ Wired up in book.toml:
 
 First it renders the architecture fragments (crates/public/bunsen/doc/architecture/) to HTML with
 `cargo run -p source-checks -- doc-links --render`, into target/modelopedia/fragments/ (under CARGO_TARGET_DIR, if
-set), emptied first; then build.py takes them in for each {{frag:..}}. doc-links' findings don't stop the book (CI's
-Clippy job fails on them); they are shown on stderr. It needs Python 3's standard library and cargo.
+set), emptied first, with items.json, the registry items' pages in the API docs; then build.py takes in the fragments
+for each {{frag:..}} and the URLs for each "In bunsen" box. doc-links' findings don't stop the book (CI's Clippy job
+fails on them); they are shown on stderr. It needs Python 3's standard library and cargo.
+
+The URLs point at docs.rs, pinned as the book's own API links are (book.toml): to bunsen's version when `CI` is set
+(a release build, `cargo make book-release`, and CI's), to `latest` otherwise.
 """
 import json
 import os
@@ -26,12 +30,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 REPO = Path(__file__).resolve().parents[2]
 
 
+def api_version():
+    """The bunsen version the API links pin: bunsen's own, from cargo's metadata, when `CI` is set; else `latest`."""
+    if not os.environ.get("CI"):
+        return "latest"
+    meta = subprocess.run(["cargo", "metadata", "--no-deps", "--format-version", "1"],
+                          cwd=REPO, stdout=subprocess.PIPE, text=True, check=True)
+    return next(p["version"] for p in json.loads(meta.stdout)["packages"] if p["name"] == "bunsen")
+
+
 def render_fragments():
-    """Renders the fragments' HTML into an emptied directory, and returns it."""
+    """Renders the fragments' HTML and the items' URLs into an emptied directory, and returns it."""
     snippets = REPO / os.environ.get("CARGO_TARGET_DIR", "target") / "modelopedia" / "fragments"
     shutil.rmtree(snippets, ignore_errors=True)
     run = subprocess.run(
-        ["cargo", "run", "-q", "-p", "source-checks", "--", "doc-links", "--render", str(snippets)],
+        ["cargo", "run", "-q", "-p", "source-checks", "--", "doc-links", "--render", str(snippets),
+         "--api-version", api_version()],
         cwd=REPO, stdout=subprocess.PIPE, text=True)
     # mdBook reads the book from stdout: doc-links' report goes to stderr. Exit 1 is findings, rendered all the same.
     if run.returncode != 0:

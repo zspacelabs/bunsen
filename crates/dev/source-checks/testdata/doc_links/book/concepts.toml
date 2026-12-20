@@ -10,7 +10,7 @@ items = [
 [dense_heads]
 page = "d-heads"
 cites = []
-items = ["bunsen::blocks::heads::TowerHead"]
+items = ["bunsen::blocks::heads::TowerHead", "bunsen::blocks::heads::Gone"]
 
 [dense_algebra]
 page = "d-algebra"
