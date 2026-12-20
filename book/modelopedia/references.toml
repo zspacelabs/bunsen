@@ -542,6 +542,13 @@ title = "Feature Pyramid Networks for Object Detection"
 venue = "CVPR 2017"
 url = "https://arxiv.org/abs/1612.03144"
 
+[lin2017refinenet]
+authors = "G. Lin, A. Milan, C. Shen, I. Reid"
+year = 2017
+title = "RefineNet: Multi-Path Refinement Networks for High-Resolution Semantic Segmentation"
+venue = "CVPR 2017"
+url = "https://arxiv.org/abs/1611.06612"
+
 [liu2018panet]
 authors = "S. Liu, L. Qi, H. Qin, J. Shi, J. Jia"
 year = 2018

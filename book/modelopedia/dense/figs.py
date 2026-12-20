@@ -160,3 +160,135 @@ def map_aggregate():
     o += K.text(480, H - 12, "dots are the maps kept; top to bottom at the cat is the concatenation's order; the chain keeps "
                 "its input's size", "sm")
     return K.svg(W, H, o, "Three aggregations")
+
+
+def _merge(x, y, sym):
+    """A merge: a circle holding its symbol (`+` for an add, `cat` for a concatenation)."""
+    return f'<circle cx="{x}" cy="{y}" r="13" class="add"/>' + K.text(x, y + 1, sym, "ttl" if sym == "+" else "xs")
+
+
+def _level(x, y, side, label, cls="b conv"):
+    """A level: a square of `side` centred on (x, y), its label below it."""
+    return K.rect(x - side / 2, y - side / 2, side, side, cls, 2) + K.text(x, y + side / 2 + 10, label, "xs")
+
+
+def _pass_step(o, mx, fuse, tap, y_from, y, resample, fuse_label, sym, carry=None):
+    """One step of a pass on the level at `y`, carried from the level at `y_from`: the carried result is tapped at
+    `tap`, resampled on the elbow between the two levels, (run through `carry`,) and merged at `mx`; then fused."""
+    up = y_from > y
+    mid = (y_from + y) / 2
+    end = y + 13 if up else y - 13
+    o += K.arrow([(tap, y_from), (tap, mid), (mx, mid), (mx, end)], hi=True)
+    label, k, w = resample
+    rx = tap - 14 - w
+    o += K.box(rx, mid - 13, w, 26, label, k)
+    if carry:
+        cw = rx - mx - 22
+        o += K.rect(mx + 10, mid - 13, cw, 26, "cell", 6) + K.rect(mx + 10, mid - 13, cw, 26, "b slot", 6)
+        o += K.text(mx + 10 + cw / 2, mid, carry, "xs")
+    o += _merge(mx, y, sym)
+    o += K.arrow([(mx + 13, y), (fuse[0] - 2, y)])
+    label, k, sub = fuse_label
+    o += _box(fuse[0], y - 20, fuse[1], 40, label, k, sub) if sub else K.box(fuse[0], y - 20, fuse[1], 40, label, k)
+    return o
+
+
+def pyramid_passes():
+    W, H = 960, 404
+    ROWS = [96, 206, 316]  # coarsest (stride 32) at the top
+    SIDES = [18, 28, 40]
+    STRIDES = ["stride 32", "stride 16", "stride 8"]
+    LAT, LW = 132, 84
+    TD_MX, TD_FUSE, TD_TAP = 270, (300, 118), 468
+    BU_MX, BU_FUSE, BU_TAP = 548, (578, 118), 746
+    OUT = 826
+    o = ""
+    for x, (title, sub) in [(46, ("levels", "the backbone's taps")), (LAT + LW / 2, ("laterals", "FPN: 1×1 conv · YOLO: none")),
+                            (370, ("top-down pass", "coarsest → finest")), (648, ("bottom-up pass", "finest → coarsest")),
+                            (OUT + 54, ("fused levels", "as many as it read"))]:
+        o += K.text(x, 22, title, "ttl") + K.text(x, 40, sub, "xs")
+    for i, y in enumerate(ROWS):
+        o += _level(46, y, SIDES[i], STRIDES[i])
+        o += K.arrow([(46 + SIDES[i] / 2 + 4, y), (LAT - 2, y)])
+        o += K.rect(LAT, y - 16, LW, 32, "b slot", 6) + K.text(LAT + LW / 2, y, "lateral", "sm")
+        # Into the top-down pass: the coarsest passes through, the others meet their merge.
+        if i == 0:
+            o += _wire([(LAT + LW, y), (BU_MX - 30, y)])
+            o += K.text(TD_MX + 90, y - 10, "passes through", "xs")
+        else:
+            o += K.arrow([(LAT + LW, y), (TD_MX - 15, y)])
+            o += _wire([(TD_FUSE[0] + TD_FUSE[1], y), (TD_TAP, y)])
+        # Into the bottom-up pass: the finest passes through.
+        if i == 2:
+            o += _wire([(TD_TAP, y), (BU_TAP, y)])
+            o += K.text(BU_MX + 90, y + 12, "passes through", "xs")
+        elif i == 0:
+            o += K.arrow([(BU_MX - 30, y), (BU_MX - 15, y)])
+        else:
+            o += K.arrow([(TD_TAP, y), (BU_MX - 15, y)])
+        if i < 2:
+            o += _wire([(BU_FUSE[0] + BU_FUSE[1], y), (BU_TAP, y)])
+        o += K.arrow([(BU_TAP, y), (OUT + 54 - SIDES[i] / 2 - 4, y)])
+        o += _level(OUT + 54, y, SIDES[i], STRIDES[i], "b mix")
+    fuse = ("fuse", "mix", "aggregation")
+    for i in (1, 2):
+        o = _pass_step(o, TD_MX, TD_FUSE, TD_TAP, ROWS[i - 1], ROWS[i], ("nearest ×2", "pool", 104), fuse, "cat")
+    for i in (1, 0):
+        o = _pass_step(o, BU_MX, BU_FUSE, BU_TAP, ROWS[i + 1], ROWS[i], ("3×3 conv, stride 2", "conv", 124), fuse, "cat")
+    o += K.text(480, H - 34, "each step: y = fuse(merge(resample(carried), level)), the carried level highlighted; a pass of n "
+                "levels has n − 1 steps", "sm")
+    o += K.text(480, H - 14, "cat: the carried level's channels first · FPN: the laterals and the top-down pass, adding · "
+                "PAN: both passes, adding", "sm")
+    return K.svg(W, H, o, "Two passes over three levels")
+
+
+def dpt_refine():
+    W, H = 960, 482
+    ROWS = [104, 192, 280, 368]  # coarsest (2p) at the top
+    SIDES = [14, 20, 28, 38]
+    STRIDES = ["2p", "p", "p / 2", "p / 4"]
+    RESAMPLES = [("3×3 conv, stride 2", "conv"), None, ("×2 transposed conv", "conv"), ("×4 transposed conv", "conv")]
+    VIT, PROJ, RES, LVL, LAT, LW = 44, 92, 176, 346, 384, 150
+    MX, FUSE, TAP, OUT = 574, (604, 130), 766, 832
+    o = ""
+    for x, (title, sub) in [(VIT, ("ViT layers", "four taps")), (198, ("reassemble", "project, then resample")),
+                            (LVL, ("levels", "")), (LAT + LW / 2, ("laterals", "to the fusion's width")),
+                            (672, ("top-down pass", "resize, add, fuse")), (OUT, ("fused levels", "own strides"))]:
+        o += K.text(x, 22, title, "ttl") + (K.text(x, 40, sub, "xs") if sub else "")
+    for i, y in enumerate(ROWS):
+        # A tapped layer, all at the patch stride.
+        o += _level(VIT, y, 24, "stride p")
+        o += K.arrow([(VIT + 16, y), (PROJ - 2, y)])
+        o += K.box(PROJ, y - 15, 64, 30, "1×1 conv", "conv")
+        if RESAMPLES[i]:
+            label, k = RESAMPLES[i]
+            o += K.arrow([(PROJ + 64, y), (RES - 2, y)])
+            o += K.box(RES, y - 15, 128, 30, label, k)
+            o += K.arrow([(RES + 128, y), (LVL - SIDES[i] / 2 - 4, y)])
+        else:
+            o += K.arrow([(PROJ + 64, y), (LVL - SIDES[i] / 2 - 4, y)])
+            o += K.text(RES + 64, y - 10, "none", "xs")
+        o += _level(LVL, y, SIDES[i], STRIDES[i], "b mix")
+        o += K.arrow([(LVL + SIDES[i] / 2 + 4, y), (LAT - 2, y)])
+        sub = "3×3 conv · RCU · 1×1 conv" if i == 0 else "3×3 conv · RCU"
+        o += _box(LAT, y - 20, LW, 40, "lateral", "mix", sub)
+        if i == 0:
+            o += _wire([(LAT + LW, y), (TAP, y)])
+            o += K.text(MX + 98, y - 10, "passes through", "xs")
+        else:
+            o += K.arrow([(LAT + LW, y), (MX - 15, y)])
+            o += _wire([(FUSE[0] + FUSE[1], y), (TAP, y)])
+        o += K.arrow([(TAP, y), (OUT - SIDES[i] / 2 - 4, y)])
+        o += _level(OUT, y, SIDES[i], STRIDES[i], "b mix")
+    for i in (1, 2, 3):
+        o = _pass_step(o, MX, FUSE, TAP, ROWS[i - 1], ROWS[i], ("bilinear resize", "pool", 98), ("fuse", "mix", "RCU · 1×1 conv"),
+                       "+", carry="carry")
+    o += K.arrow([(OUT + 24, ROWS[3]), (OUT + 44, ROWS[3])])
+    o += K.text(OUT + 48, ROWS[3] - 7, "the head", "xs", "start") + K.text(OUT + 48, ROWS[3] + 7, "upsamples ×2", "xs", "start")
+    o += K.text(480, H - 54, "RCU, a residual conv unit: x + conv(act(conv(act(x)))), each conv 3×3 · a resize goes to the size "
+                "of the level it meets", "sm")
+    o += K.text(480, H - 34, "the dashed carry slot is empty in DPT; Video Depth Anything puts a frame attention in the upper two",
+                "sm")
+    o += K.text(480, H - 14, "DPT's block runs its 1×1 out-conv after its upsample; here each fuse ends in it, before the next "
+                "resize: equal but for rounding", "sm")
+    return K.svg(W, H, o, "DPT's reassemble and refine")

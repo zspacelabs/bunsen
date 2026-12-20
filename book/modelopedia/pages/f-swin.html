@@ -15,9 +15,9 @@ MLP. Then a final LayerNorm, a mean pool and the classifier. There are no prefix
 embedding.</p>
 <p><b>Why.</b> Global attention costs <span class="math">N²</span>, which rules out the high-resolution, multi-scale
 features dense prediction needs. Windows make the cost linear. Shifting them lets information propagate between
-windows, as stacked convs propagate it between neighbourhoods. Merges build the feature pyramid that FPN-style heads
-expect. Swin's case is that the transformer's gains came from attention as a mixer, not from giving up locality and
-hierarchy.</p>
+windows, as stacked convs propagate it between neighbourhoods. Merges build the feature pyramid that
+<a href="d-pyramid.html">FPN-style heads</a> expect. Swin's case is that the transformer's gains came from attention as a
+mixer, not from giving up locality and hierarchy.</p>
 <p><b>Slot fill.</b> patch = 4×4 + LN · tokens = none · stack = 4 stages with merges (LN → 4C→2C) · mixer = shifted
 window attention with a relative bias table · pre-norm · final = LN · pool = avg.</p>
 <p class="circuit-key">Circuit key: the top row is the chassis; the board below is one Swin block, drawn as its two

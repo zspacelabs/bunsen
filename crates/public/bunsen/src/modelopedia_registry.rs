@@ -364,3 +364,8 @@
 //! - [`crate::blocks::maps`]
 //! - [`crate::blocks::maps::MapSeq2d`]
 //! - [`crate::blocks::maps::MapAggregate2d`]
+//!
+//! `pyramid_fusion`:
+//! - [`crate::blocks::images::pyramid`]
+//! - [`crate::blocks::images::pyramid::PyramidFusion`]
+//! - [`crate::blocks::images::pyramid::PyramidReassemble`]
