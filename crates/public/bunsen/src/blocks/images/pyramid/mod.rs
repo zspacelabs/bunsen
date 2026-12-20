@@ -13,9 +13,10 @@
 //!   bilinear one), a resize to a size given at run time (the neighbour
 //!   level's, or the input image's), a transposed conv (a learned upsample) or
 //!   a sequence of steps (a strided conv block); a fuse is a sequence of steps
-//!   (an aggregation). Optional *laterals*, one sequence of steps per level,
-//!   run before the passes. It returns as many levels as it reads, at their
-//!   resolutions.
+//!   (an aggregation). A step's optional *carry* steps run on the resampled
+//!   carried level, at this level's resolution, before the merge. Optional
+//!   *laterals*, one sequence of steps per level, run before the passes. It
+//!   returns as many levels as it reads, at their resolutions.
 //! - [`PyramidReassemble`]: maps made into levels, one level per map: each
 //!   projected, then resampled to its level's resolution (a transposed conv, a
 //!   strided conv, or none). Maps of one resolution (a vision transformer's
@@ -33,6 +34,20 @@
 //!   its tokens become maps, is a reassemble: per tapped layer a `1x1`
 //!   projection, then a x4 or x2 transposed conv, none, or a `3x3` stride-2
 //!   conv padded 1.
+//! - DPT's fusion (its `RefineNet`-style feature fusion blocks) is a laterals
+//!   list and one top-down pass whose steps add. Each level's lateral is its
+//!   `3x3` bias-free projection to the fusion width, then (but for the
+//!   coarsest) the fusion block's first residual conv unit; a residual conv
+//!   unit (`ReLU`, `3x3` conv, `ReLU`, `3x3` conv, plus its input) is a
+//!   [`Residual`](crate::blocks::maps::MapStep2dConfig::Residual) of two
+//!   [`PreActConv`](crate::blocks::maps::MapStep2dConfig::PreActConv)s. A step
+//!   resizes the carried level to its neighbour's size (bilinear,
+//!   corner-aligned), adds, and fuses: the second residual conv unit, then the
+//!   block's `1x1` out-conv. The coarsest block, which merges nothing, is its
+//!   level's lateral: the projection, the second unit, the out-conv. DPT
+//!   applies the out-conv after the interpolation; a `1x1` conv commutes with a
+//!   bilinear interpolation (its weights sum to 1), so the two orders differ by
+//!   rounding. The finest block's x2 upsample is the head's.
 //!
 //! [ref:lin2017fpn]: https://arxiv.org/abs/1612.03144
 //! [ref:liu2018panet]: https://arxiv.org/abs/1803.01534

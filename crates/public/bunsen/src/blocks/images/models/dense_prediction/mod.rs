@@ -28,8 +28,9 @@
 //! `testing` (behind the `testing` feature) holds `toy_conv`,
 //! `toy_dense_structure`, `toy_vision_encoder`,
 //! `toy_vision_encoder_dense_structure`, `toy_plain_conv`, `toy_reassemble`,
-//! `toy_patch14_vision_encoder` and `toy_reassemble_dense_structure`, the
-//! toy dense models tests build on.
+//! `toy_patch14_vision_encoder`, `toy_reassemble_dense_structure`,
+//! `toy_residual_conv_unit`, `toy_dpt_fusion` and `toy_dpt_dense_structure`,
+//! the toy dense models tests build on.
 
 mod model;
 #[cfg(any(test, feature = "testing"))]

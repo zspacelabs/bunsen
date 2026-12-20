@@ -6,8 +6,10 @@
 //! same over a vision encoder backbone. [`toy_plain_conv`],
 //! [`toy_reassemble`], [`toy_patch14_vision_encoder`] and
 //! [`toy_reassemble_dense_structure`] build one whose levels come from a
-//! reassemble of one stride's maps (DPT's shape). Behind the `testing`
-//! feature, and not re-exported: name them by this module's path.
+//! reassemble of one stride's maps (DPT's shape).
+//! [`toy_residual_conv_unit`], [`toy_dpt_fusion`] and
+//! [`toy_dpt_dense_structure`] add DPT's fusion over such levels. Behind the
+//! `testing` feature, and not re-exported: name them by this module's path.
 
 use alloc::{
     vec,
@@ -16,7 +18,11 @@ use alloc::{
 
 use burn::nn::{
     BatchNormConfig,
-    conv::ConvTranspose2dConfig,
+    PaddingConfig2d,
+    conv::{
+        Conv2dConfig,
+        ConvTranspose2dConfig,
+    },
     interpolate::InterpolateMode,
 };
 
@@ -29,7 +35,10 @@ use super::{
 use crate::{
     blocks::{
         activation::BunsenActivationConfig,
-        conv::ConvBlock2dConfig,
+        conv::{
+            ConvBlock2dConfig,
+            PreActConvConfig,
+        },
         images::{
             models::{
                 classifier_head::ClassifierHeadConfig,
@@ -42,6 +51,7 @@ use crate::{
             pyramid::{
                 PyramidDirection,
                 PyramidFusionConfig,
+                PyramidMerge,
                 PyramidPassConfig,
                 PyramidReassembleConfig,
                 PyramidReassembleLevelConfig,
@@ -51,7 +61,11 @@ use crate::{
                 PyramidStepConfig,
             },
         },
-        maps::MapSeq2dConfig,
+        maps::{
+            MapResidual2dConfig,
+            MapSeq2dConfig,
+            MapStep2dConfig,
+        },
         mlp::BunsenMlpConfig,
         norm::{
             BunsenLayerNormConfig,
@@ -290,6 +304,108 @@ pub fn toy_reassemble_dense_structure(
         heads,
     )
     .with_reassemble(Some(toy_reassemble(8)))
+}
+
+/// A residual conv unit over `width` channels (DPT's, `RefineNet`'s):
+/// `ReLU`, a biased `3x3` conv, `ReLU`, a biased `3x3` conv, plus the
+/// unit's input. A [`MapStep2dConfig::Residual`] whose path is two
+/// [`MapStep2dConfig::PreActConv`]s, each a `ReLU` then a conv padded 1,
+/// and whose shortcut is the identity.
+pub fn toy_residual_conv_unit(width: usize) -> MapStep2dConfig {
+    let conv = || {
+        MapStep2dConfig::PreActConv(
+            PreActConvConfig::new(
+                Conv2dConfig::new([width, width], [3, 3])
+                    .with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1))
+                    .with_bias(true),
+            )
+            .with_act(Some(BunsenActivationConfig::Relu)),
+        )
+    };
+    MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::new(vec![
+        conv(),
+        conv(),
+    ])))
+}
+
+/// A toy DPT fusion of levels of `in_channels` channels (finest first; at
+/// least two) to `width` channels each: laterals, then one top-down pass
+/// whose steps add.
+///
+/// - Each level's lateral: a bias-free `3x3` conv to `width` (DPT's
+///   `layerN_rn`), then a [`toy_residual_conv_unit`] (its fusion block's first
+///   unit). The coarsest level's has no first unit (it merges nothing); its
+///   fusion block's second unit and `1x1` out-conv follow the projection
+///   instead.
+/// - Each step: a resize of the carried level to its neighbour's size
+///   (bilinear, corner-aligned), the add, and a fuse of a second
+///   [`toy_residual_conv_unit`] and the block's biased `1x1` out-conv.
+///
+/// The out-conv runs before the next step's resize, where DPT runs it after
+/// its own fusion block's interpolation: equal but for rounding. The finest
+/// block's x2 upsample is not here: the fusion returns each level at its
+/// own resolution.
+pub fn toy_dpt_fusion(
+    in_channels: Vec<usize>,
+    width: usize,
+) -> PyramidFusionConfig {
+    let out_conv = || {
+        MapStep2dConfig::Conv(
+            ConvBlock2dConfig::new(Conv2dConfig::new([width, width], [1, 1]).with_bias(true))
+                .with_norm(None)
+                .with_act(None),
+        )
+    };
+    let coarsest = in_channels.len() - 1;
+    let laterals = in_channels
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| {
+            let projection = ConvBlock2dConfig::padded([c, width], 3, 1);
+            // The block's first unit; the coarsest's second, then its out-conv.
+            let mut steps = vec![
+                MapStep2dConfig::Conv(projection),
+                toy_residual_conv_unit(width),
+            ];
+            if i == coarsest {
+                steps.push(out_conv());
+            }
+            MapSeq2dConfig::new(steps)
+        })
+        .collect();
+    let step = || {
+        PyramidStepConfig::new(
+            PyramidResampleConfig::Resize(PyramidResizeConfig::new(
+                PyramidResizeTarget::Neighbour,
+                InterpolateMode::Linear,
+                true,
+            )),
+            MapSeq2dConfig::new(vec![toy_residual_conv_unit(width), out_conv()]),
+        )
+        .with_merge(PyramidMerge::Add)
+    };
+    PyramidFusionConfig::new(
+        in_channels,
+        vec![PyramidPassConfig::new(
+            PyramidDirection::TopDown,
+            (0..coarsest).map(|_| step()).collect(),
+        )],
+    )
+    .with_laterals(laterals)
+}
+
+/// [`toy_reassemble_dense_structure`] with DPT's fusion: a
+/// [`toy_dpt_fusion`] of its reassembled levels (4, 5, 6 and 7 channels at
+/// strides `7/2`, 7, 14 and 28) to 6 channels. The heads read four levels of
+/// 6 channels.
+///
+/// A structure draws nothing until `init`: seed the device first for the
+/// same weights on every call.
+pub fn toy_dpt_dense_structure(heads: Vec<DenseHeadConfig>) -> DensePredictionStructureConfig {
+    DensePredictionStructureConfig {
+        fusion: toy_dpt_fusion(vec![4, 5, 6, 7], 6),
+        ..toy_reassemble_dense_structure(heads)
+    }
 }
 
 #[cfg(test)]
