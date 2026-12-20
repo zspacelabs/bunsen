@@ -1,0 +1,13 @@
+[he2016]
+authors = "He, Zhang, Ren, Sun"
+year = 2016
+title = "Deep Residual Learning for Image Recognition"
+venue = "CVPR"
+url = "https://arxiv.org/abs/1512.03385"
+
+[lin2017fpn]
+authors = "Lin, Dollár, Girshick, He, Hariharan, Belongie"
+year = 2017
+title = "Feature Pyramid Networks for Object Detection"
+venue = "CVPR"
+url = "https://arxiv.org/abs/1612.03144"

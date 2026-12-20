@@ -228,6 +228,30 @@
 extern crate alloc;
 extern crate core;
 
+/// The Markdown of the architecture fragment `id` (`<concept>/<section>`),
+/// for a doc attribute among an item's `///` lines,
+/// `#[doc = architecture_doc!("residual_unit/summary")]`, or a module's
+/// `//!` lines, `#![doc = architecture_doc!(..)]`.
+///
+/// A fragment is `doc/architecture/<concept>/<section>.md` in this crate,
+/// which the Bunsen Modelopedia renders too (`book/modelopedia/README.md`).
+/// `source-checks doc-links` checks the ids, and writes the link definitions
+/// a fragment's labels need into the doc comment that includes it.
+#[expect(
+    unused_macros,
+    reason = "a doc attribute uses it once a fragment is in the tree"
+)]
+macro_rules! architecture_doc {
+    ($id:literal) => {
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/doc/architecture/",
+            $id,
+            ".md"
+        ))
+    };
+}
+
 // Make the macro targets public.
 // TODO: re-examine contracts publication.
 #[doc(hidden)]

@@ -1,6 +1,6 @@
 [package]
 name = "source-checks"
-description = "Checks the repository's source that the compiler can't: where external-format code lives in `bunsen::kits`, and the Bunsen Modelopedia's bibliography and concept registry."
+description = "Checks the repository's source that the compiler can't: where external-format code lives in `bunsen::kits`, and the Bunsen Modelopedia's bibliography, concept registry and architecture fragments."
 publish = false
 
 authors.workspace = true
