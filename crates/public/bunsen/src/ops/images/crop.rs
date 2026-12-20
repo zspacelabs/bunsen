@@ -68,7 +68,7 @@ pub fn center_crop_offset(
 /// The `[batch, channels, crop_height, crop_width]` crops.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the crop is
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the crop is
 /// larger than the images on either side; [`center_crop_or_pad`] pads
 /// instead.
 pub fn try_center_crop(
@@ -134,7 +134,7 @@ pub fn center_crop(
 /// The `[batch, channels, out_height, out_width]` batch.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when `fill` does not
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when `fill` does not
 /// hold one value per channel.
 pub fn try_center_crop_or_pad(
     images: Tensor<4>,
@@ -247,13 +247,13 @@ mod tests {
         crop.to_data().assert_eq(&want.to_data(), true);
     }
 
-    /// `try_center_crop` refuses a crop larger than the image as `Illegal`,
+    /// `try_center_crop` refuses a crop larger than the image as `Constraint`,
     /// naming both sizes.
     #[test]
     fn test_try_center_crop_rejects_a_larger_crop() {
         let device = cpu_device();
         let images = Tensor::<4>::zeros([1, 3, 4, 4], &device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("5x4 center crop of 4x4")
             .assert_err(&try_center_crop(images, [5, 4]));
     }
@@ -295,8 +295,8 @@ mod tests {
     fn test_try_center_crop_or_pad_rejects_a_short_fill() {
         let device = cpu_device();
         let images = Tensor::<4>::zeros([1, 3, 2, 2], &device);
-        ErrorMatcher::illegal()
-            .constraint("try_center_crop_or_pad", "fill")
+        ErrorMatcher::constraint()
+            .constraint_on("try_center_crop_or_pad", "fill")
             .assert_err(&try_center_crop_or_pad(images, [3, 3], &[0.0]));
     }
 }

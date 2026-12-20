@@ -16,7 +16,11 @@ use crate::{
             ResourceSet,
         },
     },
-    errors::BunsenResult,
+    errors::{
+        BunsenErrorCategory,
+        BunsenResult,
+        ForeignResultExt,
+    },
 };
 
 /// What a spec resolved to: a build a provider answered with, or a resource
@@ -35,7 +39,7 @@ use crate::{
 /// A ref is plain data: the build and the resource set are values, and the
 /// provider is held by name, so a ref outlives the factory that made it.
 /// The caller's resources ride on it through
-/// [`with_overlay`](Self::with_overlay), so a hook sees one thing.
+/// [`try_with_overlay`](Self::try_with_overlay), so a hook sees one thing.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BuildRef {
     /// A build a provider answered with.
@@ -49,7 +53,7 @@ pub enum BuildRef {
         /// named, and its patch.
         selection: PresetSelection,
         /// The caller's resources, laid over the build's by slot
-        /// ([`with_overlay`](Self::with_overlay)).
+        /// ([`try_with_overlay`](Self::try_with_overlay)).
         overlay: Option<ResourceSet>,
     },
 
@@ -115,7 +119,7 @@ impl BuildRef {
     /// build that binds no such slot.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the value
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the value
     /// doesn't read as `C`.
     pub fn stated<C: serde::de::DeserializeOwned>(
         &self,
@@ -126,12 +130,11 @@ impl BuildRef {
         };
         serde_json::from_value(arg.value.clone())
             .map(Some)
-            .map_err(|e| {
-                crate::errors::BunsenError::illegal(alloc::format!(
+            .or_category_with(BunsenErrorCategory::Constraint, || {
+                alloc::format!(
                     "{}: the argument `{slot}` doesn't read as its config",
                     self.id()
-                ))
-                .with_cause(e)
+                )
             })
     }
 
@@ -161,7 +164,7 @@ impl BuildRef {
     ///
     /// # Errors
     /// As [`ResourceSet::fuse`], which does not fail under an overlay.
-    pub fn with_overlay(
+    pub fn try_with_overlay(
         self,
         map: ResourceSet,
     ) -> BunsenResult<Self> {
@@ -256,7 +259,7 @@ mod tests {
             Some(Shape { width: 4 })
         );
         assert_eq!(model.stated::<Shape>("other").unwrap(), None);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("catalog:a/small: the argument `geometry` doesn't read as its config")
             .has_cause::<serde_json::Error>()
             .assert_err(&model.stated::<String>("geometry"));
@@ -295,7 +298,7 @@ mod tests {
     fn test_with_overlay_replaces_by_slot_on_both_variants() {
         let vocab = ResourceSet::given("--vocab", "vocabulary", "/mine/gpt2.tiktoken");
 
-        let model = named().with_overlay(vocab.clone()).unwrap();
+        let model = named().try_with_overlay(vocab.clone()).unwrap();
         assert_eq!(model.id(), "catalog:a/small");
         let map = model.to_resource_set();
         assert_eq!(map.name, "catalog:a/small");
@@ -311,7 +314,7 @@ mod tests {
         );
 
         let given = BuildRef::from(ResourceSet::given("mine", "checkpoint", "/m/ckpt.pt"))
-            .with_overlay(vocab)
+            .try_with_overlay(vocab)
             .unwrap();
         assert_eq!(given.id(), "mine");
         assert_eq!(given.to_resource_set().keys(), ["checkpoint", "vocabulary"]);

@@ -87,7 +87,7 @@ impl SortformerMelStream {
     ///
     /// # Errors
     /// As [`SortformerStreamingConfig::check`].
-    pub fn new(
+    pub fn try_new(
         model: Arc<Sortformer>,
         config: SortformerStreamingConfig,
     ) -> BunsenResult<Self> {
@@ -95,7 +95,7 @@ impl SortformerMelStream {
             Some(silence) => SilenceFill::Learned(silence.val()),
             None => SilenceFill::running_mean(model.d_model(), &model.projection.weight.device()),
         };
-        let cache = SpeakerCache::new(config, model.n_speakers(), silence)?;
+        let cache = SpeakerCache::try_new(config, model.n_speakers(), silence)?;
         Ok(Self {
             model,
             cache,
@@ -133,14 +133,14 @@ impl SortformerMelStream {
     /// `frames * n_speakers` probabilities, frame-major.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) after
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) after
     /// [`finish`](Self::finish).
     pub fn push(
         &mut self,
         mels: Tensor<2>,
     ) -> BunsenResult<Vec<f32>> {
         if self.finished {
-            return Err(BunsenError::illegal(
+            return Err(BunsenError::constraint(
                 "the stream has ended; nothing more can be fed",
             ));
         }
@@ -310,10 +310,10 @@ impl SortformerStream {
     /// A stream through `front_end` and `model`, under `config`.
     ///
     /// # Errors
-    /// As [`SortformerMelStream::new`];
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the front end's
+    /// As [`SortformerMelStream::try_new`];
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the front end's
     /// mel count is not the model's.
-    pub fn new(
+    pub fn try_new(
         model: Arc<Sortformer>,
         front_end: NemoMelFrontEnd,
         config: SortformerStreamingConfig,
@@ -338,7 +338,7 @@ impl SortformerStream {
         Ok(Self {
             features: NemoMelFeatures::new(front_end, device),
             hop,
-            mels: SortformerMelStream::new(model, config)?,
+            mels: SortformerMelStream::try_new(model, config)?,
             samples: 0,
             handed: 0,
             held: None,

@@ -48,7 +48,7 @@ pub type VoxtralStreamContext = AsrStreamContext<VoxtralEngine>;
 ///   packaged per window under the front end's fixed level: no statistic of the
 ///   stream enters, so the engine's level is `()`, which costs nothing. A
 ///   window is at most the construct's policy's window of frames by default
-///   ([`with_window_seconds`](Self::with_window_seconds)).
+///   ([`try_with_window_seconds`](Self::try_with_window_seconds)).
 /// - **Decode:**
 ///   [`transcribe_features`](VoxtralConstruct::transcribe_features), one window
 ///   at a time: the window padded with silence as an utterance is, and decoded
@@ -77,9 +77,9 @@ impl VoxtralEngine {
     /// [`window_seconds`](crate::kits::speech::asr::voxtral::VoxtralPolicy::window_seconds).
     ///
     /// # Errors
-    /// As [`with_window_seconds`](Self::with_window_seconds), for the
+    /// As [`try_with_window_seconds`](Self::try_with_window_seconds), for the
     /// policy's window.
-    pub fn new(construct: Arc<VoxtralConstruct>) -> BunsenResult<Self> {
+    pub fn try_new(construct: Arc<VoxtralConstruct>) -> BunsenResult<Self> {
         let device = construct.model.devices()[0].clone();
         let seconds = construct.policy.window_seconds;
         let window_frames = Self::window_frames_for(&construct, seconds)?;
@@ -94,10 +94,10 @@ impl VoxtralEngine {
     /// decoder positions.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError) cause, if that is
     /// under one position.
-    pub fn with_window_seconds(
+    pub fn try_with_window_seconds(
         mut self,
         seconds: f64,
     ) -> BunsenResult<Self> {
@@ -109,14 +109,14 @@ impl VoxtralEngine {
     /// frames.
     ///
     /// # Errors
-    /// As [`with_window_seconds`](Self::with_window_seconds).
+    /// As [`try_with_window_seconds`](Self::try_with_window_seconds).
     fn window_frames_for(
         construct: &VoxtralConstruct,
         seconds: f64,
     ) -> BunsenResult<usize> {
         let front_end = &construct.front_end;
         window_frames_in(
-            "VoxtralEngine::with_window_seconds",
+            "VoxtralEngine::try_with_window_seconds",
             seconds,
             front_end.sample_rate(),
             front_end.hop(),
@@ -204,7 +204,7 @@ impl AsrEngine for VoxtralEngine {
         1
     }
 
-    fn new_features(&self) -> BunsenResult<LogMelFeatures> {
+    fn try_new_features(&self) -> BunsenResult<LogMelFeatures> {
         Ok(LogMelFeatures::new(
             self.construct.front_end.converter.clone(),
             self.device.clone(),

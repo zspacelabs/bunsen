@@ -36,27 +36,17 @@ import torch
 from PIL import Image
 from transformers import AutoProcessor, MllamaForConditionalGeneration
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from lm_fixture import record, row_dirs  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/llama-model-validation/testdata"
+OUT = ROOT / "validation/models/generation-model-validation/testdata/mllama/mllama"
 IMAGES = ROOT / "crates/dev/bunsen-test-images/testdata"
 
-N_RECORDED = 2048
 IMAGE = "banana.jpg"
 QUESTION = "What is in this image? Answer in one sentence."
 NEW_TOKENS = 24
 ROWS = ["llama-3.2-11b-vision-instruct"]
-
-
-def record(x) -> dict:
-    flat = np.asarray(x, dtype=np.float64).reshape(-1)
-    stride = max(1, flat.size // N_RECORDED)
-    return {
-        "shape": list(np.shape(x)),
-        "sum": float(flat.sum()),
-        "abs_sum": float(np.abs(flat).sum()),
-        "stride": stride,
-        "samples": [float(v) for v in flat[::stride]],
-    }
 
 
 def decode(model, tok, inputs: dict, new_tokens: int) -> tuple[dict, np.ndarray]:
@@ -136,9 +126,7 @@ def write_vision(dirs: dict) -> None:
 
 
 def main() -> None:
-    dirs = {row: pathlib.Path(d) for row, d in (arg.split("=", 1) for arg in sys.argv[1:])}
-    unknown = set(dirs) - set(ROWS)
-    assert not unknown, f"not a fixture row: {sorted(unknown)}"
+    dirs = row_dirs(sys.argv[1:], ROWS)
     if all(row in dirs for row in ROWS):
         write_vision(dirs)
 

@@ -1,8 +1,12 @@
 //! The host's audio devices, for capture and playback.
 
 use bunsen::errors::{
+    BunsenBlame,
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
+    LookupError,
 };
 use cpal::{
     Device,
@@ -14,6 +18,8 @@ use cpal::{
         HostTrait,
     },
 };
+
+use crate::support::Value;
 
 /// Which way a device carries audio.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,14 +48,6 @@ impl AudioDirection {
         }
     }
 
-    /// The flag that lists the devices of this direction.
-    fn list_flag(self) -> &'static str {
-        match self {
-            Self::Input => "--list-devices",
-            Self::Output => "--list-output-devices",
-        }
-    }
-
     fn default_device(
         self,
         host: &Host,
@@ -68,15 +66,15 @@ impl AudioDirection {
             Self::Input => host.input_devices().map(Iterator::collect),
             Self::Output => host.output_devices().map(Iterator::collect),
         };
-        listed.map_err(|e| {
-            BunsenError::sys(format!("could not list the {} devices", self.name())).with_cause(e)
+        listed.or_category_with(BunsenErrorCategory::Sys, || {
+            format!("could not list the {} devices", self.name())
         })
     }
 
     /// The device's default configuration in this direction.
     ///
     /// # Errors
-    /// [`Sys`](bunsen::errors::BunsenErrorKind::Sys) when the device cannot
+    /// [`Sys`](bunsen::errors::BunsenErrorCategory::Sys) when the device cannot
     /// say.
     pub fn default_config(
         self,
@@ -86,12 +84,11 @@ impl AudioDirection {
             Self::Input => device.default_input_config(),
             Self::Output => device.default_output_config(),
         };
-        config.map_err(|e| {
-            BunsenError::sys(format!(
+        config.or_category_with(BunsenErrorCategory::Sys, || {
+            format!(
                 "could not read the device's default {} configuration",
                 self.name()
-            ))
-            .with_cause(e)
+            )
         })
     }
 }
@@ -100,8 +97,11 @@ impl AudioDirection {
 /// of its id or name; the host's default without one.
 ///
 /// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when there is no
-/// default, or nothing matches; as the host listing its devices.
+/// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+/// when there is no default;
+/// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent), with a
+/// [`LookupError`] listing the devices' ids, when nothing matches; as the host
+/// listing its devices.
 pub fn find_audio_device(
     host: &Host,
     direction: AudioDirection,
@@ -109,64 +109,72 @@ pub fn find_audio_device(
 ) -> BunsenResult<Device> {
     match want {
         None => direction.default_device(host).ok_or_else(|| {
-            BunsenError::policy(format!(
+            BunsenError::constraint(format!(
                 "no default {} device; name one with {}",
                 direction.name(),
                 direction.device_flag()
             ))
+            .with_blame(BunsenBlame::User)
         }),
         Some(want) => {
             let needle = want.to_lowercase();
-            direction
-                .devices(host)?
+            let devices = direction.devices(host)?;
+            let ids: Vec<String> = devices.iter().map(audio_device_id).collect();
+            devices
                 .into_iter()
                 .find(|device| {
                     audio_device_id(device).to_lowercase().contains(&needle)
                         || audio_device_name(device).to_lowercase().contains(&needle)
                 })
                 .ok_or_else(|| {
-                    BunsenError::policy(format!(
-                        "no {} device matches {want:?}; see {}",
-                        direction.name(),
-                        direction.list_flag()
-                    ))
+                    BunsenError::absent(
+                        LookupError::missing(format!("{} device", direction.name()), want)
+                            .with_candidates(ids),
+                    )
                 })
         }
     }
 }
 
-/// Prints the host's default device of `direction`, then each one that
-/// opens, as `id  name: default configuration`. One that does not open
-/// (ALSA lists plugins with no device behind them) is logged at debug.
+/// The host's devices of `direction`: its default's id (`none` without
+/// one), and each device that opens, its id, name and default configuration
+/// (`2 ch, 48000 Hz, f32`). One that does not open (ALSA lists plugins with
+/// no device behind them) is logged at debug.
 ///
 /// # Errors
 /// As the host listing its devices.
-pub fn list_audio_devices(
+pub fn audio_devices(
     host: &Host,
     direction: AudioDirection,
-) -> BunsenResult<()> {
-    match direction.default_device(host) {
-        Some(device) => println!(
-            "default: {}  {}",
-            audio_device_id(&device),
-            audio_device_name(&device)
-        ),
-        None => println!("default: none"),
-    }
+) -> BunsenResult<Value> {
+    let default = direction
+        .default_device(host)
+        .map_or_else(|| "none".to_string(), |device| audio_device_id(&device));
+    let mut devices = Vec::new();
     for device in direction.devices(host)? {
         let id = audio_device_id(&device);
         let name = audio_device_name(&device);
         match direction.default_config(&device) {
-            Ok(config) => println!(
-                "  {id}  {name}: {} ch, {} Hz, {}",
-                config.channels(),
-                config.sample_rate(),
-                config.sample_format(),
-            ),
+            Ok(config) => devices.push(Value::map([
+                ("id", Value::str(id)),
+                ("name", Value::str(name)),
+                (
+                    "config",
+                    Value::str(format!(
+                        "{} ch, {} Hz, {}",
+                        config.channels(),
+                        config.sample_rate(),
+                        config.sample_format(),
+                    )),
+                ),
+            ])),
             Err(err) => log::debug!("{id} ({name}): {err}"),
         }
     }
-    Ok(())
+    Ok(Value::map([
+        ("default", Value::str(default)),
+        ("devices", Value::List(devices)),
+    ]))
 }
 
 /// The device's human-readable name; `?` when the host cannot say.

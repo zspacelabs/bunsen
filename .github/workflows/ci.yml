@@ -78,7 +78,7 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component clippy
           echo "rustc=$(rustc +stable --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      # `bunsen-tool asr live` captures through `cpal`, whose Linux backend
+      # `bunsen-tool speech transcribe live` captures through `cpal`, whose Linux backend
       # links ALSA.
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       # The caches as in the `test` job, which explains them. Clippy compiles
@@ -97,11 +97,19 @@ jobs:
           cache-executables: false
           pr-comment: false
           save-cache: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo clippy --no-deps -- -D warnings
+      # `ffmpeg`: bunsen's and bunsen-tool's video-file and camera frame
+      # sources, and `preview`: bunsen-tool's live preview window (`minifb`,
+      # which loads `libX11` at run time: no system package to build), which
+      # no default build has.
+      - run: cargo clippy --no-deps --features ffmpeg,preview -- -D warnings
       # External-format code in `bunsen::kits` lives in `interop` modules
       # (`crates/dev/source-checks`); any finding fails.
       - name: Interop layout
         run: cargo run -q -p source-checks -- interop
+      # The modelopedia's bibliography and concept registry hold together, and
+      # what follows them is current (`cargo make doc-links` rewrites it).
+      - name: Doc links
+        run: cargo run -q -p source-checks -- doc-links
 
   book:
     name: Book
@@ -188,7 +196,7 @@ jobs:
           rustup toolchain install stable --profile minimal
           echo "rustc=$(rustc +stable --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
 
-      # `bunsen-tool asr live` captures through `cpal`, whose Linux backend
+      # `bunsen-tool speech transcribe live` captures through `cpal`, whose Linux backend
       # links ALSA.
       - name: Install ALSA headers
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
@@ -248,7 +256,7 @@ jobs:
       # An explicit list rather than `--all-features`: `cuda` pulls in an
       # LLVM-based compiler toolchain, and `metal` builds only on macOS.
       - name: Docs
-        run: cargo doc --no-deps --features indicatif,wgpu,vulkan
+        run: cargo doc --no-deps --features indicatif,wgpu,vulkan,ffmpeg,preview
 
       # The step above documents the whole workspace, so Cargo unifies features
       # across members and a link can resolve there that breaks for one crate
@@ -271,49 +279,71 @@ jobs:
 
       # The runner has no GPU. `BURN_DEVICE` pins burn's default device, and
       # with it `performance_device()`, to the CPU, whatever backend features
-      # the workspace build unifies in.
+      # the workspace build unifies in. `ffmpeg`'s tests that run an `ffmpeg`
+      # binary skip, saying so, on a runner without one on the PATH.
       - name: Build and Test
-        run: cargo test --features indicatif
+        run: cargo test --features indicatif,ffmpeg,preview
         env:
           BURN_DEVICE: flex
 
       - name: No default features build.
-        run: cargo test -p bunsen --no-default-features
+        run: |
+          cargo test -p bunsen --no-default-features
+          cargo test -p bunsen-errors --no-default-features
 
       # The step above still enables `testing` and `audit`, through bunsen's
       # dev-dependency on itself, and with them `std`, `audio`, `tokenizer`
-      # and `flex`. This one builds the library with no features at all.
+      # and `flex` (and `bunsen-errors`' `testing` and `std`, through its
+      # own). This one builds the libraries with no features at all.
       - name: No features at all.
-        run: cargo check -p bunsen --no-default-features
+        run: |
+          cargo check -p bunsen --no-default-features
+          cargo check -p bunsen-errors --no-default-features
 
-      # Without `std`, bunsen is `no_std`. The host target links `std` for
-      # other crates, which hides a use of it (`f32::sqrt` and the like are
-      # `std`'s), so the check builds for a target with no `std` at all.
+      # Without `std`, bunsen and `bunsen-errors` are `no_std`. The host
+      # target links `std` for other crates, which hides a use of it
+      # (`f32::sqrt` and the like are `std`'s), so the check builds for a
+      # target with no `std` at all.
       - name: No std.
         run: |
           rustup target add thumbv7m-none-eabi
           cargo check -p bunsen --no-default-features --target thumbv7m-none-eabi
+          cargo check -p bunsen-errors --no-default-features --target thumbv7m-none-eabi
 
-      # Each feature of `bunsen` and of `bunsen-tool` alone, so a feature that
-      # leans on another it does not name (an import used only under a
-      # sibling feature, a gate that names the wrong one) fails here: as
+      # Each feature of `bunsen`, `bunsen-errors` and `bunsen-tool` alone, so a
+      # feature that leans on another it does not name (an import used only
+      # under a sibling feature, a gate that names the wrong one) fails here: as
       # `bunsen-tool`'s `speech` without `live` did. Not the backends: they
       # only pass through to burn, `cuda` pulls in an LLVM-based toolchain,
-      # and `metal` builds only on macOS.
+      # and `metal` builds only on macOS. Nor `cube-kernels`, which needs a
+      # cube runtime: each accelerator feature turns it on, and the next step
+      # checks it with one.
       - name: Each feature alone.
         run: |
-          for crate in bunsen bunsen-tool; do
+          for crate in bunsen bunsen-errors bunsen-tool; do
             features=$(cargo metadata --no-deps --format-version 1 \
               | jq -r --arg crate "$crate" \
                   '.packages[] | select(.name == $crate) | .features | keys[]
                    | select(. != "default"
-                            and (IN("cuda", "metal", "vulkan", "wgpu", "flex") | not))')
+                            and (IN("cuda", "metal", "vulkan", "wgpu", "flex",
+                                    "cube-kernels") | not))')
             for feature in $features; do
               echo "::group::$crate $feature"
               cargo check -p "$crate" --no-default-features --features "$feature"
               echo "::endgroup::"
             done
           done
+
+      # `cube-kernels`, which each accelerator feature turns on, with the
+      # runtime it needs: through `wgpu`, and through `vulkan` registered
+      # with burn's fusion (bunsen's `fusion`). The runner has no GPU, so no
+      # step here runs the kernels, and the test steps above don't compile
+      # them: nothing in the workspace turns on a bunsen accelerator feature
+      # unless asked.
+      - name: The cube kernels.
+        run: |
+          cargo check -p bunsen --no-default-features --features wgpu
+          cargo check -p bunsen --no-default-features --features vulkan,fusion
 
       # `cargo publish` verifies each crate outside the workspace, with only
       # its own dependencies. Every other step here builds several crates at

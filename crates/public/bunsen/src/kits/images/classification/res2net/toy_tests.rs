@@ -24,7 +24,7 @@ use crate::{
             ResNetContractConfig,
             ResNetStemKind,
         },
-        support::testing::check_image_toy,
+        support::testing::assert_image_toy,
     },
     support::testing::{
         Leftover,
@@ -61,7 +61,7 @@ fn check_toy(
     policy: Res2NetContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    check_image_toy(
+    assert_image_toy(
         testdata!("res2net").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| load_res2net_tensors(model, weights),

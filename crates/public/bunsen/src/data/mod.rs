@@ -21,7 +21,6 @@
 //!   name over a resource set; providers answer names with rows, a
 //!   [`BuildFactory`] dispatches a spec to them, and the kit's
 //!   [`ConstructInit`] hook builds from the files the cache brought local.
-//! - [`pretrained`]: the kits' prefabs (a geometry by name) and tags.
 //! - [`datasets`]: dataset shard sets, numbered files. A [`ShardSetDescriptor`]
 //!   names a family of files (`shard_00000.parquet`, ...), and a [`ShardSet`]
 //!   binds one to a directory and brings shards in through the disk cache.
@@ -35,19 +34,20 @@
 //!   │                                            │
 //!   │ BuildFactory::resolve(spec, &cache)        │ ResourceSet::given,
 //!   │   provider:ref -> that provider only       │ or deserialized
-//!   │   bare -> each provider that answers       │
-//!   │     bare names, in order; first wins       │
+//!   │   bare -> each provider, in order;         │
+//!   │     first wins                             │
 //!   │   BuildProvider::resolve:                  │
-//!   │     a catalog answers from its builds;     │
-//!   │     HfProvider asks the hub once and       │
-//!   │     keeps the listing in the cache         │
+//!   │     a catalog answers from its builds; a   │
+//!   │     build at a revision pins its files     │
+//!   │     from the hub's listing, kept in the    │
+//!   │     cache                                  │
 //!   ▼                                            │
 //! ResolvedBuild: name, aliases, tags, presets,   │
 //!   args, resources in the catalog's form        │
 //!   │ BuildRef::Named                            │ BuildRef::Given
 //!   ▼                                            ▼
 //! DeferredBuild<H>: the ref, and the hook H::for_resource_set(its files) picks
-//!   │ [with_overlay(resource set)]: the caller's resources win, by slot
+//!   │ [try_with_overlay(resource set)]: the caller's resources win, by slot
 //!   │ load(&cache, &device):
 //!   │   H::plan(ref, cache)              -> the completed ResourceSet
 //!   │   ResourceCache::load(KIT, resource set)  -> LoadedResourceSet
@@ -61,15 +61,14 @@
 //!
 //! - **Spec to build.** [`BuildFactory::resolve`] offers a spec to its
 //!   [`BuildProvider`]s by the [dispatch rules]. A [`CatalogBuildProvider`]
-//!   answers from a catalog's builds, and an [`HfProvider`] from the hub's file
-//!   listing. The answer is a [`ResolvedBuild`], whose files in the loader's
-//!   form are a [`ResourceSet`] of [`Resource`]s. A path or a manifest skips
-//!   this step, since it is a resource set already.
+//!   answers from a catalog's builds. The answer is a [`ResolvedBuild`], whose
+//!   files in the loader's form are a [`ResourceSet`] of [`Resource`]s. A path
+//!   or a manifest skips this step, since it is a resource set already.
 //! - **Build to deferred model.** The build, or the given resource set, becomes
-//!   a [`BuildRef`]. [`DeferredBuild::new`] or
+//!   a [`BuildRef`]. [`DeferredBuild::try_new`] or
 //!   [`DeferredBuild::from_resource_set`] pairs it with the kit's hook, chosen
 //!   by [`ConstructInit::for_resource_set`] from the resources' `format`s.
-//!   [`DeferredBuild::with_overlay`] lays the caller's resources over the
+//!   [`DeferredBuild::try_with_overlay`] lays the caller's resources over the
 //!   build's.
 //! - **Deferred to loaded.** [`DeferredBuild::load`] runs the hook's
 //!   [`plan`](crate::data::builds::ConstructInit::plan), then
@@ -78,9 +77,9 @@
 //!   [`try_init`](crate::data::builds::ConstructInit::try_init). The result is
 //!   a [`Loaded`] handle.
 //!
-//! Prefabs sit beside this pathway. A kit's config names its geometries
-//! ([`Prefabs`]), and a build states the geometry it is built in
-//! ([`BuildRef::stated`]), which a kit's tests check against its prefabs.
+//! A model's geometry is its build's: stated as an argument
+//! ([`BuildRef::stated`]), inherited from its template class, or read from
+//! a file the build binds (a `config.json`). No table names shapes.
 //!
 //! Shards take a shorter path: a dataset's build becomes a
 //! [`ShardSetDescriptor`], a [`ShardSet`] binds it to a directory, and its
@@ -93,9 +92,11 @@
 //! its compiled-in providers. There is no process-wide registry.
 //!
 //! - [`default_resnet_factory`] is the simple case: a catalog provider of
-//!   `torchvision` and `timm` checkpoints, each row naming its prefab.
-//! - [`default_whisper_factory`] is the full one: the catalog provider, then
-//!   `hf:org/repo`.
+//!   `torchvision` and `timm` checkpoints, each row stating its geometry or
+//!   inheriting its architecture class's.
+//! - [`default_whisper_factory`] is the full one: a catalog provider of
+//!   `openai-whisper`'s checkpoints, by name and by upstream's aliases, each
+//!   row's reader chosen by its checkpoint's format.
 //! - [`default_silero_factory`] has one catalog row, `silero/vad-16k`,
 //!   upstream's safetensors.
 //!
@@ -104,9 +105,9 @@
 //! | Feature | Default | What it adds here |
 //! |---------|---------|-------------------|
 //! | `cache` | yes, through `store` | the [`cache`] module; [`ResourceCache`], [`BuildFactory`], [`DeferredBuild`], [`ConstructInit`], [`Loaded`], [`LoadedResourceSet`]; [`ShardSet`]. All local. |
-//! | `fetch` | no | the network at run time: `fetch_file`, `fetch_many` and its `FetchPolicy`, the URL sources of [`ResourceCache`], the download in `ShardSet::fetch`, and the [`HfProvider`] listing. Without it, a file that only a URL can supply is an [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) error. |
+//! | `fetch` | no | the network at run time: `fetch_file`, `fetch_many` and its `FetchPolicy`, the URL sources of [`ResourceCache`], the download in `ShardSet::fetch`, and a revision's Hub listing. Without it, a file that only a URL can supply is an [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) error. |
 //! | `indicatif` | no | implies `fetch`: a byte progress bar per transfer (`IndicatifObserver`, in the default observer stack). |
-//! | `store` | yes | the checkpoint readers: [`SafetensorsCheckpoint`] (the reader for `hf:` rows), the `PyTorch` reader kits read `.pt` checkpoints with, the burnpack, `.nemo` and Phonon ([`fermion`](formats::fermion)) readers. |
+//! | `store` | yes | the checkpoint readers: [`SafetensorsCheckpoint`] (the reader for `transformers` checkpoints), the `PyTorch` reader kits read `.pt` checkpoints with, the burnpack, `.nemo` and Phonon ([`fermion`](formats::fermion)) readers. |
 //!
 //! No bunsen feature reaches the network at build time. `reference` is a
 //! conventional name (see `STYLE.md`), not a bunsen feature: it means "the
@@ -120,9 +121,8 @@
 //! [`DeferredBuild`]: crate::data::builds::DeferredBuild
 //! [`DeferredBuild::from_resource_set`]: crate::data::builds::DeferredBuild::from_resource_set
 //! [`DeferredBuild::load`]: crate::data::builds::DeferredBuild::load
-//! [`DeferredBuild::new`]: crate::data::builds::DeferredBuild::new
-//! [`DeferredBuild::with_overlay`]: crate::data::builds::DeferredBuild::with_overlay
-//! [`HfProvider`]: crate::data::builds::HfProvider
+//! [`DeferredBuild::try_new`]: crate::data::builds::DeferredBuild::try_new
+//! [`DeferredBuild::try_with_overlay`]: crate::data::builds::DeferredBuild::try_with_overlay
 //! [`Loaded`]: crate::data::builds::Loaded
 //! [`LoadedResourceSet`]: resources::LoadedResourceSet
 //! [`ResourceCache`]: resources::ResourceCache
@@ -140,7 +140,6 @@
 //! [`SafetensorsCheckpoint`]: crate::data::formats::SafetensorsCheckpoint
 //! [`ShardSet`]: datasets::ShardSet
 //! [`ShardSetDescriptor`]: datasets::ShardSetDescriptor
-//! [`Prefabs`]: pretrained::Prefabs
 //! [`default_resnet_factory`]: crate::kits::images::classification::resnet::pretrained::default_resnet_factory
 //! [`default_silero_factory`]: crate::kits::speech::vad::silero_vad::pretrained::default_silero_factory
 //! [`default_whisper_factory`]: crate::kits::speech::asr::whisper::pretrained::default_whisper_factory
@@ -155,8 +154,6 @@ pub mod builds;
 pub mod catalog;
 
 pub mod formats;
-
-pub mod pretrained;
 
 pub mod resources;
 

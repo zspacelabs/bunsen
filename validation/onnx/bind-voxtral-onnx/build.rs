@@ -1,10 +1,10 @@
 //! Fetches the Voxtral Realtime reference: under `onnx_gen`,
 //! `onnx-community`'s fp32 ONNX export of
 //! `mistralai/Voxtral-Mini-4B-Realtime-2602`, three graphs (the audio encoder,
-//! the decoder, the token embedding), which `voxtral-model-validation`
-//! compares bunsen against. The checkpoint is not fetched here: the
-//! validation crate's tests load it through bunsen's own pinned row, at run
-//! time, into the weights cache.
+//! the decoder, the token embedding), which `asr-model-validation`
+//! (`voxtral::voxtral`) compares bunsen against. The checkpoint is not fetched
+//! here: the validation crate's tests load it through bunsen's own pinned row,
+//! at run time, into the weights cache.
 //!
 //! `burn-onnx` 0.22 cannot import the export as published, so each graph is
 //! rewritten first, by `rewrite_genai_onnx::rewrite_for_burn_onnx`.

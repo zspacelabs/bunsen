@@ -1,7 +1,7 @@
 //! # `ViT`
 //!
 //! The Vision Transformer family of image models
-//! ([arXiv:2010.11929](https://arxiv.org/abs/2010.11929)), with the
+//! ([Dosovitskiy et al. 2020][ref:dosovitskiy2020]), with the
 //! checkpoints `timm` publishes. A `ViT` cuts an image into square patches,
 //! embeds each as a token, puts a class token (and register tokens) before
 //! them, adds a learnt position embedding, runs a transformer encoder over
@@ -17,24 +17,25 @@
 //! the images through a `ResNetV2` first and cut its map in patches.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`ViTContractConfig`]'s prefabs name the 142 geometries, by timm's
-//! architecture names, generated from timm's own entrypoints
-//! (`tools/gen_vit_prefabs.py`), and
-//! [`default_vit_factory`](pretrained::default_vit_factory) is the index of
-//! 305 timm hub repos (`timm/vit_base_patch16_224.augreg2_in21k_ft_in1k`), and
-//! loads any other of the prefabs' architectures as `hf:timm/<repo>`.
+//! [`ViTContractConfig`]'s architecture classes, in the built-in catalog, name
+//! the 142 geometries, by timm's architecture names, generated from timm's own
+//! entrypoints (by `tools/gen_vit_prefabs.py`, a script in git history at
+//! 56c79ebb), and [`default_vit_factory`](pretrained::default_vit_factory) is the index of
+//! 305 timm hub repos (`timm/vit_base_patch16_224.augreg2_in21k_ft_in1k`).
 //!
 //! # The model
 //!
 //! A `ViT` is the generic vision encoder,
 //! [`VisionEncoderModel`](crate::blocks::transformers::models::vision_encoder::VisionEncoderModel):
-//! the kit has no model type of its own. [`ViTContractConfig`] is the policy
-//! in timm's terms (the image and patch sizes, the width, depth and heads,
-//! the MLP ratio, the `qkv` bias, the class and register tokens, the position
-//! embedding's reach, CLIP's pre-norm, the head's pool and norm, layer scale,
-//! the blocks' norm placement, the final norm, the MLP's and the norms'
-//! kinds, the projections' biases, the norms' epsilon, the activation, a
-//! hybrid's backbone) and lowers to the generic structure;
+//! the kit has no model type of its own. [`ViTContractConfig`], the image
+//! kits' shared `ViT` policy
+//! ([`support::vit`](crate::kits::images::support::vit), re-exported here),
+//! is the policy in timm's terms (the image and patch sizes, the width,
+//! depth and heads, the MLP ratio, the `qkv` bias, the class and register
+//! tokens, the position embedding's reach, CLIP's pre-norm, the head's pool
+//! and norm, layer scale, the blocks' norm placement, the final norm, the
+//! MLP's and the norms' kinds, the projections' biases, the norms' epsilon,
+//! the activation, a hybrid's backbone) and lowers to the generic structure;
 //! `init` builds the model through it.
 //!
 //! The model's parameter paths are the vision encoder's own; [`interop`]
@@ -47,21 +48,24 @@
 //! `vision_transformer_hybrid.py`. Missing today:
 //!
 //! * the `prr` pool
-//! * running at another size than the position embedding's
-//!   (`resample_abs_pos_embed`, `dynamic_img_size`)
+//! * timm's `dynamic_img_size`: its `resample_abs_pos_embed` is antialiased
+//!   bicubic (torch's `a = -0.5` filter). The vision encoder runs at other
+//!   sizes by `transformers`' and upstream `DINOv2`'s unantialiased rules
+//!   ([`PosEmbedResample`](crate::blocks::images::patching::pos_embed_resample::PosEmbedResample)),
+//!   which the policy does not set
 //! * the hybrids on timm's `ResNet`s (`vit_small_resnet26d_224`, untrained) and
 //!   `MobileCLIP`'s (`vit_base_mci_224`), the parallel blocks
 //!   (`ParallelScalingBlock`, `DiffParallelScalingBlock`) and differential
 //!   attention
 //! * QK-norm
+//!
+//! [ref:dosovitskiy2020]: https://arxiv.org/abs/2010.11929
 
 pub mod pretrained;
 
 pub mod interop;
 
-mod contract;
-
 #[cfg(all(test, feature = "store"))]
 mod toy_tests;
 
-pub use contract::*;
+pub use crate::kits::images::support::vit::*;

@@ -17,8 +17,10 @@ use serde::{
 /// One model's timing in one dtype: what it ran on, and each phase.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TimingRecord {
-    /// The validation crate's name in `models.yml` (`qwen3`).
-    pub krate: String,
+    /// The family's name in `models.yml`, its test path's family level
+    /// (`qwen3`); read from an older record's `krate`.
+    #[serde(alias = "krate")]
+    pub family: String,
 
     /// The model's name in `models.yml` (`qwen3-0.6b`).
     pub model: String,
@@ -26,7 +28,7 @@ pub struct TimingRecord {
     /// The catalog build it loaded (`qwen/qwen3-0.6b`).
     pub build: String,
 
-    /// `f32` or `bf16`.
+    /// `f32`, `bf16` or `f16`.
     pub dtype: String,
 
     /// The backend stack the device dispatches to
@@ -130,7 +132,7 @@ impl TimingRecord {
     /// shape of the work.
     pub fn key(&self) -> (String, String, String, usize, usize, usize) {
         (
-            self.krate.clone(),
+            self.family.clone(),
             self.model.clone(),
             self.dtype.clone(),
             self.rows,

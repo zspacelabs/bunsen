@@ -43,6 +43,10 @@ pub trait ConformerTransformerMeta {
 /// Config for [`ConformerTransformer`]: `n_layers` of one block.
 ///
 /// Implements [`ConformerTransformerMeta`].
+///
+/// ## Discussion
+///
+/// [`scale_input`](Self::scale_input) is `NeMo`'s `xscaling`.
 #[derive(Config, Debug)]
 pub struct ConformerTransformerConfig {
     /// The block every layer is built from.
@@ -51,7 +55,7 @@ pub struct ConformerTransformerConfig {
     /// The number of Conformer blocks.
     pub n_layers: usize,
 
-    /// Whether the input is scaled by `sqrt(d_model)` (`NeMo`'s `xscaling`).
+    /// Whether the input is scaled by `sqrt(d_model)`.
     #[config(default = false)]
     pub scale_input: bool,
 }

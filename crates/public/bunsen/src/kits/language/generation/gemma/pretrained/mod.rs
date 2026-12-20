@@ -1,16 +1,15 @@
 //! # Pretrained Gemma models
 //!
 //! From a model's name to a loaded [`GemmaConstruct`],
-//! through the data layer's pretrained machinery
-//! ([`data::pretrained`](crate::data::pretrained)). The whole module needs the
+//! through the data layer's build machinery
+//! ([`data::builds`](crate::data::builds)). The whole module needs the
 //! `store` and `cache` features.
 //!
 //! # The index
 //!
-//! [`default_gemma_factory`] is the index a caller holds, over two providers.
-//! First the catalog rows, the built-in catalog's builds of
-//! [`GEMMA_CATALOG_CONTRACT`], whose geometries are
-//! [`GemmaContractConfig`](crate::kits::language::generation::gemma::GemmaContractConfig)'s prefabs'; each
+//! [`default_gemma_factory`] is the index a caller holds, over its catalog
+//! rows: the built-in catalog's builds of [`GEMMA_CATALOG_CONTRACT`], each read
+//! into a [`GemmaContractConfig`](crate::kits::language::generation::gemma::GemmaContractConfig) from its `config.json`; each
 //! is a `transformers` checkpoint (bf16, but Gemma 2's base models, f32), its
 //! `config.json`, `tokenizer.json`, `tokenizer_config.json` and
 //! `generation_config.json`, and an instruction-tuned Gemma 3's
@@ -25,12 +24,6 @@
 //!   builds.
 //! - Gemma 1: `gemma/gemma-2b` and `gemma/gemma-7b`, and their `-it` builds.
 //!
-//! Then `hf:org/repo` names any Hugging Face repo in a `transformers` Gemma's
-//! layout: its safetensors checkpoint (one file or shards), its
-//! `config.json`, which gives the geometry
-//! ([`gemma_config_from_path`](super::interop::transformers::gemma_config_from_path)), and
-//! those of its tokenizer, generation and template files it has.
-//!
 //! Every file of a catalog row is pinned to its digest and fetched from a
 //! fixed revision of its mirror.
 //!
@@ -41,7 +34,7 @@
 //! [`GenerationPolicy`](crate::kits::support::model_config::GenerationPolicy),
 //! for a chat driver. Every row's base holds what its `generation_config.json`
 //! names (the stop tokens, and the sampling), probed when the catalog is
-//! built; an `hf:` repo's is probed when it loads.
+//! built.
 //!
 //! # Loading
 //!
@@ -49,13 +42,12 @@
 //! resolves a name to a deferred model carrying [`GemmaConstructConfig`],
 //! brings every file local through the cache, and reads the checkpoint into
 //! its geometry through
-//! [`load_gemma`](super::interop::transformers::load_gemma). The
+//! [`TransformersLmKit::load`](crate::kits::support::pretrained::TransformersLmKit::load), under the kit's rekey. The
 //! tokenizer, generation and template files are handed back as paths,
 //! unread: the kit's model is ids in and logits out.
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

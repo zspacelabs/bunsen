@@ -11,7 +11,9 @@ use serde::Deserialize;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::speech::tts::{
         driver::TtsVoiceInfo,
@@ -55,28 +57,27 @@ impl Zonos3VoiceInfoMirror {
 /// The voices a `voices.json` describes, by name.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// a document that is not a map of names to voice descriptions.
 pub fn zonos3_voice_info_from_str(
     json: &str
 ) -> BunsenResult<BTreeMap<String, Zonos3VoiceInfoMirror>> {
-    serde_json::from_str(json)
-        .map_err(|e| BunsenError::invalid_resource(format!("a voices.json: {e}")))
+    serde_json::from_str(json).or_category(BunsenErrorCategory::Malformed, "a voices.json")
 }
 
 /// Attaches what `info` says to the `voices` it names; a voice it does not
 /// name keeps none.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// a description of a voice there is not: the two files disagree.
-pub fn with_zonos3_voice_info(
+pub fn try_with_zonos3_voice_info(
     voices: &mut BTreeMap<String, Zonos3Voice>,
     info: BTreeMap<String, Zonos3VoiceInfoMirror>,
 ) -> BunsenResult<()> {
     for (name, info) in info {
         let voice = voices.get_mut(&name).ok_or_else(|| {
-            BunsenError::invalid_resource(format!("voices.json describes {name}, not a voice"))
+            BunsenError::malformed(format!("voices.json describes {name}, not a voice"))
         })?;
         voice.info = Some(info.voice_info(&name));
     }
@@ -98,10 +99,10 @@ mod tests {
         }
     }
 
-    /// `with_zonos3_voice_info` describes each voice it names (style, gender,
-    /// language as description), leaves the others undescribed, keeps a null
-    /// style as none, and refuses info for a voice that does not exist; a voice
-    /// info file that is not a map is `InvalidResource`.
+    /// `try_with_zonos3_voice_info` describes each voice it names (style,
+    /// gender, language as description), leaves the others undescribed, keeps a
+    /// null style as none, and refuses info for a voice that does not exist; a
+    /// voice info file that is not a map is `Malformed`.
     #[test]
     fn test_voice_info() {
         let mut voices =
@@ -115,14 +116,14 @@ mod tests {
         .unwrap();
         let mut ada_only = info.clone();
         ada_only.remove("Bo");
-        with_zonos3_voice_info(&mut voices, ada_only).unwrap();
+        try_with_zonos3_voice_info(&mut voices, ada_only).unwrap();
         let ada = voices["Ada"].info.as_ref().unwrap();
         assert_eq!(ada.name, "Ada");
         assert_eq!(ada.style.as_deref(), Some("Irish"));
         assert_eq!(ada.gender.as_deref(), Some("female"));
         assert_eq!(ada.description.as_deref(), Some("English"));
         assert_eq!(voices["Bo"].info, None, "undescribed");
-        with_zonos3_voice_info(&mut voices, info.clone()).unwrap();
+        try_with_zonos3_voice_info(&mut voices, info.clone()).unwrap();
         assert_eq!(
             voices["Bo"].info.as_ref().unwrap().style,
             None,
@@ -131,7 +132,7 @@ mod tests {
 
         let mut stray = info;
         stray.insert("Cy".into(), stray["Ada"].clone());
-        ErrorMatcher::invalid_resource().assert_err(&with_zonos3_voice_info(&mut voices, stray));
-        ErrorMatcher::invalid_resource().assert_err(&zonos3_voice_info_from_str("[]"));
+        ErrorMatcher::malformed().assert_err(&try_with_zonos3_voice_info(&mut voices, stray));
+        ErrorMatcher::malformed().assert_err(&zonos3_voice_info_from_str("[]"));
     }
 }

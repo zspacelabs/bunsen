@@ -97,7 +97,7 @@ impl SileroVadSignalConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when `n_freq` is below 2, which leaves no
     /// stride.
     pub fn try_to_stft(&self) -> BunsenResult<SileroVadStftConfig> {
@@ -145,7 +145,7 @@ impl ToStructureConfig for SileroVadSignalConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when `n_freq` is below 2, or when
     /// `d_hidden` or `d_bottleneck` is 0.
     fn try_to_structure(&self) -> BunsenResult<SileroVadStructureConfig> {
@@ -193,7 +193,7 @@ impl ToStructureConfig for SileroVadStftConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when `n_freq`, `stft_kernel`,
     /// `stft_stride`, `d_hidden` or `d_bottleneck` is 0. Each would build a
     /// model that panics in its first `forward` (or, with a zero
@@ -376,7 +376,7 @@ impl SileroVadStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the encoder input does not match the
     /// magnitude bin count, or if the LSTM / head widths are inconsistent.
     pub fn try_validate(&self) -> BunsenResult<()> {
@@ -494,8 +494,9 @@ impl ModuleInit<SileroVad> for SileroVadStructureConfig {
 /// [`default_silero_factory`](crate::kits::speech::vad::silero_vad::pretrained::default_silero_factory).
 ///
 /// The cross-checks against the ONNX reference live in the
-/// `silero-model-validation` crate. On the burn CUDA backend alone the model
-/// diverges from those golden tests, which points at a backend bug.
+/// `vad-model-validation` (`silero_vad::silero_vad`) crate. On the burn CUDA
+/// backend alone the model diverges from those golden tests, which points at a
+/// backend bug.
 #[derive(Module, Debug)]
 pub struct SileroVad {
     sample_rate: usize,
@@ -1104,7 +1105,7 @@ mod tests {
     }
 
     /// A structure whose encoder input does not match the magnitude bins is
-    /// `Illegal`, with a `ConstraintError` cause.
+    /// `Constraint`, with a `ConstraintError` cause.
     #[test]
     fn test_validate_rejects_mismatch() {
         // An encoder whose input does not match the magnitude bins is invalid.
@@ -1112,7 +1113,7 @@ mod tests {
             encoder: encoder_config(64, 128, 64),
             ..SileroVadSignalConfig::standard_16khz().to_structure()
         };
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&bad.try_validate());
     }
@@ -1122,10 +1123,10 @@ mod tests {
     #[test]
     fn test_try_to_structure_rejects_zero_freq_bins() {
         let signal = SileroVadSignalConfig::new(16000, 0);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&signal.try_to_stft());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&signal.try_to_structure());
     }
@@ -1136,10 +1137,10 @@ mod tests {
     #[test]
     fn test_try_to_structure_rejects_one_freq_bin() {
         let signal = SileroVadSignalConfig::new(16000, 1);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&signal.try_to_stft());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&signal.try_to_structure());
     }
@@ -1153,7 +1154,7 @@ mod tests {
             stft_stride: 0,
             ..SileroVadSignalConfig::standard_16khz().to_stft()
         };
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&stft.try_to_structure());
     }
@@ -1184,7 +1185,7 @@ mod tests {
             ("d_hidden", standard.clone().with_d_hidden(0)),
             ("d_bottleneck", standard.clone().with_d_bottleneck(0)),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .cause(predicate(
                     format!("a zero {field}"),
                     move |c: &ConstraintError| c.field == field && c.rule == Rule::ZeroOrEmpty,
@@ -1194,7 +1195,7 @@ mod tests {
 
         // The signal policy reaches the same check through its refinement.
         let signal = SileroVadSignalConfig::standard_16khz().with_d_hidden(0);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&signal.try_to_structure());
     }

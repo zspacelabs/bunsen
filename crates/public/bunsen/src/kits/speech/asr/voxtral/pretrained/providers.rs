@@ -6,9 +6,8 @@ use crate::{
     data::builds::{
         BuildFactory,
         BuildProvider,
-        HfProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Voxtral kit's name: its rows' `kit` tag.
@@ -38,17 +37,12 @@ pub const VOXTRAL_CATALOG_CONTRACT: &str = "voxtral-asr";
 /// The name [`default_voxtral_factory`] loads when a caller names none.
 pub const DEFAULT_VOXTRAL_MODEL: &str = "mistralai/voxtral/voxtral-mini-4b-realtime-2602";
 
-/// Voxtral's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in the published layout (its
-/// safetensors checkpoint, one file or shards, its `config.json`, and its
-/// `tekken.json` as the vocabulary).
+/// Voxtral's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_voxtral_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
-            VOXTRAL_CATALOG_CONTRACT,
-        )),
-        Arc::new(HfProvider::new().with_extra_file(VOCABULARY, "tekken.json", TEKKEN_JSON)),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(VOXTRAL_CATALOG_CONTRACT),
+    )]
 }
 
 /// Voxtral's factory over [`default_voxtral_providers`], building through
@@ -58,11 +52,13 @@ pub fn default_voxtral_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`VoxtralConstruct`](crate::kits::speech::asr::voxtral::VoxtralConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_voxtral_factory() -> BunsenResult<BuildFactory<VoxtralConstructConfig>> {
-    BuildFactory::new().with_providers(default_voxtral_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_voxtral_factory() -> BuildFactory<VoxtralConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_voxtral_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -70,33 +66,29 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::{
-        data::pretrained::Prefabs,
-        kits::speech::asr::voxtral::VoxtralRealtimeConfig,
-    };
 
-    /// The row is pinned, states a prefab's geometry, and answers by its
-    /// qualified, short and aliased names.
+    /// The row is pinned, states a geometry that reads as a config, and
+    /// answers by its qualified, short and aliased names.
     #[test]
     fn test_rows_are_pinned_and_named() {
-        let map = crate::data::catalog::BuiltinCatalog::get()
+        let map = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("mistralai/voxtral-mini-4b-realtime-2602")
             .unwrap()
             .resource_set();
-        map.validate().unwrap();
+        map.validate();
         for key in [CHECKPOINT, VOCABULARY] {
             let resource = map.get(key).unwrap();
             assert!(resource.is_pinned(), "{key}");
             assert_eq!(resource.urls().len(), 1, "{key}");
         }
 
-        let factory = default_voxtral_factory().unwrap();
+        let factory = default_voxtral_factory();
         assert_eq!(
             factory.ids(),
             ["catalog:mistralai/voxtral/voxtral-mini-4b-realtime-2602"]
         );
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         for spec in [
             DEFAULT_VOXTRAL_MODEL,
             "voxtral-mini-4b-realtime-2602",
@@ -105,18 +97,12 @@ mod tests {
         ] {
             let (_, row) = factory.lookup(spec).unwrap();
             assert_eq!(row.name, DEFAULT_VOXTRAL_MODEL, "{spec}");
-            // Its geometry is stated, reads as a config, and is a prefab's.
+            // Its geometry is stated, and reads as a config.
             let geometry = &row.args[crate::data::builds::GEOMETRY].value;
             serde_json::from_value::<crate::kits::speech::asr::voxtral::VoxtralRealtimeConfig>(
                 geometry.clone(),
             )
             .unwrap();
-            assert!(
-                VoxtralRealtimeConfig::PREFABS
-                    .iter()
-                    .any(|(_, prefab)| serde_json::to_value(prefab()).unwrap() == *geometry),
-                "{spec}: its geometry is no prefab's"
-            );
         }
     }
 

@@ -71,7 +71,7 @@ pub trait ConvBlock2dMeta {
     /// Returns the padding configuration.
     fn padding(&self) -> PaddingConfig2d;
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     fn variant(&self) -> Conv2dVariantOptions;
 
     /// Predicts the output resolution for a given input resolution.
@@ -94,7 +94,7 @@ pub trait ConvBlock2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if there is no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if there is no
     /// legal output resolution (the kernel does not fit the padded input).
     /// The message names the input resolution and the convolution geometry.
     fn try_output_resolution(
@@ -150,6 +150,11 @@ pub trait ConvBlock2dMeta {
 ///
 /// Auto-matches the norm layer input channels
 /// to the conv layer's output channels.
+///
+/// ## Discussion
+///
+/// The [`variant`](Self::variant) carries timm's conv variants: SAME padding
+/// and weight standardization.
 #[derive(Config, Debug)]
 pub struct ConvBlock2dConfig {
     /// The [`Conv2d`] config.
@@ -162,7 +167,7 @@ pub struct ConvBlock2dConfig {
     #[config(default = "Some(BunsenActivationConfig::Relu)")]
     pub act: Option<BunsenActivationConfig>,
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     #[config(default = "Conv2dVariantOptions::new()")]
     pub variant: Conv2dVariantOptions,
 
@@ -213,6 +218,38 @@ impl ConvBlock2dMeta for ConvBlock2dConfig {
 }
 
 impl ConvBlock2dConfig {
+    /// A bias-free `kernel x kernel` conv from `channels[0]` to
+    /// `channels[1]` at `stride`, padded `kernel / 2` on every side; no norm,
+    /// and no activation.
+    ///
+    /// The padding keeps an odd kernel's size at stride 1 and halves it,
+    /// rounding up, at stride 2.
+    ///
+    /// ```
+    /// use bunsen::blocks::conv::{
+    ///     ConvBlock2dConfig,
+    ///     ConvBlock2dMeta,
+    /// };
+    ///
+    /// let block = ConvBlock2dConfig::padded([8, 16], 3, 2);
+    /// assert_eq!(block.try_output_resolution([7, 8]).unwrap(), [4, 4]);
+    /// ```
+    pub fn padded(
+        channels: [usize; 2],
+        kernel: usize,
+        stride: usize,
+    ) -> Self {
+        let pad = kernel / 2;
+        Self::new(
+            Conv2dConfig::new(channels, [kernel, kernel])
+                .with_stride([stride, stride])
+                .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
+                .with_bias(false),
+        )
+        .with_norm(None)
+        .with_act(None)
+    }
+
     /// Adjust the norm features to match the conv output size.
     ///
     /// [`Self::init`] does this automatically.
@@ -228,9 +265,9 @@ impl ConvBlock2dConfig {
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a SAME-padded
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a SAME-padded
 /// conv with padding of its own, or a last-axis norm
-/// ([`try_check_channels_first`](BunsenNormalizationConfig::try_check_channels_first)).
+/// ([`check_channels_first`](BunsenNormalizationConfig::check_channels_first)).
 impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
     fn try_init(
         &self,
@@ -239,7 +276,7 @@ impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
         self.variant
             .try_check("ConvBlock2dConfig", &self.conv.padding)?;
         if let Some(norm) = &self.norm {
-            norm.try_check_channels_first("ConvBlock2dConfig", "norm")?;
+            norm.check_channels_first("ConvBlock2dConfig", "norm")?;
         }
         let out_channels = self.out_channels();
         Ok(ConvBlock2d {
@@ -278,6 +315,11 @@ impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
 /// Implements [`ConvBlock2dMeta`].
 ///
 /// Built by [`ConvBlock2dConfig`].
+///
+/// ## Discussion
+///
+/// The [`variant`](Self::variant) carries timm's conv variants: SAME padding
+/// and weight standardization.
 #[derive(Module, Debug)]
 pub struct ConvBlock2d {
     /// Internal Conv2d layer.
@@ -289,7 +331,7 @@ pub struct ConvBlock2d {
     /// Activation layer.
     pub act: Option<BunsenActivation>,
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     #[module(skip)]
     pub variant: Conv2dVariantOptions,
 
@@ -623,6 +665,7 @@ mod tests {
         blocks::norm::BunsenLayerNormConfig,
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_config_eq,
             cpu_device,
             seeded_tensor,
         },
@@ -640,7 +683,7 @@ mod tests {
             BunsenLayerNormConfig::new(0),
         ))
         .try_init(&device);
-        ErrorMatcher::illegal().assert_err(&result);
+        ErrorMatcher::constraint().assert_err(&result);
         let built: ConvBlock2d = block(BunsenNormalizationConfig::ChannelLayer(
             BunsenLayerNormConfig::new(0),
         ))
@@ -669,6 +712,27 @@ mod tests {
         assert_eq!(config.out_channels(), 4);
         assert_eq!(config.groups(), 1);
         assert_eq!(config.stride(), [2, 2]);
+    }
+
+    /// `padded` is a bias-free conv at the stride, padded `kernel / 2` on
+    /// every side, with no norm and no activation.
+    #[test]
+    fn test_padded() {
+        for (kernel, stride) in [(1, 1), (3, 1), (3, 2), (4, 2), (5, 1)] {
+            let pad = kernel / 2;
+            assert_config_eq(
+                &format!("kernel {kernel}, stride {stride}"),
+                &ConvBlock2dConfig::padded([2, 4], kernel, stride),
+                &ConvBlock2dConfig::new(
+                    Conv2dConfig::new([2, 4], [kernel, kernel])
+                        .with_stride([stride, stride])
+                        .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
+                        .with_bias(false),
+                )
+                .with_norm(None)
+                .with_act(None),
+            );
+        }
     }
 
     /// `try_output_resolution` follows true conv arithmetic per dimension
@@ -712,8 +776,8 @@ mod tests {
 
         // No legal output when the kernel cannot fit.
         let too_big = block(Conv2dConfig::new([2, 4], [5, 5]).with_padding(PaddingConfig2d::Valid));
-        ErrorMatcher::illegal()
-            .constraint("ConvBlock2d", "input_resolution")
+        ErrorMatcher::constraint()
+            .constraint_on("ConvBlock2d", "input_resolution")
             .message_contains("[3, 3] has no legal output resolution")
             .assert_err(&too_big.try_output_resolution([3, 3]));
     }
@@ -831,7 +895,7 @@ mod tests {
             Conv2dConfig::new([2, 4], [3, 3]).with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1)),
         )
         .with_variant(Conv2dVariantOptions::new().with_same_pad(true));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("a SAME-padded conv pads its input")
             .assert_err(&padded.try_init(&device));
     }

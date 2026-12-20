@@ -56,13 +56,16 @@
 //!   block and in a kit's policy alike, its width filled in where it sits. A
 //!   block whose norm or activation would be fixed takes the slot, its default
 //!   the fixed choice, without waiting for a kit to need another.
-//! - **A block names no kit and no model family**, nor links one, except in a
-//!   `## Discussion` section at the end of its structure doc (the type's or
-//!   module's main doc, not a method's, field's or variant's), which may name
-//!   the models, papers and kits it comes from or serves. Elsewhere its docs
-//!   describe the mechanism: what a model uses a block for is the model's to
-//!   say. Upstream library names a field mirrors (timm's, `torch.nn`'s) are not
-//!   model families.
+//! - **A block names no kit, no model family and no upstream library's names**,
+//!   nor links a kit, except in a `## Discussion` section at the end of its
+//!   structure doc (the type's or module's main doc, not a method's, field's or
+//!   variant's). There it may name the models, papers and kits it comes from or
+//!   serves, and the names an upstream library gives its parts: a class, an
+//!   attribute or a function a field or method mirrors. Model, family and paper
+//!   names may also go in an `## Architecture` section where one exists.
+//!   Elsewhere its docs describe the mechanism in bunsen's own terms: what a
+//!   model uses a block for is the model's to say, and what an upstream names a
+//!   part is that upstream's.
 //! - **A block that decodes or streams takes its state as an argument and never
 //!   holds it**, as [Ops and blocks](crate::ops#ops-and-blocks) defines:
 //!   [`CausalSelfAttention::forward`] takes a [`KVCache`]. One model then
@@ -113,10 +116,9 @@
 //!   set.** The machinery is generic
 //!   ([`CausalDecoderBlock::layer_rekey`](transformers::decoders::causal::CausalDecoderBlock::layer_rekey)
 //!   over a [`DecoderLayerKeys`](transformers::decoders::causal::DecoderLayerKeys),
-//!   `MapSeq2d::one_based_conv_rekey`); the names an ecosystem gives a block's
-//!   parts (`PyTorch`'s `nn.TransformerEncoderLayer`, for one) are that
-//!   ecosystem's interop's, outside `blocks`. Blocks stay format-free, and an
-//!   ecosystem's names live in one place.
+//!   `MapSeq2d::one_based_conv_rekey`); the key names an ecosystem gives a
+//!   block's parts are that ecosystem's interop's, outside `blocks`. Blocks
+//!   stay format-free, and an ecosystem's names live in one place.
 //! - **A change that moves a block onto other combinators is a correct
 //!   rewrite**, held to every kit built on the block: each kit is checked
 //!   against its reference on a small real row, or, where none exists, the old
@@ -145,7 +147,8 @@
 //!   changes `FeatureStacking` (frames stacked and projected),
 //!   `DwStridingSubsampling` (depthwise-striding convolutions) and
 //!   `SubpixelUpsample1d` (a sub-pixel convolution), `EncoderSubsampling`, an
-//!   encoder front end chosen by config, and the DAC decoder.
+//!   encoder front end chosen by config, and a vocoder's decoder
+//!   (`DacDecoder`).
 //! - [`images`]: vision blocks.
 //!   - [`images::anti_alias`]: anti-aliased downsampling, `BlurPool2d`.
 //!   - [`images::attention`]: channel attention, `SqueezeExcite` and `Eca`,
@@ -214,6 +217,7 @@
 //! - The Llama and Whisper layer names are in
 //!   `kits::support::transformers::interop`, and `PyTorch`'s
 //!   `nn.TransformerEncoderLayer`'s in `kits::support::torch::interop`.
+//! - `DacDecoder` is DAC's decoder.
 //! - The Conformer encoder, with its depthwise-striding subsampling
 //!   (`DwStridingSubsampling`), is the `FastConformer`'s; `PatchEmbed` is the
 //!   Swin Transformer V2 patch embedding; and `SplitResidualVectorQuantizer` is

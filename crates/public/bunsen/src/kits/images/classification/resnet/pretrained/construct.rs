@@ -4,17 +4,27 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::resnet::{
             ResNetContractConfig,
+            interop::{
+                timm::{
+                    resnet_contract_config,
+                    try_with_resnet_timm_config,
+                },
+                torchvision::load_resnet,
+            },
             pretrained::RESNET_KIT,
         },
         support::{
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
             timm::interop::TimmModelConfigMirror,
         },
@@ -38,31 +48,37 @@ use crate::{
 /// config on the deferred model's `hook`, then load it;
 /// `examples/resnet_tiny` swaps the activation this way before the
 /// weights land.
-pub type ResNetConstructConfig = TimmConstructConfig<ResNetContractConfig>;
+pub type ResNetConstructConfig = ImageConstructConfig<ResNetContractConfig>;
 
-impl TimmImageContract for ResNetContractConfig {
+impl ImageKitContract for ResNetContractConfig {
     type Model = ConvNetModel;
 
+    const CATALOG_CONTRACT: &'static str = super::RESNET_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "ResNetConstructConfig";
     const KIT: &'static str = RESNET_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.num_classes
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.num_classes)
     }
 
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
-        crate::kits::images::classification::resnet::interop::timm::resnet_contract_config(config)
+        resnet_contract_config(config)
+    }
+
+    fn try_with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        try_with_resnet_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<ConvNetModel> {
-        crate::kits::images::classification::resnet::interop::torchvision::load_resnet(
-            loaded, config, device, policy,
-        )
+        load_resnet(loaded, config, device, policy)
     }
 }
 
@@ -86,8 +102,8 @@ mod tests {
                 GEOMETRY,
             },
             cache::BunsenDiskCacheOptions,
+            catalog::architecture_geometry,
             formats::LoadPolicy,
-            pretrained::Prefabs,
             resources::{
                 ResourceCache,
                 ResourceCacheOptions,
@@ -95,14 +111,13 @@ mod tests {
             },
         },
         errors::{
-            BunsenErrorKind,
+            BunsenBlame,
             ConstraintError,
             LookupError,
             Rule,
             testing::{
                 ErrorMatcher,
                 predicate,
-                value,
             },
         },
         kits::images::{
@@ -133,7 +148,7 @@ mod tests {
 
     /// An offline cache under `dir`.
     fn offline_cache(dir: &Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -147,10 +162,7 @@ mod tests {
 
     /// The hook and the deferred model of the `resnet50` row.
     fn resnet50_row(cache: &ResourceCache) -> (ResNetConstructConfig, BuildRef) {
-        let named = default_resnet_factory()
-            .unwrap()
-            .resolve("resnet50", cache)
-            .unwrap();
+        let named = default_resnet_factory().resolve("resnet50", cache).unwrap();
         (named.config.clone(), named.model)
     }
 
@@ -161,10 +173,11 @@ mod tests {
         file
     }
 
-    /// A refusal, of one of `kinds`, for a missing `with_config` config.
-    fn missing_config(kinds: &[BunsenErrorKind]) -> ErrorMatcher {
-        ErrorMatcher::new()
-            .with_kind_matching(value::one_of(kinds.to_vec()))
+    /// A `Constraint` refusal, blamed on `blame`, for a missing `with_config`
+    /// config.
+    fn missing_config(blame: BunsenBlame) -> ErrorMatcher {
+        ErrorMatcher::constraint()
+            .blame(blame)
             .cause(predicate("a missing config", |e: &ConstraintError| {
                 e.field == "config" && e.rule == Rule::Missing
             }))
@@ -178,7 +191,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = offline_cache(dir.path());
         let named = default_resnet_factory()
-            .unwrap()
             .resolve("torchvision/resnet18", &cache)
             .unwrap()
             .model;
@@ -197,28 +209,31 @@ mod tests {
         );
     }
 
-    /// The hook builds a row from the prefab the row names.
+    /// The hook builds a row from the architecture class the row names.
     #[test]
-    fn test_the_hook_takes_the_prefab_a_row_names() {
+    fn test_the_hook_takes_the_geometry_a_row_names() {
         let dir = tempfile::tempdir().unwrap();
         let (hook, named) = resnet50_row(&offline_cache(dir.path()));
         assert_config_eq(
             "resnet50",
             &hook.config_for(&named, None).unwrap(),
-            &ResNetContractConfig::expect_prefab("resnet50"),
+            &architecture_geometry::<ResNetContractConfig>("resnet-classifier", &"resnet50")
+                .unwrap(),
         );
     }
 
-    /// An explicit config wins over a row's prefab, and builds a given
-    /// checkpoint.
+    /// An explicit config wins over a row's architecture class, and builds a
+    /// given checkpoint.
     #[test]
     fn test_an_explicit_config_wins() {
         let dir = tempfile::tempdir().unwrap();
         let (hook, named) = resnet50_row(&offline_cache(dir.path()));
-        let resnet18 = ResNetContractConfig::expect_prefab("resnet18");
+        let resnet18 =
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &"resnet18")
+                .unwrap();
         let explicit = hook.with_config(resnet18.clone());
         assert_config_eq(
-            "an explicit config wins over the prefab",
+            "an explicit config wins over the class's geometry",
             &explicit.config_for(&named, None).unwrap(),
             &resnet18,
         );
@@ -234,26 +249,22 @@ mod tests {
         );
     }
 
-    /// A checkpoint path is not a name the factory knows: resolving it is a
-    /// `Lookup` refusal.
+    /// A checkpoint path is not a name the factory knows: resolving it is an
+    /// `Absent` refusal.
     #[test]
     fn test_a_path_is_not_a_factory_name() {
         let dir = tempfile::tempdir().unwrap();
         let file = junk_checkpoint(dir.path());
         let spec = file.to_str().unwrap();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains(&format!("no pretrained {spec:?}"))
             .has_cause::<LookupError>()
-            .assert_err(
-                &default_resnet_factory()
-                    .unwrap()
-                    .resolve(spec, &offline_cache(dir.path())),
-            );
+            .assert_err(&default_resnet_factory().resolve(spec, &offline_cache(dir.path())));
     }
 
-    /// A given checkpoint with neither a prefab nor an explicit config is
-    /// refused, by the hook and through the loading pathway, before its bytes
-    /// are read.
+    /// A given checkpoint with neither a architecture class nor an explicit
+    /// config is refused, by the hook and through the loading pathway, before
+    /// its bytes are read.
     #[test]
     fn test_a_given_checkpoint_needs_a_config() {
         let dir = tempfile::tempdir().unwrap();
@@ -261,7 +272,7 @@ mod tests {
         let (hook, _) = resnet50_row(&cache);
         let file = junk_checkpoint(dir.path());
         let given = BuildRef::from(ResourceSet::given("mine", CHECKPOINT, &file));
-        missing_config(&[BunsenErrorKind::Illegal]).assert_err(&hook.config_for(&given, None));
+        missing_config(BunsenBlame::Caller).assert_err(&hook.config_for(&given, None));
 
         // Through the pathway: the refusal comes before the file is read.
         let err = DeferredBuild::<ResNetConstructConfig>::from_resource_set(ResourceSet::given(
@@ -273,9 +284,9 @@ mod tests {
             &cpu_device(),
             LoadPolicy::load_as_stored(),
         );
-        // The loading pathway is an input boundary, which may re-mark the
-        // hook's `Illegal` as `Policy`.
-        missing_config(&[BunsenErrorKind::Policy]).assert_err(&err);
+        // The loading pathway is an input boundary, which passes the hook's
+        // `Caller` blame to the user.
+        missing_config(BunsenBlame::User).assert_err(&err);
     }
 
     /// A stated geometry that doesn't read as a config is an error, which a
@@ -291,7 +302,7 @@ mod tests {
                 .expect("a stated geometry")
                 .value = serde_json::json!({"layers": "not a list"});
         }
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("doesn't read as its config")
             .assert_err(&hook.config_for(&bad, None));
     }

@@ -133,7 +133,7 @@ impl OperationRunner {
     /// A result containing an `OperationRunner` if successful, or an error
     /// if the binding fails.
     #[must_use]
-    pub fn new_for_plan(
+    pub fn try_new_for_plan(
         table_schema: Arc<FirehoseTableSchema>,
         build_plan: Arc<BuildPlan>,
         env: &dyn FirehoseOperatorEnvironment,

@@ -3,8 +3,9 @@
 use std::path::Path;
 
 use crate::errors::{
-    BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     sys_at,
 };
 
@@ -14,10 +15,12 @@ use crate::errors::{
 ///
 /// # Errors
 /// When the file can't be read;
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
-/// naming the file, with the parser's message, when it does not fit `T`.
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
+/// naming the file, with the parser's error as its cause, when it does not
+/// fit `T`.
 pub fn json_mirror_from_path<T: serde::de::DeserializeOwned>(path: &Path) -> BunsenResult<T> {
     let text = std::fs::read_to_string(path).map_err(sys_at("read", path))?;
-    serde_json::from_str(&text)
-        .map_err(|e| BunsenError::invalid_resource(format!("{}", path.display())).with_cause(e))
+    serde_json::from_str(&text).or_category_with(BunsenErrorCategory::Malformed, || {
+        path.display().to_string()
+    })
 }

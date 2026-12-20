@@ -25,7 +25,7 @@ use crate::errors::{
 /// `[rows, cols]` values, row-major.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// `bits` is not one of 2, 3, 4, 5, 6 or 8, `group_size` does not divide
 /// `cols`, or a buffer's length does not fit the shape.
 pub fn dequantize_mlx_affine(
@@ -37,7 +37,7 @@ pub fn dequantize_mlx_affine(
     bits: u32,
     group_size: usize,
 ) -> BunsenResult<Vec<f32>> {
-    let bad = |why: String| BunsenError::invalid_resource(format!("an MLX affine tensor: {why}"));
+    let bad = |why: String| BunsenError::malformed(format!("an MLX affine tensor: {why}"));
     if !matches!(bits, 2 | 3 | 4 | 5 | 6 | 8) {
         return Err(bad(format!("{bits}-bit codes")));
     }
@@ -92,7 +92,7 @@ mod tests {
 
     /// Hand-packed four-bit codes dequantize as `scale * code + bias` per
     /// group; a bit width MLX does not use, or a group size that does not
-    /// divide the columns, is an `InvalidResource`.
+    /// divide the columns, is a `Malformed`.
     #[test]
     fn test_hand_packed_codes() {
         // Two rows of 32 four-bit codes: row 0 is 0..16 twice, row 1 is all 15.
@@ -117,12 +117,12 @@ mod tests {
         assert_eq!(dense[17], 3.0);
         assert_eq!(dense[32], 6.5);
         assert_eq!(dense[63], 7.5);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("an MLX affine tensor: 7-bit codes")
             .assert_err(&dequantize_mlx_affine(
                 &words, &[1.0; 4], &[0.0; 4], 2, 32, 7, 16,
             ));
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("an MLX affine tensor: groups of 12 over 32 columns")
             .assert_err(&dequantize_mlx_affine(
                 &words, &[1.0; 4], &[0.0; 4], 2, 32, 4, 12,

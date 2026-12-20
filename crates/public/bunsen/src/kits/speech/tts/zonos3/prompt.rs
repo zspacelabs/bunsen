@@ -39,7 +39,9 @@ use super::blocks::{
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::tokens::Tokenizer,
 };
@@ -116,8 +118,8 @@ pub fn zonos3_text_ids(
     out.push(ZONOS3_BOS);
     for id in ids {
         out.push(
-            u32::try_from(id).map_err(|_| {
-                BunsenError::invalid_resource(format!("a text id {id} outside u32"))
+            u32::try_from(id).or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("a text id {id} outside u32")
             })?,
         );
     }
@@ -286,7 +288,7 @@ impl Zonos3PromptConfig {
     /// The prompt of `request`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for reference
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for reference
     /// codes that are empty, not `n` wide, or past the codebooks' range; a
     /// bucket past its condition's; more buckets than conditions; or a
     /// silence frame not `n` wide.
@@ -309,7 +311,7 @@ impl Zonos3PromptConfig {
                         f.len() != n || f.iter().any(|&c| c as usize >= self.codebook_size)
                     })
                 {
-                    return Err(BunsenError::illegal(format!(
+                    return Err(BunsenError::constraint(format!(
                         "reference codes must be non-empty frames of {n} codes below {}",
                         self.codebook_size
                     )));
@@ -325,7 +327,7 @@ impl Zonos3PromptConfig {
         }
 
         if request.condition_buckets.len() > self.unknown_buckets.len() {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "{} condition buckets for {} conditions",
                 request.condition_buckets.len(),
                 self.unknown_buckets.len()
@@ -341,7 +343,7 @@ impl Zonos3PromptConfig {
                 .flatten()
                 .unwrap_or(unknown);
             if bucket > unknown {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "condition {i}'s bucket {bucket} of {unknown}"
                 )));
             }
@@ -358,7 +360,7 @@ impl Zonos3PromptConfig {
         let silence_rows = request.silence_prefill_frames;
         if silence_rows > 0 {
             if self.silence_frame.len() != n {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "a silence frame of {} codes for {n} codebooks",
                     self.silence_frame.len()
                 )));
@@ -491,9 +493,9 @@ mod tests {
         assert_eq!(prompt.condition_buckets, [4, 6]);
     }
 
-    /// `build` refuses as `Illegal`, with an exact message, empty or malformed
-    /// reference codes, a bucket past its condition's, and more buckets than
-    /// conditions.
+    /// `build` refuses as `Constraint`, with an exact message, empty or
+    /// malformed reference codes, a bucket past its condition's, and more
+    /// buckets than conditions.
     #[test]
     fn test_refusals() {
         let request = |speaker, buckets| Zonos3PromptRequest {
@@ -522,7 +524,7 @@ mod tests {
                 "3 condition buckets for 2 conditions",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_eq(why)
                 .assert_err(&config().build(&bad));
         }

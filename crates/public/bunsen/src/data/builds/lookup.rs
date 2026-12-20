@@ -14,8 +14,9 @@ use serde_json::Value;
 use crate::{
     data::catalog::presets::PresetSelection,
     errors::{
+        BunsenBlame,
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ParseError,
     },
@@ -27,9 +28,9 @@ use crate::{
 /// The form is `[provider:]name[preset, …]{patch}`, where the box and the
 /// patch are each optional:
 ///
-/// - `name` runs to the first `[` or `{`: `qwen/qwen3-8b`, `hf:Qwen/Qwen3-4B`.
-///   Names hold neither. A catalog row at one of its revisions is
-///   `row@revision`; the provider splits it
+/// - `name` runs to the first `[` or `{`: `qwen/qwen3-8b`,
+///   `catalog:qwen/qwen3/qwen3-4b`. Names hold neither. A catalog row at one of
+///   its revisions is `row@revision`; the provider splits it
 ///   ([`revisions`](crate::data::catalog::revisions)).
 /// - The box names presets, comma-separated, in the preset alphabet (ASCII
 ///   letters, digits, `-`, `_`, `.`): `[thinking, yarn-128k]`.
@@ -53,8 +54,8 @@ use crate::{
 /// assert_eq!(expr.selection.patch, Some(json!({"beam_size": 1})));
 /// assert_eq!(expr.to_string(), "openai/small[translate]{beam_size: 1}");
 ///
-/// let bare = LookupExpr::parse("hf:Qwen/Qwen3-0.6B")?;
-/// assert_eq!(bare.name, "hf:Qwen/Qwen3-0.6B");
+/// let bare = LookupExpr::parse("catalog:qwen/qwen3/qwen3-0.6b")?;
+/// assert_eq!(bare.name, "catalog:qwen/qwen3/qwen3-0.6b");
 /// assert!(bare.selection.is_empty());
 /// # Ok::<(), bunsen::errors::BunsenError>(())
 /// ```
@@ -71,19 +72,20 @@ impl LookupExpr {
     /// Splits `spec` into its name, box and patch.
     ///
     /// # Errors
-    /// [`Policy`](BunsenErrorKind::Policy), with a [`ParseError`] cause, for
-    /// an expression that does not split: no name, a name holding whitespace
-    /// or a closing bracket, an unclosed or empty box, a box entry outside the
-    /// preset alphabet, a patch that is not a YAML mapping, or anything after
-    /// the box that is not a patch.
+    /// [`Constraint`](BunsenErrorCategory::Constraint)/[`User`](BunsenBlame::User),
+    /// with a [`ParseError`] cause, for an expression that does not split: no
+    /// name, a name holding whitespace or a closing bracket, an unclosed or
+    /// empty box, a box entry outside the preset alphabet, a patch that is not
+    /// a YAML mapping, or anything after the box that is not a patch.
     pub fn parse(spec: &str) -> BunsenResult<Self> {
         let fail = |why: String| {
             BunsenError::from_cause(
-                BunsenErrorKind::Policy,
+                BunsenErrorCategory::Constraint,
                 ParseError::new("lookup expression")
                     .input(spec)
                     .because(why),
             )
+            .with_blame(BunsenBlame::User)
         };
 
         let text = spec.trim();
@@ -138,6 +140,33 @@ impl LookupExpr {
             selection: PresetSelection { presets, patch },
         })
     }
+
+    /// This expression with `presets` added to its box.
+    pub fn with_presets<S: AsRef<str>>(
+        mut self,
+        presets: &[S],
+    ) -> Self {
+        self.selection
+            .presets
+            .extend(presets.iter().map(|p| p.as_ref().to_string()));
+        self
+    }
+
+    /// This expression with `patch` merged over its patch (RFC 7386: a
+    /// `null` removes a key).
+    pub fn with_patch(
+        mut self,
+        patch: &Value,
+    ) -> Self {
+        let mut merged = self
+            .selection
+            .patch
+            .take()
+            .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+        crate::support::merge_patch::apply(&mut merged, patch);
+        self.selection.patch = Some(merged);
+        self
+    }
 }
 
 impl fmt::Display for LookupExpr {
@@ -190,7 +219,10 @@ mod tests {
         assert_eq!(e.to_string(), "qwen/qwen3-8b");
 
         assert_eq!(parse("  tiny  ").name, "tiny");
-        assert_eq!(parse("hf:Qwen/Qwen3-4B").name, "hf:Qwen/Qwen3-4B");
+        assert_eq!(
+            parse("catalog:qwen/qwen3/qwen3-4b").name,
+            "catalog:qwen/qwen3/qwen3-4b"
+        );
     }
 
     /// A box names presets in order, with no patch, and prints without spaces;
@@ -203,8 +235,8 @@ mod tests {
         assert_eq!(e.selection.patch, None);
         assert_eq!(e.to_string(), "qwen/qwen3-8b[yarn-128k,thinking]");
         assert_eq!(
-            parse("hf:Qwen/Qwen3.5-4B[thinking]").name,
-            "hf:Qwen/Qwen3.5-4B"
+            parse("catalog:qwen/qwen3.5/qwen3.5-4b[thinking]").name,
+            "catalog:qwen/qwen3.5/qwen3.5-4b"
         );
     }
 
@@ -274,13 +306,15 @@ mod tests {
         spec: &str,
         reason: &str,
     ) {
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .has_cause::<ParseError>()
             .message_contains(reason)
             .assert_err(&LookupExpr::parse(spec));
     }
 
-    /// Each malformed expression is a `Policy` refusal caused by a `ParseError`
+    /// Each malformed expression is a `Constraint` refusal, blamed on the user,
+    /// caused by a `ParseError`
     /// giving the reason: no name, whitespace, a stray or unclosed bracket, an
     /// empty box, a bad preset name, text after the box, or a patch that is not
     /// YAML.

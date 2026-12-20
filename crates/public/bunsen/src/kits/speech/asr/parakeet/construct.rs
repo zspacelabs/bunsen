@@ -100,7 +100,7 @@ impl ParakeetTranscript {
     /// [`ParakeetConstruct::frame_seconds`].
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// if a token is outside `vocab`.
     pub fn words(
         &self,
@@ -140,7 +140,7 @@ impl ParakeetConstruct {
     ///
     /// # Errors
     /// As [`ParakeetFrontEndConfig`]'s `try_init`.
-    pub fn new(
+    pub fn try_new(
         model: ParakeetTdt,
         vocab: ParakeetVocabulary,
         device: &Device,
@@ -196,7 +196,7 @@ impl ParakeetConstruct {
     ///   fills `samples`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// if a decoded token is outside the vocabulary.
     pub fn transcribe(
         &self,

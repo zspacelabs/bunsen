@@ -97,6 +97,22 @@ pub struct SparseMoeConfig {
 }
 
 impl SparseMoeConfig {
+    /// The plain top-k mixture at width `d_model`: a router over `n_experts`
+    /// choosing `top_k` per row (its defaults otherwise), and `n_experts`
+    /// `SwiGLU` experts `d_expert` wide, at the layer's width; no latent, no
+    /// shared expert.
+    pub fn top_k(
+        d_model: usize,
+        n_experts: usize,
+        top_k: usize,
+        d_expert: usize,
+    ) -> Self {
+        Self::new(
+            TopKRouterConfig::new(d_model, n_experts, top_k),
+            ExpertStackConfig::new(n_experts, d_model, d_expert),
+        )
+    }
+
     /// The layer's width: the router's.
     pub fn d_model(&self) -> usize {
         self.router.width
@@ -105,7 +121,7 @@ impl SparseMoeConfig {
 
 impl ModuleInit<SparseMoe> for SparseMoeConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the router and the experts disagree on the expert count, or the
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the router and the experts disagree on the expert count, or the
     /// experts' width is not the latent's (the layer's without one), or a
     /// shared expert's hidden width is 0; as the router's own.
     fn try_init(
@@ -436,7 +452,7 @@ mod tests {
                     ToyFixture::load(testdata!(format!("{file}.safetensors")), &device);
                 let mut moe: SparseMoe = SparseMoeConfig::new(
                     TopKRouterConfig::new(width, 8, 2).with_norm_top_k(norm_top_k),
-                    ExpertStackConfig::new(8, width, 16).with_experts_per_group(per_group),
+                    ExpertStackConfig::new(8, width, 16).with_chunk_rows(per_group),
                 )
                 .with_shared(shared.map(|hidden| SharedExpertConfig::new(hidden).with_gated(true)))
                 .init(&device);
@@ -468,9 +484,27 @@ mod tests {
         }
     }
 
+    /// The plain top-k mixture is the router and the experts it names, at
+    /// the layer's width, with no latent or shared expert.
+    #[test]
+    fn test_top_k() {
+        let config = SparseMoeConfig::top_k(8, 4, 2, 12);
+        assert_eq!(config.d_model(), 8);
+        assert_eq!((config.router.n_experts, config.router.top_k), (4, 2));
+        assert_eq!(
+            (
+                config.experts.n_experts,
+                config.experts.width,
+                config.experts.hidden
+            ),
+            (4, 8, 12)
+        );
+        assert!(config.latent.is_none() && config.shared.is_none());
+    }
+
     /// A shared expert of no hidden width, experts of another width than the
     /// layer with no latent, or a router over another number of experts than
-    /// the stack, are `Illegal`.
+    /// the stack, are `Constraint`.
     #[test]
     #[serial]
     fn test_refusals() {
@@ -480,19 +514,19 @@ mod tests {
             ExpertStackConfig::new(4, 6, 12),
         )
         .with_latent(Some(6));
-        ErrorMatcher::illegal()
-            .constraint("SparseMoeConfig", "shared.hidden")
+        ErrorMatcher::constraint()
+            .constraint_on("SparseMoeConfig", "shared.hidden")
             .assert_err(
                 &base
                     .clone()
                     .with_shared(Some(SharedExpertConfig::new(0)))
                     .try_init(&device),
             );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("the experts' width (6) must be == the layer's width (8)")
             .assert_err(&base.clone().with_latent(None).try_init(&device));
-        ErrorMatcher::illegal()
-            .constraint("SparseMoeConfig", "router")
+        ErrorMatcher::constraint()
+            .constraint_on("SparseMoeConfig", "router")
             .assert_err(
                 &SparseMoeConfig {
                     router: TopKRouterConfig::new(8, 5, 2),

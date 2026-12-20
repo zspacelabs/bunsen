@@ -22,11 +22,11 @@ use crate::kits::{
 /// The Whisper stream driver: the shared, immutable half of a
 /// transcription, the core's [`AsrStreamDriver`] over a [`WhisperEngine`].
 ///
-/// Built as every ASR driver is: [`AsrStreamDriver::new`] over a
+/// Built as every ASR driver is: [`AsrStreamDriver::try_new`] over a
 /// [`WhisperEngine`] ([`WhisperEngineConfig::try_init`](super::WhisperEngineConfig::try_init)) and an
 /// [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy), then optionally given a voice-activity model with
-/// [`with_vad`](AsrStreamDriver::with_vad). Opens streams with
-/// [`new_context`](AsrStreamDriver::new_context); each
+/// [`try_with_vad`](AsrStreamDriver::try_with_vad). Opens streams with
+/// [`try_new_context`](AsrStreamDriver::try_new_context); each
 /// [`WhisperStreamContext`](super::WhisperStreamContext) holds a clone of
 /// the driver, which is cheap (the construct is an `Arc`, and tensors are
 /// shared), so one driver serves any number of streams in one process and
@@ -69,7 +69,7 @@ impl AsrStreamDriver<WhisperEngine> {
 /// [`WhisperEngine`].
 ///
 /// Opened by
-/// [`new_context`](crate::kits::speech::asr::driver::AsrStreamDriver::new_context)
+/// [`try_new_context`](crate::kits::speech::asr::driver::AsrStreamDriver::try_new_context)
 /// on a [`WhisperStreamDriver`](super::WhisperStreamDriver). Samples go in
 /// through [`write_read`](AsrStreamContext::write_read), or
 /// [`write`](AsrStreamContext::write) and [`read`](AsrStreamContext::read)
@@ -165,7 +165,7 @@ mod tests {
 
     /// A layout small enough for a tiny model: 5 base ranks, 1 language.
     fn tiny_layout() -> WhisperSpecialIds {
-        WhisperSpecialIds::new(5, 1).unwrap()
+        WhisperSpecialIds::try_new(5, 1).unwrap()
     }
 
     /// A tiny model whose vocabulary fits the tiny layout and whose window
@@ -194,7 +194,7 @@ mod tests {
                 )),
                 device,
             )
-            .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
+            .and_then(|engine| AsrStreamDriver::try_new(engine, EmissionPolicy::offline()))
             .unwrap()
     }
 
@@ -283,7 +283,9 @@ mod tests {
         let driver = driver(&device, false);
         let audio = clip();
 
-        let mut ctx = driver.new_context(clock(), LevelPolicy::Running).unwrap();
+        let mut ctx = driver
+            .try_new_context(clock(), LevelPolicy::Running)
+            .unwrap();
         let mut emissions = ctx.write_read(&audio).unwrap();
         emissions.extend(ctx.end_read().unwrap());
 
@@ -315,12 +317,16 @@ mod tests {
         let driver = driver(&device, false);
         let audio = clip();
 
-        let mut whole = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut whole = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut expected = whole.write_read(&audio).unwrap();
         expected.extend(whole.end_read().unwrap());
 
         for seed in [1, 2, 3] {
-            let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+            let mut ctx = driver
+                .try_new_context(clock(), LevelPolicy::PerWindow)
+                .unwrap();
             let got = push_in_pieces(
                 &mut ctx,
                 &audio,
@@ -380,7 +386,9 @@ mod tests {
         let hop = driver.engine().audio_converter().hop() as f64;
         let width = driver.engine().window_frames();
 
-        let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut emissions = ctx.anchor_write_read(100.0, &audio).unwrap();
         emissions.extend(ctx.end_read().unwrap());
 
@@ -416,7 +424,9 @@ mod tests {
         let audio = clip();
         let width = driver.engine().window_frames();
 
-        let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut emissions = ctx.write_read(&audio).unwrap();
         emissions.extend(ctx.end_read().unwrap());
         let got = event_tokens(&emissions);
@@ -484,7 +494,9 @@ mod tests {
             driver(&device, false).with_detokenizer(Arc::new(Numbers));
         let audio = clip();
 
-        let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut emissions = ctx.write_read(&audio).unwrap();
         emissions.extend(ctx.end_read().unwrap());
 
@@ -506,14 +518,16 @@ mod tests {
         let (device, _memory) = guarded_performance_device();
         let driver: WhisperStreamDriver = driver(&device, false);
 
-        let mut empty = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut empty = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         assert!(empty.end_read().unwrap().is_empty());
         assert!(empty.end_read().unwrap().is_empty(), "flush is idempotent");
         // No pushing after flush, nor feeding.
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("the stream has ended")
             .assert_err(&empty.write_read(&[0.0; 16]));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("the stream has ended")
             .assert_err(&empty.write(&[0.0; 16]));
         assert!(empty.is_finished());
@@ -521,7 +535,9 @@ mod tests {
         assert_eq!(empty.regions_pending(), 0);
 
         // Shorter than a hop: padded with silence to something decodable.
-        let mut short = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut short = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         assert!(short.write_read(&[0.1; 50]).unwrap().is_empty());
         let emissions = short.end_read().unwrap();
         assert_eq!(emissions.len(), 1);
@@ -529,14 +545,18 @@ mod tests {
 
         // Feed then advance is push; end_input then advance is flush.
         let audio = clip();
-        let mut split = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut split = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         split.write(&audio).unwrap();
         assert_eq!(split.transcript().len(), 0, "feeding decodes nothing");
         let mut got = split.read().unwrap();
         split.end_input().unwrap();
         got.extend(split.read().unwrap());
 
-        let mut pushed = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut pushed = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut expected = pushed.write_read(&audio).unwrap();
         expected.extend(pushed.end_read().unwrap());
         assert_eq!(got, expected);
@@ -555,7 +575,9 @@ mod tests {
 
         let mut solo = Vec::new();
         for audio in &clips {
-            let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+            let mut ctx = driver
+                .try_new_context(clock(), LevelPolicy::PerWindow)
+                .unwrap();
             let mut emissions = ctx.write_read(audio).unwrap();
             emissions.extend(ctx.end_read().unwrap());
             solo.push(emissions);
@@ -567,7 +589,11 @@ mod tests {
         }
 
         let mut contexts: Vec<WhisperStreamContext> = (0..3)
-            .map(|_| driver.new_context(clock(), LevelPolicy::PerWindow).unwrap())
+            .map(|_| {
+                driver
+                    .try_new_context(clock(), LevelPolicy::PerWindow)
+                    .unwrap()
+            })
             .collect();
         // The two clips go in whole, so the front end's arithmetic is the
         // solo run's; what differs is only that six windows per stream are
@@ -607,12 +633,16 @@ mod tests {
 
         // Solo: A decodes its first window early, then the rest; B all at
         // once.
-        let mut a = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut a = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut solo_a = a.write_read(&audio[..first]).unwrap();
         assert_eq!(solo_a.len(), 1, "one window committed early");
         solo_a.extend(a.write_read(&audio[first..]).unwrap());
         solo_a.extend(a.end_read().unwrap());
-        let mut b = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut b = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut solo_b = b.write_read(&audio).unwrap();
         solo_b.extend(b.end_read().unwrap());
         assert_ne!(
@@ -623,11 +653,15 @@ mod tests {
 
         // Batched: A has committed its first window, B nothing; fed the
         // rest, they advance together under two prompts.
-        let mut ctx_a = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx_a = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut batched_a = ctx_a.write_read(&audio[..first]).unwrap();
         ctx_a.write(&audio[first..]).unwrap();
         ctx_a.end_input().unwrap();
-        let mut ctx_b = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx_b = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         ctx_b.write(&audio).unwrap();
         ctx_b.end_input().unwrap();
         let mut contexts = vec![ctx_a, ctx_b];
@@ -728,7 +762,7 @@ mod tests {
                 device,
             )
             .and_then(|engine| {
-                AsrStreamDriver::new(engine, EmissionPolicy::new(DecodeTriggers::new(), commit))
+                AsrStreamDriver::try_new(engine, EmissionPolicy::new(DecodeTriggers::new(), commit))
             })
             .unwrap()
             .with_logit_filters(vec![scripted])
@@ -740,7 +774,9 @@ mod tests {
         audio: &[f32],
         at: Option<f64>,
     ) -> Vec<TranscriptEvent> {
-        let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut emissions = match at {
             Some(time) => ctx.anchor_write_read(time, audio).unwrap(),
             None => ctx.write_read(audio).unwrap(),
@@ -907,7 +943,7 @@ mod tests {
                 )),
                 device,
             )
-            .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
+            .and_then(|engine| AsrStreamDriver::try_new(engine, EmissionPolicy::offline()))
             .unwrap()
             .with_logit_filters(vec![filter])
     }
@@ -924,7 +960,9 @@ mod tests {
         let (device, _memory) = guarded_performance_device();
         let audio = clip();
         let flat = degenerate_driver(&device, WhisperFallbackConfig::new());
-        let mut ctx = flat.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx = flat
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut looped = ctx.write_read(&audio).unwrap();
         looped.extend(ctx.end_read().unwrap());
         assert!(!looped.is_empty());
@@ -942,7 +980,7 @@ mod tests {
 
         let climbing = degenerate_driver(&device, WhisperFallbackConfig::upstream());
         let mut ctx = climbing
-            .new_context(clock(), LevelPolicy::PerWindow)
+            .try_new_context(clock(), LevelPolicy::PerWindow)
             .unwrap();
         let mut recovered = ctx.write_read(&audio).unwrap();
         recovered.extend(ctx.end_read().unwrap());
@@ -961,7 +999,9 @@ mod tests {
             WhisperFallbackConfig::new()
                 .with_ladder(TemperatureLadder::new().with_temperatures(vec![0.0, 0.8])),
         );
-        let mut ctx = hot.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx = hot
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut reset = ctx.write_read(&audio).unwrap();
         reset.extend(ctx.end_read().unwrap());
         assert!(reset.iter().all(|e| e.segment().tokens.contains(&2)));
@@ -987,7 +1027,7 @@ mod tests {
             WhisperFallbackConfig::new().with_no_speech_threshold(Some(0.0)),
         );
         let mut ctx = skipping
-            .new_context(clock(), LevelPolicy::PerWindow)
+            .try_new_context(clock(), LevelPolicy::PerWindow)
             .unwrap();
         let mut emissions = ctx.write_read(&audio).unwrap();
         emissions.extend(ctx.end_read().unwrap());
@@ -1004,7 +1044,9 @@ mod tests {
                 .with_no_speech_threshold(Some(0.0))
                 .with_logprob_threshold(Some(-1e9)),
         );
-        let mut ctx = kept.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx = kept
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut emissions = ctx.write_read(&audio).unwrap();
         emissions.extend(ctx.end_read().unwrap());
         assert!(
@@ -1029,7 +1071,7 @@ mod tests {
                 )),
                 &device,
             )
-            .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
+            .and_then(|engine| AsrStreamDriver::try_new(engine, EmissionPolicy::offline()))
             .unwrap()
             .with_logit_filters(decisive());
         assert!(detecting.engine().detects_language());
@@ -1039,7 +1081,7 @@ mod tests {
 
         let audio = clip();
         let mut solo = detecting
-            .new_context(clock(), LevelPolicy::PerWindow)
+            .try_new_context(clock(), LevelPolicy::PerWindow)
             .unwrap();
         assert_eq!(solo.language(), None);
         let mut expected = solo.write_read(&audio).unwrap();
@@ -1053,10 +1095,10 @@ mod tests {
         // Batched: fed, then advanced together.
         let mut batch = vec![
             detecting
-                .new_context(clock(), LevelPolicy::PerWindow)
+                .try_new_context(clock(), LevelPolicy::PerWindow)
                 .unwrap(),
             detecting
-                .new_context(clock(), LevelPolicy::PerWindow)
+                .try_new_context(clock(), LevelPolicy::PerWindow)
                 .unwrap(),
         ];
         for ctx in &mut batch {
@@ -1082,7 +1124,7 @@ mod tests {
                 )),
                 &device,
             )
-            .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
+            .and_then(|engine| AsrStreamDriver::try_new(engine, EmissionPolicy::offline()))
             .unwrap();
         assert_eq!(driver.sample_rate(), 16_000);
         assert_eq!(driver.engine().audio_converter().hop(), 160);
@@ -1106,7 +1148,7 @@ mod tests {
                 &device,
             )
             .and_then(|engine| {
-                AsrStreamDriver::new(
+                AsrStreamDriver::try_new(
                     engine,
                     EmissionPolicy::new(DecodeTriggers::new(), CommitRule::Agreement { runs: 2 }),
                 )
@@ -1133,7 +1175,7 @@ mod tests {
                 &device,
             )
             .and_then(|engine| {
-                AsrStreamDriver::new(
+                AsrStreamDriver::try_new(
                     engine,
                     EmissionPolicy::new(
                         DecodeTriggers::new()
@@ -1142,7 +1184,7 @@ mod tests {
                     ),
                 )
             });
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("endpoint")
             .assert_err(&refused);
     }
@@ -1161,7 +1203,7 @@ mod tests {
                 )),
                 device,
             )
-            .and_then(|engine| AsrStreamDriver::new(engine, policy))
+            .and_then(|engine| AsrStreamDriver::try_new(engine, policy))
     }
 
     /// The configuration builds a driver offline, with timestamps, and
@@ -1199,8 +1241,8 @@ mod tests {
         );
     }
 
-    /// The configuration refuses a zero decode interval as `Illegal` and an
-    /// unknown language as `Lookup`, each with its cause.
+    /// The configuration refuses a zero decode interval as `Constraint` and an
+    /// unknown language as `Absent`, each with its cause.
     #[test]
     #[serial]
     fn test_init_refuses_bad_settings() {
@@ -1208,7 +1250,7 @@ mod tests {
         let base = WhisperEngineConfig::new().with_language(Some("en".to_string()));
 
         // An interval of zero.
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&driver_under(
                 &device,
@@ -1220,7 +1262,7 @@ mod tests {
                     CommitRule::Complete,
                 ),
             ));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .has_cause::<LookupError>()
             .assert_err(&driver_under(
                 &device,
@@ -1229,7 +1271,7 @@ mod tests {
             ));
     }
 
-    /// A stream refuses, as `Illegal` at `new_context`, a conservative
+    /// A stream refuses, as `Constraint` at `try_new_context`, a conservative
     /// policy without a voice-activity model and a clock at the wrong rate.
     #[test]
     #[serial]
@@ -1239,15 +1281,17 @@ mod tests {
 
         // Conservative is constructible, but a stream under it needs a VAD.
         let conservative = driver_under(&device, base, EmissionPolicy::conservative()).unwrap();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("voice-activity model")
-            .assert_err(&conservative.new_context(clock(), LevelPolicy::PerWindow));
+            .assert_err(&conservative.try_new_context(clock(), LevelPolicy::PerWindow));
 
         // A clock at the wrong rate is refused at the stream, not later.
         let driver: WhisperStreamDriver = driver(&device, false);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
-            .assert_err(&driver.new_context(StreamClock::uniform(8_000), LevelPolicy::PerWindow));
+            .assert_err(
+                &driver.try_new_context(StreamClock::uniform(8_000), LevelPolicy::PerWindow),
+            );
     }
 
     /// Against Silero's recorded probabilities over a real clip: regions
@@ -1294,7 +1338,6 @@ mod tests {
         /// were cut with.
         fn silero_policy() -> VoiceActivityFilterConfig {
             default_silero_factory()
-                .unwrap()
                 .resolve_presets("silero/vad-16k[silero]", &SileroPolicy::default())
                 .unwrap()
                 .config
@@ -1311,9 +1354,9 @@ mod tests {
                     )),
                     device,
                 )
-                .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::conservative()))
+                .and_then(|engine| AsrStreamDriver::try_new(engine, EmissionPolicy::conservative()))
                 .unwrap()
-                .with_vad(Arc::new(vad), silero_policy())
+                .try_with_vad(Arc::new(vad), silero_policy())
                 .unwrap()
         }
 
@@ -1332,28 +1375,30 @@ mod tests {
                         )),
                         &device,
                     )
-                    .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::conservative()))
+                    .and_then(|engine| {
+                        AsrStreamDriver::try_new(engine, EmissionPolicy::conservative())
+                    })
                     .unwrap()
             };
             let filter = silero_policy;
 
-            let mismatch = ErrorMatcher::illegal().has_cause::<ConstraintError>();
+            let mismatch = ErrorMatcher::constraint().has_cause::<ConstraintError>();
             // The rate check reads the model's geometry, not its weights.
             let eight: SileroVad = crate::burner::module::ModuleInit::init(
                 &crate::kits::speech::vad::silero_vad::SileroVadSignalConfig::standard_8khz(),
                 &device,
             );
-            mismatch.assert_err(&driver().with_vad(Arc::new(eight), filter()));
+            mismatch.assert_err(&driver().try_with_vad(Arc::new(eight), filter()));
 
             let vad = RecordedVoiceActivity::silero_jfk_moon_4s();
             mismatch.assert_err(
-                &driver().with_vad(Arc::new(vad.clone()), filter().with_sample_rate(8_000)),
+                &driver().try_with_vad(Arc::new(vad.clone()), filter().with_sample_rate(8_000)),
             );
             mismatch.assert_err(
-                &driver().with_vad(Arc::new(vad.clone()), filter().with_samples_per_chunk(256)),
+                &driver().try_with_vad(Arc::new(vad.clone()), filter().with_samples_per_chunk(256)),
             );
 
-            let attached = driver().with_vad(Arc::new(vad), filter()).unwrap();
+            let attached = driver().try_with_vad(Arc::new(vad), filter()).unwrap();
             assert_eq!(
                 attached.va_filter_config().map(|f| f.samples_per_chunk),
                 Some(512)
@@ -1384,14 +1429,16 @@ mod tests {
                     )),
                     &device,
                 )
-                .and_then(|engine| AsrStreamDriver::new(engine, regions_only))
+                .and_then(|engine| AsrStreamDriver::try_new(engine, regions_only))
                 .unwrap()
-                .with_vad(Arc::new(vad), silero_policy())
+                .try_with_vad(Arc::new(vad), silero_policy())
                 .unwrap();
             let audio = speech();
             assert_eq!(audio.len(), 64_000);
 
-            let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+            let mut ctx = driver
+                .try_new_context(clock(), LevelPolicy::PerWindow)
+                .unwrap();
             let sizes = seeded_piece_sizes(11 as u64, audio.len(), 1200);
             let mut emissions = Vec::new();
             let mut at = 0;
@@ -1454,7 +1501,9 @@ mod tests {
             let driver = conservative_driver(&device);
             let audio = speech();
 
-            let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+            let mut ctx = driver
+                .try_new_context(clock(), LevelPolicy::PerWindow)
+                .unwrap();
             let mut emissions = ctx.write_read(&audio).unwrap();
             emissions.extend(ctx.end_read().unwrap());
 
@@ -1508,9 +1557,9 @@ mod tests {
                     )),
                     device,
                 )
-                .and_then(|engine| AsrStreamDriver::new(engine, policy))
+                .and_then(|engine| AsrStreamDriver::try_new(engine, policy))
                 .unwrap()
-                .with_vad(Arc::new(vad), silero_policy())
+                .try_with_vad(Arc::new(vad), silero_policy())
                 .unwrap()
                 .with_logit_filters(vec![scripted])
         }
@@ -1539,7 +1588,7 @@ mod tests {
             let drafting = drafting_driver(&device);
 
             let mut ctx = conservative
-                .new_context(clock(), LevelPolicy::PerWindow)
+                .try_new_context(clock(), LevelPolicy::PerWindow)
                 .unwrap();
             let quiet = in_pieces(&mut ctx);
             assert!(
@@ -1548,7 +1597,7 @@ mod tests {
             );
 
             let mut ctx = drafting
-                .new_context(clock(), LevelPolicy::PerWindow)
+                .try_new_context(clock(), LevelPolicy::PerWindow)
                 .unwrap();
             let chatty = in_pieces(&mut ctx);
             let committed: Vec<&TranscriptEvent> =
@@ -1603,8 +1652,14 @@ mod tests {
             let driver = drafting_driver(&device);
             let audio = speech();
 
-            let mut solo = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
-            let mut batch = vec![driver.new_context(clock(), LevelPolicy::PerWindow).unwrap()];
+            let mut solo = driver
+                .try_new_context(clock(), LevelPolicy::PerWindow)
+                .unwrap();
+            let mut batch = vec![
+                driver
+                    .try_new_context(clock(), LevelPolicy::PerWindow)
+                    .unwrap(),
+            ];
             let (mut expected, mut got) = (Vec::new(), Vec::new());
             for piece in audio.chunks(RATE / 10) {
                 expected.extend(solo.write_read(piece).unwrap());
@@ -1661,7 +1716,7 @@ mod tests {
             device: &Device,
             policy: EmissionPolicy,
         ) -> WhisperStreamDriver {
-            let ids = WhisperSpecialIds::new(5, 2).unwrap();
+            let ids = WhisperSpecialIds::try_new(5, 2).unwrap();
             device.seed(1);
             // Materialized now, so that every call builds the same weights.
             let mut model: Whisper = WhisperApiConfig::new(8, ids.n_vocab(), 64, 16, 1, 16, 1)
@@ -1681,9 +1736,9 @@ mod tests {
                     Arc::new(WhisperConstruct::new(model, WhisperTokenLayout::new(ids))),
                     device,
                 )
-                .and_then(|engine| AsrStreamDriver::new(engine, policy))
+                .and_then(|engine| AsrStreamDriver::try_new(engine, policy))
                 .unwrap()
-                .with_vad(Arc::new(vad), silero_policy())
+                .try_with_vad(Arc::new(vad), silero_policy())
                 .unwrap()
                 .with_logit_filters(vec![scripted])
         }
@@ -1703,7 +1758,7 @@ mod tests {
             let conservative = detecting_driver(&device, EmissionPolicy::conservative());
             assert!(conservative.engine().detects_language());
             let mut ctx = conservative
-                .new_context(clock(), LevelPolicy::PerWindow)
+                .try_new_context(clock(), LevelPolicy::PerWindow)
                 .unwrap();
             let quiet = in_pieces(&mut ctx);
             let language = ctx.language().map(str::to_string);
@@ -1716,7 +1771,9 @@ mod tests {
                 CommitRule::LastTimestamp,
             );
             let driver = detecting_driver(&device, drafting);
-            let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+            let mut ctx = driver
+                .try_new_context(clock(), LevelPolicy::PerWindow)
+                .unwrap();
             let mut chatty = Vec::new();
             let mut fixed_by_a_draft = false;
             for piece in speech().chunks(RATE / 10) {
@@ -1748,7 +1805,11 @@ mod tests {
                 "the first draft's frames detect another language"
             );
 
-            let mut batch = vec![driver.new_context(clock(), LevelPolicy::PerWindow).unwrap()];
+            let mut batch = vec![
+                driver
+                    .try_new_context(clock(), LevelPolicy::PerWindow)
+                    .unwrap(),
+            ];
             let mut batched = Vec::new();
             for piece in speech().chunks(RATE / 10) {
                 batch[0].write(piece).unwrap();
@@ -1774,13 +1835,15 @@ mod tests {
                     )),
                     &device,
                 )
-                .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
+                .and_then(|engine| AsrStreamDriver::try_new(engine, EmissionPolicy::offline()))
                 .unwrap()
-                .with_vad(Arc::new(vad), silero_policy())
+                .try_with_vad(Arc::new(vad), silero_policy())
                 .unwrap();
             let audio = speech();
 
-            let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+            let mut ctx = driver
+                .try_new_context(clock(), LevelPolicy::PerWindow)
+                .unwrap();
             let mut emissions = ctx.write_read(&audio).unwrap();
             emissions.extend(ctx.end_read().unwrap());
 
@@ -1829,10 +1892,10 @@ mod tests {
                     )),
                     &device,
                 )
-                .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
+                .and_then(|engine| AsrStreamDriver::try_new(engine, EmissionPolicy::offline()))
                 .unwrap()
                 .with_logit_filters(decisive())
-                .with_speakers(diarizer.clone(), Arc::new(MeanActivity::default()))
+                .try_with_speakers(diarizer.clone(), Arc::new(MeanActivity::default()))
                 .unwrap();
             let events = run_clip_events(&driver, &clip());
             let first = events
@@ -1866,7 +1929,9 @@ mod tests {
         driver: &WhisperStreamDriver,
         audio: &[f32],
     ) -> Vec<TranscriptEvent> {
-        let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
+        let mut ctx = driver
+            .try_new_context(clock(), LevelPolicy::PerWindow)
+            .unwrap();
         let mut events = ctx.write_read(audio).unwrap();
         events.extend(ctx.end_read().unwrap());
         events

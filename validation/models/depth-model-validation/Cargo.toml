@@ -1,0 +1,63 @@
+[package]
+name = "depth-model-validation"
+description = "Validates bunsen's depth estimation kits against their references (yolo_depth against the ultralytics package, depth_anything against transformers and upstream Video-Depth-Anything), on bunsen-test-images' photos and clip. Fetches its model assets; hosts none."
+publish = false
+
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+
+## Compile the tests against the pretrained checkpoints, which fetch them at
+## run time, through bunsen's pinned rows, into the weights cache
+## (`BUNSEN_CACHE_DIR`, or the user's cache directory).
+##
+## **Off by default**, so a plain `cargo test` here reaches no network.
+## Which models' tests run is the profile's (`validation/models.yml`,
+## `cargo validate`); this only compiles them.
+checkpoints = ["bunsen/fetch"]
+
+## Compile the `checkpoints` tests that run a model on a backend.
+##
+## **Off by default**, and orthogonal to the backend features: this selects
+## *whether* those tests are built, a backend feature selects *which*
+## accelerator runs them, and both are passed.
+gpu-tests = []
+
+## Run the checks on `wgpu`. The usual choice.
+wgpu = ["bunsen/wgpu"]
+
+## Run the checks on Vulkan.
+vulkan = ["bunsen/vulkan"]
+
+## Run the checks on CUDA.
+cuda = ["bunsen/cuda"]
+
+## Run the checks on Metal.
+metal = ["bunsen/metal"]
+
+[[bin]]
+name = "depth-fixture-plan"
+required-features = ["checkpoints"]
+
+[dependencies]
+# `photos`: the photo fixtures' reader, inputs and plan.
+validation-support = { path = "../../support", features = ["photos"] }
+burn = { workspace = true }
+# `images`: decoding the photos; `cache`: the weights cache; `ffmpeg`: the
+# clip decoded by an `ffmpeg` on the PATH, held to the fixtures' frames.
+bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "images", "ffmpeg"] }
+serde = { workspace = true, features = ["derive"] }
+# The fixture plan's JSON.
+serde_json = { workspace = true }
+
+[dev-dependencies]
+serial_test = { workspace = true }

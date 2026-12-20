@@ -119,7 +119,7 @@ impl WithAugmentationStageBuilder for ChooseOneStage {
             weights.push(choice.weight);
             let weight = choice.weight.unwrap_or(1.0);
             if weight < 0.0 {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "Invalid weight ({weight}) at index ({idx})"
                 ))
                 .with_details(format!("{config:#?}")));

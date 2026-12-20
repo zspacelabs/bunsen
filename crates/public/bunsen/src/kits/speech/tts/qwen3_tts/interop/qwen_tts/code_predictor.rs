@@ -3,17 +3,16 @@
 #[cfg(doc)]
 use super::QWEN3_TTS_CODE_PREDICTOR_PREFIX;
 use crate::{
+    blocks::transformers::embedding::RopeScaling,
     burner::module::Rekey,
     errors::BunsenResult,
     kits::{
-        language::generation::qwen3::{
-            Qwen3ContractConfig,
-            interop::transformers::text_layer_rekey,
-        },
+        language::generation::qwen3::Qwen3ContractConfig,
         speech::tts::qwen3_tts::blocks::Qwen3TtsCodePredictorConfig,
         support::transformers::interop::{
             TransformersConfigJson,
             TransformersDecoderSection,
+            llama_layer_rekey,
         },
     },
 };
@@ -27,20 +26,21 @@ use crate::{
 /// sliding window, the default rotary type.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
 /// the field and its value, for a predictor this one is not.
 pub fn code_predictor_config(
     t: &TransformersConfigJson,
     talker_width: usize,
 ) -> BunsenResult<Qwen3TtsCodePredictorConfig> {
-    t.expect_str("model_type", "qwen3_tts_talker_code_predictor")?;
+    t.check_str("model_type", "qwen3_tts_talker_code_predictor")?;
     let d = TransformersDecoderSection::read(t)?;
-    t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
-    t.expect_eq("attention_bias", d.attention_bias, false)?;
-    t.expect_eq("sliding_window", d.sliding_window, None)?;
-    t.expect_eq("rope_scaling.rope_type", d.rope_type.as_str(), "default")?;
+    t.check_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    t.check_eq("attention_bias", d.attention_bias, false)?;
+    t.check_eq("sliding_window", d.sliding_window, None)?;
+    let (rope_theta, rope_scaling) = t.rope(None, None)?;
+    t.check_eq("rope_scaling.rope_type", rope_scaling, RopeScaling::None)?;
     let lm = Qwen3ContractConfig::new(
         t.usize("vocab_size")?,
         d.hidden_size,
@@ -50,8 +50,8 @@ pub fn code_predictor_config(
         d.head_dim,
         d.intermediate_size,
     )
-    .with_rms_eps(d.rms_norm_eps)
-    .with_rope_theta(d.rope_theta);
+    .with_rms_eps(d.required_rms_norm_eps(t)?)
+    .with_rope_theta(rope_theta);
     Ok(Qwen3TtsCodePredictorConfig::new(
         lm,
         talker_width,
@@ -61,16 +61,17 @@ pub fn code_predictor_config(
 
 /// The predictor's names, without
 /// [`QWEN3_TTS_CODE_PREDICTOR_PREFIX`], onto a
-/// [`DepthDecoder`](crate::blocks::transformers::decoders::depth::DepthDecoder)'
-/// s canonical ones: the layers by Qwen3's [`text_layer_rekey`], the final
-/// norm, the tables, the heads and the projection.
+/// [`DepthDecoder`](crate::blocks::transformers::decoders::depth::DepthDecoder)'s
+/// canonical ones: the layers by Qwen3's, the Llama line's
+/// ([`llama_layer_rekey`]), the final norm, the tables, the heads and the
+/// projection.
 pub fn code_predictor_rekey() -> Rekey {
     Rekey::drop_rest()
         .mount(
             "model.",
             "",
             Rekey::drop_rest()
-                .mount_indexed("layers.", "stack.layers.", text_layer_rekey())
+                .mount_indexed("layers.", "stack.layers.", llama_layer_rekey())
                 .rename("norm.", "stack.norm.")
                 .rename("codec_embedding.", "tables."),
         )

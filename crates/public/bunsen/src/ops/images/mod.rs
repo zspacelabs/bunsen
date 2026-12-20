@@ -13,6 +13,15 @@
 //! grid points, distances to boxes, and selection by suppression on the
 //! device.
 //!
+//! [`source_maps`] brings a dense model's maps over its input back onto the
+//! source image: resized to the input, cut to the image's content, resized to
+//! the source, with half-pixel centres or aligned corners. [`class_maps`]
+//! turns a semantic segmenter's logits into a class per source pixel that
+//! way, arg-maxed; a depth model's map is one such map.
+//!
+//! [`masks`] turns a segmenting detector's mask coefficients and prototypes
+//! into each detection's instance mask, cut to its box.
+//!
 //! [`windows`] holds what a windowed vision transformer (Swin) does around
 //! its attention: partitioning a token grid into windows and back, the
 //! stage's window and shift, its cyclic roll, the shifted-window mask, the
@@ -20,8 +29,11 @@
 //! `2x2` patch merge's collation.
 
 pub mod boxes;
+pub mod class_maps;
 mod crop;
+pub mod masks;
 mod normalize;
+pub mod source_maps;
 pub mod windows;
 
 pub use crop::*;

@@ -48,7 +48,7 @@ const TEXT_TOKEN: &str = "<asr_text>";
 /// entry that spells it.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the piece, for a vocabulary that has neither.
 pub(crate) fn piece_id(
     vocab: &ByteLevelVocabulary,
@@ -58,7 +58,7 @@ pub(crate) fn piece_id(
         .added_id(piece)
         .or_else(|| vocab.piece_id(piece.as_bytes()))
         .ok_or_else(|| {
-            BunsenError::invalid_resource(format!(
+            BunsenError::malformed(format!(
                 "a Qwen3-ASR vocabulary without {piece:?}, as one token"
             ))
         })
@@ -120,7 +120,7 @@ impl Qwen3AsrPromptConfig {
     /// content, or the vocabulary entry that spells it.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// naming the piece, for one the vocabulary lacks.
     pub fn from_vocabulary(vocab: &ByteLevelVocabulary) -> BunsenResult<Self> {
         let ids = |pieces: &[&str]| {
@@ -178,7 +178,7 @@ impl Qwen3AsrPromptConfig {
     /// [`form`](Qwen3AsrTranscript::form).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// if a token is outside `vocab`.
     pub fn parse(
         &self,
@@ -255,7 +255,7 @@ mod tests {
             .unwrap();
         assert_eq!(decoder.eos, [151_643, 151_645]);
 
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("<|im_start|>")
             .assert_err(&Qwen3AsrPromptConfig::from_vocabulary(&vocab()));
     }
@@ -263,7 +263,7 @@ mod tests {
     /// `prompt` puts the audio placeholders between the prefix and the suffix,
     /// and `parse` reads a headed reply's language and text, a `None` language
     /// as none, and a reply without the text token as all text; an id outside
-    /// the vocabulary is `InvalidResource`.
+    /// the vocabulary is `Malformed`.
     #[test]
     fn test_parse() {
         let config = Qwen3AsrPromptConfig::new(vec![9], vec![8], 5);
@@ -285,7 +285,7 @@ mod tests {
         assert_eq!(t.text, "And so");
         assert_eq!(t.form, Qwen3AsrReplyForm::Unheaded, "no text token");
 
-        ErrorMatcher::invalid_resource().assert_err(&config.parse(vec![5, 40], &[6], &vocab));
+        ErrorMatcher::malformed().assert_err(&config.parse(vec![5, 40], &[6], &vocab));
     }
 
     /// `split_reply` splits a reply at the text token into header and

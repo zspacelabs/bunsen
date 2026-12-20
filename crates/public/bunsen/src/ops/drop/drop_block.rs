@@ -348,7 +348,7 @@ pub fn drop_block_2d_drop_filter_(
 /// The drop probability, block size, and several performance/quality tradeoffs
 /// can be configured.
 ///
-/// Based upon [DropBlock (Ghiasi, et al., 2018)](https://arxiv.org/pdf/1810.12890.pdf);
+/// Based upon [DropBlock (Ghiasi, et al., 2018)][ref:ghiasi2018];
 /// inspired also by the `python-image-models` implementation.
 ///
 /// # Arguments
@@ -359,6 +359,8 @@ pub fn drop_block_2d_drop_filter_(
 /// # Returns
 ///
 /// A `[batch, channels, height, width]` tensor.
+///
+/// [ref:ghiasi2018]: https://arxiv.org/abs/1810.12890
 pub fn drop_block_2d(
     tensor: Tensor<4>,
     options: &DropBlockOptions,

@@ -30,10 +30,13 @@ use crate::{
     },
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
+        ConstraintError,
         LookupError,
         ResultContext,
+        Rule,
+        WithOkOrPanic,
     },
 };
 
@@ -61,7 +64,7 @@ pub enum Fuse {
 /// [`LoadedResourceSet`](super::LoadedResourceSet).
 ///
 /// Built from a build catalog's build, deserialized, or assembled at runtime;
-/// [`validate`](Self::validate) checks a hand-built one. Two resource sets
+/// [`try_validate`](Self::try_validate) checks a hand-built one. Two resource sets
 /// [fuse](Self::fuse) by key, with no memory of where a resource came from:
 /// [`Fuse::Strict`] for authoring, where a repeated key is a mistake, or
 /// [`Fuse::Overlay`] for an override, where the right-hand resource set
@@ -82,6 +85,32 @@ pub struct ResourceSet {
 
     /// The resources, by key.
     pub resources: BTreeMap<String, Resource>,
+}
+
+/// A size in decimal units: `512 B`, `72.1 kB`, `151.1 MB`, `6.17 GB`.
+pub fn human_bytes(bytes: u64) -> String {
+    let b = bytes as f64;
+    if bytes >= 1_000_000_000 {
+        format!("{:.2} GB", b / 1e9)
+    } else if bytes >= 1_000_000 {
+        format!("{:.1} MB", b / 1e6)
+    } else if bytes >= 1_000 {
+        format!("{:.1} kB", b / 1e3)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+/// The usual short name of a dtype as a resource declares it (`bf16` for
+/// `bfloat16`, `f32` for `float32`); a name it doesn't know, as it is.
+pub fn short_dtype(dtype: &str) -> &str {
+    match dtype {
+        "float64" => "f64",
+        "float32" => "f32",
+        "float16" => "f16",
+        "bfloat16" => "bf16",
+        other => other,
+    }
 }
 
 impl ResourceSet {
@@ -140,6 +169,15 @@ impl ResourceSet {
         dtypes
     }
 
+    /// Whether any resource is in a half-precision float (`bf16`, `f16`,
+    /// [`short_dtype`]): a checkpoint that loads widened where the device has
+    /// no half dtype.
+    pub fn is_half_precision(&self) -> bool {
+        self.dtypes()
+            .iter()
+            .any(|d| matches!(short_dtype(d), "bf16" | "f16"))
+    }
+
     /// Every key, in key order.
     pub fn keys(&self) -> Vec<&str> {
         self.resources.keys().map(String::as_str).collect()
@@ -186,7 +224,7 @@ impl ResourceSet {
     /// The resource called `key`.
     ///
     /// # Errors
-    /// [`Lookup`](BunsenErrorKind::Lookup), with a [`LookupError`] naming the
+    /// [`Absent`](BunsenErrorCategory::Absent), with a [`LookupError`] naming the
     /// keys there are, under a frame naming the resource set.
     pub fn try_get(
         &self,
@@ -215,29 +253,48 @@ impl ResourceSet {
     /// sits under its own key.
     ///
     /// # Errors
-    /// [`Illegal`](BunsenErrorKind::Illegal) naming the first problem,
-    /// under a frame naming the resource set: a resource filed under a key
-    /// not its own, or one that does not [validate](Resource::validate). The
-    /// resource set is declared wrong.
-    pub fn validate(&self) -> BunsenResult<()> {
+    /// [`Constraint`](BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`] cause, naming the first problem, under a frame
+    /// naming the resource set: a resource filed under a key not its own (a
+    /// [`Rule::Relation`] on `ResourceSet.resources`), or one that does not
+    /// [validate](Resource::try_validate). The resource set is declared
+    /// wrong; a caller that read the declaration from outside the program
+    /// passes the blame on
+    /// ([`blame_passed`](crate::errors::BunsenError::blame_passed)).
+    pub fn try_validate(&self) -> BunsenResult<()> {
         for (key, resource) in &self.resources {
             if key != &resource.slot {
-                return Err(BunsenError::illegal(format!(
-                    "resource {:?} is filed under {key:?}",
-                    resource.slot
+                return Err(BunsenError::from(ConstraintError::new(
+                    "ResourceSet",
+                    "resources",
+                    Rule::Relation {
+                        lhs: ("key".to_string(), resource.slot.clone()),
+                        op: "==",
+                        rhs: ("the key it is filed under".to_string(), key.clone()),
+                    },
                 ))
                 .context(&self.name));
             }
-            resource.validate().context(&self.name)?;
+            resource.try_validate().context(&self.name)?;
         }
         Ok(())
+    }
+
+    /// [`try_validate`](Self::try_validate), for a resource set known to be
+    /// sound.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when it is not.
+    pub fn validate(&self) {
+        self.try_validate().ok_or_panic();
     }
 
     /// The union of this resource set and `other`, by key, keeping this
     /// resource set's name and listing fields.
     ///
     /// # Errors
-    /// Under [`Fuse::Strict`], [`Illegal`](BunsenErrorKind::Illegal), with a
+    /// Under [`Fuse::Strict`], [`Constraint`](BunsenErrorCategory::Constraint), with a
     /// [`LookupError`] for the key in both, under a frame naming the resource
     /// sets: the resource sets were authored to be disjoint.
     pub fn fuse(
@@ -248,7 +305,7 @@ impl ResourceSet {
         for (key, resource) in other.resources {
             if how == Fuse::Strict && self.resources.contains_key(&key) {
                 return Err(BunsenError::from_cause(
-                    BunsenErrorKind::Illegal,
+                    BunsenErrorCategory::Constraint,
                     LookupError::duplicate("resource", key),
                 )
                 .context(format!("fusing {} into {}", other.name, self.name)));
@@ -265,9 +322,9 @@ impl ResourceSet {
     ///
     /// # Errors
     /// As [`try_get`](Self::try_get) for a key the resource set lacks;
-    /// [`Illegal`](BunsenErrorKind::Illegal), under a frame naming the resource
+    /// [`Constraint`](BunsenErrorCategory::Constraint), under a frame naming the resource
     /// set, when a path's file name is not the resource's.
-    pub fn with_local_files(
+    pub fn try_with_local_files(
         mut self,
         name: &str,
         files: &[(&str, &Path)],
@@ -276,7 +333,7 @@ impl ResourceSet {
             let resource = self.try_get(key)?;
             let file_name = path.file_name().map(|n| n.to_string_lossy().into_owned());
             if file_name.as_deref() != Some(resource.file.as_str()) {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "{key} is {}, and {} is not it",
                     resource.file,
                     path.display()
@@ -298,7 +355,6 @@ impl ResourceSet {
 mod tests {
     use super::*;
     use crate::errors::{
-        ConstraintError,
         LookupProblem,
         testing::{
             ErrorMatcher,
@@ -307,14 +363,14 @@ mod tests {
         },
     };
 
-    /// `with_local_files` serves the named resources in place, keeping
+    /// `try_with_local_files` serves the named resources in place, keeping
     /// their digests and namespaces, and leaves the others untouched.
     #[test]
     fn test_with_local_files_replaces_sources() {
         let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
         let bundled = map
             .clone()
-            .with_local_files(
+            .try_with_local_files(
                 "bundled",
                 &[("checkpoint", Path::new("/build/out/tiny.en.pt"))],
             )
@@ -336,22 +392,22 @@ mod tests {
         );
     }
 
-    /// `with_local_files` refuses a file whose name is not the resource's,
+    /// `try_with_local_files` refuses a file whose name is not the resource's,
     /// naming both, and a key the set does not hold.
     #[test]
     fn test_with_local_files_checks_names() {
         let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("tiny.en.pt")
             .message_contains("other.pt")
             .assert_err(
                 &map.clone()
-                    .with_local_files("bundled", &[("checkpoint", Path::new("/x/other.pt"))]),
+                    .try_with_local_files("bundled", &[("checkpoint", Path::new("/x/other.pt"))]),
             );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .has_cause::<LookupError>()
             .assert_err(
-                &map.with_local_files("bundled", &[("config", Path::new("/x/config.json"))]),
+                &map.try_with_local_files("bundled", &[("config", Path::new("/x/config.json"))]),
             );
     }
     use crate::data::resources::GIVEN_NAMESPACE;
@@ -378,7 +434,7 @@ mod tests {
             slot: "checkpoint".to_string(),
             file: "tiny.en.pt".to_string(),
             sha256: Some(ABC_SHA256.to_string()),
-            format: Some("pytorch fp16".to_string()),
+            format: Some("pytorch".to_string()),
             name: "a".to_string(),
             sources: vec![
                 Source::LocalDir {
@@ -418,7 +474,7 @@ mod tests {
         assert_eq!(map.keys(), ["checkpoint"]);
         assert_eq!(map.get("checkpoint").unwrap().name, "a");
         assert!(map.get("vocabulary").is_none());
-        map.validate().unwrap();
+        map.validate();
     }
 
     /// A bundle survives a round trip through JSON.
@@ -445,7 +501,7 @@ mod tests {
             sharded.try_get_checkpoint("checkpoint").unwrap().slot,
             "checkpoint.index"
         );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .assert_err(&ResourceSet::new("none").try_get_checkpoint("checkpoint"));
     }
 
@@ -482,6 +538,29 @@ mod tests {
         assert_eq!(sized.dtypes(), ["bfloat16", "float32"]);
     }
 
+    /// A bundle is half-precision when any resource's dtype is `bf16` or
+    /// `f16`, by either spelling; short names are the usual ones.
+    #[test]
+    fn test_is_half_precision() {
+        let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
+        assert!(!map.is_half_precision());
+        let with = |dtype: &str| {
+            let mut set = sized();
+            for r in set.resources.values_mut() {
+                r.dtype = Some(dtype.to_string());
+            }
+            set
+        };
+        for dtype in ["bf16", "bfloat16", "f16", "float16"] {
+            assert!(with(dtype).is_half_precision(), "{dtype}");
+        }
+        assert!(!with("float32").is_half_precision());
+        assert_eq!(
+            ["float64", "float32", "float16", "bfloat16", "int8"].map(short_dtype),
+            ["f64", "f32", "f16", "bf16", "int8"]
+        );
+    }
+
     /// A strict fuse takes the union and keeps the left resource set's name;
     /// a repeated key is refused and named.
     #[test]
@@ -496,9 +575,9 @@ mod tests {
                 Source::Url("https://raw.example/assets/gpt2.tiktoken".to_string()),
             ]
         );
-        fused.validate().unwrap();
+        fused.validate();
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("duplicate resource \"checkpoint\"")
             .frame_contains("fusing a/tiny.en.pt into a/tiny.en.pt")
             .cause(predicate(
@@ -532,17 +611,17 @@ mod tests {
                 dir: Some(PathBuf::from("/mine")),
             }]
         );
-        overlaid.validate().unwrap();
+        overlaid.validate();
     }
 
-    /// A given set holds the one resource; a lookup of another key is a
-    /// `Lookup` naming the set and the keys there are.
+    /// A given set holds the one resource; a lookup of another key is an
+    /// `Absent` naming the set and the keys there are.
     #[test]
     fn test_given_lookup() {
         let map = ResourceSet::given("flags", "checkpoint", "/models/my.pt");
         assert_eq!(map.keys(), ["checkpoint"]);
         assert_eq!(map.try_get("checkpoint").unwrap().file, "my.pt");
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .display(text::eq(
                 "flags: no resource \"vocabulary\"; there are: checkpoint",
             ))
@@ -568,10 +647,10 @@ mod tests {
     fn test_empty_set() {
         let empty = ResourceSet::new("empty");
         assert!(empty.is_empty());
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .display(text::eq("empty: no resource \"x\""))
             .assert_err(&empty.try_get("x"));
-        empty.validate().unwrap();
+        empty.validate();
     }
 
     /// A hand-built resource set is checked: a resource filed under the
@@ -584,11 +663,13 @@ mod tests {
             "vocabulary".to_string(),
             Resource::given("checkpoint", "/x.pt"),
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq(
-                "m: resource \"checkpoint\" is filed under \"vocabulary\"",
+                "m: ResourceSet.resources: key (checkpoint) must be == the key it is \
+                 filed under (vocabulary)",
             ))
-            .assert_err(&misfiled.validate());
+            .has_cause::<ConstraintError>()
+            .assert_err(&misfiled.try_validate());
 
         let mut no_source = ResourceSet::given("m", "checkpoint", "/x.pt");
         no_source
@@ -597,11 +678,11 @@ mod tests {
             .unwrap()
             .sources
             .clear();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq(
                 "m: checkpoint: Resource.sources: must not be zero or empty",
             ))
             .has_cause::<ConstraintError>()
-            .assert_err(&no_source.validate());
+            .assert_err(&no_source.try_validate());
     }
 }

@@ -96,6 +96,11 @@ pub struct TokenEmbeddingConfig {
 
 /// Where a [`TokenEmbedding`] applies its scale, relative to its norm, and
 /// in what precision.
+///
+/// ## Discussion
+///
+/// [`BeforeNorm`](Self::BeforeNorm)'s rounding is `transformers`' when it
+/// multiplies a tensor by a Python float.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum EmbeddingScaleOrder {
     /// Normalize, then scale, in the table's dtype: the scale is rounded to
@@ -104,7 +109,7 @@ pub enum EmbeddingScaleOrder {
 
     /// Scale, then normalize. A half-precision row is scaled in f32 by the
     /// scale rounded to f32, and the product rounded back to the table's
-    /// dtype, as `transformers` multiplies a tensor by a Python float.
+    /// dtype.
     BeforeNorm,
 }
 
@@ -161,11 +166,11 @@ impl ModuleInit<TokenEmbedding> for TokenEmbeddingConfig {
 /// scaled, the scale before or after the norm ([`EmbeddingScaleOrder`]).
 ///
 /// The table is `weight`, as in burn's `Embedding`, so a checkpoint's
-/// `embed_tokens.weight` loads as it would there; a table one buffer of the
+/// embedding table loads as it would there; a table one buffer of the
 /// device cannot hold is chunked ([`TokenTable`]), and loads from the same
 /// tensor. A scale after the norm is rounded to the table's dtype before it
-/// is applied, as `transformers` casts it: in bf16, `√1152` is `34.0`. A
-/// scale before the norm multiplies in f32 at least, unrounded.
+/// is applied: in bf16, `√1152` is `34.0`. A scale before the norm
+/// multiplies in f32 at least, unrounded.
 ///
 /// Built by [`TokenEmbeddingConfig`].
 ///
@@ -173,7 +178,8 @@ impl ModuleInit<TokenEmbedding> for TokenEmbeddingConfig {
 ///
 /// The rounding after the norm follows `transformers`' Gemma, whose
 /// `√d_model` scale it casts to the table's dtype; the order before it,
-/// Olmicro's, whose scale stays a Python float.
+/// Olmicro's, whose scale stays a Python float. A `transformers`
+/// checkpoint's `embed_tokens.weight` loads as [`weight`](Self::weight).
 #[derive(Module, Debug)]
 pub struct TokenEmbedding {
     /// `[n_vocab, d_model]`: the table.

@@ -1,17 +1,15 @@
 //! `text normalize`.
 
 use std::{
-    io::{
-        Read,
-        Write,
-    },
+    io::Write,
     path::PathBuf,
 };
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenResult,
-        sys_at,
+        ResultContext,
         sys_op,
     },
     kits::support::text::{
@@ -26,6 +24,8 @@ use bunsen_app::logging::{
     LogPolicy,
 };
 use log::LevelFilter;
+
+use crate::support::file_or_stdin;
 
 /// Normalizes a text, to stdout.
 #[derive(clap::Args, Debug)]
@@ -67,7 +67,7 @@ pub struct TextNormalizeCommand {
 impl TextNormalizeCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Info))?;
+            .try_init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Info))?;
         let text = self.read_text()?;
         let mut out = std::io::stdout().lock();
         self.normalize_to(&text, &mut out)
@@ -75,17 +75,10 @@ impl TextNormalizeCommand {
 
     /// The text: `--file`'s, the arguments, or stdin.
     fn read_text(&self) -> BunsenResult<String> {
-        if let Some(path) = &self.file {
-            return std::fs::read_to_string(path).map_err(sys_at("read", path));
+        if self.file.is_some() || self.text.is_empty() {
+            return Ok(file_or_stdin(self.file.as_deref())?.0);
         }
-        if !self.text.is_empty() {
-            return Ok(self.text.join(" "));
-        }
-        let mut text = String::new();
-        std::io::stdin()
-            .read_to_string(&mut text)
-            .map_err(sys_at("read", "stdin"))?;
-        Ok(text)
+        Ok(self.text.join(" "))
     }
 
     /// The normalizers, one stage each, in order.
@@ -94,7 +87,8 @@ impl TextNormalizeCommand {
             .normalizers
             .iter()
             .map(|spec| TextNormalizationConfig::parse_spec(spec)?.try_init())
-            .collect::<BunsenResult<Vec<_>>>()?;
+            .collect::<BunsenResult<Vec<_>>>()
+            .blame_passed(BunsenBlame::User)?;
         Ok(TextNormalizerChain::new(stages))
     }
 
@@ -102,7 +96,9 @@ impl TextNormalizeCommand {
     /// `--explain` each stage's name and output.
     ///
     /// # Errors
-    /// A spec's, the language's, a normalizer's; a write's.
+    /// A spec's, the language's, a normalizer's; a write's. The specs and the
+    /// language are the user's: their errors are passed to the
+    /// [`User`](BunsenBlame::User).
     fn normalize_to(
         &self,
         text: &str,
@@ -113,8 +109,11 @@ impl TextNormalizeCommand {
             .language
             .as_deref()
             .map(BunsenLanguageTag::parse)
-            .transpose()?;
-        chain.check_language(language.as_ref())?;
+            .transpose()
+            .blame_passed(BunsenBlame::User)?;
+        chain
+            .check_language(language.as_ref())
+            .blame_passed(BunsenBlame::User)?;
         let write = |out: &mut dyn Write, text: &str| -> std::io::Result<()> {
             out.write_all(text.as_bytes())?;
             if !text.ends_with('\n') {
@@ -200,9 +199,15 @@ mod tests {
             "--normalize is required"
         );
         let error = run(&["x", "--normalize", "zyfra", "t"]).unwrap_err();
-        assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Lookup);
+        assert_eq!(
+            error.category(),
+            bunsen::errors::BunsenErrorCategory::Absent
+        );
         let error = run(&["x", "--normalize", "none", "--language", "en us", "t"]).unwrap_err();
-        assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Illegal);
+        assert_eq!(
+            error.category(),
+            bunsen::errors::BunsenErrorCategory::Constraint
+        );
     }
 
     #[test]
@@ -218,10 +223,16 @@ mod tests {
         if cfg!(feature = "speech") {
             assert_eq!(result.unwrap(), "It costs five dollars.\n");
             let error = run(&["x", "--normalize", "zyphra", "$5"]).unwrap_err();
-            assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Illegal);
+            assert_eq!(
+                error.category(),
+                bunsen::errors::BunsenErrorCategory::Constraint
+            );
         } else {
             let error = result.unwrap_err();
-            assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Unsupported);
+            assert_eq!(
+                error.category(),
+                bunsen::errors::BunsenErrorCategory::Unsupported
+            );
         }
     }
 }

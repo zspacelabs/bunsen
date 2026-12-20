@@ -35,14 +35,14 @@ use crate::{
 /// ## Discussion
 ///
 /// The `ViT` families' is a [`Patches`](Self::Patches) conv, `XCiT`'s a
-/// [`ConvStem`](Self::ConvStem).
+/// [`ConvStem`](Self::ConvStem). The kinds are timm's `PatchEmbed` and
+/// `XCiT`'s `ConvPatchEmbed`.
 #[derive(Config, Debug)]
 pub enum VisionPatchEmbedConfig {
-    /// A strided conv of the patch size (timm's `PatchEmbed`).
+    /// A strided conv of the patch size.
     Patches(PatchEmbedConfig),
 
-    /// A conv stem whose stride is the patch size (`XCiT`'s
-    /// `ConvPatchEmbed`).
+    /// A conv stem whose stride is the patch size.
     ConvStem(ConvPatchEmbedConfig),
 }
 

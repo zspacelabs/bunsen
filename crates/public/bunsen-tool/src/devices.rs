@@ -24,6 +24,11 @@ use bunsen_app::{
 use burn::tensor::FloatDType;
 use clap::ValueEnum;
 
+#[cfg(feature = "live")]
+use crate::support::{
+    AudioDirection,
+    audio_devices,
+};
 use crate::support::{
     Format,
     Value,
@@ -32,16 +37,32 @@ use crate::support::{
 /// Lists each backend this build compiled in, its default device, and what
 /// the device does with each float dtype: `storage` (holds and converts it),
 /// `arithmetic` (computes in it) and `accelerated` (on tensor cores), as burn
-/// reports them. A dtype with none of these is listed as an empty list.
+/// reports them. A dtype with none of these is listed as an empty list. With
+/// `--audio`, the host's audio devices instead.
 #[derive(clap::Args, Debug)]
 pub struct DevicesCommand {
     /// The output's format: YAML, or JSON on one line.
     #[arg(long, value_enum, default_value_t = Format::Yml)]
     format: Format,
+
+    /// List the host's audio devices instead: its inputs and its outputs.
+    ///
+    /// Each one's id, name and default configuration, and each direction's
+    /// default: what `--input-device` and `--output-device` match.
+    #[cfg(feature = "live")]
+    #[arg(long)]
+    audio: bool,
 }
 
 impl DevicesCommand {
     pub fn run(&self) -> BunsenResult<()> {
+        #[cfg(feature = "live")]
+        if self.audio {
+            let text = self.format.render(&audio()?, "the audio devices")?;
+            return std::io::stdout()
+                .write_all(text.as_bytes())
+                .map_err(sys_at("write to", "stdout"));
+        }
         let text = self.format.render(&devices()?, "the devices")?;
         std::io::stdout()
             .write_all(text.as_bytes())
@@ -52,7 +73,7 @@ impl DevicesCommand {
 /// Every compiled backend's default device, in [`DeviceChoice`]'s order.
 ///
 /// # Errors
-/// As [`BackendArgs::init`].
+/// As [`BackendArgs::try_init`].
 fn devices() -> BunsenResult<Value> {
     let mut entries = Vec::new();
     for &choice in DeviceChoice::value_variants() {
@@ -64,7 +85,7 @@ fn devices() -> BunsenResult<Value> {
             device_index: None,
             cpus: Placement::All,
         }
-        .init()?;
+        .try_init()?;
         let floats = float_dtype_usages(&device)
             .into_iter()
             .map(|(dtype, usage)| (dtype_name(dtype), usages(usage)));
@@ -75,6 +96,23 @@ fn devices() -> BunsenResult<Value> {
         ]));
     }
     Ok(Value::map([("devices", Value::List(entries))]))
+}
+
+/// The host's audio devices: its inputs and its outputs
+/// ([`audio_devices`]).
+///
+/// # Errors
+/// As the host listing its devices.
+#[cfg(feature = "live")]
+fn audio() -> BunsenResult<Value> {
+    let host = cpal::default_host();
+    Ok(Value::map([(
+        "audio",
+        Value::map([
+            ("input", audio_devices(&host, AudioDirection::Input)?),
+            ("output", audio_devices(&host, AudioDirection::Output)?),
+        ]),
+    )]))
 }
 
 /// The name `--device` takes for `choice`.

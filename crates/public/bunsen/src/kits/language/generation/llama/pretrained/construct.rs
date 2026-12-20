@@ -1,65 +1,53 @@
 //! # Constructing a Llama pretrained
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::Device,
-};
-
 use super::{
     CHECKPOINT,
+    DEFAULT_LLAMA_MODEL,
+    LLAMA_CATALOG_CONTRACT,
     LLAMA_KIT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
-    data::{
-        catalog::presets::ResolvedPresetSet,
-        formats::{
-            LoadPolicy,
-            NamedTensorsApplied,
-        },
-        resources::LoadedResourceSet,
-    },
+    burner::module::Rekey,
     errors::BunsenResult,
     kits::{
         language::generation::llama::{
             LlamaContractConfig,
-            interop::transformers::{
-                check_llama_tensors,
-                llama_config,
-                load_llama,
-            },
+            interop::transformers::llama_config,
         },
         support::{
             construct::LmConstruct,
-            pretrained::{
-                ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
+            pretrained::TransformersLmDecoderKit,
+            transformers::interop::{
+                TransformersConfigJson,
+                causal_lm_rekey,
+                llama_layer_rekey,
             },
-            transformers::interop::TransformersConfigJson,
         },
     },
 };
 
 /// How a Llama pretrained is built: its safetensors checkpoint (one file or
 /// shards) read into the geometry its `config.json` gives
-/// ([`llama_config`]), or else the prefab its row names, in
+/// ([`llama_config`]), in
 /// the dtype the load policy resolves; bundled with the positions the
 /// `config.json` says it was trained on, and every file of the checkpoint by
 /// its key.
 ///
 /// The Llama kit's construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
-/// [`TransformersLmKit`].
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`].
 /// [`default_llama_factory`](super::default_llama_factory) attaches it; a
 /// caller never builds one.
 #[derive(Clone, Debug, Default)]
 pub struct LlamaConstructConfig;
 
-impl TransformersLmKit for LlamaConstructConfig {
+impl TransformersLmDecoderKit for LlamaConstructConfig {
     type Config = LlamaContractConfig;
-    type Model = LmDecoderModel;
 
+    const CATALOG_CONTRACT: &'static str = LLAMA_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_LLAMA_MODEL;
     const KIT: &'static str = LLAMA_KIT;
     const NAME: &'static str = "Llama";
 
@@ -67,47 +55,41 @@ impl TransformersLmKit for LlamaConstructConfig {
         llama_config(c)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
-        config: &LlamaContractConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<LmDecoderModel> {
-        load_llama(loaded, config, device, policy)
-    }
-
-    /// `tensors`, a checkpoint's header, held to `model`
-    /// ([`check_llama_tensors`]).
-    fn check_tensors(
+    /// `transformers`' `LlamaForCausalLM` state-dict names:
+    /// [`causal_lm_rekey`] over the Llama line's layers
+    /// ([`llama_layer_rekey`]), whose sparse `mlp` mount a dense Llama's names
+    /// pass through. Qwen3's and `OLMoE`'s rekeys are the same value.
+    fn rekey(
         _config: &LlamaContractConfig,
-        model: &LmDecoderModel,
-        tensors: Vec<PackTensor>,
-    ) -> BunsenResult<NamedTensorsApplied> {
-        check_llama_tensors(model, tensors)
-    }
-
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one (the stop tokens and sampling), and the chat template its
-    /// `tokenizer_config.json` holds, probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-            ],
-            &ResolvedPresetSet::default(),
-        )
+        _model: &LmDecoderModel,
+    ) -> Rekey {
+        causal_lm_rekey(llama_layer_rekey())
     }
 }
+
+pub use crate::kits::support::construct::{
+    GENERATION_CONFIG,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
+
+/// A Llama model, the positions it was trained on, and its checkpoint's
+/// other files, unread: what a pretrained loads to
+/// ([`LmConstruct`]).
+///
+/// [`default_llama_factory`](super::default_llama_factory)
+/// builds one from a name.
+pub type LlamaConstruct = LmConstruct<LmDecoderModel>;
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
         data::builds::ConstructInit,
-        errors::testing::ErrorMatcher,
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
         kits::support::construct::LmPolicy,
     };
 
@@ -116,7 +98,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         let row = |name: &str| {
-            crate::data::catalog::BuiltinCatalog::get()
+            crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build(name)
                 .unwrap()
@@ -146,7 +128,7 @@ mod tests {
             },
         };
 
-        let factory = default_llama_factory().unwrap();
+        let factory = default_llama_factory();
         let policy = |spec: &str| factory.resolve_presets(spec, &LmPolicy::default());
         let sampled = Some(SamplingPolicy {
             temperature: 0.6,
@@ -173,7 +155,8 @@ mod tests {
             assert_eq!(g.stop_ids, stops, "{row}");
             assert_eq!(g.sampling, sampled, "{row}");
             assert_eq!(g.chat_template.is_some(), chat, "{row}");
-            ErrorMatcher::policy()
+            ErrorMatcher::constraint()
+                .blame(BunsenBlame::User)
                 .message_contains("fixed at `no-thinking`")
                 .assert_err(&policy(&format!("{row}[thinking]")));
         }
@@ -196,17 +179,3 @@ mod tests {
         }
     }
 }
-
-pub use crate::kits::support::construct::{
-    GENERATION_CONFIG,
-    TOKENIZER,
-    TOKENIZER_CONFIG,
-};
-
-/// A Llama model, the positions it was trained on, and its checkpoint's
-/// other files, unread: what a pretrained loads to
-/// ([`LmConstruct`]).
-///
-/// [`default_llama_factory`](super::default_llama_factory)
-/// builds one from a name.
-pub type LlamaConstruct = LmConstruct<LmDecoderModel>;

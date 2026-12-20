@@ -21,21 +21,22 @@ use bunsen::{
         BunsenCatalog,
         BunsenCatalogStack,
         CatalogErrorExt,
+        builtin::builtin_formats,
         document::OrderedNode,
     },
-    kits::support::pretrained::catalog_contracts::{
-        contracts_section,
-        kit_catalog_contracts,
+    kits::support::pretrained::{
+        catalog_build::{
+            BaseSections,
+            CatalogLayerBuilder,
+            CatalogRemote,
+        },
+        catalog_contracts::{
+            contracts_section,
+            kit_catalog_contracts,
+        },
     },
 };
-
-use crate::{
-    layer::LayerBuilder,
-    remote::{
-        Remote,
-        sha256_of,
-    },
-};
+use bunsen_fetch::sha256_of_bytes;
 
 /// The version of what the builder writes: part of each layer's cache key,
 /// so a builder that writes differently builds every layer again.
@@ -98,6 +99,55 @@ pub fn parse_manifest(text: &str) -> Result<Vec<ManifestEntry>, String> {
         return Err("the manifest lists no layers".into());
     }
     Ok(entries)
+}
+
+/// The sources' manifest, `MANIFEST.txt` in `paths.sources`.
+///
+/// # Errors
+/// A manifest that doesn't read, or that [`parse_manifest`] refuses.
+pub fn read_manifest(paths: &Paths) -> Result<Vec<ManifestEntry>, String> {
+    let path = paths.sources.join(MANIFEST);
+    parse_manifest(&fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?)
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The layers of `manifest` that `names` names, in the manifest's order;
+/// every layer when `names` is empty.
+///
+/// # Errors
+/// A name no layer has: "no layer `x`; the layers are ...".
+pub fn select_layers<'a>(
+    manifest: &'a [ManifestEntry],
+    names: &[String],
+) -> Result<Vec<&'a ManifestEntry>, String> {
+    select_named(manifest, names, ManifestEntry::name, |name, known| {
+        format!("no layer `{name}`; the layers are {known}")
+    })
+}
+
+/// The `items` that `names` names, by `name_of`, in the items' order; every
+/// item when `names` is empty.
+///
+/// # Errors
+/// A name no item has: `refuse(name, known)`, with `known` the items' names
+/// joined by `, `.
+pub fn select_named<'a, T>(
+    items: &'a [T],
+    names: &[String],
+    name_of: impl Fn(&T) -> &str,
+    refuse: impl Fn(&str, &str) -> String,
+) -> Result<Vec<&'a T>, String> {
+    if let Some(name) = names
+        .iter()
+        .find(|n| !items.iter().any(|i| name_of(i) == *n))
+    {
+        let known: Vec<&str> = items.iter().map(&name_of).collect();
+        return Err(refuse(name, &known.join(", ")));
+    }
+    Ok(items
+        .iter()
+        .filter(|i| names.is_empty() || names.iter().any(|n| n == name_of(i)))
+        .collect())
 }
 
 /// `entries` as a manifest.
@@ -197,23 +247,27 @@ pub struct BuildOptions {
     pub verify_remote: bool,
 }
 
-/// The base layer's `$contracts`: the compiled kits' contracts.
-fn kit_contracts() -> Result<OrderedNode, String> {
-    contracts_section(&kit_catalog_contracts()).map_err(|e| e.to_string())
+/// The base layer's sections: the compiled kits' contracts, and the
+/// loaders' formats.
+fn base_sections() -> Result<BaseSections, String> {
+    Ok(BaseSections {
+        contracts: contracts_section(&kit_catalog_contracts()).map_err(|e| e.to_string())?,
+        formats: builtin_formats().map_err(|e| e.to_string())?,
+    })
 }
 
 /// A layer's cache key: the builder's version, the source, and, for the
-/// base layer, the contracts it is given.
+/// base layer, the sections it is given (`base`, as YAML).
 fn cache_key(
     source_text: &str,
-    contracts: Option<&str>,
+    base: Option<&str>,
 ) -> String {
     let mut keyed = format!("{TOOL_STAMP}\n{source_text}");
-    if let Some(contracts) = contracts {
+    if let Some(base) = base {
         keyed.push_str("\n$contracts\n");
-        keyed.push_str(contracts);
+        keyed.push_str(base);
     }
-    sha256_of(keyed.as_bytes())
+    sha256_of_bytes(keyed.as_bytes())
 }
 
 /// Builds every layer the sources' manifest lists, from the cache where it
@@ -222,25 +276,13 @@ fn cache_key(
 /// # Errors
 /// A source that doesn't read or build, or a stack that refuses a layer.
 pub fn build(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     paths: &Paths,
     options: &BuildOptions,
 ) -> Result<BuiltCatalog, String> {
-    let manifest_path = paths.sources.join(MANIFEST);
-    let manifest = parse_manifest(
-        &fs::read_to_string(&manifest_path)
-            .map_err(|e| format!("read {}: {e}", manifest_path.display()))?,
-    )
-    .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
-    for name in &options.fresh {
-        if !manifest.iter().any(|e| e.name() == name) {
-            let names: Vec<_> = manifest.iter().map(ManifestEntry::name).collect();
-            return Err(format!(
-                "no layer `{name}`; the layers are {}",
-                names.join(", ")
-            ));
-        }
-    }
+    let manifest = read_manifest(paths)?;
+    // A layer to build again must be one the manifest lists.
+    select_layers(&manifest, &options.fresh)?;
 
     let style = match &paths.yaml_style {
         Some(path) => Some(
@@ -251,8 +293,12 @@ pub fn build(
         ),
         None => None,
     };
-    let contracts = kit_contracts()?;
-    let contracts_text = contracts.to_yaml().map_err(|e| e.to_string())?;
+    let sections = base_sections()?;
+    let base_text = format!(
+        "{}\n$formats\n{}",
+        sections.contracts.to_yaml().map_err(|e| e.to_string())?,
+        sections.formats.to_yaml().map_err(|e| e.to_string())?
+    );
     let cache = paths.target.join("layers");
     let mut layers = Vec::new();
     let mut stack = BunsenCatalogStack::new();
@@ -261,7 +307,7 @@ pub fn build(
         let source_text = fs::read_to_string(&source_path)
             .map_err(|e| format!("read {}: {e}", source_path.display()))?;
         let base = i == 0;
-        let key = cache_key(&source_text, base.then_some(contracts_text.as_str()));
+        let key = cache_key(&source_text, base.then_some(base_text.as_str()));
         let cached = cache.join(format!("{}-{}.yml", entry.name(), &key[..16]));
         let fresh = options.all || options.fresh.iter().any(|f| f == entry.name());
         let text = if cached.exists() && !fresh {
@@ -271,7 +317,7 @@ pub fn build(
             let text = build_layer(
                 remote,
                 &source_text,
-                base.then(|| contracts.clone()),
+                base.then(|| sections.clone()),
                 options.verify_remote,
                 stack.hub_origins(),
             )
@@ -300,18 +346,19 @@ pub fn build(
 /// `origins` the layers below declare.
 ///
 /// # Errors
-/// As [`LayerBuilder::build`], and a result that isn't a catalog.
+/// As [`CatalogLayerBuilder::build`], and a result that isn't a catalog.
 pub fn build_layer(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     source_text: &str,
-    contracts: Option<OrderedNode>,
+    base: Option<BaseSections>,
     verify_remote: bool,
     origins: Vec<String>,
 ) -> Result<String, String> {
     let source = OrderedNode::from_yaml(source_text).map_err(|e| e.to_string())?;
-    let built = LayerBuilder::new(remote, verify_remote)
+    let built = CatalogLayerBuilder::new(remote, verify_remote)
         .with_origins(origins)
-        .build(source, contracts)?;
+        .build(source, base)
+        .map_err(|e| e.to_string())?;
     let catalog = BunsenCatalog::from_node(built).map_err(|e| e.to_string())?;
     let mut text = String::from(
         "# Generated by `cargo catalog update` from its probe-contract source; don't edit by hand.\n",
@@ -376,10 +423,12 @@ pub fn differences(
 
 #[cfg(test)]
 mod tests {
-    use bunsen::data::resources::hub::HubRepo;
+    use bunsen::{
+        data::resources::hub::HubRepo,
+        kits::support::pretrained::catalog_build::testing::FakeRemote,
+    };
 
     use super::*;
-    use crate::remote::testing::FakeRemote;
 
     const PRELUDE: &str = r#"
 $description: "The vocabulary."
@@ -521,6 +570,31 @@ qwen:
         assert_eq!(
             parse_manifest(&render_manifest(&manifest)).unwrap(),
             manifest
+        );
+    }
+
+    /// A selection keeps the manifest's order, takes every layer when no
+    /// name is given, and refuses a name no layer has.
+    #[test]
+    fn test_select_layers() {
+        let manifest = parse_manifest("prelude.yml\nqwen3.yml kits\nwhisper.yml speech\n").unwrap();
+        let names = |selected: Vec<&ManifestEntry>| {
+            selected
+                .into_iter()
+                .map(|e| e.name().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            names(select_layers(&manifest, &[]).unwrap()),
+            ["prelude", "qwen3", "whisper"]
+        );
+        assert_eq!(
+            names(select_layers(&manifest, &["whisper".into(), "prelude".into()]).unwrap()),
+            ["prelude", "whisper"]
+        );
+        assert_eq!(
+            select_layers(&manifest, &["qwen9".into()]).unwrap_err(),
+            "no layer `qwen9`; the layers are prelude, qwen3, whisper"
         );
     }
 

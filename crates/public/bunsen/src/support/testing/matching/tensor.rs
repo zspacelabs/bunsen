@@ -7,21 +7,27 @@ use alloc::{
     vec,
     vec::Vec,
 };
-use core::fmt::Write;
 
 use burn::{
     prelude::Tensor,
     tensor::DType,
+};
+use googletest::{
+    description::Description,
+    matcher::{
+        Matcher,
+        MatcherBase,
+        MatcherResult,
+    },
 };
 
 use crate::{
     burner::tensor::TensorDataCheckExt,
     support::testing::{
         DeviceTolerance,
-        matching::{
-            Description,
-            Matcher,
-        },
+        IDENTICAL,
+        common_assertions::report,
+        matching::assert_summarized,
     },
 };
 
@@ -46,8 +52,15 @@ enum Clause<const D: usize> {
 ///
 /// The fluent twin of [`assert_tensors_close`](crate::support::testing::assert_tensors_close):
 /// one expression states the shape, the dtype and the values, and a failure
-/// lists every miss. It is a [`Matcher`], so it composes with the
-/// [combinators](crate::support::testing::matching).
+/// lists every miss. Like it, each value comparison is recorded in the
+/// tolerance report when one is asked for
+/// ([`TOLERANCE_REPORT_ENV`](crate::support::testing::TOLERANCE_REPORT_ENV)).
+///
+/// It is a googletest [`Matcher`] on `&Tensor<D>`, so it composes with
+/// googletest's matchers. Check a tensor with [`assert`](Self::assert) rather
+/// than `assert_that!`: a failure then describes the tensor by its dims, dtype
+/// and value range, where `assert_that!` prints burn's `Debug` of it, its
+/// handle.
 ///
 /// ```
 /// use bunsen::support::testing::{
@@ -112,7 +125,7 @@ impl<const D: usize> TensorMatcher<D> {
 
     /// Values equal to `expected`'s: moved or copied values.
     pub fn equal_to(expected: &Tensor<D>) -> Self {
-        Self::new().with_close(expected, crate::support::testing::IDENTICAL, "equal to")
+        Self::new().with_close(expected, IDENTICAL, "equal to")
     }
 
     fn with_close(
@@ -214,6 +227,17 @@ impl<const D: usize> TensorMatcher<D> {
         &self,
         actual: &Tensor<D>,
     ) -> Vec<String> {
+        self.evaluate(actual, false)
+    }
+
+    /// Every clause's miss; with `record`, each value comparison also goes
+    /// to the tolerance report, at the caller's location.
+    #[track_caller]
+    fn evaluate(
+        &self,
+        actual: &Tensor<D>,
+        record: bool,
+    ) -> Vec<String> {
         let mut misses = Vec::new();
         let dims = actual.dims();
         let mut shape_ok = true;
@@ -241,9 +265,13 @@ impl<const D: usize> TensorMatcher<D> {
                     tolerance,
                     what,
                 } => {
+                    let named = tolerance.named();
                     let tolerance = tolerance.on(&device);
                     for ((at, a), (_, e)) in actual_views.iter().zip(self.views(expected)) {
                         let (a, e) = (a.to_data_as::<f32>(), e.to_data_as::<f32>());
+                        if record {
+                            report(&device, &a, &e, named);
+                        }
                         if let Err(err) = a.try_assert_approx_eq::<f32>(&e, tolerance, false) {
                             misses.push(format!("{at}not {what} the expected values: {err:#}"));
                         }
@@ -283,37 +311,24 @@ impl<const D: usize> TensorMatcher<D> {
     /// Asserts that `actual` matches.
     ///
     /// # Panics
-    /// When any clause misses; the message lists every miss.
+    /// When any clause misses. The message names the tensor
+    /// ([`named`](Self::named)), lists the clauses, describes the tensor by
+    /// its dims, dtype and value range, and lists every miss.
     #[track_caller]
     pub fn assert(
         &self,
         actual: &Tensor<D>,
     ) {
-        let misses = self.misses(actual);
-        if !misses.is_empty() {
-            panic!(
-                "{}: {}",
-                self.what.as_deref().unwrap_or("the tensor"),
-                misses.join("; ")
-            );
-        }
-    }
-}
-
-impl<const D: usize> Matcher<Tensor<D>> for TensorMatcher<D> {
-    fn matches(
-        &self,
-        actual: &Tensor<D>,
-    ) -> bool {
-        self.misses(actual).is_empty()
+        assert_summarized(
+            self.what.as_deref().unwrap_or("the tensor"),
+            actual,
+            &summary(actual),
+            self,
+        );
     }
 
-    fn describe(
-        &self,
-        d: &mut Description,
-    ) {
-        let parts: Vec<String> = self
-            .clauses
+    fn clause_descriptions(&self) -> Vec<String> {
+        self.clauses
             .iter()
             .map(|clause| match clause {
                 Clause::Shape(dims) => format!("dims {dims:?}"),
@@ -322,17 +337,81 @@ impl<const D: usize> Matcher<Tensor<D>> for TensorMatcher<D> {
                 Clause::Finite => String::from("finite values"),
                 Clause::InRange(low, high) => format!("values in {low}..={high}"),
             })
-            .collect();
-        let _ = write!(d, "a tensor with {}", parts.join(", "));
+            .collect()
+    }
+}
+
+impl<const D: usize> MatcherBase for TensorMatcher<D> {}
+
+impl<'a, const D: usize> Matcher<&'a Tensor<D>> for TensorMatcher<D> {
+    /// Runs every clause; each value comparison is recorded in the tolerance
+    /// report, at the location of the assertion that runs the matcher.
+    #[track_caller]
+    fn matches(
+        &self,
+        actual: &'a Tensor<D>,
+    ) -> MatcherResult {
+        self.evaluate(actual, true).is_empty().into()
     }
 
-    fn describe_mismatch(
+    fn describe(
         &self,
-        actual: &Tensor<D>,
-        d: &mut Description,
-    ) {
-        let _ = write!(d, "{}", self.misses(actual).join("; "));
+        matcher_result: MatcherResult,
+    ) -> Description {
+        let what = self.what.as_deref().unwrap_or("a tensor");
+        let head = match matcher_result {
+            MatcherResult::Match => format!("is {what} with"),
+            MatcherResult::NoMatch => format!("is not {what} with"),
+        };
+        Description::new().text(head).nested(
+            self.clause_descriptions()
+                .into_iter()
+                .collect::<Description>()
+                .bullet_list(),
+        )
     }
+
+    fn explain_match(
+        &self,
+        actual: &'a Tensor<D>,
+    ) -> Description {
+        let misses = self.misses(actual);
+        if misses.is_empty() {
+            return "which matches every clause".into();
+        }
+        Description::new()
+            .text("which misses")
+            .nested(misses.into_iter().collect::<Description>().bullet_list())
+    }
+}
+
+/// A tensor by what a failure needs to read: its dims, its dtype, the range
+/// and mean of its finite values, and how many are not finite.
+fn summary<const D: usize>(tensor: &Tensor<D>) -> String {
+    let data = tensor.to_data_as::<f32>();
+    let (mut low, mut high, mut sum, mut n, mut bad) =
+        (f32::INFINITY, f32::NEG_INFINITY, 0.0, 0, 0);
+    for v in data.iter::<f32>() {
+        if v.is_finite() {
+            low = low.min(v);
+            high = high.max(v);
+            sum += f64::from(v);
+            n += 1;
+        } else {
+            bad += 1;
+        }
+    }
+    let mut text = format!("dims {:?}, dtype {:?}", tensor.dims(), tensor.dtype());
+    if n > 0 {
+        text.push_str(&format!(
+            ", values in {low}..={high}, mean {}",
+            sum / n as f64
+        ));
+    }
+    if bad > 0 {
+        text.push_str(&format!(", {bad} not finite"));
+    }
+    text
 }
 
 #[cfg(test)]
@@ -364,7 +443,7 @@ mod tests {
             .named("x")
             .assert(&x);
         TensorMatcher::equal_to(&x).assert(&x.clone());
-        assert!(TensorMatcher::new().shape([2, 3]).matches(&x));
+        assert!(TensorMatcher::new().shape([2, 3]).matches(&x).is_match());
     }
 
     /// Every clause that misses is reported.
@@ -385,12 +464,28 @@ mod tests {
 
     /// A wrong shape stops the value clauses.
     #[test]
-    #[should_panic(expected = "y: dims were [2, 3], not [1, 3]")]
+    #[should_panic(expected = "dims were [2, 3], not [1, 3]")]
     fn test_shape_stops_the_values() {
         let x = t([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);
         TensorMatcher::equal_to(&x.clone().slice(s![0..1, ..]))
             .named("y")
             .assert(&x);
+    }
+
+    /// A failure describes the tensor by its dims, dtype and values, not by
+    /// burn's `Debug` of it.
+    #[test]
+    #[should_panic(
+        expected = "Value of: z\nExpected: is z with\n  * dims [2, 3]\n  * values in \
+                               0..=4\nActual: dims [2, 3], dtype F32, values in 1..=6, mean \
+                               3.5,\n  which misses\n"
+    )]
+    fn test_a_failure_summarizes_the_tensor() {
+        TensorMatcher::new()
+            .shape([2, 3])
+            .in_range(0.0, 4.0)
+            .named("z")
+            .assert(&t([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]));
     }
 
     /// Past each item's valid prefix, values may differ.

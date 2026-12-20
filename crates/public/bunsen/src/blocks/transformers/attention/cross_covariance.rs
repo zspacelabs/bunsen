@@ -10,8 +10,10 @@
 //!
 //! ## Discussion
 //!
-//! This is `XCiT`'s `XCA` ([arXiv:2106.09681](https://arxiv.org/abs/2106.09681),
+//! This is `XCiT`'s `XCA` ([El-Nouby et al. 2021][ref:elnouby2021xcit],
 //! §3.2).
+//!
+//! [ref:elnouby2021xcit]: https://arxiv.org/abs/2106.09681
 
 use burn::{
     config::Config,
@@ -47,6 +49,11 @@ use crate::{
 
 /// [`CrossCovarianceAttention`]'s config: the width, the heads, the
 /// projections' biases.
+///
+/// ## Discussion
+///
+/// [`try_init`](ModuleInit::try_init) sets the temperatures at one, as timm
+/// does.
 #[derive(Config, Debug)]
 pub struct CrossCovarianceAttentionConfig {
     /// The token width.
@@ -62,11 +69,11 @@ pub struct CrossCovarianceAttentionConfig {
 }
 
 impl ModuleInit<CrossCovarianceAttention> for CrossCovarianceAttentionConfig {
-    /// Builds the attention, its temperatures at one (timm's).
+    /// Builds the attention, its temperatures at one.
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no heads, or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no heads, or
     /// heads that don't divide the width.
     fn try_init(
         &self,
@@ -102,12 +109,17 @@ impl ModuleInit<CrossCovarianceAttention> for CrossCovarianceAttentionConfig {
     }
 }
 
-/// Cross-covariance attention (timm's `XCA`): each head's channels attend to
-/// each other, over every token.
+/// Cross-covariance attention: each head's channels attend to each other,
+/// over every token.
 ///
-/// Its projections are `c_q`, `c_k`, `c_v` and `c_proj` (timm's fused `qkv`,
-/// split, and `proj`), and its per-head `temperature` keeps timm's
-/// `[n_heads, 1, 1]`. Built by [`CrossCovarianceAttentionConfig`].
+/// Its projections are `c_q`, `c_k`, `c_v` and `c_proj`, and its per-head
+/// `temperature` is `[n_heads, 1, 1]`. Built by
+/// [`CrossCovarianceAttentionConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `XCA`: `c_q`, `c_k`, `c_v` are its fused `qkv`, split, and
+/// `c_proj` its `proj`; `temperature` keeps its shape.
 #[derive(Module, Debug)]
 pub struct CrossCovarianceAttention {
     /// The query projection.
@@ -186,7 +198,7 @@ mod tests {
         support::testing::cpu_device,
     };
 
-    /// No heads, or heads that don't split the width, are `Illegal`; the
+    /// No heads, or heads that don't split the width, are `Constraint`; the
     /// output is the input's shape.
     #[test]
     fn test_cross_covariance_attention() {
@@ -195,7 +207,7 @@ mod tests {
             (CrossCovarianceAttentionConfig::new(16, 0), "n_heads"),
             (CrossCovarianceAttentionConfig::new(16, 3), "d_model"),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(field)
                 .assert_err(&config.try_init(&device));
         }

@@ -77,7 +77,7 @@ impl BunsenCatalogLayer {
     /// # Errors
     /// Every [`CatalogRule::Name`] and [`CatalogRule::Structure`]
     /// problem found.
-    pub fn new(
+    pub fn try_new(
         label: impl Into<String>,
         path: Option<PathBuf>,
         document: BunsenCatalog,
@@ -95,18 +95,16 @@ impl BunsenCatalogLayer {
             );
         }
         flatten(&document.entries, None, &mut entries, &mut errors);
-        if errors.is_empty() {
-            Ok(Self {
-                label,
-                path,
-                document,
-                entries,
-            })
-        } else {
-            Err(catalog_errors(
-                errors.into_iter().map(|e| e.in_layer(&label)).collect(),
-            ))
-        }
+        catalog_errors(
+            format!("the catalog `{label}` is not valid"),
+            errors.into_iter().map(|e| e.in_layer(&label)).collect(),
+        )?;
+        Ok(Self {
+            label,
+            path,
+            document,
+            entries,
+        })
     }
 
     /// The label the layer was loaded under.
@@ -215,7 +213,7 @@ mod tests {
     use super::*;
 
     fn layer(yaml: &str) -> BunsenResult<BunsenCatalogLayer> {
-        BunsenCatalogLayer::new("test", None, BunsenCatalog::from_yaml(yaml).unwrap())
+        BunsenCatalogLayer::try_new("test", None, BunsenCatalog::from_yaml(yaml).unwrap())
     }
 
     fn names(layer: &BunsenCatalogLayer) -> Vec<String> {

@@ -75,14 +75,6 @@ pub struct VoxtralRealtimeConfig {
 }
 
 impl VoxtralRealtimeConfig {
-    /// `Voxtral-Mini-4B-Realtime-2602`'s.
-    pub fn voxtral_mini_4b_realtime() -> Self {
-        Self::new(
-            VoxtralAudioEncoderConfig::voxtral_mini_4b_realtime(),
-            VoxtralTextConfig::voxtral_mini_4b_realtime(),
-        )
-    }
-
     /// The projector between the two.
     pub fn projector(&self) -> VoxtralProjectorConfig {
         VoxtralProjectorConfig::new(self.audio.d_model(), self.text.d_model())
@@ -282,9 +274,12 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        assert_meta,
-        cpu_device,
+    use crate::{
+        data::catalog::build_geometry,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     fn toy() -> VoxtralRealtimeConfig {
@@ -307,7 +302,11 @@ mod tests {
         assert_meta!([config, model] agree => n_mels, d_audio, d_text, n_vocab, downsample);
         assert_eq!(config.mel_frames_per_position(), 4);
         assert_eq!(
-            VoxtralRealtimeConfig::voxtral_mini_4b_realtime().mel_frames_per_position(),
+            build_geometry::<VoxtralRealtimeConfig>(
+                "mistralai/voxtral/voxtral-mini-4b-realtime-2602"
+            )
+            .unwrap()
+            .mel_frames_per_position(),
             8
         );
     }

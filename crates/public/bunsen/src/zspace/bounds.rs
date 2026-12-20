@@ -84,7 +84,7 @@ pub fn zspace_partial_cmp<T: PartialOrd>(
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), naming the point
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), naming the point
 /// and the box, if the point is outside the box.
 ///
 /// # Panics
@@ -112,7 +112,7 @@ where
         .zip(start.iter().zip(end.iter()))
         .all(|(p, (s, e))| s <= p && p < e);
     if !inside {
-        Err(BunsenError::illegal(format!(
+        Err(BunsenError::constraint(format!(
             "{point:?} is not in [ {start:?}, {end:?} )"
         )))
     } else {
@@ -197,40 +197,40 @@ mod tests {
     }
 
     /// The box is half-open: a point on any far face, or the `end` corner
-    /// itself, is refused as `Illegal`, in two axes and in three.
+    /// itself, is refused as `Constraint`, in two axes and in three.
     #[test]
     fn test_point_bounds_check_rejects_far_faces() {
         let (start, end) = ([0, 0], [2, 3]);
 
         // The far face of axis 1 (`p[1] == 3`), off the corner.
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("[1, 3] is not in [ [0, 0], [2, 3] )")
             .assert_err(&try_point_bounds_check(&[1, 3], &start, &end));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("[0, 3] is not in [ [0, 0], [2, 3] )")
             .assert_err(&try_point_bounds_check(&[0, 3], &start, &end));
         // The far face of axis 0 (`p[0] == 2`), off the corner.
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("[2, 0] is not in [ [0, 0], [2, 3] )")
             .assert_err(&try_point_bounds_check(&[2, 0], &start, &end));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("[2, 2] is not in [ [0, 0], [2, 3] )")
             .assert_err(&try_point_bounds_check(&[2, 2], &start, &end));
         // The corner `end` itself.
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("[2, 3] is not in [ [0, 0], [2, 3] )")
             .assert_err(&try_point_bounds_check(&[2, 3], &start, &end));
 
         // Three axes: each far face, with the other coordinates inside.
         let (start, end) = ([0, 0, 0], [2, 3, 4]);
         assert!(try_point_bounds_check(&[1, 2, 3], &start, &end).is_ok());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("[2, 2, 3] is not in [ [0, 0, 0], [2, 3, 4] )")
             .assert_err(&try_point_bounds_check(&[2, 2, 3], &start, &end));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("[1, 3, 3] is not in [ [0, 0, 0], [2, 3, 4] )")
             .assert_err(&try_point_bounds_check(&[1, 3, 3], &start, &end));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("[1, 2, 4] is not in [ [0, 0, 0], [2, 3, 4] )")
             .assert_err(&try_point_bounds_check(&[1, 2, 4], &start, &end));
     }

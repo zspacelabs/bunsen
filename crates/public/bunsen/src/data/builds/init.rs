@@ -49,11 +49,12 @@ use crate::{
 /// caller never builds one; it may adjust the one it was given.
 ///
 /// Both steps see the ref, not just its resource set: what a row promises
-/// (its prefab) is checked in [`plan`](Self::plan) before bytes are fetched,
+/// (the geometry it states) is checked in [`plan`](Self::plan) before bytes are fetched,
 /// and a kit whose checkpoint does not describe itself takes its config
 /// from the build in [`try_init`](Self::try_init).
 pub trait ConstructInit: Sized {
     /// The kit's name: what its factory, its errors and its listings call it.
+    /// Snake case, as [the kits' rule](crate::kits#design-rules) says.
     const KIT: &'static str;
 
     /// Whether [`try_init`](Self::try_init) resolves the ref's preset
@@ -98,7 +99,7 @@ pub trait ConstructInit: Sized {
     ///
     /// # Errors
     /// The kit's: a part the resource set lacks
-    /// ([`LoadedResourceSet::expect`]), or one that does not read as what its
+    /// ([`LoadedResourceSet::try_path`]), or one that does not read as what its
     /// key says.
     fn try_init(
         &self,
@@ -128,7 +129,7 @@ pub trait ConstructInit: Sized {
     /// # Errors
     /// As [`try_init`](Self::try_init), and the kit's: a copy that does not
     /// load into the model. The default, for a kit that keeps no copy:
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     fn try_init_converted(
         &self,
         _model: &BuildRef,
@@ -149,7 +150,7 @@ pub trait ConstructInit: Sized {
     /// # Errors
     /// The kit's: a file that cannot be written. The default, for a kit
     /// that keeps no copy:
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     fn save_converted(
         &self,
         _construct: &Self::Construct,
@@ -270,7 +271,7 @@ mod tests {
             _device: &Device,
             _policy: crate::data::formats::LoadPolicy,
         ) -> BunsenResult<Arc<Vec<PathBuf>>> {
-            loaded.expect("checkpoint")?;
+            loaded.try_path("checkpoint")?;
             Ok(Arc::new(
                 loaded.iter().map(|(_, r)| r.path.clone()).collect(),
             ))
@@ -297,13 +298,13 @@ mod tests {
             _device: &Device,
             _policy: crate::data::formats::LoadPolicy,
         ) -> BunsenResult<Arc<()>> {
-            loaded.expect("config")?;
+            loaded.try_path("config")?;
             Ok(Arc::new(()))
         }
     }
 
     fn cache_in(dir: &std::path::Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -389,7 +390,7 @@ mod tests {
         assert_eq!(*loaded.handle, vec![checkpoint.clone(), vocabulary.clone()]);
 
         // The hook a resource set calls for, with no rule of its own.
-        let no_rule = DeferredBuild::<Paths>::new(model.clone()).unwrap();
+        let no_rule = DeferredBuild::<Paths>::try_new(model.clone()).unwrap();
         assert!(no_rule.config.vocabulary.is_none());
         let loaded = no_rule
             .load(
@@ -428,7 +429,7 @@ mod tests {
             crate::data::formats::LoadPolicy::load_as_stored(),
         )
         .unwrap_err();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .frame_contains("loading paths \"mine\"")
             .cause(predicate("a missing \"config\"", |c: &LookupError| {
                 c.key == "config" && c.candidates == ["checkpoint"]
@@ -448,7 +449,7 @@ mod tests {
             crate::data::formats::LoadPolicy::load_as_stored(),
         )
         .unwrap_err();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .cause(predicate("the absent path", move |c: &LookupError| {
                 c.problem == LookupProblem::Missing && c.key == absent.display().to_string()
             }))

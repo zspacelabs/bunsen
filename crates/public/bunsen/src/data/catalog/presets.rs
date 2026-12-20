@@ -101,6 +101,33 @@ impl ResolvedAxisUse {
     pub fn is_fixed(&self) -> bool {
         self.offers.len() == 1
     }
+
+    /// Axis uses on one line, `{axis: *default|other, ..}`: each axis by its
+    /// leaf, its members in offer order, the default starred unless the use
+    /// is fixed; `None` without any.
+    pub fn line(axes: &[ResolvedAxisUse]) -> Option<String> {
+        if axes.is_empty() {
+            return None;
+        }
+        let uses: Vec<String> = axes
+            .iter()
+            .map(|a| {
+                let members: Vec<String> = a
+                    .offers
+                    .iter()
+                    .map(|m| {
+                        if !a.is_fixed() && *m == a.default {
+                            format!("*{m}")
+                        } else {
+                            m.clone()
+                        }
+                    })
+                    .collect();
+                format!("{}: {}", a.axis.name.leaf(), members.join("|"))
+            })
+            .collect();
+        Some(format!("{{{}}}", uses.join(", ")))
+    }
 }
 
 /// One link of a chain: who wrote the set, and the set. The set's axis
@@ -274,6 +301,12 @@ impl Default for ResolvedPresetSet {
 }
 
 impl ResolvedPresetSet {
+    /// Its axis uses on one line ([`ResolvedAxisUse::line`]), `{thinking:
+    /// *thinking|no-thinking}`; `None` without any.
+    pub fn axes_line(&self) -> Option<String> {
+        ResolvedAxisUse::line(&self.axes)
+    }
+
     /// Whether the set says nothing: no common patch, presets, axes or
     /// default.
     pub fn is_empty(&self) -> bool {
@@ -791,7 +824,10 @@ mod tests {
     use super::*;
     use crate::{
         data::catalog::document::AxisUse,
-        errors::testing::ErrorMatcher,
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
     };
 
     /// A selection prints its presets in brackets and its patch as a YAML flow
@@ -943,7 +979,8 @@ mod tests {
             err.problem_message().contains("fixed at `thinking`"),
             "{err}"
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains(
                 "`no-thinking` is not offered: on this build the axis `thinking` is fixed at \
                  `thinking`",

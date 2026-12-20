@@ -2,13 +2,13 @@
 $description: The Voxtral Realtime checkpoints bunsen knows by name.
 mistralai:
   $kind: namespace
-  $merge: update
+  $description: Mistral AI.
+  $facet: publisher
   voxtral:
     $kind: namespace
     $description: Mistral's Voxtral Realtime speech recognizers.
     $facet: family
     $requires:
-      - language
       - translate
       - parameters
     voxtral-mini-4b-realtime-2602:
@@ -48,7 +48,18 @@ mistralai:
             sliding_window: 8192
       language:
         - en
-        - "*"
+        - fr
+        - es
+        - de
+        - ru
+        - zh
+        - ja
+        - it
+        - pt
+        - nl
+        - ar
+        - hi
+        - ko
       parameters: 4400000000
       translate: false
       checkpoint:

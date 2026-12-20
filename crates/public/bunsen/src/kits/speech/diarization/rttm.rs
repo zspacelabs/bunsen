@@ -57,7 +57,7 @@ impl RttmSegment {
     /// and lines of other types (`SPKR-INFO`, `LEXEME`, ...) are skipped.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// naming the line, for a `SPEAKER` line with fewer than eight fields, or
     /// a channel, start or duration that does not parse.
     pub fn parse(text: &str) -> BunsenResult<Vec<Self>> {
@@ -72,7 +72,7 @@ impl RttmSegment {
                 continue;
             }
             let bad = |what: &str| {
-                BunsenError::invalid_resource(format!("RTTM line {}: {what}: {line:?}", n + 1))
+                BunsenError::malformed(format!("RTTM line {}: {what}: {line:?}", n + 1))
             };
             if fields.len() < 8 {
                 return Err(bad("a SPEAKER line needs at least eight fields"));
@@ -160,12 +160,12 @@ mod tests {
     }
 
     /// A `SPEAKER` line with an unparsable number, or too few fields, is
-    /// `InvalidResource`.
+    /// `Malformed`.
     #[test]
     fn test_parse_refuses_a_bad_line() {
-        ErrorMatcher::invalid_resource().assert_err(&RttmSegment::parse(
+        ErrorMatcher::malformed().assert_err(&RttmSegment::parse(
             "SPEAKER f 1 x 0.5 <NA> <NA> A <NA> <NA>",
         ));
-        ErrorMatcher::invalid_resource().assert_err(&RttmSegment::parse("SPEAKER f 1 1.0"));
+        ErrorMatcher::malformed().assert_err(&RttmSegment::parse("SPEAKER f 1 1.0"));
     }
 }

@@ -48,13 +48,20 @@ vad-policy:
 language:
   $kind: tag
   $type: $languages
-  $description: the languages it handles, as BCP 47 tags; "*" for unspecified others.
+  $description: "the languages it handles well, as BCP 47 tags: it may handle others, less well; a
+    list never refuses one."
 parameters:
   $kind: tag
   $type: $count
   $description: >-
     the total parameter count, tied weights counted once, as the publisher states
     it.
+architecture:
+  $kind: tag
+  $type: $text
+  $description: >-
+    the architecture its geometry is, by its upstream's name (timm's `resnet50`): what a probe
+    finds its template class by.
 active_parameters:
   $kind: tag
   $type: $count

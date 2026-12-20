@@ -2,7 +2,14 @@
 
 use alloc::sync::Arc;
 
-use crate::data::builds::BuildProvider;
+use crate::{
+    data::builds::{
+        BuildFactory,
+        BuildProvider,
+    },
+    errors::WithOkOrPanic,
+    kits::images::support::pretrained::timm_providers,
+};
 
 /// The `CaiT` kit's name: its rows' `kit` tag.
 pub const CAIT_KIT: &str = "cait";
@@ -19,33 +26,34 @@ pub const CAIT_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const CAIT_CATALOG_CONTRACT: &str = "cait-classifier";
 
-/// `CaiT`'s compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a timm hub repo of a `CaiT` the kit builds
-/// (`hf:timm/cait_s24_224.fb_dist_in1k`): its
-/// `model.safetensors` and its `config.json`, whose architecture names the
-/// geometry.
+/// `CaiT`'s compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_cait_providers() -> Vec<Arc<dyn BuildProvider>> {
-    crate::kits::images::support::pretrained::timm_providers(CAIT_CATALOG_CONTRACT)
+    timm_providers(CAIT_CATALOG_CONTRACT)
 }
 
-/// `CaiT`'s factory: [`default_cait_providers`] behind [`CaitConstructConfig`](super::CaitConstructConfig).
+/// `CaiT`'s factory: [`default_cait_providers`] behind [`CaiTConstructConfig`](super::CaiTConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_cait_factory()
--> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::CaitConstructConfig>> {
-    crate::data::builds::BuildFactory::new().with_providers(default_cait_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_cait_factory() -> BuildFactory<super::CaiTConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_cait_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::images::classification::cait::CaitContractConfig;
+    use crate::kits::images::{
+        classification::cait::CaiTContractConfig,
+        support::pretrained::testing::assert_timm_defaults_register,
+    };
 
-    /// Every row is a timm hub repo of a prefab's architecture, pinned: its
-    /// checkpoint and its `config.json`; every head is ImageNet-1k's and
-    /// binds its labels.
+    /// Every row is a timm hub repo of an architecture the kit has a class of,
+    /// pinned: its checkpoint and its `config.json`; every head is
+    /// ImageNet-1k's and binds its labels.
     #[test]
     fn test_every_row_is_a_pinned_timm_repo() {
         use crate::kits::images::support::pretrained::testing::{
@@ -55,19 +63,16 @@ mod tests {
         // The counts are the kit's builds in the built-in catalog,
         // `bunsen-catalog/catalog/cait.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit cait`.
-        assert_timm_rows::<CaitContractConfig>(
-            &super::super::default_cait_factory().unwrap(),
+        assert_timm_rows::<CaiTContractConfig>(
+            &super::super::default_cait_factory(),
             10,
             LabelRule::Counts(&[("imagenet/synsets-1k", 10)]),
         );
     }
 
-    /// The default factory is the catalog provider, then `hf:`, serving the
-    /// kit.
+    /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        crate::kits::images::support::pretrained::testing::assert_timm_defaults_register(
-            &default_cait_factory().unwrap(),
-        );
+        assert_timm_defaults_register(&default_cait_factory());
     }
 }

@@ -2,17 +2,20 @@
 
 use alloc::sync::Arc;
 
-use crate::data::builds::BuildProvider;
+use crate::{
+    data::builds::{
+        BuildFactory,
+        BuildProvider,
+    },
+    errors::WithOkOrPanic,
+    kits::images::support::pretrained::timm_providers,
+};
 
 /// The `ResNet` kit's name: its rows' `kit` tag.
 pub const RESNET_KIT: &str = "resnet";
 
 /// The key of the checkpoint in a `ResNet` resource set.
 pub use crate::data::builds::CHECKPOINT;
-
-/// The `kind` label of every checkpoint here: a `PyTorch` state dict in
-/// fp32.
-pub const PYTORCH_FP32: &str = "pytorch fp32";
 
 /// What the resnet kit's loader implements, as a build catalog's contract:
 /// `contract.yml`, gathered by
@@ -23,23 +26,22 @@ pub const RESNET_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const RESNET_CATALOG_CONTRACT: &str = "resnet-classifier";
 
-/// `ResNet`'s compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a timm hub repo of a `ResNet` the kit builds
-/// (`hf:timm/resnet50.a1_in1k`): its `model.safetensors` and its
-/// `config.json`, whose architecture names the geometry.
+/// `ResNet`'s compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_resnet_providers() -> Vec<Arc<dyn BuildProvider>> {
-    crate::kits::images::support::pretrained::timm_providers(RESNET_CATALOG_CONTRACT)
+    timm_providers(RESNET_CATALOG_CONTRACT)
 }
 
 /// `ResNet`'s factory: [`default_resnet_providers`] behind
 /// [`ResNetConstructConfig`](super::ResNetConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_resnet_factory()
--> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::ResNetConstructConfig>> {
-    crate::data::builds::BuildFactory::new().with_providers(default_resnet_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_resnet_factory() -> BuildFactory<super::ResNetConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_resnet_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -54,7 +56,12 @@ mod tests {
                 CONFIG,
                 GEOMETRY,
             },
-            pretrained::Prefabs,
+            catalog::{
+                architecture_geometry,
+                architecture_names,
+                catalog_architectures,
+            },
+            resources::PYTORCH,
         },
         errors::{
             LookupError,
@@ -75,11 +82,11 @@ mod tests {
     /// Every row binds its head's `ImageNet` labels and pins its checkpoint.
     #[test]
     fn test_every_row_binds_labels_and_a_pinned_checkpoint() {
-        let factory = super::super::default_resnet_factory().unwrap();
+        let factory = super::super::default_resnet_factory();
         for (_, row) in &factory.list() {
             let name = &row.name;
             let map = &row.resource_set();
-            map.validate().unwrap();
+            map.validate();
             let labels = &map.get(LABELS).unwrap().name;
             // An `ImageNet`-12k pretraining is tagged `in12k`; its 1k
             // fine-tunes `in12k_ft_in1k`.
@@ -102,12 +109,12 @@ mod tests {
         }
     }
 
-    /// A torchvision row states the geometry of a prefab and is one pinned
-    /// `.pth` under torchvision's base, the digest's first eight hex digits
-    /// the tag in its name.
+    /// A torchvision row states the geometry of a architecture class and is one
+    /// pinned `.pth` under torchvision's base, the digest's first eight hex
+    /// digits the tag in its name.
     #[test]
-    fn test_a_torchvision_row_is_a_tagged_prefab_pth() {
-        let factory = super::super::default_resnet_factory().unwrap();
+    fn test_a_torchvision_row_is_a_tagged_architecture_pth() {
+        let factory = super::super::default_resnet_factory();
         for (_, row) in &factory.list() {
             let name = &row.name;
             if name.segments()[0] != "torchvision" {
@@ -121,13 +128,14 @@ mod tests {
                 .expect("every torchvision row states its geometry")
                 .value;
             assert!(
-                ResNetContractConfig::PREFABS
+                catalog_architectures(RESNET_CATALOG_CONTRACT)
+                    .unwrap()
                     .iter()
-                    .any(|(_, prefab)| serde_json::to_value(prefab()).unwrap() == *geometry),
-                "{name}: a geometry no prefab of ResNetContractConfig has",
+                    .any(|a| a.geometry == *geometry),
+                "{name}: a geometry no architecture class of the resnet kit has",
             );
             assert_eq!(map.keys(), [CHECKPOINT, LABEL_NAMES, LABELS], "{name}");
-            assert_eq!(checkpoint.format.as_deref(), Some(PYTORCH_FP32));
+            assert_eq!(checkpoint.format.as_deref(), Some(PYTORCH));
             let tag = checkpoint
                 .file
                 .rsplit_once('-')
@@ -142,11 +150,12 @@ mod tests {
         }
     }
 
-    /// A timm row is a timm hub repo of a prefab's architecture: its
-    /// safetensors and its `config.json`, which give the geometry.
+    /// A timm row is a timm hub repo of an architecture: its class states
+    /// the architecture's geometry, and its `config.json` the weights'
+    /// settings over it.
     #[test]
-    fn test_a_timm_row_is_a_hub_repo_of_a_prefab() {
-        let factory = super::super::default_resnet_factory().unwrap();
+    fn test_a_timm_row_is_a_hub_repo_of_an_architecture() {
+        let factory = super::super::default_resnet_factory();
         for (_, row) in &factory.list() {
             let name = &row.name;
             if name.segments()[0] != "timm" {
@@ -154,12 +163,21 @@ mod tests {
             }
             let map = &row.resource_set();
             let checkpoint = map.get(CHECKPOINT).unwrap();
-            assert!(row.args.get(GEOMETRY).is_none(), "{name}");
             let repo = name.segments()[1].as_str();
             let architecture = repo.split_once('.').map(|(a, _)| a).unwrap_or(repo);
-            assert!(
-                ResNetContractConfig::prefab(architecture).is_some(),
-                "{name}: {architecture} is no prefab"
+            assert_eq!(
+                row.args.get(GEOMETRY).map(|a| &a.value),
+                Some(
+                    &serde_json::to_value(
+                        architecture_geometry::<ResNetContractConfig>(
+                            "resnet-classifier",
+                            &architecture
+                        )
+                        .unwrap()
+                    )
+                    .unwrap()
+                ),
+                "{name}: its class's geometry is {architecture}'s"
             );
             assert_eq!(
                 map.keys(),
@@ -172,10 +190,11 @@ mod tests {
         }
     }
 
-    /// The kit has 5 torchvision rows, 140 timm rows and 76 prefabs.
+    /// The kit has 5 torchvision rows, 140 timm rows and 76 architecture
+    /// classes.
     #[test]
     fn test_the_row_counts() {
-        let factory = super::super::default_resnet_factory().unwrap();
+        let factory = super::super::default_resnet_factory();
         let rows = factory.list();
         let in_namespace = |namespace: &str| {
             rows.iter()
@@ -190,8 +209,12 @@ mod tests {
             (in_namespace("torchvision"), in_namespace("timm")),
             (5, 140)
         );
-        // The hand-written `PREFABS` table of `prefabs.rs`.
-        assert_eq!(ResNetContractConfig::PREFABS.len(), 76);
+        // The architecture classes, generated from the kit's architecture
+        // classes.
+        assert_eq!(
+            architecture_names(RESNET_CATALOG_CONTRACT).unwrap().len(),
+            76
+        );
     }
 
     /// The factory answers full names and shorter spellings, torchvision's
@@ -199,7 +222,7 @@ mod tests {
     /// bare name both namespaces have is ambiguous.
     #[test]
     fn test_the_factory_lists_its_refs() {
-        let factory = super::super::default_resnet_factory().unwrap();
+        let factory = super::super::default_resnet_factory();
         let ids = factory.ids();
         // Every row of `test_the_row_counts`: 5 + 140.
         assert_eq!(ids.len(), 145);
@@ -220,7 +243,7 @@ mod tests {
             row("torchvision/resnet50", "resnet50-0676ba61.pth")
         );
         // Both namespaces have a resnet34.
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("`resnet34` is ambiguous: ")
             .assert_err(&factory.lookup("resnet34"));
         assert_eq!(
@@ -256,7 +279,7 @@ mod tests {
         assert_eq!(
             contract_lines(RESNET_CONTRACT),
             [
-                format!("resnet-classifier: {CHECKPOINT} [{PYTORCH_FP32}, safetensors]"),
+                format!("resnet-classifier: {CHECKPOINT} [safetensors, {PYTORCH}]"),
                 format!("resnet-classifier: {CONFIG}? [json]"),
                 format!("resnet-classifier: {LABEL_NAMES}? [synset-lemmas]"),
                 format!("resnet-classifier: {LABELS}? [synsets]"),
@@ -266,42 +289,47 @@ mod tests {
         );
     }
 
-    /// The default factory is the catalog provider, then `hf:`, serving the
-    /// kit; a torchvision row states its prefab's geometry, and a timm row
-    /// takes its geometry from its `config.json`.
+    /// The default factory is the catalog provider, serving the kit; a
+    /// torchvision row states its architecture class's geometry, and a
+    /// timm row takes it from its architecture's class.
     #[test]
     fn test_the_defaults_register() {
-        let factory = default_resnet_factory().unwrap();
+        let factory = default_resnet_factory();
         assert_eq!(factory.kit(), RESNET_KIT);
-        assert_eq!(factory.providers().len(), 2);
+        assert_eq!(factory.providers().len(), 1);
         assert_eq!(factory.ids().len(), 145);
         let (provider, row) = factory.lookup("resnet18_a1").unwrap();
         assert_eq!(provider, "catalog");
         // A legacy name is an alias of the hub repo with its weights.
         assert_eq!(row.name, "timm/resnet18.a1_in1k");
         // The rows that state resnet34's geometry.
-        let resnet34 =
-            serde_json::to_value(ResNetContractConfig::expect_prefab("resnet34")).unwrap();
+        let resnet34 = serde_json::to_value(
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &"resnet34")
+                .unwrap(),
+        )
+        .unwrap();
         let for_34: Vec<String> = factory
             .list()
             .iter()
-            .filter(|(_, row)| {
-                row.args
-                    .get(crate::data::builds::GEOMETRY)
-                    .map(|a| &a.value)
-                    == Some(&resnet34)
-            })
+            .filter(|(_, row)| row.args.get(GEOMETRY).map(|a| &a.value) == Some(&resnet34))
             .map(|(p, row)| format!("{p}:{}", row.name))
             .collect();
-        assert_eq!(for_34, ["catalog:torchvision/resnet34"]);
-        ErrorMatcher::illegal()
+        assert_eq!(for_34[0], "catalog:torchvision/resnet34");
+        assert!(for_34.len() > 1);
+        assert!(
+            for_34[1..]
+                .iter()
+                .all(|r| r.starts_with("catalog:timm/resnet34.")),
+            "{for_34:?}"
+        );
+        ErrorMatcher::constraint()
             .message_eq("duplicate provider \"catalog\"")
             .has_cause::<LookupError>()
             .assert_err(
                 &BuildFactory::<super::super::ResNetConstructConfig>::new()
-                    .with_providers(default_resnet_providers())
+                    .try_with_providers(default_resnet_providers())
                     .unwrap()
-                    .with_providers(default_resnet_providers()),
+                    .try_with_providers(default_resnet_providers()),
             );
     }
 }

@@ -1,14 +1,14 @@
 //! `bunsen-tool summary`: the builds this binary can run, in brief: by
 //! command, contract and publisher.
 //!
-//! One section per command that runs builds (`asr`, `tts`, `chat`, `decide`,
-//! `images classify`, `images detect`);
-//! in each, the builds grouped by their contract, then by their publisher (the
-//! first segment of their name), each a line of details and its description
-//! wrapped below it:
+//! One section per command that runs builds ([`SummaryKind`]: `images
+//! classify`, `detect`, `segment` and `depth`, `language chat`, `generate` and
+//! `decide`, and `speech transcribe`, `diarize` and `speak`); in each, the
+//! builds grouped by their contract, then by their publisher (the first segment
+//! of their name), each a line of details and its description wrapped below it:
 //!
 //! ```text
-//! # bunsen-tool asr ...
+//! # bunsen-tool speech transcribe ...
 //! # Automated Speech Recognition
 //!
 //! # contract: parakeet-asr
@@ -27,62 +27,122 @@
 
 #[cfg(feature = "speech")]
 use bunsen::kits::speech::{
-    asr::{
-        parakeet::pretrained::default_parakeet_factory,
-        qwen3_asr::pretrained::default_qwen3_asr_factory,
-        voxtral::pretrained::default_voxtral_factory,
-        whisper::pretrained::default_whisper_factory,
-    },
-    diarization::sortformer::pretrained::default_sortformer_factory,
-    tts::{
-        qwen3_tts::pretrained::default_qwen3_tts_factory,
-        zonos3::pretrained::default_zonos3_factory,
-    },
-    vad::silero_vad::pretrained::default_silero_factory,
+    asr::pretrained::asr_kit_factories,
+    diarization::pretrained::diarizer_kit_factories,
+    tts::pretrained::tts_kit_factories,
+    vad::pretrained::vad_kit_factories,
 };
 use bunsen::{
     data::{
-        builds::{
-            BuildFactory,
-            ConstructInit,
-        },
+        builds::KitFactory,
         catalog::{
             BunsenCatalogStack,
             CatalogName,
             ResolvedBuild,
-            builtin_stack,
             document::CatalogEntry,
             presets::ResolvedPresetSet,
+            process_stack,
         },
     },
     errors::{
         BunsenResult,
         sys_at,
     },
-    kits::language::{
-        decision::laya::pretrained::default_laya_factory,
-        generation::{
-            gemma::pretrained::default_gemma_factory,
-            llama::pretrained::default_llama_factory,
-            nanochat::pretrained::default_nanochat_factory,
-            olmo::pretrained::{
-                default_olmicro_factory,
-                default_olmoe_factory,
-            },
-            qwen3::pretrained::default_qwen3_factory,
-            qwen3_5::pretrained::default_qwen3_5_factory,
+    kits::{
+        images::{
+            classification::pretrained::image_kit_factories,
+            depth::pretrained::depth_kit_factories,
+            detection::pretrained::detector_kit_factories,
+            segmentation::pretrained::segmenter_kit_factories,
+            support::pretrained::DensePredictorKitFactory,
+        },
+        language::{
+            decision::pretrained::decision_kit_factories,
+            generation::pretrained::lm_kit_factories,
         },
     },
 };
 use bunsen_app::cache::human_bytes;
+use clap::builder::PossibleValue;
 
-/// The commands that run builds, as `--kind` takes them.
-#[cfg(feature = "speech")]
-const KIND_NAMES: &[&str] = &[
-    "asr", "tts", "chat", "generate", "decide", "classify", "detect",
-];
-#[cfg(not(feature = "speech"))]
-const KIND_NAMES: &[&str] = &["chat", "generate", "decide", "classify", "detect"];
+use crate::language::LmFamily;
+
+/// A command that runs builds, as `--kind` names it: its last word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SummaryKind {
+    /// `images classify`.
+    Classify,
+    /// `images detect`.
+    Detect,
+    /// `images segment`.
+    Segment,
+    /// `images depth`.
+    Depth,
+    /// `language chat`.
+    Chat,
+    /// `language generate`.
+    Generate,
+    /// `language decide`.
+    Decide,
+    /// `speech transcribe`, with the VADs it finds speech regions with.
+    #[cfg(feature = "speech")]
+    Transcribe,
+    /// `speech diarize`.
+    #[cfg(feature = "speech")]
+    Diarize,
+    /// `speech speak`.
+    #[cfg(feature = "speech")]
+    Speak,
+}
+
+impl SummaryKind {
+    /// Every kind this build has, in the summary's order: [`kinds`] lists
+    /// them so.
+    pub const ALL: &'static [Self] = &[
+        Self::Classify,
+        Self::Detect,
+        Self::Segment,
+        Self::Depth,
+        Self::Chat,
+        Self::Generate,
+        Self::Decide,
+        #[cfg(feature = "speech")]
+        Self::Transcribe,
+        #[cfg(feature = "speech")]
+        Self::Diarize,
+        #[cfg(feature = "speech")]
+        Self::Speak,
+    ];
+
+    /// The kind's name, as `--kind` takes it (`detect`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Classify => "classify",
+            Self::Detect => "detect",
+            Self::Segment => "segment",
+            Self::Depth => "depth",
+            Self::Chat => "chat",
+            Self::Generate => "generate",
+            Self::Decide => "decide",
+            #[cfg(feature = "speech")]
+            Self::Transcribe => "transcribe",
+            #[cfg(feature = "speech")]
+            Self::Diarize => "diarize",
+            #[cfg(feature = "speech")]
+            Self::Speak => "speak",
+        }
+    }
+}
+
+impl clap::ValueEnum for SummaryKind {
+    fn value_variants<'a>() -> &'a [Self] {
+        Self::ALL
+    }
+
+    fn to_possible_value(&self) -> Option<PossibleValue> {
+        Some(PossibleValue::new(self.name()))
+    }
+}
 
 /// `bunsen-tool summary`'s flags.
 #[derive(clap::Args, Debug)]
@@ -91,22 +151,20 @@ pub struct SummaryCommand {
     #[arg(long, default_value_t = 75)]
     width: usize,
 
-    /// One command's builds alone.
-    ///
-    /// `asr`, `tts`, `chat`, `generate`, `decide`, `classify` (`images
-    /// classify`) or `detect` (`images detect`).
-    #[arg(long, value_parser = clap::builder::PossibleValuesParser::new(KIND_NAMES))]
-    kind: Option<String>,
+    /// One command's builds alone, by its last word (`detect` for `images
+    /// detect`).
+    #[arg(long, value_enum)]
+    kind: Option<SummaryKind>,
 }
 
 impl SummaryCommand {
     /// Writes the summary to stdout.
     pub fn run(&self) -> BunsenResult<()> {
         let mut kinds = kinds()?;
-        if let Some(only) = &self.kind {
-            kinds.retain(|k| k.name == only);
+        if let Some(only) = self.kind {
+            kinds.retain(|k| k.kind == only);
         }
-        let text = summary(&kinds, &builtin_stack()?, self.width);
+        let text = summary(&kinds, &process_stack()?, self.width);
         use std::io::Write;
         std::io::stdout()
             .write_all(text.as_bytes())
@@ -117,8 +175,8 @@ impl SummaryCommand {
 /// A command that runs builds, `asr`, `chat` or `images detect`, and its
 /// families.
 pub struct Kind {
-    /// The command's name, as `--kind` takes it: its last word (`detect`).
-    pub name: &'static str,
+    /// The command, as `--kind` names it.
+    pub kind: SummaryKind,
 
     /// The command's path under `bunsen-tool` (`images detect`).
     pub command: &'static str,
@@ -143,19 +201,22 @@ pub struct Family {
 }
 
 impl Family {
-    fn of<H: ConstructInit>(
-        name: &'static str,
-        factory: BuildFactory<H>,
-    ) -> Self {
-        Self {
-            name,
-            description: factory
+    /// A kit's builds, under its kit name.
+    fn of(kit: &dyn KitFactory) -> BunsenResult<Self> {
+        Ok(Self {
+            name: kit.kit(),
+            description: kit
                 .providers()
                 .first()
                 .map(|p| p.description().to_string())
                 .unwrap_or_default(),
-            builds: factory.list().into_iter().map(|(_, b)| b).collect(),
-        }
+            builds: kit.rows()?.into_iter().map(|(_, b)| b).collect(),
+        })
+    }
+
+    /// Each of `kits`' families, in order.
+    fn each(kits: Vec<Box<dyn KitFactory>>) -> BunsenResult<Vec<Self>> {
+        kits.iter().map(|kit| Self::of(kit.as_ref())).collect()
     }
 }
 
@@ -164,130 +225,92 @@ impl Family {
 /// # Errors
 /// As a family's default factory, if two of its providers share a name.
 pub fn kinds() -> BunsenResult<Vec<Kind>> {
+    let lm_families = |runs: fn(LmFamily) -> bool| -> BunsenResult<Vec<Family>> {
+        let mut families = Vec::new();
+        for kit in lm_kit_factories()? {
+            if LmFamily::ALL
+                .into_iter()
+                .any(|f| f.kit() == kit.kit() && runs(f))
+            {
+                families.push(Family::of(kit.as_ref())?);
+            }
+        }
+        Ok(families)
+    };
+    let dense = |kits: Vec<Box<dyn DensePredictorKitFactory>>| -> BunsenResult<Vec<Family>> {
+        kits.iter().map(|kit| Family::of(kit.as_ref())).collect()
+    };
     let mut kinds = Vec::new();
-    #[cfg(feature = "speech")]
-    kinds.push(Kind {
-        name: "asr",
-        command: "asr",
-        title: "Automated Speech Recognition",
-        families: vec![
-            Family::of("parakeet", default_parakeet_factory()?),
-            Family::of("qwen3-asr", default_qwen3_asr_factory()?),
-            Family::of("voxtral", default_voxtral_factory()?),
-            Family::of("whisper", default_whisper_factory()?),
-            Family::of("sortformer", default_sortformer_factory()?),
-            Family::of("silero-vad", default_silero_factory()?),
-        ],
-    });
-    #[cfg(feature = "speech")]
-    kinds.push(Kind {
-        name: "tts",
-        command: "tts",
-        title: "Text to Speech",
-        families: vec![
-            Family::of("zonos3", default_zonos3_factory()?),
-            Family::of("qwen3-tts", default_qwen3_tts_factory()?),
-        ],
-    });
     kinds.extend([
         Kind {
-            name: "chat",
-            command: "chat",
-            title: "Chat and Text Generation",
-            families: vec![
-                Family::of("qwen3", default_qwen3_factory()?),
-                Family::of("qwen3.5", default_qwen3_5_factory()?),
-                Family::of("gemma", default_gemma_factory()?),
-                Family::of("llama", default_llama_factory()?),
-                Family::of("nanochat", default_nanochat_factory()?),
-                Family::of("olmo", default_olmoe_factory()?),
-            ],
-        },
-        Kind {
-            name: "generate",
-            command: "generate",
-            title: "Text Continuation",
-            families: vec![Family::of("olmo", default_olmicro_factory()?)],
-        },
-        Kind {
-            name: "decide",
-            command: "decide",
-            title: "Typed Decisions",
-            families: vec![Family::of("laya", default_laya_factory()?)],
-        },
-        Kind {
-            name: "classify",
+            kind: SummaryKind::Classify,
             command: "images classify",
             title: "Image Classification",
-            families: vec![
-                Family::of(
-                    "resnet",
-                    bunsen::kits::images::classification::resnet::pretrained::default_resnet_factory()?,
-                ),
-                Family::of(
-                    "resnetv2",
-                    bunsen::kits::images::classification::resnetv2::pretrained::default_resnetv2_factory()?,
-                ),
-                Family::of(
-                    "res2net",
-                    bunsen::kits::images::classification::res2net::pretrained::default_res2net_factory()?,
-                ),
-                Family::of(
-                    "resnest",
-                    bunsen::kits::images::classification::resnest::pretrained::default_resnest_factory()?,
-                ),
-                Family::of(
-                    "sknet",
-                    bunsen::kits::images::classification::sknet::pretrained::default_sknet_factory()?,
-                ),
-                Family::of(
-                    "regnet",
-                    bunsen::kits::images::classification::regnet::pretrained::default_regnet_factory()?,
-                ),
-                Family::of(
-                    "yolo-cls",
-                    bunsen::kits::images::classification::yolo::pretrained::default_yolo_cls_factory()?,
-                ),
-                Family::of(
-                    "vit",
-                    bunsen::kits::images::classification::vit::pretrained::default_vit_factory()?,
-                ),
-                Family::of(
-                    "deit",
-                    bunsen::kits::images::classification::deit::pretrained::default_deit_factory()?,
-                ),
-                Family::of(
-                    "beit",
-                    bunsen::kits::images::classification::beit::pretrained::default_beit_factory()?,
-                ),
-                Family::of(
-                    "cait",
-                    bunsen::kits::images::classification::cait::pretrained::default_cait_factory()?,
-                ),
-                Family::of(
-                    "xcit",
-                    bunsen::kits::images::classification::xcit::pretrained::default_xcit_factory()?,
-                ),
-                Family::of(
-                    "swin-v1",
-                    bunsen::kits::images::classification::swin::v1::pretrained::default_swin_v1_factory()?,
-                ),
-                Family::of(
-                    "swin-v2",
-                    bunsen::kits::images::classification::swin::v2::pretrained::default_swin_v2_factory()?,
-                ),
-            ],
+            families: image_kit_factories()?
+                .iter()
+                .map(|kit| Family::of(kit.as_ref()))
+                .collect::<BunsenResult<_>>()?,
         },
         Kind {
-            name: "detect",
+            kind: SummaryKind::Detect,
             command: "images detect",
             title: "Object Detection",
-            families: vec![Family::of(
-                "yolo",
-                bunsen::kits::images::detection::yolo::pretrained::default_yolo_det_factory()?,
-            )],
+            families: dense(detector_kit_factories()?)?,
+        },
+        Kind {
+            kind: SummaryKind::Segment,
+            command: "images segment",
+            title: "Semantic Segmentation",
+            families: dense(segmenter_kit_factories()?)?,
+        },
+        Kind {
+            kind: SummaryKind::Depth,
+            command: "images depth",
+            title: "Depth Estimation",
+            families: dense(depth_kit_factories()?)?,
+        },
+        Kind {
+            kind: SummaryKind::Chat,
+            command: "language chat",
+            title: "Chat and Text Generation",
+            families: lm_families(|_| true)?,
+        },
+        Kind {
+            kind: SummaryKind::Generate,
+            command: "language generate",
+            title: "Text Continuation",
+            families: lm_families(LmFamily::generates)?,
+        },
+        Kind {
+            kind: SummaryKind::Decide,
+            command: "language decide",
+            title: "Typed Decisions",
+            families: Family::each(decision_kit_factories()?)?,
         },
     ]);
+    #[cfg(feature = "speech")]
+    {
+        let mut transcribe = Family::each(asr_kit_factories()?)?;
+        transcribe.extend(Family::each(vad_kit_factories()?)?);
+        kinds.push(Kind {
+            kind: SummaryKind::Transcribe,
+            command: "speech transcribe",
+            title: "Automated Speech Recognition",
+            families: transcribe,
+        });
+        kinds.push(Kind {
+            kind: SummaryKind::Diarize,
+            command: "speech diarize",
+            title: "Speaker Diarization",
+            families: Family::each(diarizer_kit_factories()?)?,
+        });
+        kinds.push(Kind {
+            kind: SummaryKind::Speak,
+            command: "speech speak",
+            title: "Text to Speech",
+            families: Family::each(tts_kit_factories()?)?,
+        });
+    }
     Ok(kinds)
 }
 
@@ -439,15 +462,10 @@ fn header(
 /// A build's details: its size and dtypes, and its presets
 /// ([`presets_details`]).
 fn build_details(build: &ResolvedBuild) -> String {
-    let resources = build.resource_set();
+    let facts = build.facts();
     let mut parts = Vec::new();
-    let mut files: Vec<String> = resources.size().map(human_bytes).into_iter().collect();
-    files.extend(
-        resources
-            .dtypes()
-            .into_iter()
-            .map(|d| short_dtype(d).to_string()),
-    );
+    let mut files: Vec<String> = facts.size.map(human_bytes).into_iter().collect();
+    files.extend(facts.dtypes);
     if !files.is_empty() {
         parts.push(files.join(" "));
     }
@@ -455,28 +473,10 @@ fn build_details(build: &ResolvedBuild) -> String {
     parts.join("; ")
 }
 
-/// Each axis, `{axis}: {member}|..`, its default starred when it offers more
-/// than one; then the presets on no axis, `+{preset}`, starred when they
-/// apply unless selected over.
+/// Its axes on one line ([`ResolvedPresetSet::axes_line`]); then the presets
+/// on no axis, `+{preset}`, starred when they apply unless selected over.
 fn presets_details(set: &ResolvedPresetSet) -> Vec<String> {
-    let mut parts: Vec<String> = set
-        .axes
-        .iter()
-        .map(|a| {
-            let members: Vec<String> = a
-                .offers
-                .iter()
-                .map(|m| {
-                    if !a.is_fixed() && *m == a.default {
-                        format!("*{m}")
-                    } else {
-                        m.clone()
-                    }
-                })
-                .collect();
-            format!("{}: {}", a.axis.name.leaf(), members.join("|"))
-        })
-        .collect();
+    let mut parts: Vec<String> = set.axes_line().into_iter().collect();
     let other: Vec<String> = set
         .presets
         .iter()
@@ -494,17 +494,6 @@ fn presets_details(set: &ResolvedPresetSet) -> Vec<String> {
         parts.push(other.join(" "));
     }
     parts
-}
-
-/// The usual short name of a dtype (`bf16` for `bfloat16`).
-fn short_dtype(dtype: &str) -> &str {
-    match dtype {
-        "float64" => "f64",
-        "float32" => "f32",
-        "float16" => "f16",
-        "bfloat16" => "bf16",
-        other => other,
-    }
 }
 
 /// `text`'s words in lines of at most `width` characters, a longer word on
@@ -543,28 +532,33 @@ mod tests {
         assert_eq!(wrap("toolongword x", 4), ["toolongword", "x"]);
     }
 
-    /// Every kind heads its section; every build is listed once, by its
-    /// full name, under its contract and publisher; descriptions fit the
-    /// width; axes star their default.
+    /// `--kind` takes exactly the kinds [`kinds`] lists, in its order.
+    #[test]
+    fn test_kind_names_are_the_listed_kinds() {
+        let listed: Vec<SummaryKind> = kinds().unwrap().iter().map(|k| k.kind).collect();
+        assert_eq!(listed, SummaryKind::ALL);
+    }
+
+    /// Every kind heads its section; in its section every build is listed
+    /// once, by its full name, under its contract and publisher;
+    /// descriptions fit the width; axes star their default.
     #[cfg(feature = "speech")]
     #[test]
     fn test_summary() {
         let kinds = kinds().unwrap();
-        let text = summary(&kinds, &builtin_stack().unwrap(), 75);
+        let text = summary(&kinds, &process_stack().unwrap(), 75);
         for kind in &kinds {
-            assert!(
-                text.contains(&format!(
-                    "# bunsen-tool {} ...\n# {}\n",
-                    kind.command, kind.title
-                )),
-                "{text}"
-            );
+            let head = format!("# bunsen-tool {} ...\n# {}\n", kind.command, kind.title);
+            let start = text.find(&head).unwrap_or_else(|| panic!("{head}: {text}"));
+            let rest = &text[start + head.len()..];
+            let section = &rest[..rest.find("# bunsen-tool ").unwrap_or(rest.len())];
             for family in &kind.families {
                 for build in &family.builds {
                     assert_eq!(
-                        text.matches(&format!("\n* {}: [", build.name)).count(),
+                        section.matches(&format!("\n* {}: [", build.name)).count(),
                         1,
-                        "{}",
+                        "{}: {}",
+                        kind.command,
                         build.name
                     );
                 }

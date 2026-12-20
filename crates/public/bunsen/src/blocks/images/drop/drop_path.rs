@@ -1,14 +1,18 @@
 //! [`DropPath`]: stochastic depth as a module.
 //!
-//! Paper: Deep Networks with Stochastic Depth (Huang et al., 2016,
-//! <https://arxiv.org/abs/1603.09382>).
+//! The tensor operation is
+//! [`ops::drop::drop_path`](crate::ops::drop::drop_path); [`DropPath`] holds
+//! its settings and decides when it runs.
+//!
+//! ## Discussion
+//!
+//! Paper: [Deep Networks with Stochastic Depth][ref:huang2016] (Huang et al.,
+//! 2016).
 //!
 //! Inspired by the python implementation from the timm library:
 //! <https://github.com/huggingface/pytorch-image-models/blob/main/timm/layers/drop.py>
 //!
-//! The tensor operation is
-//! [`ops::drop::drop_path`](crate::ops::drop::drop_path); [`DropPath`] holds
-//! its settings and decides when it runs.
+//! [ref:huang2016]: https://arxiv.org/abs/1603.09382
 
 use burn::{
     config::Config,
@@ -68,7 +72,7 @@ impl DropPathMeta for DropPathConfig {
 /// The module; it has no parameters, so `device` is unused.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a `drop_prob`
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `drop_prob`
 /// outside `[0, 1]`.
 impl ModuleInit<DropPath> for DropPathConfig {
     fn try_init(
@@ -170,7 +174,7 @@ mod tests {
         let err = DropPathConfig::new()
             .with_drop_prob(1.5)
             .try_init(&cpu_device());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::contains("drop_prob"))
             .assert_err(&err);
     }

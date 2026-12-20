@@ -8,7 +8,9 @@ use serde::Deserialize;
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
 };
 
 /// A `transformers` `tokenizer_config.json`, as it names its fields: the
@@ -57,18 +59,18 @@ impl TransformersTokenizerConfigMirror {
     /// Parses a `tokenizer_config.json`'s bytes.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it is not a JSON object of these fields' types.
     pub fn from_slice(json: &[u8]) -> BunsenResult<Self> {
         let value: serde_json::Value = serde_json::from_slice(json)
-            .map_err(|e| BunsenError::invalid_resource("a tokenizer_config.json").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a tokenizer_config.json")?;
         if !value.is_object() {
-            return Err(BunsenError::invalid_resource(
+            return Err(BunsenError::malformed(
                 "a tokenizer_config.json that is not an object",
             ));
         }
         serde_json::from_value(value)
-            .map_err(|e| BunsenError::invalid_resource("a tokenizer_config.json").with_cause(e))
+            .or_category(BunsenErrorCategory::Malformed, "a tokenizer_config.json")
     }
 
     /// The end-of-sequence token's spelling, when the file names one (an

@@ -41,6 +41,11 @@ pub trait GatedNormMeta {
 }
 
 /// Config for [`GatedNorm`].
+///
+/// ## Discussion
+///
+/// [`rms`](Self::rms) is `transformers`' `Qwen3_5RMSNormGated` and FLA's
+/// `FusedRMSNormGated`.
 #[derive(Config, Debug)]
 pub struct GatedNormConfig {
     /// The norm.
@@ -58,8 +63,7 @@ pub struct GatedNormConfig {
 impl GatedNormConfig {
     /// A root-mean-square norm of `d_model` features, with `epsilon`, gated
     /// by `silu`, the product in f32 for a half input: the gated `DeltaNet`'s
-    /// output norm, `w · x̂ · silu(z)` (`transformers`' `Qwen3_5RMSNormGated`,
-    /// FLA's `FusedRMSNormGated`).
+    /// output norm, `w · x̂ · silu(z)`.
     pub fn rms(
         d_model: usize,
         epsilon: f64,
@@ -104,13 +108,17 @@ impl ModuleInit<GatedNorm> for GatedNormConfig {
 ///
 /// [`GatedNormConfig::rms`] is the gated `DeltaNet`'s output norm,
 /// `w · x̂ · silu(z)`: the [`Rms`](BunsenNormalization::Rms) seam
-/// normalizes a half input in f32 and narrows it before its gain, as
-/// `transformers` does, and the gate's product is taken in f32.
+/// normalizes a half input in f32 and narrows it before its gain, and the
+/// gate's product is taken in f32.
 ///
 /// Its record paths are its fields': a checkpoint's norm gain is
 /// `norm.weight`.
 ///
 /// Built by [`GatedNormConfig`].
+///
+/// ## Discussion
+///
+/// The narrowing before the gain is `transformers`'.
 #[derive(Module, Debug)]
 pub struct GatedNorm {
     /// The norm.

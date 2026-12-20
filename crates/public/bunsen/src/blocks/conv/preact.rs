@@ -35,7 +35,11 @@ use crate::{
 };
 
 /// A norm and an activation over a map, no conv: the config of a
-/// [`NormAct`] (timm's `BatchNormAct2d`, a pre-activation unit's first norm).
+/// [`NormAct`] (a pre-activation unit's first norm).
+///
+/// ## Discussion
+///
+/// timm's `BatchNormAct2d`.
 #[derive(Config, Debug)]
 pub struct NormActConfig {
     /// The norm; its feature count is set to `channels` at init.
@@ -51,16 +55,15 @@ impl NormActConfig {
     ///
     /// # Errors
     ///
-    /// As the norm's `try_init`; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+    /// As the norm's `try_init`; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
     /// for a last-axis norm
-    /// ([`try_check_channels_first`](BunsenNormalizationConfig::try_check_channels_first)).
+    /// ([`check_channels_first`](BunsenNormalizationConfig::check_channels_first)).
     pub fn try_init(
         &self,
         channels: usize,
         device: &Device,
     ) -> BunsenResult<NormAct> {
-        self.norm
-            .try_check_channels_first("NormActConfig", "norm")?;
+        self.norm.check_channels_first("NormActConfig", "norm")?;
         Ok(NormAct {
             norm: self
                 .norm
@@ -118,11 +121,15 @@ impl NormAct {
 }
 
 /// A pre-activation conv: an optional norm and activation over its input,
-/// then the conv (timm's `norm_act_layer` and `create_conv2d`, a
-/// pre-activation bottleneck's `norm{k}` and `conv{k}`). The config of a
-/// [`PreActConv`].
+/// then the conv. The config of a [`PreActConv`].
 ///
 /// Implements [`ConvBlock2dMeta`].
+///
+/// ## Discussion
+///
+/// timm's `norm_act_layer` and `create_conv2d`, a pre-activation
+/// bottleneck's `norm{k}` and `conv{k}`. The [`variant`](Self::variant)
+/// carries timm's conv variants: SAME padding and weight standardization.
 #[derive(Config, Debug)]
 pub struct PreActConvConfig {
     /// The conv.
@@ -137,7 +144,7 @@ pub struct PreActConvConfig {
     #[config(default = "None")]
     pub act: Option<BunsenActivationConfig>,
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     #[config(default = "Conv2dVariantOptions::new()")]
     pub variant: Conv2dVariantOptions,
 }
@@ -181,7 +188,7 @@ impl ModuleInit<PreActConv> for PreActConvConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a SAME-padded
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a SAME-padded
     /// conv with padding of its own; as the norm's `try_init`.
     fn try_init(
         &self,
@@ -190,7 +197,7 @@ impl ModuleInit<PreActConv> for PreActConvConfig {
         self.variant
             .try_check("PreActConvConfig", &self.conv.padding)?;
         if let Some(norm) = &self.norm {
-            norm.try_check_channels_first("PreActConvConfig", "norm")?;
+            norm.check_channels_first("PreActConvConfig", "norm")?;
         }
         Ok(PreActConv {
             norm: self
@@ -220,7 +227,7 @@ pub struct PreActConv {
     /// The conv.
     pub conv: Conv2d,
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     #[module(skip)]
     pub variant: Conv2dVariantOptions,
 }

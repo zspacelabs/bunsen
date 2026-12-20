@@ -16,9 +16,13 @@ use super::{
     TranscriptTextNormalizer,
     ZyphraNormalizationConfig,
 };
+#[cfg(not(feature = "tokenizer"))]
+use crate::errors::FeatureMissing;
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     LookupError,
     sys_at,
 };
@@ -68,7 +72,7 @@ impl TokenizersSpec {
     /// The normalizer.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) in a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) in a
     /// build without the feature `tokenizer`; else as
     /// `TokenizersTextNormalizer`'s constructors.
     pub fn try_init(&self) -> BunsenResult<Arc<dyn TextNormalizer>> {
@@ -85,9 +89,8 @@ impl TokenizersSpec {
         #[cfg(not(feature = "tokenizer"))]
         {
             let _ = self;
-            Err(crate::errors::BunsenError::unsupported(
-                "a tokenizers normalizer needs bunsen's feature `tokenizer`",
-            ))
+            Err(BunsenError::from(FeatureMissing::new("tokenizer"))
+                .context("building a tokenizers normalizer"))
         }
     }
 }
@@ -172,17 +175,17 @@ impl TextNormalizationConfig {
     /// - `FILE.json`: a config, as JSON.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for an unknown
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for an unknown
     /// name, naming the known;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a spec's JSON
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a spec's JSON
     /// that does not parse; a file's read or parse.
     pub fn parse_spec(spec: &str) -> BunsenResult<Self> {
         if let Some(kind) = spec.strip_prefix("tokenizers:") {
             let value = if kind.trim_start().starts_with('{') {
-                serde_json::from_str(kind).map_err(|error| {
-                    BunsenError::illegal(format!("{spec:?}: not a JSON normalizer spec"))
-                        .with_cause(error)
-                })?
+                serde_json::from_str(kind)
+                    .or_category_with(BunsenErrorCategory::Constraint, || {
+                        format!("{spec:?}: not a JSON normalizer spec")
+                    })?
             } else {
                 serde_json::json!({ "type": kind })
             };
@@ -193,17 +196,17 @@ impl TextNormalizationConfig {
         }
         if spec.ends_with(".json") {
             let text = std::fs::read_to_string(spec).map_err(sys_at("read", spec))?;
-            return serde_json::from_str(&text).map_err(|error| {
-                BunsenError::invalid_resource(format!("{spec} is not a text normalization config"))
-                    .with_cause(error)
-            });
+            return serde_json::from_str(&text)
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("{spec} is not a text normalization config")
+                });
         }
         match spec {
             "none" => Ok(Self::None),
             "collapse-line-breaks" => Ok(Self::CollapseLineBreaks),
             "transcript" => Ok(Self::Transcript),
             "zyphra" => Ok(Self::Zyphra(ZyphraNormalizationConfig::new())),
-            _ => Err(BunsenError::lookup(
+            _ => Err(BunsenError::absent(
                 LookupError::missing("text normalizer", spec)
                     .with_candidates(Self::builtins().iter().map(|info| info.spec)),
             )),
@@ -232,7 +235,7 @@ impl TextNormalizationConfig {
     ///
     /// # Errors
     /// A variant's own: one whose feature this build lacks is
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     pub fn try_init(&self) -> BunsenResult<Arc<dyn TextNormalizer>> {
         Ok(match self {
             Self::None => Arc::new(TextNormalizerChain::default()),
@@ -257,7 +260,7 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::errors::BunsenErrorKind;
+    use crate::errors::BunsenErrorCategory;
 
     /// A `Chain` initializes to its stages in order, named `a > b > c`, and
     /// runs them in that order; `None` is the normalizer named `none`.
@@ -298,7 +301,8 @@ mod tests {
         assert_eq!(normalizer.normalize("ABC", None).unwrap(), "abc");
     }
 
-    /// Without the `tokenizer` feature a `tokenizers` spec is `Unsupported`.
+    /// Without the `tokenizer` feature a `tokenizers` spec is `Unsupported`,
+    /// with a `FeatureMissing` cause naming it.
     #[cfg(not(feature = "tokenizer"))]
     #[test]
     #[serial]
@@ -307,12 +311,16 @@ mod tests {
             serde_json::json!({"type": "Lowercase"}),
         ));
         let error = config.init().unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Unsupported);
+        assert_eq!(error.category(), BunsenErrorCategory::Unsupported);
+        assert_eq!(
+            error.find::<FeatureMissing>(),
+            Some(&FeatureMissing::new("tokenizer"))
+        );
     }
 
     /// `parse_spec` reads a plain name, a `tokenizers:` type or JSON spec, and
-    /// a `tokenizer-json:` path; an unknown name is a `Lookup` refusal naming
-    /// it, and malformed spec JSON is `Illegal`.
+    /// a `tokenizer-json:` path; an unknown name is an `Absent` refusal naming
+    /// it, and malformed spec JSON is `Constraint`.
     #[test]
     fn test_parse_spec() {
         assert_eq!(
@@ -341,14 +349,14 @@ mod tests {
             ))
         );
         let error = TextNormalizationConfig::parse_spec("zyfra").unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Lookup);
+        assert_eq!(error.category(), BunsenErrorCategory::Absent);
         assert!(error.to_string().contains("zyfra"), "{error}");
         let error = TextNormalizationConfig::parse_spec("tokenizers:{nope").unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Illegal);
+        assert_eq!(error.category(), BunsenErrorCategory::Constraint);
     }
 
-    /// A `.json` spec reads a config from that file; a missing file is a
-    /// `Lookup` refusal.
+    /// A `.json` spec reads a config from that file; a missing file is an
+    /// `Absent` refusal.
     #[test]
     fn test_parse_spec_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -365,7 +373,7 @@ mod tests {
         let error =
             TextNormalizationConfig::parse_spec(dir.path().join("missing.json").to_str().unwrap())
                 .unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Lookup);
+        assert_eq!(error.category(), BunsenErrorCategory::Absent);
     }
 
     /// `parse_specs` gives `None` for no specs, the one spec's config for one,

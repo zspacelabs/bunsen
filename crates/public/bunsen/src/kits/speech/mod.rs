@@ -47,7 +47,7 @@
 //! [`drafting`](asr::driver::EmissionPolicy::drafting)) decode at
 //! the end of each speech region, so their driver needs a
 //! [`SileroVad`](vad::silero_vad::SileroVad), attached with
-//! [`with_vad`](asr::whisper::driver::WhisperStreamDriver::with_vad) together
+//! [`try_with_vad`](asr::whisper::driver::WhisperStreamDriver::try_with_vad) together
 //! with a
 //! [`VoiceActivityFilterConfig`](vad::VoiceActivityFilterConfig)
 //! that turns the model's probabilities into
@@ -56,17 +56,17 @@
 //! own, and skips windows of silence. The offline preset needs no gate.
 //!
 //! A diarizer attaches to any of the stream drivers the same way, with
-//! [`with_speakers`](asr::driver::AsrStreamDriver::with_speakers): any
+//! [`try_with_speakers`](asr::driver::AsrStreamDriver::try_with_speakers): any
 //! [`SpeakerActivityModel`](diarization::SpeakerActivityModel), and an
 //! [`SpeakerAttribution`](asr::driver::SpeakerAttribution) rule that gives
 //! every emitted segment a speaker.
 //!
 //! Both kits load the same way, through the data layer's
-//! [`pretrained`](crate::data::pretrained) machinery: a
+//! [`builds`](crate::data::builds) machinery: a
 //! [`ResourceCache`](crate::data::resources::ResourceCache) and a
 //! kit factory,
 //! [`default_whisper_factory`](asr::whisper::pretrained::default_whisper_factory)
-//! (named, bundled and Hugging Face checkpoints) or
+//! (named and bundled checkpoints) or
 //! [`default_silero_factory`](vad::silero_vad::pretrained::default_silero_factory)
 //! (upstream's 16 kHz safetensors, `silero/vad-16k`). Whisper's text
 //! comes through the shared

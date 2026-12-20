@@ -35,7 +35,6 @@ use crate::{
             CatalogEntry,
             EntryKind,
         },
-        error::CatalogErrorExt,
         lookup::LeafMatch,
         name::CatalogName,
         presets::PresetSelection,
@@ -209,16 +208,16 @@ impl BunsenCatalogStack {
     /// it needs no build.
     ///
     /// # Errors
+    /// [`CatalogRule::Lookup`](crate::data::catalog::CatalogRule::Lookup)
+    /// when `axis` names no axis, or several;
     /// [`CatalogRule::Selection`](crate::data::catalog::CatalogRule::Selection)
-    /// when `axis` names no axis, or one that isn't bool.
+    /// when it names one that isn't bool.
     pub fn bool_axis_member(
         &self,
         axis: &str,
         on: bool,
     ) -> BunsenResult<String> {
-        let name = self
-            .find(axis, &[EntryKind::Axis], LeafMatch::Exact)
-            .map_err(|e| query_error(format!("`{axis}`: {}", e.problem_message())))?;
+        let name = self.find(axis, &[EntryKind::Axis], LeafMatch::Exact)?;
         let decl = self.declaration(&name).expect("found");
         match decl.body() {
             CatalogEntry::Axis(a) if a.axis == AxisKind::Bool => Ok(if on {
@@ -513,8 +512,14 @@ impl SelectionContext {
 mod tests {
     use super::*;
     use crate::{
-        data::catalog::testing::fixtures,
-        errors::testing::ErrorMatcher,
+        data::catalog::{
+            error::CatalogErrorExt,
+            testing::fixtures,
+        },
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
     };
 
     fn leaves(run: &SelectRun) -> Vec<String> {
@@ -557,7 +562,8 @@ mod tests {
     }
 
     /// A `use` of a named selection splices its stages in where it is named,
-    /// each traced to the `use`; an unknown name is a `Policy` refusal.
+    /// each traced to the `use`; an unknown name is a `Constraint` refusal,
+    /// blamed on the user.
     #[test]
     fn test_a_named_selection_is_spliced_where_it_is_named() {
         let stack = fixtures::example_stack().unwrap();
@@ -579,7 +585,8 @@ mod tests {
         let run = context.run_composed(&env, None, &composed).unwrap();
         assert_eq!(run.table.len(), 4);
         let unknown = SelectRequest::default().stage(Stage::Use("fr".into()), StageOrigin::Query);
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_eq("`use: fr`: no named selection `fr` (selection)")
             .assert_err(&context.compose(&env, None, &unknown, false));
     }
@@ -616,7 +623,8 @@ mod tests {
             "{err}"
         );
         assert!(err.problem_message().contains("no-thinking"), "{err}");
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_eq("`task` is not a bool axis: name its member as a preset (selection)")
             .assert_err(&stack.bool_axis_member("task", true));
     }

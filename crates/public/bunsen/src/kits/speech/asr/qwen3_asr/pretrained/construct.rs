@@ -62,7 +62,7 @@ impl Qwen3AsrReader {
     /// The reader for a checkpoint of `kind`.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// kind there is no reader for.
     pub fn for_kind(kind: Option<&str>) -> BunsenResult<Self> {
         match kind {
@@ -79,8 +79,8 @@ impl Qwen3AsrReader {
 
 /// How a Qwen3-ASR pretrained is built: its checkpoint read by the
 /// [`Qwen3AsrReader`] its `kind` names, into the geometry its `config.json`
-/// gives ([`qwen3_asr_config_from_path`](transformers::qwen3_asr_config_from_path)), or else the prefab its row
-/// names (`qwen3-asr-0.6b` when it names none), in the device's float dtype,
+/// gives ([`qwen3_asr_config_from_path`](transformers::qwen3_asr_config_from_path)), or else the one its row
+/// states ([`GEOMETRY`]), in the device's float dtype,
 /// with its vocabulary, behind a front end of the model's mel count and the
 /// default prompt and decoder.
 ///
@@ -133,7 +133,7 @@ impl ConstructInit for Qwen3AsrConstructConfig {
         let config: Qwen3AsrConfig = match loaded.get(CONFIG) {
             Some(part) => transformers::qwen3_asr_config_from_path(&part.path)?,
             None => model.stated(GEOMETRY)?.ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
+                BunsenError::malformed(format!(
                     "{}: a Qwen3-ASR build with neither a `{CONFIG}` nor a stated `{GEOMETRY}`",
                     model.id()
                 ))
@@ -151,7 +151,7 @@ impl ConstructInit for Qwen3AsrConstructConfig {
             model,
             &ResolvedPresetSet::default(),
         )?;
-        let mut construct = Qwen3AsrConstruct::new(asr, vocab, device)?
+        let mut construct = Qwen3AsrConstruct::try_new(asr, vocab, device)?
             .with_policy(policy.config.clone(), policy.applied());
         // the front end the model's files describe; without one, the default
         // at the model's mel count
@@ -174,7 +174,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         let qwen = Qwen3AsrConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("qwen/qwen3-asr-0.6b")
                 .unwrap()
@@ -184,7 +184,7 @@ mod tests {
         assert_eq!(qwen.reader, Qwen3AsrReader::Safetensors);
 
         let phonon = Qwen3AsrConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("fermion/phonon-1")
                 .unwrap()
@@ -204,7 +204,7 @@ mod tests {
             pretrained::default_qwen3_asr_factory,
         };
 
-        let factory = default_qwen3_asr_factory().unwrap();
+        let factory = default_qwen3_asr_factory();
         let row = factory.ids()[0].clone();
         let policy = |spec: &str| factory.resolve_presets(spec, &Qwen3AsrPolicy::default());
         let default = policy(&row).unwrap();
@@ -218,7 +218,7 @@ mod tests {
                 .window_seconds,
             20.0
         );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no preset")
             .assert_err(&policy(&format!("{row}[fast]")));
     }

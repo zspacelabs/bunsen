@@ -58,7 +58,7 @@ impl Zonos3SpeakerEncoderMirror {
     /// (`torchaudio`'s `sinc_interp_hann` at its defaults).
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) as
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) as
     /// [`Zonos3SpeakerEncoderConfig::try_validate`].
     pub fn speaker_config(&self) -> BunsenResult<Zonos3SpeakerEncoderConfig> {
         let stages = self

@@ -3,10 +3,10 @@
 
 This script imports the `ultralytics` package (AGPL-3.0), so it is AGPL-3.0 itself, and sits in
 `validation/tools/agpl/` beside that licence. Nothing in bunsen's crates imports or derives from
-it. It writes the fixtures `timm-model-validation` checks the `yolo-cls` kit's rows against, in
+it. It writes the fixtures `classification-model-validation` checks the `yolo-cls` kit's rows against, in
 the same form as `validation/tools/gen_timm_fixtures.py` writes the timm rows'.
 
-Reads the plan `timm-fixture-plan` writes for the rows (`timm-model-validation`'s docs), whose
+Reads the plan `classification-fixture-plan` writes for the rows (`classification-model-validation`'s docs), whose
 files are bunsen's cache's own: each row's release file, and the first shard of ImageNet's
 validation set (`timm/imagenet-1k-wds`, gated, pulled with the user's Hub token). Its first
 `images` samples, `.jpg` and `.cls`, are the images.
@@ -29,8 +29,8 @@ activations' kinds.
 
 Run from the repository root:
 
-    cargo run -q --manifest-path validation/Cargo.toml -p timm-model-validation \\
-        --features checkpoints --bin timm-fixture-plan \\
+    cargo run -q --manifest-path validation/Cargo.toml -p classification-model-validation \\
+        --features checkpoints --bin classification-fixture-plan \\
         ultralytics/yolov8n-cls ultralytics/yolov8s-cls ultralytics/yolov8m-cls \\
         ultralytics/yolov8l-cls ultralytics/yolov8x-cls \\
         ultralytics/yolo11n-cls ultralytics/yolo11s-cls ultralytics/yolo11m-cls \\
@@ -51,14 +51,19 @@ import io
 import json
 import pathlib
 import sys
-import tarfile
 
-import PIL
-import torch
-import ultralytics
-from PIL import Image
-from safetensors.torch import save_file
-from ultralytics.data.augment import classify_transforms
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import PIL  # noqa: E402
+import torch  # noqa: E402
+import ultralytics  # noqa: E402
+from PIL import Image  # noqa: E402
+from safetensors.torch import save_file  # noqa: E402
+from ultralytics.data.augment import classify_transforms  # noqa: E402
+
+from ultralytics_plan import load_net, norm_facts  # noqa: E402
+from webdataset_shard import first_samples  # noqa: E402
 
 # The transform bunsen's rows state for the package's classification transform.
 STATED = {
@@ -71,26 +76,6 @@ STATED = {
 }
 
 
-def first_samples(shard: str, n: int) -> list:
-    """The first `n` samples of a webdataset shard: `(key, jpeg bytes, class)`, in tar order."""
-    samples: dict = {}
-    order: list = []
-    with tarfile.open(shard) as tar:
-        for member in tar:
-            if not member.isfile():
-                continue
-            key, _, field = member.name.rpartition("/")[2].partition(".")
-            if field not in ("jpg", "cls"):
-                continue
-            if key not in samples:
-                if len(order) == n:
-                    break
-                order.append(key)
-                samples[key] = {}
-            samples[key][field] = tar.extractfile(member).read()
-    return [(k, samples[k]["jpg"], int(samples[k]["cls"].decode().strip())) for k in order]
-
-
 def reference_transform(t: dict):
     """The package's classification transform at the plan's size, once the plan's transform is
     checked to be the one bunsen states for it."""
@@ -98,20 +83,6 @@ def reference_transform(t: dict):
     if stated != STATED or t["size"][0] != t["size"][1]:
         raise SystemExit(f"not the package's classification transform: {t}")
     return classify_transforms(size=t["size"][0])
-
-
-def facts(model: torch.nn.Module) -> dict:
-    """The release file's facts its tensors don't carry: its batch norms' epsilons and its
-    activations' kinds, each as the sorted set of what the model holds."""
-    eps = sorted({m.eps for m in model.modules() if isinstance(m, torch.nn.BatchNorm2d)})
-    acts = sorted(
-        {
-            type(m.act).__name__
-            for m in model.modules()
-            if isinstance(getattr(m, "act", None), torch.nn.Module)
-        }
-    )
-    return {"norm_eps": json.dumps(eps), "acts": json.dumps(acts)}
 
 
 def main(plan_path: str) -> None:
@@ -143,10 +114,7 @@ def main(plan_path: str) -> None:
 
     for row in plan["rows"]:
         batch, sha = inputs[row["input_key"]]
-        # The release file is a pickled module: it needs the full unpickler. The files are the
-        # release's own, pinned by digest in the catalog and checked by bunsen's cache.
-        checkpoint = torch.load(row["checkpoint"], map_location="cpu", weights_only=False)
-        model = checkpoint["model"].to(torch.float64).eval()
+        checkpoint, model = load_net(row)
         linear = model.model[-1].linear
         seen = {}
         hooks = [
@@ -170,7 +138,7 @@ def main(plan_path: str) -> None:
             "keys": json.dumps(keys),
             "labels": json.dumps(labels),
             "saved_by": str(checkpoint.get("version")),
-            **facts(model),
+            **norm_facts(model),
             **versions,
         }
         path = pathlib.Path(row["fixture"])

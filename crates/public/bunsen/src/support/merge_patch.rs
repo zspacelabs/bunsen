@@ -2,7 +2,7 @@
 //!
 //! [RFC 7386] merge patches over [`serde_json::Value`]: [`apply`] one, list
 //! the paths a patch sets ([`touched_paths`]), check that a patch names only
-//! fields its base has ([`validate_paths`]), and find where several patches
+//! fields its base has ([`try_validate_paths`]), and find where several patches
 //! set the same thing ([`conflicts`]).
 //!
 //! A merge patch is a JSON document shaped like its target. An object member
@@ -20,8 +20,8 @@
 //!
 //! The operations know nothing of what the documents mean. A typed config
 //! is patched by serializing it, applying, and deserializing the result;
-//! [`validate_paths`] first catches a misspelled field, which a deserializer
-//! that ignores unknown fields would drop silently.
+//! [`try_validate_paths`] first catches a misspelled field, which a
+//! deserializer that ignores unknown fields would drop silently.
 //!
 //! [RFC 7386]: https://www.rfc-editor.org/rfc/rfc7386
 
@@ -43,6 +43,7 @@ use crate::errors::{
     BunsenError,
     BunsenResult,
     LookupError,
+    WithOkOrPanic,
 };
 
 /// A path into a JSON document: the object member names from the root down.
@@ -166,29 +167,55 @@ fn collect_leaves(
 ///
 /// # Errors
 ///
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
 /// [`LookupError`] cause in the `"field"` table, for the first member
 /// `patch` names that `base` lacks: its key is the member's path, and its
 /// candidates are the names `base` has beside it.
-pub fn validate_paths(
+pub fn try_validate_paths(
     base: &Value,
     patch: &Value,
 ) -> BunsenResult<()> {
-    validate_paths_open(base, patch, &[])
+    try_validate_paths_open(base, patch, &[])
 }
 
-/// [`validate_paths`], with `open` paths whose members are not checked: the
+/// [`try_validate_paths`], for a patch known to name only fields `base` has.
+///
+/// # Panics
+///
+/// With the error's report, when it does not.
+pub fn validate_paths(
+    base: &Value,
+    patch: &Value,
+) {
+    try_validate_paths(base, patch).ok_or_panic()
+}
+
+/// [`try_validate_paths`], with `open` paths whose members are not checked: the
 /// paths of maps, which take any key. [`empty_objects`] finds a typed
 /// config's maps in its serialization, where they are the empty objects.
 ///
 /// # Errors
-/// As [`validate_paths`], for a member outside `open`.
-pub fn validate_paths_open(
+/// As [`try_validate_paths`], for a member outside `open`.
+pub fn try_validate_paths_open(
     base: &Value,
     patch: &Value,
     open: &[PatchPath],
 ) -> BunsenResult<()> {
     validate_at(&PatchPath::default(), base, patch, open)
+}
+
+/// [`try_validate_paths_open`], for a patch known to name only fields `base`
+/// has, outside `open`.
+///
+/// # Panics
+///
+/// With the error's report, when it does not.
+pub fn validate_paths_open(
+    base: &Value,
+    patch: &Value,
+    open: &[PatchPath],
+) {
+    try_validate_paths_open(base, patch, open).ok_or_panic()
 }
 
 /// The paths of the empty objects in `value`, sorted: in a serialized typed
@@ -232,7 +259,7 @@ fn validate_at(
             Some(field) => validate_at(&path, field, value, open)?,
             None if open.contains(&path) => {}
             None => {
-                return Err(BunsenError::lookup(
+                return Err(BunsenError::absent(
                     LookupError::missing("field", path.to_string())
                         .with_candidates(fields.keys().cloned()),
                 ));
@@ -310,7 +337,7 @@ mod tests {
 
     use super::*;
     use crate::errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         testing::ErrorMatcher,
     };
 
@@ -451,28 +478,28 @@ mod tests {
     #[test]
     fn test_validate_paths_accepts_known_fields() {
         let base = json!({"beam": 5, "sampling": {"temperature": 0.7}, "yarn": null});
-        validate_paths(&base, &json!({})).unwrap();
-        validate_paths(&base, &json!({"beam": null})).unwrap();
-        validate_paths(&base, &json!({"sampling": {"temperature": 1.0}})).unwrap();
+        validate_paths(&base, &json!({}));
+        validate_paths(&base, &json!({"beam": null}));
+        validate_paths(&base, &json!({"sampling": {"temperature": 1.0}}));
         // Under a non-object base value, the patch replaces it whole.
-        validate_paths(&base, &json!({"yarn": {"factor": 4.0}})).unwrap();
-        validate_paths(&base, &json!({"beam": {"width": 2}})).unwrap();
-        validate_paths(&base, &json!("replace everything")).unwrap();
+        validate_paths(&base, &json!({"yarn": {"factor": 4.0}}));
+        validate_paths(&base, &json!({"beam": {"width": 2}}));
+        validate_paths(&base, &json!("replace everything"));
     }
 
-    /// A patch naming a field the base lacks is a `Lookup` naming the dotted
+    /// A patch naming a field the base lacks is an `Absent` naming the dotted
     /// path and the fields there are.
     #[test]
     fn test_validate_paths_rejects_unknown_fields() {
         let base = json!({"sampling": {"temperature": 0.7, "top_p": 0.8}});
-        let result = validate_paths(&base, &json!({"sampling": {"tempurature": 1.0}}));
-        ErrorMatcher::lookup()
+        let result = try_validate_paths(&base, &json!({"sampling": {"tempurature": 1.0}}));
+        ErrorMatcher::absent()
             .message_eq("no field \"sampling.tempurature\"; there are: temperature, top_p")
             .has_cause::<LookupError>()
             .assert_err(&result);
 
-        let result = validate_paths(&base, &json!({"beam": 1}));
-        ErrorMatcher::lookup()
+        let result = try_validate_paths(&base, &json!({"beam": 1}));
+        ErrorMatcher::absent()
             .message_eq("no field \"beam\"; there are: sampling")
             .assert_err(&result);
     }
@@ -561,28 +588,26 @@ mod tests {
             &base,
             &json!({"generation": {"kwargs": {"any": true}}}),
             &open,
-        )
-        .unwrap();
+        );
         // Once the map holds a key, another may still join it.
         let held = json!({"generation": {"kwargs": {"any": true}, "stop": [1]}, "beam": 1});
         validate_paths_open(
             &held,
             &json!({"generation": {"kwargs": {"other": 1}}}),
             &open,
-        )
-        .unwrap();
-        ErrorMatcher::lookup()
+        );
+        ErrorMatcher::absent()
             .message_contains("no field \"generation.stopp\"")
             .has_cause::<LookupError>()
-            .assert_err(&validate_paths_open(
+            .assert_err(&try_validate_paths_open(
                 &base,
                 &json!({"generation": {"stopp": [2]}}),
                 &open,
             ));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no field \"generation.kwargs.any\"")
             .has_cause::<LookupError>()
-            .assert_err(&validate_paths(
+            .assert_err(&try_validate_paths(
                 &base,
                 &json!({"generation": {"kwargs": {"any": true}}}),
             ));

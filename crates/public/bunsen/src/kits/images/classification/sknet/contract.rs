@@ -65,7 +65,7 @@ impl SKNetContractConfig {
     ///
     /// # Errors
     ///
-    /// As the `ResNet`'s; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+    /// As the `ResNet`'s; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
     /// for a `ResNet` that anti-aliases (timm's blocks pass `aa_layer` to
     /// the paths, which the kit doesn't build).
     pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetContractConfig> {
@@ -141,11 +141,11 @@ mod tests {
         assert_eq!(sk.reduce.out_channels(), 16);
     }
 
-    /// `SKNet` takes no anti-aliasing: a `ResNet` with one is `Illegal`.
+    /// `SKNet` takes no anti-aliasing: a `ResNet` with one is `Constraint`.
     #[test]
     fn test_illegal_policies() {
-        ErrorMatcher::illegal()
-            .constraint("SKNetContractConfig", "resnet.anti_alias")
+        ErrorMatcher::constraint()
+            .constraint_on("SKNetContractConfig", "resnet.anti_alias")
             .assert_err(
                 &SKNetContractConfig::new(
                     ResNetContractConfig::new(vec![2, 2, 2, 2], 1000)

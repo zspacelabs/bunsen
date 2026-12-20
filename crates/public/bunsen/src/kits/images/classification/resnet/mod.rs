@@ -1,7 +1,7 @@
 //! # `ResNet`
 //!
 //! The `ResNet` family of image classifiers
-//! ([arXiv:1512.03385](https://arxiv.org/abs/1512.03385)), with the
+//! ([He et al. 2016][ref:he2016]), with the
 //! checkpoints torchvision and `timm` publish. A residual network is a
 //! stem, a run of stages of residual blocks, and a classifier head; the
 //! depth of each stage, its width, whether its blocks are basic or
@@ -14,9 +14,9 @@
 //! `resnetblur50`, …), and the `ResNet-RS`s (`resnetrs50`, …).
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`ResNetContractConfig`]'s prefabs name the 76 geometries, by timm's
-//! architecture names, and
-//! [`default_resnet_factory`](pretrained::default_resnet_factory) is the
+//! The built-in catalog's architecture classes, each a
+//! [`ResNetContractConfig`], name the 76 geometries, by timm's architecture
+//! names, and [`default_resnet_factory`](pretrained::default_resnet_factory) is the
 //! index of 145 torchvision and `timm` checkpoints: `torchvision/resnet50`,
 //! `timm/resnet50.a1_in1k`, or a bare `resnet50`.
 //!
@@ -40,11 +40,11 @@
 //! };
 //!
 //! let device = cpu_device();
-//! let cache = ResourceCache::new(ResourceCacheOptions::default())?;
+//! let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
 //!
-//! // `torchvision/resnet18` names its prefab, which the factory's hook
+//! // `torchvision/resnet18` names its architecture class, which the factory's hook
 //! // builds from.
-//! let loaded = default_resnet_factory()?.load(
+//! let loaded = default_resnet_factory().load(
 //!     "torchvision/resnet18",
 //!     &cache,
 //!     &device,
@@ -91,6 +91,8 @@
 //! * per-stage unit kinds (`test_resnet`)
 //! * `senet154`'s halved first convs and `3x3` shortcuts
 //! * the pruned ECA nets' per-conv widths (`ecaresnet50d_pruned`)
+//!
+//! [ref:he2016]: https://arxiv.org/abs/1512.03385
 
 pub mod pretrained;
 

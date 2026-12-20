@@ -46,7 +46,7 @@ pub trait TextNormalizer: Debug + Send + Sync {
     ///
     /// # Errors
     /// The normalizer's own: a language it cannot read
-    /// ([`Unsupported`](crate::errors::BunsenErrorKind::Unsupported)), say.
+    /// ([`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported)), say.
     fn normalize<'a>(
         &self,
         text: &'a str,

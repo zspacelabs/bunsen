@@ -22,7 +22,7 @@ use bunsen::{
     },
     data::{
         builds::GEOMETRY,
-        pretrained::Prefabs,
+        catalog::catalog_architectures,
         resources::{
             ResourceCache,
             ResourceCacheOptions,
@@ -30,13 +30,18 @@ use bunsen::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ResultContext,
         sys_at,
     },
     kits::images::classification::resnet::{
         ResNetContractConfig,
-        pretrained::default_resnet_factory,
+        pretrained::{
+            RESNET_CATALOG_CONTRACT,
+            default_resnet_factory,
+        },
     },
 };
 use bunsen_app::device::{
@@ -226,7 +231,7 @@ mod local {
         pub train_percentage: u8,
         pub batch_size: usize,
         pub num_epochs: usize,
-        pub resnet_prefab: String,
+        pub resnet_architecture: String,
         pub resnet_pretrained: String,
         pub drop_block_prob: f64,
         pub drop_path_prob: f64,
@@ -255,20 +260,24 @@ fn ensure_artifact_dir(artifact_dir: &str) -> BunsenResult<()> {
 #[must_use]
 pub fn train(args: &Args) -> BunsenResult<()> {
     // f32; autodiff before the model and inputs.
-    let device: Device = args.device.init(&DevicePrefs::training())?;
+    let device: Device = args.device.try_init(&DevicePrefs::training())?;
 
-    let factory = default_resnet_factory()?;
+    let factory = default_resnet_factory();
 
     // TODO: lift to clap parser.
     if args.pretrained == "list" {
         println!("Available pretrained models:");
         let builds = factory.list();
-        for (name, prefab) in ResNetContractConfig::PREFABS {
-            let cfg = prefab();
-            println!("* \"{name}\"");
+        for architecture in catalog_architectures(RESNET_CATALOG_CONTRACT)? {
+            let geometry = architecture.geometry.clone();
+            let cfg: ResNetContractConfig = serde_json::from_value(geometry)
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("{}: its geometry", architecture.name)
+                })?;
+            println!("* \"{}\"", architecture.name);
             println!("{cfg:?}");
 
-            // The builds that state the prefab's geometry.
+            // The builds that state the architecture's geometry.
             for (provider, build) in &builds {
                 let stated = build.args.get(GEOMETRY).map(|a| &a.value);
                 if stated.is_some_and(|g| same_geometry(g, &cfg)) {
@@ -278,16 +287,24 @@ pub fn train(args: &Args) -> BunsenResult<()> {
         }
         return Ok(());
     }
-    let cache = ResourceCache::new(ResourceCacheOptions::default())?;
+    let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
     let mut model_ref = factory.resolve(&args.pretrained, &cache)?;
     let stated = model_ref.config.config_for(&model_ref.model, None)?;
-    let resnet_prefab = ResNetContractConfig::find_prefab(|p| {
-        serde_json::to_value(&stated).is_ok_and(|g| same_geometry(&g, p))
-    })
-    .map(str::to_string)
-    .ok_or_else(|| {
-        BunsenError::policy(format!("{}: its geometry is no prefab's", model_ref.id()))
-    })?;
+    let stated_value = serde_json::to_value(&stated)
+        .or_category(BunsenErrorCategory::Malformed, "the stated config")?;
+    let resnet_architecture = catalog_architectures(RESNET_CATALOG_CONTRACT)?
+        .into_iter()
+        .find(|a| {
+            serde_json::from_value::<ResNetContractConfig>(a.geometry.clone())
+                .is_ok_and(|g| same_geometry(&stated_value, &g))
+        })
+        .map(|a| a.name)
+        .ok_or_else(|| {
+            BunsenError::unsupported(format!(
+                "{}: its geometry is no architecture class's",
+                model_ref.id()
+            ))
+        })?;
     let resnet_pretrained = model_ref.id();
 
     // Remove existing artifacts before to get an accurate learner summary
@@ -325,7 +342,7 @@ pub fn train(args: &Args) -> BunsenResult<()> {
     let old_float_type = stem.conv.weight.dtype();
 
     // The activation rewrite is this example's own surgery: the deferred
-    // model's hook builds from this config rather than the prefab's, and
+    // model's hook builds from this config rather than the row's, and
     // the checkpoint is read into that model.
     model_ref.config = model_ref.config.with_config(resnet_config.clone());
     let loaded = model_ref
@@ -362,7 +379,7 @@ pub fn train(args: &Args) -> BunsenResult<()> {
         train_percentage: args.train_percentage,
         batch_size: args.batch_size,
         num_epochs: args.num_epochs,
-        resnet_prefab: resnet_prefab.clone(),
+        resnet_architecture: resnet_architecture.clone(),
         resnet_pretrained: resnet_pretrained.clone(),
         drop_block_prob: args.drop_block_prob,
         drop_path_prob: args.stochastic_depth_prob,

@@ -1,54 +1,55 @@
 //! `images detect run`.
 
-use std::path::PathBuf;
+use std::path::{
+    Path,
+    PathBuf,
+};
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
+        ResultContext,
     },
-    kits::images::detection::driver::try_detect_files,
+    kits::images::detection::driver::{
+        Detection,
+        InstanceMask,
+        try_detect_files,
+    },
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
-    },
-    precision::MinPrecisionArgs,
+    choose::run_model_help,
+    run::ModelRun,
 };
-use log::LevelFilter;
 use serde::Serialize;
 
 use crate::{
     images::{
-        DEFAULT_DETECTOR,
-        load_detector,
+        ImageTask,
+        ImagesDetectTask,
+        load_dense_model,
+        output::{
+            ImagesRun,
+            ImagesRunArgs,
+            OutputDir,
+            write_png,
+        },
     },
-    support::Format,
+    support::{
+        Format,
+        ModelTask,
+    },
 };
 
 /// Detects objects in image files.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<ImagesDetectTask as ModelTask>::EXAMPLES))]
 pub struct ImagesDetectRunCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
-
-    /// The checkpoint: a name `images detect list` shows.
-    #[arg(long, default_value = DEFAULT_DETECTOR)]
-    model: String,
+    run: ImagesRunArgs<ImagesDetectTask>,
 
     /// The detection mode: `top-k` or `suppression`.
     ///
@@ -77,13 +78,42 @@ pub struct ImagesDetectRunCommand {
     #[arg(long)]
     max_detections: Option<usize>,
 
+    /// A segmenter's instance masks: files, or outlines printed.
+    ///
+    /// `pngs`: `{image}.{i}.png` in `--mask-dir`, object `i`'s mask, 0 or 255,
+    /// at the image's size. `label-map`: `{image}.masks.png` in `--mask-dir`,
+    /// 16-bit, 0 where no object is, `i + 1` where object `i` is (the better
+    /// object where two overlap). `polygons`: each object's outlines printed
+    /// with it, closed loops through pixel corners `[x, y]` (its outer
+    /// boundaries clockwise on screen, its holes anticlockwise; filled by the
+    /// nonzero rule, the mask). Each object's mask area, in pixels, is printed
+    /// with it. Without this flag a segmenter's masks are not computed.
+    #[arg(long, value_enum)]
+    masks: Option<MaskOutput>,
+
+    /// The directory the mask files go in; made if missing.
+    ///
+    /// Required by `--masks pngs` and `--masks label-map`.
+    #[arg(long, requires = "masks", required_if_eq_any([("masks", "pngs"), ("masks", "label-map")]))]
+    mask_dir: Option<PathBuf>,
+
     /// The results' format: YAML, or JSON on one line.
     #[arg(long, value_enum, default_value_t = Format::Yml)]
     format: Format,
+}
 
-    /// The image files (JPEG, PNG or GIF).
-    #[arg(required = true)]
-    images: Vec<PathBuf>,
+/// How `images detect run` writes a segmenter's masks.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MaskOutput {
+    /// A PNG per object: its mask, 0 or 255.
+    Pngs,
+
+    /// A 16-bit PNG per image: 0 where no object is, `i + 1` where object
+    /// `i` is.
+    LabelMap,
+
+    /// Each object's outline polygons, printed with it.
+    Polygons,
 }
 
 /// One image's detections, as `images detect run` prints them.
@@ -91,6 +121,10 @@ pub struct ImagesDetectRunCommand {
 pub struct ImageObjects {
     /// The image file.
     pub image: String,
+
+    /// Its label map, under `--masks label-map`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub masks: Option<String>,
 
     /// The objects in it, best first.
     pub objects: Vec<DetectedObject>,
@@ -112,22 +146,54 @@ pub struct DetectedObject {
     /// Its box's corners `[x1, y1, x2, y2]`, in the image's pixels.
     #[serde(rename = "box")]
     pub xyxy: [f32; 4],
+
+    /// Its mask's file, under `--masks pngs`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mask: Option<String>,
+
+    /// Its mask's area, in the image's pixels, under `--masks`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<usize>,
+
+    /// Its mask's outlines, under `--masks polygons`: closed loops of pixel
+    /// corners `[x, y]` ([`InstanceMask::outlines`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outline: Option<Vec<Vec<[usize; 2]>>>,
 }
 
 impl ImagesDetectRunCommand {
     /// Detects the images' objects and prints them.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
-        let mut loaded = load_detector(&self.model, &cache, &device, self.precision.load_policy())?;
-        let mut detection = loaded.card.detection.take().ok_or_else(|| {
-            BunsenError::unsupported(format!("{}: a model with no detection decode", self.model))
-        })?;
+        let Some(ImagesRun {
+            run:
+                ModelRun {
+                    cache,
+                    device,
+                    policy,
+                },
+            model,
+        }) = self.run.start()?
+        else {
+            return Ok(());
+        };
+        let mut loaded = load_dense_model(ImageTask::Detect, &model, &cache, &device, policy)?;
+        let detection = loaded.card.try_detection_mut().context(&model)?;
         if let Some(mode) = &self.mode {
-            detection = detection.try_with_default(mode)?;
+            *detection = detection.clone().try_with_default(mode)?;
         }
+        let mode = detection.default_mode_mut();
+        match self.masks {
+            // Without the flag, a segmenter's masks are not computed.
+            None => mode.masks = None,
+            Some(_) if mode.masks.is_none() => {
+                return Err(BunsenError::unsupported(format!(
+                    "{}'s {} mode makes no masks: a segmenter's does",
+                    model, mode.name
+                )));
+            }
+            Some(_) => {}
+        }
+        let mask_dir = self.mask_dir()?;
         let selection = &mut detection.default_mode_mut().selection;
         if let Some(confidence) = self.confidence {
             selection.confidence = confidence;
@@ -138,26 +204,153 @@ impl ImagesDetectRunCommand {
         if let Some(max) = self.max_detections {
             selection.max_detections = max;
         }
-        loaded.card.detection = Some(detection);
-        let found = try_detect_files(loaded.model.as_ref(), &loaded.card, &self.images, &device)?;
-        let results: Vec<ImageObjects> = self
+        let found = try_detect_files(
+            loaded.model.as_ref(),
+            &loaded.card,
+            &self.run.images,
+            &device,
+        )?;
+        let results = self
+            .run
             .images
             .iter()
             .zip(found)
-            .map(|(image, detections)| ImageObjects {
-                image: image.display().to_string(),
-                objects: detections
-                    .into_iter()
-                    .map(|d| DetectedObject {
-                        class: d.class,
-                        name: d.label,
-                        score: d.score,
-                        xyxy: d.xyxy,
-                    })
-                    .collect(),
-            })
-            .collect();
+            .map(|(image, detections)| self.image_objects(image, detections, mask_dir.as_ref()))
+            .collect::<BunsenResult<Vec<_>>>()?;
         print!("{}", self.format.render(&results, "the detections")?);
         Ok(())
+    }
+
+    /// The mask directory, made, when masks are written
+    /// ([`OutputDir::try_open`]); refuses it with `--masks polygons`, which
+    /// writes no files.
+    fn mask_dir(&self) -> BunsenResult<Option<OutputDir>> {
+        if self.mask_dir.is_some() && self.masks == Some(MaskOutput::Polygons) {
+            return Err(BunsenError::constraint(
+                "--mask-dir with --masks polygons, which writes no files",
+            )
+            .with_blame(BunsenBlame::User));
+        }
+        OutputDir::try_open(self.mask_dir.as_deref(), &self.run.images, "mask files")
+    }
+
+    /// One image's printed objects, its mask files written under `--masks`.
+    fn image_objects(
+        &self,
+        image: &Path,
+        detections: Vec<Detection>,
+        mask_dir: Option<&OutputDir>,
+    ) -> BunsenResult<ImageObjects> {
+        let mut masks = None;
+        let mut objects: Vec<DetectedObject> = detections
+            .iter()
+            .map(|d| DetectedObject {
+                class: d.class,
+                name: d.label.clone(),
+                score: d.score,
+                xyxy: d.xyxy,
+                mask: None,
+                area: d.mask.as_ref().map(InstanceMask::area),
+                outline: None,
+            })
+            .collect();
+        if self.masks == Some(MaskOutput::Polygons) {
+            for (d, object) in detections.iter().zip(&mut objects) {
+                object.outline = d.mask.as_ref().map(InstanceMask::outlines);
+            }
+        }
+        if let (Some(output), Some(dir)) = (self.masks, mask_dir) {
+            let frames: Vec<&InstanceMask> = detections
+                .iter()
+                .map(|d| {
+                    d.mask
+                        .as_ref()
+                        .expect("a masking mode's detection has a mask")
+                })
+                .collect();
+            match output {
+                MaskOutput::Pngs => {
+                    for (i, (mask, object)) in frames.iter().zip(&mut objects).enumerate() {
+                        let path = dir.file(image, &format!(".{i}.png"));
+                        write_png(mask.to_dense().to_luma8(), &path)?;
+                        object.mask = Some(path.display().to_string());
+                    }
+                }
+                MaskOutput::LabelMap => {
+                    let frame = image_frame(image, &frames)?;
+                    let path = dir.file(image, ".masks.png");
+                    write_png(InstanceMask::label_map(frame, &frames).to_luma16(), &path)?;
+                    masks = Some(path.display().to_string());
+                }
+                MaskOutput::Polygons => unreachable!("polygons write no files"),
+            }
+        }
+        Ok(ImageObjects {
+            image: image.display().to_string(),
+            masks,
+            objects,
+        })
+    }
+}
+
+/// The frame of an image's masks: their shared one, or (no objects) the
+/// image's own size, read from its file's header.
+fn image_frame(
+    image: &Path,
+    masks: &[&InstanceMask],
+) -> BunsenResult<[usize; 2]> {
+    if let Some(mask) = masks.first() {
+        return Ok(mask.frame);
+    }
+    let (w, h) = image::image_dimensions(image)
+        .or_category_with(BunsenErrorCategory::Malformed, || {
+            image.display().to_string()
+        })?;
+    Ok([h as usize, w as usize])
+}
+
+#[cfg(test)]
+mod tests {
+    use bunsen::kits::images::support::source_map::SourceMap;
+
+    use super::*;
+
+    /// A mask of a 4x5 frame: a 2x3 span at `(1, 1)`, its pixels `bits`.
+    fn mask(bits: [bool; 6]) -> InstanceMask {
+        InstanceMask {
+            frame: [4, 5],
+            origin: [1, 1],
+            span: SourceMap::new([2, 3], bits.to_vec()),
+        }
+    }
+
+    /// A written mask PNG reads back as its pixels, 255 where set; a label
+    /// map reads back as its labels.
+    #[test]
+    fn test_mask_files_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = mask([true, false, true, false, true, false]);
+        let b = mask([false, true, true, true, false, false]);
+        let gray = dir.path().join("m.0.png");
+        write_png(a.to_dense().to_luma8(), &gray).unwrap();
+        let back = image::open(&gray).unwrap().into_luma8();
+        assert_eq!(back.dimensions(), (5, 4));
+        assert_eq!(
+            back.into_raw(),
+            a.to_dense()
+                .values()
+                .iter()
+                .map(|&set| if set { 255 } else { 0 })
+                .collect::<Vec<u8>>()
+        );
+
+        let labels = dir.path().join("m.masks.png");
+        let map = InstanceMask::label_map([4, 5], &[&a, &b]);
+        write_png(map.to_luma16(), &labels).unwrap();
+        assert_eq!(
+            image::open(&labels).unwrap().into_luma16().into_raw(),
+            map.values()
+        );
+        assert_eq!(map.get(1, 2), 2);
     }
 }

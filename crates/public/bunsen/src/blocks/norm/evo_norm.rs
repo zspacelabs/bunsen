@@ -38,12 +38,11 @@ pub struct EvoNormS0Config {
 }
 
 impl ModuleInit<EvoNormS0> for EvoNormS0Config {
-    /// The norm: its gain and its sigmoid's scale ones, its shift zeros
-    /// (timm's init).
+    /// The norm: its gain and its sigmoid's scale ones, its shift zeros.
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for channels
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for channels
     /// the groups don't split.
     fn try_init(
         &self,
@@ -74,13 +73,20 @@ impl ModuleInit<EvoNormS0> for EvoNormS0Config {
     }
 }
 
-/// `EvoNorm-S0` ([arXiv:2004.02967](https://arxiv.org/abs/2004.02967)),
-/// timm's `EvoNorm2dS0`: `x * sigmoid(v * x) / group_std(x) * weight +
-/// bias`, the deviation each group's of `channels / groups` channels over
-/// every position (the variance biased, `epsilon` added under the root).
-/// Its activation is its own: a net puts no activation after it.
+/// `EvoNorm-S0`: `x * sigmoid(v * x) / group_std(x) * weight + bias`, the
+/// deviation each group's of `channels / groups` channels over every
+/// position (the variance biased, `epsilon` added under the root). Its
+/// activation is its own: a net puts no activation after it.
 ///
 /// Built by [`EvoNormS0Config`].
+///
+/// ## Discussion
+///
+/// `EvoNorm-S0` is from [Liu et al. 2020][ref:liu2020evo].
+/// This is timm's `EvoNorm2dS0`, and its init (gain and sigmoid scale ones,
+/// shift zeros) is timm's.
+///
+/// [ref:liu2020evo]: https://arxiv.org/abs/2004.02967
 #[derive(Module, Debug)]
 pub struct EvoNormS0 {
     /// The gain, `[channels]`.

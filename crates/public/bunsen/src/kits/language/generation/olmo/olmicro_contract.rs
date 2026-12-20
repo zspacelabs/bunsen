@@ -26,9 +26,12 @@ use crate::{
                 RotaryEmbeddingConfig,
                 TokenEmbeddingConfig,
             },
-            head::LmHeadConfig,
-            mixers::GatedDeltaNetConfig,
+            mixers::{
+                GatedDeltaNetConfig,
+                HybridMixerKind,
+            },
             models::language_decoder::{
+                LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
             },
@@ -38,24 +41,12 @@ use crate::{
         module::ToStructureConfig,
         tensor::Widening,
     },
-    errors::{
-        BunsenResult,
-        ConstraintError,
-        Rule,
+    errors::BunsenResult,
+    ops::transformers::attention::{
+        KVCacheConfig,
+        KVCacheModel,
     },
 };
-
-/// An Olmicro layer's token mixer (`transformers`' `layer_types`:
-/// `linear_attention`, `full_attention`).
-#[derive(Config, Copy, Debug, PartialEq, Eq)]
-pub enum OlmicroLayerKind {
-    /// A gated `DeltaNet`: linear attention, with a state in place of a KV
-    /// history.
-    Linear,
-
-    /// Gated causal self-attention over every earlier position.
-    Full,
-}
 
 /// Config for [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
 /// an Olmicro, `transformers`' `OlmicroConfig` (the checkpoints' remote
@@ -63,14 +54,15 @@ pub enum OlmicroLayerKind {
 ///
 /// A hybrid stack: most layers are linear attention (a gated `DeltaNet`
 /// whose write strength may reach 2, [`beta_scale`](Self::beta_scale)), and
-/// every few a full attention layer with a per-head QK RMS norm, a sigmoid
-/// gate per output channel from a projection of its own, and no positional
+/// every few a full attention layer with a per-head QK RMS norm, an output
+/// gate ([`attn_output_gate`](Self::attn_output_gate); Olmicro's is a sigmoid
+/// gate per output channel from a projection of its own), and no positional
 /// encoding at all (`NoPE`). Every layer has a `SwiGLU`, and every sublayer an
 /// RMS norm before it and another after it, inside the residual (peri-norm).
 /// The embedding is scaled by [`embed_scale`](Self::embed_scale), then
 /// RMS-normalized with a gain. Every norm applies its gain as stored.
 ///
-/// Implements [`LmDecoderMeta`].
+/// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
 pub struct OlmicroContractConfig {
     /// The token count.
@@ -137,10 +129,16 @@ pub struct OlmicroContractConfig {
     #[config(default = 1e-6)]
     pub embed_norm_eps: f64,
 
+    /// The full-attention layers' output gate (`use_attention_gate`):
+    /// Olmicro's sigmoid gate per output channel, from a projection of its
+    /// own; `None`, ungated.
+    #[config(default = "Some(AttentionOutputGate::ElementwiseProjected)")]
+    pub attn_output_gate: Option<AttentionOutputGate>,
+
     /// Each layer's mixer; empty, `OlmicroConfig`'s default
     /// ([`default_layer_kinds`](Self::default_layer_kinds)).
     #[config(default = "Vec::new()")]
-    pub layer_kinds: Vec<OlmicroLayerKind>,
+    pub layer_kinds: Vec<HybridMixerKind>,
 
     /// Whether the output head is the embedding (`tie_word_embeddings`);
     /// otherwise it is a linear map of its own.
@@ -157,6 +155,11 @@ pub struct OlmicroContractConfig {
     /// generates from.
     #[config(default = "Some(FloatDType::F32)")]
     pub logits_dtype: Option<FloatDType>,
+
+    /// The positions the KV cache allocates up front: one growth chunk. A
+    /// caller that knows a decode's length sizes (and caps) the cache to it.
+    #[config(default = 1024)]
+    pub kv_cache_pre_size: usize,
 }
 
 impl LmDecoderMeta for OlmicroContractConfig {
@@ -181,54 +184,76 @@ impl LmDecoderMeta for OlmicroContractConfig {
     }
 }
 
+impl LmContractMeta for OlmicroContractConfig {
+    fn tied_head(&self) -> bool {
+        self.tied_head
+    }
+
+    fn logits_dtype(&self) -> Option<FloatDType> {
+        self.logits_dtype
+    }
+
+    fn kv_cache_pre_size(&self) -> usize {
+        self.kv_cache_pre_size
+    }
+
+    /// The first `n` layers, their kinds stated.
+    fn truncate_layers(
+        mut self,
+        n: usize,
+    ) -> Self {
+        let kinds = self.kinds().into_iter().take(n).collect();
+        self.n_layers = n;
+        self.layer_kinds = kinds;
+        self
+    }
+}
+
+/// The cache an Olmicro of this config decodes with, before it is built: the
+/// built model's, its structure's ([`LmDecoderVariantConfig`]'s): its
+/// full-attention layers',
+/// [`kv_cache_pre_size`](OlmicroContractConfig::kv_cache_pre_size) positions
+/// up front, uncapped.
+///
+/// # Panics
+/// If the config does not lower ([`try_stack`](OlmicroContractConfig::try_stack)'s
+/// errors).
+impl KVCacheModel for OlmicroContractConfig {
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        self.to_structure().kv_cache_config()
+    }
+}
+
 impl OlmicroContractConfig {
     /// `OlmicroConfig`'s layers when it is given no `layer_types`: four
     /// linear to one full, every fifth layer full, and the last full when
     /// that leaves none.
-    pub fn default_layer_kinds(n: usize) -> Vec<OlmicroLayerKind> {
-        let mut kinds: Vec<OlmicroLayerKind> = (0..n)
+    pub fn default_layer_kinds(n: usize) -> Vec<HybridMixerKind> {
+        let mut kinds: Vec<HybridMixerKind> = (0..n)
             .map(|i| {
                 if i % 5 == 4 {
-                    OlmicroLayerKind::Full
+                    HybridMixerKind::Full
                 } else {
-                    OlmicroLayerKind::Linear
+                    HybridMixerKind::Linear
                 }
             })
             .collect();
-        if !kinds.contains(&OlmicroLayerKind::Full)
+        if !kinds.contains(&HybridMixerKind::Full)
             && let Some(last) = kinds.last_mut()
         {
-            *last = OlmicroLayerKind::Full;
+            *last = HybridMixerKind::Full;
         }
         kinds
     }
 
     /// Each layer's mixer: [`layer_kinds`](Self::layer_kinds), or without
     /// them [`default_layer_kinds`](Self::default_layer_kinds).
-    pub fn kinds(&self) -> Vec<OlmicroLayerKind> {
+    pub fn kinds(&self) -> Vec<HybridMixerKind> {
         if self.layer_kinds.is_empty() {
             Self::default_layer_kinds(self.n_layers)
         } else {
             self.layer_kinds.clone()
         }
-    }
-
-    /// This config's first `n` layers alone: a slice of the model, which
-    /// loads from the whole checkpoint (the later layers' tensors are never
-    /// read). What checks a model too large for a device on one: its first
-    /// layers' hidden states against `transformers`'.
-    ///
-    /// # Panics
-    /// If `n` is more than the layers.
-    pub fn first_layers(
-        mut self,
-        n: usize,
-    ) -> Self {
-        assert!(n <= self.n_layers, "{n} of {} layers", self.n_layers);
-        let kinds = self.kinds().into_iter().take(n).collect();
-        self.n_layers = n;
-        self.layer_kinds = kinds;
-        self
     }
 
     /// The embedding's scale: [`embed_scale`](Self::embed_scale), or
@@ -240,18 +265,10 @@ impl OlmicroContractConfig {
 
     /// The token embedding: scaled, then RMS-normalized with a gain.
     pub fn embedding(&self) -> TokenEmbeddingConfig {
-        TokenEmbeddingConfig::new(self.n_vocab, self.d_model)
+        self.plain_embedding()
             .with_scale(Some(self.applied_embed_scale()))
             .with_scale_order(EmbeddingScaleOrder::BeforeNorm)
             .with_norm(Some(self.rms(0)))
-    }
-
-    /// The output head: tied to the embedding or a projection of its own
-    /// (`tied_head`), its logits in `logits_dtype`.
-    pub fn head(&self) -> LmHeadConfig {
-        LmHeadConfig::new(self.d_model, self.n_vocab)
-            .with_tied(self.tied_head)
-            .with_logits_dtype(self.logits_dtype)
     }
 
     /// The rotary embedding: none (`NoPE`); it rotates no head dimension.
@@ -271,18 +288,18 @@ impl OlmicroContractConfig {
     /// norms (peri-norm).
     fn layer(
         &self,
-        kind: OlmicroLayerKind,
+        kind: HybridMixerKind,
     ) -> CausalDecoderBlockConfig {
         let mixer = match kind {
-            OlmicroLayerKind::Full => {
+            HybridMixerKind::Full => {
                 CausalSelfAttentionConfig::new(self.n_heads, self.n_kv_heads, self.d_model)
                     .with_head_dim(Some(self.head_dim))
                     .with_norm(Some(self.rms(self.head_dim)))
-                    .with_output_gate(Some(AttentionOutputGate::ElementwiseProjected))
+                    .with_output_gate(self.attn_output_gate)
                     .with_softmax_widening(self.softmax_widening)
                     .into()
             }
-            OlmicroLayerKind::Linear => GatedDeltaNetConfig::new(
+            HybridMixerKind::Linear => GatedDeltaNetConfig::new(
                 self.d_model,
                 self.linear_key_heads,
                 self.linear_value_heads,
@@ -302,46 +319,33 @@ impl OlmicroContractConfig {
         .with_post_norms(true)
     }
 
-    /// The decoder stack: two kinds of layer, full and linear, sharing one
-    /// rotary table that rotates nothing; an RMS norm over its output.
+    /// The decoder stack: a [hybrid](PatternedStackConfig::try_hybrid) of
+    /// full and linear layers, each layer's by [`kinds`](Self::kinds),
+    /// sharing one rotary table that rotates nothing; an RMS norm over its
+    /// output.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
-    /// [`ConstraintError`] cause, for `layer_kinds` of another length than
-    /// the layers.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`](crate::errors::ConstraintError) cause, for
+    /// `layer_kinds` of another length than the layers.
     pub fn try_stack(&self) -> BunsenResult<PatternedStackConfig> {
-        if !self.layer_kinds.is_empty() && self.layer_kinds.len() != self.n_layers {
-            return Err(ConstraintError::new(
-                "OlmicroContractConfig",
-                "layer_kinds",
-                Rule::Relation {
-                    lhs: ("layer_kinds.len".into(), self.layer_kinds.len().to_string()),
-                    op: "==",
-                    rhs: ("n_layers".into(), self.n_layers.to_string()),
-                },
-            )
-            .into());
-        }
-        Ok(PatternedStackConfig::new(
-            vec![
-                self.layer(OlmicroLayerKind::Full),
-                self.layer(OlmicroLayerKind::Linear),
-            ],
-            self.kinds()
-                .into_iter()
-                .map(|kind| match kind {
-                    OlmicroLayerKind::Full => 0,
-                    OlmicroLayerKind::Linear => 1,
-                })
-                .collect(),
+        PatternedStackConfig::try_hybrid(
+            "OlmicroContractConfig",
+            &self.kinds(),
+            self.n_layers,
+            self.layer(HybridMixerKind::Full),
+            self.layer(HybridMixerKind::Linear),
             self.rms(0),
             self.rotary(),
-        ))
+        )
     }
 }
 
 /// The language model: [`embedding`](OlmicroContractConfig::embedding),
-/// [`head`](OlmicroContractConfig::head) and [`try_stack`](OlmicroContractConfig::try_stack).
+/// the [head](LmContractMeta::lm_head) and
+/// [`try_stack`](OlmicroContractConfig::try_stack), its KV cache
+/// [`kv_cache_pre_size`](OlmicroContractConfig::kv_cache_pre_size) positions
+/// up front.
 ///
 /// # Errors
 /// As [`try_stack`](OlmicroContractConfig::try_stack).
@@ -349,11 +353,10 @@ impl ToStructureConfig for OlmicroContractConfig {
     type Structure = LmDecoderVariantConfig;
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
-        Ok(LmDecoderVariantConfig::new(
-            self.embedding(),
-            self.head(),
-            self.try_stack()?.into(),
-        ))
+        Ok(
+            LmDecoderVariantConfig::new(self.embedding(), self.lm_head(), self.try_stack()?.into())
+                .with_kv_cache_pre_size(self.kv_cache_pre_size),
+        )
     }
 }
 
@@ -379,10 +382,10 @@ mod tests {
 
     fn config() -> OlmicroContractConfig {
         OlmicroContractConfig::new(40, 16, 4, 4, 2, 8, 24, 2, 4, 4, 6).with_layer_kinds(vec![
-            OlmicroLayerKind::Linear,
-            OlmicroLayerKind::Full,
-            OlmicroLayerKind::Linear,
-            OlmicroLayerKind::Full,
+            HybridMixerKind::Linear,
+            HybridMixerKind::Full,
+            HybridMixerKind::Linear,
+            HybridMixerKind::Full,
         ])
     }
 
@@ -395,6 +398,8 @@ mod tests {
     fn test_config_reaches_the_model() {
         let device = cpu_device();
         let model: LmDecoderModel = config().init(&device);
+        assert_eq!(config().kv_cache_config(), model.kv_cache_config());
+        assert_eq!(model.kv_cache_config().n_layers, 2, "the full layers'");
         assert_eq!(model.n_vocab(), 40);
         assert_eq!(model.d_model(), 16);
         assert_eq!(model.n_layers(), 4);
@@ -441,11 +446,25 @@ mod tests {
         assert_eq!(model.rotary(5, &device).tables[0].cos.dims()[3], 0);
     }
 
+    /// Without an output gate, the full layers' attention is ungated.
+    #[test]
+    #[serial]
+    fn test_ungated() {
+        let device = cpu_device();
+        let model: LmDecoderModel = config().with_attn_output_gate(None).init(&device);
+        for i in [1, 3] {
+            match &model.decoder.stack.layers[i].attn.branch {
+                TokenMixer::Attention(attn) => assert!(attn.output_gate.is_none()),
+                other => panic!("a full layer attends: {other:?}"),
+            }
+        }
+    }
+
     /// Without layer kinds, every fifth layer is full, and the last when
     /// that leaves none, as `OlmicroConfig` defaults them.
     #[test]
     fn test_default_layer_kinds() {
-        use OlmicroLayerKind::{
+        use HybridMixerKind::{
             Full as F,
             Linear as L,
         };
@@ -463,12 +482,12 @@ mod tests {
         assert_eq!(slice.layer_kinds, [L, L, L, L, F]);
     }
 
-    /// A layer-kind list that does not cover the layers is `Illegal`.
+    /// A layer-kind list that does not cover the layers is `Constraint`.
     #[test]
     fn test_layer_kinds_must_cover_the_layers() {
-        ErrorMatcher::illegal().assert_err(
+        ErrorMatcher::constraint().assert_err(
             &config()
-                .with_layer_kinds(vec![OlmicroLayerKind::Full])
+                .with_layer_kinds(vec![HybridMixerKind::Full])
                 .try_stack(),
         );
     }

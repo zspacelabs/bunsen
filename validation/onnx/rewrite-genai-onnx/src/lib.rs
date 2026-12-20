@@ -9,8 +9,8 @@
 //!
 //! What each op becomes is listed on [`rewrite_for_burn_onnx`]. A rewrite is
 //! only trusted once a validation crate has held the generated model to
-//! onnxruntime's run of the published graph: `qwen3-model-validation` and
-//! `voxtral-model-validation` do.
+//! onnxruntime's run of the published graph: `generation-model-validation`
+//! (`lm_decoder::qwen3`) and `asr-model-validation` (`voxtral::voxtral`) do.
 
 use std::collections::BTreeMap;
 

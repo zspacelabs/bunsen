@@ -174,7 +174,7 @@ mod tests {
     };
 
     /// The config and the module agree on the meta, the conv widens to `d_model
-    /// * factor` channels, and an even kernel is `Illegal`.
+    /// * factor` channels, and an even kernel is `Constraint`.
     #[test]
     #[serial]
     fn test_meta() {
@@ -184,7 +184,7 @@ mod tests {
         let module: SubpixelUpsample1d = config.init(&cpu_device());
         assert_meta!([config, module] agree => d_model, factor);
         assert_eq!(module.conv.weight.dims(), [12, 4, 5]);
-        ErrorMatcher::illegal().assert_err(&ModuleInit::<SubpixelUpsample1d>::try_init(
+        ErrorMatcher::constraint().assert_err(&ModuleInit::<SubpixelUpsample1d>::try_init(
             &config.with_kernel_size(4),
             &cpu_device(),
         ));

@@ -178,7 +178,7 @@ impl FirehoseOperatorSignature {
     ) -> BunsenResult<Vec<ParameterSpec>> {
         if let Some(that) = specs.iter().find(|prev| prev.name == spec.name) {
             Err(
-                BunsenError::illegal(format!("Duplicate {ptype} parameter '{}'", spec.name))
+                BunsenError::constraint(format!("Duplicate {ptype} parameter '{}'", spec.name))
                     .with_details(format!("a. {that:?}\nb. {spec:?}")),
             )
         } else {
@@ -201,7 +201,7 @@ impl FirehoseOperatorSignature {
     ///   added.
     /// * `Err(String)`: An error message if the input parameter name already
     ///   exists in the signature.
-    pub fn with_input_result(
+    pub fn try_with_input(
         self,
         spec: ParameterSpec,
     ) -> BunsenResult<Self> {
@@ -230,7 +230,7 @@ impl FirehoseOperatorSignature {
         self,
         spec: ParameterSpec,
     ) -> Self {
-        self.with_input_result(spec).ok_or_panic()
+        self.try_with_input(spec).ok_or_panic()
     }
 
     /// Extends the operator specification with an output parameter.
@@ -246,7 +246,7 @@ impl FirehoseOperatorSignature {
     ///   parameter added.
     /// * `Err(String)`: An error message if the output parameter name already
     ///   exists in the signature.
-    pub fn with_output_result(
+    pub fn try_with_output(
         self,
         spec: ParameterSpec,
     ) -> BunsenResult<Self> {
@@ -276,7 +276,7 @@ impl FirehoseOperatorSignature {
         self,
         spec: ParameterSpec,
     ) -> Self {
-        self.with_output_result(spec).ok_or_panic()
+        self.try_with_output(spec).ok_or_panic()
     }
 
     /// Generates a map of output column schemas for the given build plan.
@@ -295,7 +295,7 @@ impl FirehoseOperatorSignature {
             let param_name = &output_param.name;
 
             let column_name = build_plan.outputs.get(param_name).ok_or_else(|| {
-                BunsenError::illegal(format!(
+                BunsenError::constraint(format!(
                     "Output parameter '{param_name}' not found in build plan"
                 ))
             })?;
@@ -350,14 +350,14 @@ impl FirehoseOperatorSignature {
 
         for spec in required_params {
             if !provided.contains_key(&spec.name) {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "Missing required {} parameter '{}' of type {:?}",
                     param_type, spec.name, spec.data_type
                 )));
             }
 
             if provided[&spec.name].type_name != spec.data_type.type_name {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "{} parameter '{}' expected type {:?}, but got {:?}",
                     param_type, spec.name, spec.data_type, provided[&spec.name]
                 )));
@@ -374,13 +374,13 @@ impl FirehoseOperatorSignature {
             match expected_names.get(name) {
                 Some(expected_type) => {
                     if data_type.type_name != expected_type.type_name {
-                        return Err(BunsenError::illegal(format!(
+                        return Err(BunsenError::constraint(format!(
                             "{param_type} parameter '{name}' expected type {expected_type:?}, but got {data_type:?}"
                         )));
                     }
                 }
                 None => {
-                    return Err(BunsenError::illegal(format!(
+                    return Err(BunsenError::constraint(format!(
                         "Unexpected {} parameter '{}'. Expected parameters: [{}]",
                         param_type,
                         name,

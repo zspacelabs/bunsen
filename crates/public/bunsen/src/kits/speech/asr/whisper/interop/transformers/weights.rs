@@ -43,15 +43,15 @@ use crate::{
 /// as upstream's does.
 ///
 /// [`WhisperReader::Safetensors`](crate::kits::speech::asr::whisper::pretrained::WhisperReader::Safetensors)
-/// reads through these, for a checkpoint whose `kind` is safetensors, which is
-/// what the `hf:` provider serves.
+/// reads through these, for a checkpoint whose `kind` is safetensors, as
+/// `transformers` saves one.
 ///
 /// The geometry comes from the tensors' shapes, the layer counts from their
 /// names; `defaults` declares the rest. No tensor data is read.
 ///
 /// # Errors
 /// As [`SafetensorsCheckpoint::headers`];
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
 /// naming a tensor the layout requires and the checkpoint lacks, or has at
 /// another rank.
 pub fn whisper_config_from_headers(
@@ -71,7 +71,7 @@ pub fn whisper_config_from_headers(
             .get(tensor)
             .map(|e| e.shape.as_slice())
             .ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
+                BunsenError::malformed(format!(
                     "{}: not a transformers Whisper checkpoint: no {tensor}",
                     name()
                 ))
@@ -79,7 +79,7 @@ pub fn whisper_config_from_headers(
         if shape.len() == rank {
             Ok(shape)
         } else {
-            Err(BunsenError::invalid_resource(format!(
+            Err(BunsenError::malformed(format!(
                 "{}: {tensor} has shape {shape:?}, not rank {rank}",
                 name()
             )))
@@ -161,7 +161,7 @@ mod tests {
     use super::*;
     use crate::{
         burner::module::testing::assert_rekeys,
-        data::formats::safetensors_header,
+        data::formats::read_safetensors_header,
         errors::testing::ErrorMatcher,
         kits::speech::asr::whisper::WhisperMeta,
         support::testing::cpu_device,
@@ -348,7 +348,7 @@ mod tests {
         let model: Whisper = toy().try_init(&device).unwrap();
         write_transformers(&model, &path, None);
 
-        let header = safetensors_header(&path).unwrap();
+        let header = read_safetensors_header(&path).unwrap();
         assert!(header.contains_key("model.encoder.conv1.weight"));
         assert!(header.contains_key("model.encoder.layers.0.self_attn.q_proj.weight"));
         assert!(header.contains_key("model.decoder.layers.2.encoder_attn.out_proj.bias"));
@@ -393,7 +393,7 @@ mod tests {
         write_transformers(&model, &s1, Some(r"^encoder\."));
         write_transformers(&model, &s2, Some(r"^decoder\."));
         assert!(
-            safetensors_header(&s1)
+            read_safetensors_header(&s1)
                 .unwrap()
                 .keys()
                 .all(|k| k.starts_with("model.encoder.")),
@@ -411,11 +411,11 @@ mod tests {
         assert_same_weights(&model, &loaded);
 
         let encoder_only = SafetensorsCheckpoint::single(&s1);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("no model.decoder.embed_tokens.weight")
             .assert_err(&whisper_config_from_headers(&encoder_only, &defaults));
         let decoder_only = SafetensorsCheckpoint::single(&s2);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .assert_err(&whisper_config_from_headers(&decoder_only, &defaults));
     }
 
@@ -431,7 +431,7 @@ mod tests {
         bytes.extend_from_slice(&[0u8; 24]);
         std::fs::write(&path, bytes).unwrap();
 
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("no model.encoder.conv1.weight")
             .assert_err(&whisper_config_from_headers(
                 &SafetensorsCheckpoint::single(&path),

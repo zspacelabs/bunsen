@@ -23,7 +23,7 @@ Everything runs on the CPU through onnxruntime, the export's own runtime,
 with graph optimizations off, so the fixture says what the published graph
 computes independently of burn and of the rewrite.
 
-One output, `validation/models/sortformer-model-validation/testdata/onnx_reference.json`:
+One output, `validation/models/diarization-model-validation/testdata/sortformer/sortformer/onnx_reference.json`:
 
 `nemotron`
     The streaming step run on deterministic synthetic input that the Rust side
@@ -46,7 +46,7 @@ import numpy as np
 import onnxruntime as ort
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/sortformer-model-validation/testdata/onnx_reference.json"
+OUT = ROOT / "validation/models/diarization-model-validation/testdata/sortformer/sortformer/onnx_reference.json"
 
 N_MELS = 128
 D_ENC = 512

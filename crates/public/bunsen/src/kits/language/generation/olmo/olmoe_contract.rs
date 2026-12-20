@@ -21,18 +21,13 @@ use crate::{
             embedding::{
                 RotaryDirection,
                 RotaryEmbeddingConfig,
-                TokenEmbeddingConfig,
             },
-            head::LmHeadConfig,
             mlp::TransformerFeedForwardConfig,
             models::language_decoder::{
+                LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
-            },
-            moe::{
-                experts::ExpertStackConfig,
-                router::TopKRouterConfig,
-                sparse::SparseMoeConfig,
+                LmSparseMoeConfig,
             },
         },
     },
@@ -41,60 +36,31 @@ use crate::{
         tensor::Widening,
     },
     errors::BunsenResult,
+    ops::transformers::attention::{
+        KVCacheConfig,
+        KVCacheModel,
+    },
 };
-
-/// An `OLMoE`'s experts: `transformers`' `OlmoeConfig`'s fields for its
-/// sparse feed-forward, which every layer has.
-#[derive(Config, Debug)]
-pub struct OlmoeSparseMoeConfig {
-    /// The routed experts (`num_experts`).
-    pub n_experts: usize,
-
-    /// The experts each token is routed to (`num_experts_per_tok`).
-    pub top_k: usize,
-
-    /// Each expert's hidden width (`intermediate_size`).
-    pub d_expert: usize,
-
-    /// Whether the chosen experts' weights are renormalized to sum to one
-    /// (`norm_topk_prob`); off in every published `OLMoE`, which weighs each
-    /// chosen expert by its softmax over all of them.
-    #[config(default = false)]
-    pub norm_top_k: bool,
-}
-
-impl OlmoeSparseMoeConfig {
-    /// The feed-forward at width `d_model`: a softmax router over the
-    /// experts, its top `top_k` chosen, and their `SwiGLU`s.
-    pub fn feed_forward(
-        &self,
-        d_model: usize,
-    ) -> SparseMoeConfig {
-        SparseMoeConfig::new(
-            TopKRouterConfig::new(d_model, self.n_experts, self.top_k)
-                .with_norm_top_k(self.norm_top_k),
-            ExpertStackConfig::new(self.n_experts, d_model, self.d_expert),
-        )
-    }
-}
 
 /// Config for [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
 /// an `OLMoE`, `transformers`' `OlmoeConfig`, as far as a decode needs it.
 ///
 /// Every layer is alike: a pre-norm residual block of causal self-attention,
 /// then a sparse mixture of experts ([`moe`](Self::moe)) or, without one, a
-/// dense `SwiGLU`. The attention normalizes its queries and keys over each
-/// projection's whole width before splitting them into heads
-/// ([`QkNormPlacement::Projection`]), then rotates them (`rotate_half`, base
-/// [`rope_theta`](Self::rope_theta)). The embedding is a plain table; the
-/// head a projection of its own unless [`tied_head`](Self::tied_head). Every
-/// norm is an RMS norm at [`rms_eps`](Self::rms_eps).
+/// dense `SwiGLU`. The attention normalizes its queries and keys
+/// ([`qk_norm_placement`](Self::qk_norm_placement); `OLMoE`'s is over each
+/// projection's whole width, before splitting them into heads) and rotates
+/// them ([`rotary_direction`](Self::rotary_direction), `OLMoE`'s
+/// `rotate_half`; base [`rope_theta`](Self::rope_theta)). The embedding is a
+/// plain table; the head a projection of its own unless
+/// [`tied_head`](Self::tied_head). Every norm is an RMS norm at
+/// [`rms_eps`](Self::rms_eps).
 ///
 /// `transformers`' `clip_qkv` (a clamp of the queries, keys and values) has
-/// no field: it is unset in every published `OLMoE`, and the reader refuses
-/// a config that sets it.
+/// no field: bunsen's attention has no clamp, it is unset in every published
+/// `OLMoE`, and the reader refuses a config that sets it.
 ///
-/// Implements [`LmDecoderMeta`].
+/// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
 pub struct OlmoeContractConfig {
     /// The token count: the embedding's rows, which may exceed the
@@ -120,10 +86,14 @@ pub struct OlmoeContractConfig {
     /// without [`moe`](Self::moe); unused with one.
     pub d_ff: usize,
 
-    /// The sparse feed-forward every layer has; `None`, a dense `SwiGLU` of
-    /// [`d_ff`](Self::d_ff).
+    /// The sparse feed-forward every layer has (`transformers`'
+    /// `OlmoeConfig`'s experts: a softmax router over them, its top
+    /// [`top_k`](LmSparseMoeConfig::top_k) chosen, and their `SwiGLU`s; every
+    /// published `OLMoE` weighs each chosen expert by its softmax over all of
+    /// them, [`norm_top_k`](LmSparseMoeConfig::norm_top_k) off); `None`, a
+    /// dense `SwiGLU` of [`d_ff`](Self::d_ff).
     #[config(default = "None")]
-    pub moe: Option<OlmoeSparseMoeConfig>,
+    pub moe: Option<LmSparseMoeConfig>,
 
     /// The RMS normalization epsilon: every sublayer's norm, the QK-norms
     /// and the final norm (`rms_norm_eps`).
@@ -133,6 +103,16 @@ pub struct OlmoeContractConfig {
     /// The rotary embedding's base (`rope_theta`).
     #[config(default = 10000.0)]
     pub rope_theta: f64,
+
+    /// The rotary convention: `transformers`' `rotate_half`.
+    #[config(default = "RotaryDirection::Forward")]
+    pub rotary_direction: RotaryDirection,
+
+    /// Where the attention's QK-norm applies: over each projection's whole
+    /// width, before the split into heads, as `transformers`' `OLMoE`
+    /// applies it.
+    #[config(default = "QkNormPlacement::Projection")]
+    pub qk_norm_placement: QkNormPlacement,
 
     /// Whether the output head is the embedding (`tie_word_embeddings`);
     /// otherwise it is a linear map of its own.
@@ -149,6 +129,11 @@ pub struct OlmoeContractConfig {
     /// generates from.
     #[config(default = "Some(FloatDType::F32)")]
     pub logits_dtype: Option<FloatDType>,
+
+    /// The positions the KV cache allocates up front: one growth chunk. A
+    /// caller that knows a decode's length sizes (and caps) the cache to it.
+    #[config(default = 1024)]
+    pub kv_cache_pre_size: usize,
 }
 
 impl LmDecoderMeta for OlmoeContractConfig {
@@ -173,42 +158,47 @@ impl LmDecoderMeta for OlmoeContractConfig {
     }
 }
 
-impl OlmoeContractConfig {
-    /// This config's first `n` layers alone: a slice of the model, which
-    /// loads from the whole checkpoint (the later layers' tensors are never
-    /// read). What checks a model too large for a device on one: its first
-    /// layers' hidden states against `transformers`'.
-    ///
-    /// # Panics
-    /// If `n` is more than the layers.
-    pub fn first_layers(
+impl LmContractMeta for OlmoeContractConfig {
+    fn tied_head(&self) -> bool {
+        self.tied_head
+    }
+
+    fn logits_dtype(&self) -> Option<FloatDType> {
+        self.logits_dtype
+    }
+
+    fn kv_cache_pre_size(&self) -> usize {
+        self.kv_cache_pre_size
+    }
+
+    fn truncate_layers(
         mut self,
         n: usize,
     ) -> Self {
-        assert!(n <= self.n_layers, "{n} of {} layers", self.n_layers);
         self.n_layers = n;
         self
     }
+}
 
-    /// The token embedding: a plain table, unscaled and unnormalized.
-    pub fn embedding(&self) -> TokenEmbeddingConfig {
-        TokenEmbeddingConfig::new(self.n_vocab, self.d_model)
+/// The cache an `OLMoE` of this config decodes with, before it is built: the
+/// built model's, its structure's ([`LmDecoderVariantConfig`]'s): its KV
+/// heads, head width and layer count,
+/// [`kv_cache_pre_size`](OlmoeContractConfig::kv_cache_pre_size) positions up
+/// front, uncapped.
+impl KVCacheModel for OlmoeContractConfig {
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        self.to_structure().kv_cache_config()
     }
+}
 
-    /// The output head: tied to the embedding or a projection of its own
-    /// (`tied_head`), with no bias, its logits in `logits_dtype`.
-    pub fn head(&self) -> LmHeadConfig {
-        LmHeadConfig::new(self.d_model, self.n_vocab)
-            .with_tied(self.tied_head)
-            .with_logits_dtype(self.logits_dtype)
-    }
-
-    /// The rotary embedding: every head dimension, `transformers`'
-    /// `rotate_half`, base [`rope_theta`](Self::rope_theta), unscaled.
+impl OlmoeContractConfig {
+    /// The rotary embedding: every head dimension, in
+    /// [`rotary_direction`](Self::rotary_direction), base
+    /// [`rope_theta`](Self::rope_theta), unscaled.
     pub fn rotary(&self) -> RotaryEmbeddingConfig {
         RotaryEmbeddingConfig::new(0, self.head_dim)
             .with_base(self.rope_theta)
-            .with_direction(RotaryDirection::Forward)
+            .with_direction(self.rotary_direction)
     }
 
     /// An RMS norm over `n` features (0: the model's, burn's lazy width), at
@@ -230,14 +220,15 @@ impl OlmoeContractConfig {
     }
 
     /// A decoder layer: an RMS norm before each sublayer (pre-norm), the
-    /// attention with its QK-norm over each projection's width, and the
+    /// attention with its QK-norm at
+    /// [`qk_norm_placement`](Self::qk_norm_placement), and the
     /// [`feed_forward`](Self::feed_forward).
     pub fn layer(&self) -> CausalDecoderBlockConfig {
         CausalDecoderBlockConfig::new(
             CausalSelfAttentionConfig::new(self.n_heads, self.n_kv_heads, self.d_model)
                 .with_head_dim(Some(self.head_dim))
                 .with_norm(Some(self.rms(0)))
-                .with_qk_norm(QkNormPlacement::Projection)
+                .with_qk_norm(self.qk_norm_placement)
                 .with_softmax_widening(self.softmax_widening)
                 .into(),
             self.feed_forward(),
@@ -252,8 +243,11 @@ impl OlmoeContractConfig {
     }
 }
 
-/// The language model: [`embedding`](OlmoeContractConfig::embedding),
-/// [`head`](OlmoeContractConfig::head) and [`stack`](OlmoeContractConfig::stack).
+/// The language model: a [plain embedding](LmContractMeta::plain_embedding),
+/// the [head](LmContractMeta::lm_head) and
+/// [`stack`](OlmoeContractConfig::stack), its KV cache
+/// [`kv_cache_pre_size`](OlmoeContractConfig::kv_cache_pre_size) positions up
+/// front.
 ///
 /// # Errors
 /// Never: an `OLMoE`'s lowering is total.
@@ -261,11 +255,14 @@ impl ToStructureConfig for OlmoeContractConfig {
     type Structure = LmDecoderVariantConfig;
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
-        Ok(LmDecoderVariantConfig::new(
-            self.embedding(),
-            self.head(),
-            self.stack().into(),
-        ))
+        Ok(
+            LmDecoderVariantConfig::new(
+                self.plain_embedding(),
+                self.lm_head(),
+                self.stack().into(),
+            )
+            .with_kv_cache_pre_size(self.kv_cache_pre_size),
+        )
     }
 }
 
@@ -287,6 +284,7 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
+        errors::testing::ErrorMatcher,
         support::testing::{
             assert_meta,
             cpu_device,
@@ -297,7 +295,7 @@ mod tests {
     /// 16-wide model; eight experts of 10, three per token.
     fn config() -> OlmoeContractConfig {
         OlmoeContractConfig::new(40, 16, 3, 4, 2, 6, 24)
-            .with_moe(Some(OlmoeSparseMoeConfig::new(8, 3, 10)))
+            .with_moe(Some(LmSparseMoeConfig::new(8, 3, 10)))
             .with_rope_theta(500.0)
     }
 
@@ -320,6 +318,7 @@ mod tests {
         let config = config();
         let model: LmDecoderModel = config.init(&device);
         assert_meta!([config, model] agree => n_vocab, d_model, n_layers, n_kv_heads, head_dim);
+        assert_eq!(config.kv_cache_config(), model.kv_cache_config());
         let stack = &model.decoder.stack;
         assert_eq!(stack.layers.len(), 3);
         for layer in &stack.layers {
@@ -352,8 +351,31 @@ mod tests {
         );
     }
 
+    /// The QK-norm placement and the rotary convention are the config's:
+    /// another placement reaches every layer's attention, another direction
+    /// the rotary table.
+    #[test]
+    #[serial]
+    fn test_knobs_reach_the_model() {
+        let device = cpu_device();
+        let config = config()
+            .with_qk_norm_placement(QkNormPlacement::BeforeRope)
+            .with_rotary_direction(RotaryDirection::Reverse);
+        let model: LmDecoderModel = config.init(&device);
+        for layer in &model.decoder.stack.layers {
+            match &layer.attn.branch {
+                TokenMixer::Attention(attn) => {
+                    assert_eq!(attn.qk_norm, QkNormPlacement::BeforeRope)
+                }
+                other => panic!("every layer attends: {other:?}"),
+            }
+        }
+        assert_eq!(config.rotary().direction, RotaryDirection::Reverse);
+    }
+
     /// Without experts, every layer's feed-forward is a dense `SwiGLU` of
-    /// `d_ff`; a slice keeps the first layers.
+    /// `d_ff`; a slice keeps the first layers, and a slice past the last
+    /// layer is `Constraint`.
     #[test]
     #[serial]
     fn test_dense_and_slice() {
@@ -371,5 +393,8 @@ mod tests {
         assert_eq!(slice.n_layers, 2);
         let model: LmDecoderModel = slice.init(&device);
         assert_eq!(model.decoder.stack.layers.len(), 2);
+        ErrorMatcher::constraint()
+            .message_contains("n_layers")
+            .assert_err(&config().try_first_layers(4));
     }
 }

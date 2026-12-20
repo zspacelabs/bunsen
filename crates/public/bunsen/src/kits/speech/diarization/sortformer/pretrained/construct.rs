@@ -62,7 +62,7 @@ impl SortformerReader {
     /// The reader for a checkpoint of `kind`.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// kind there is no reader for.
     pub fn for_kind(kind: Option<&str>) -> BunsenResult<Self> {
         match kind {
@@ -119,7 +119,7 @@ impl SortformerConstructConfig {
         };
         let model = transformers::load_nemotron_diarization(loaded, &config, device, load)?;
         let front_end = NemoMelFrontEndConfig::nemotron_diarization().with_n_mels(config.n_mels);
-        SortformerConstruct::new(model, SortformerFamily::Nemotron, &front_end, device)
+        SortformerConstruct::try_new(model, SortformerFamily::Nemotron, &front_end, device)
     }
 
     /// Checks a `.nemo`'s config from the head of the archive, read alone
@@ -152,7 +152,7 @@ impl SortformerConstructConfig {
         load: crate::data::formats::LoadPolicy,
     ) -> BunsenResult<SortformerConstruct> {
         let (model, front_end) = nemo::load_sortformer_v2(loaded, device, load)?;
-        SortformerConstruct::new(model, SortformerFamily::SortformerV2, &front_end, device)
+        SortformerConstruct::try_new(model, SortformerFamily::SortformerV2, &front_end, device)
     }
 }
 
@@ -209,7 +209,7 @@ impl ConstructInit for SortformerConstructConfig {
             SortformerReader::Safetensors => Self::construct_safetensors(loaded, device, load)?,
             SortformerReader::Nemo => Self::construct_nemo(loaded, device, load)?,
         };
-        let family = crate::data::catalog::BuiltinCatalog::get()?
+        let family = crate::data::catalog::ProcessCatalog::get()?
             .template_presets(construct.family.template_class())?;
         let policy = resolve_ref_presets(&SortformerPolicy::default(), model, &family)?;
         Ok(Arc::new(
@@ -232,7 +232,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         let hook = SortformerConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("nvidia/nemotron-3-diarization")
                 .unwrap()
@@ -240,7 +240,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(hook.reader, SortformerReader::Safetensors);
-        let mut map = crate::data::catalog::BuiltinCatalog::get()
+        let mut map = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("nvidia/nemotron-3-diarization")
             .unwrap()
@@ -277,7 +277,7 @@ mod tests {
         map.resources.get_mut(CHECKPOINT).unwrap().format = Some(NEMO.into());
 
         let dir = tempfile::tempdir().unwrap();
-        let cache = ResourceCache::new(
+        let cache = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -320,16 +320,18 @@ mod tests {
 
     /// The builtin catalog's presets of the Sortformer `family`'s template
     /// class.
-    fn family_presets(family: &str) -> crate::data::catalog::presets::ResolvedPresetSet {
-        crate::data::catalog::BuiltinCatalog::get()
+    fn family_presets(
+        family: SortformerFamily
+    ) -> crate::data::catalog::presets::ResolvedPresetSet {
+        crate::data::catalog::ProcessCatalog::get()
             .unwrap()
-            .template_presets(&format!("nvidia/sortformer/{family}"))
+            .template_presets(family.template_class())
             .unwrap()
     }
 
     /// The `SortformerPolicy` that `presets` of the `family` select.
     fn resolve(
-        family: &str,
+        family: SortformerFamily,
         presets: &[&str],
     ) -> SortformerPolicy {
         use crate::{
@@ -352,7 +354,7 @@ mod tests {
     fn test_family_latency_presets() {
         use crate::kits::speech::diarization::sortformer::SortformerStreamingConfig;
 
-        let streaming = |family: &str, latency: &str| -> SortformerStreamingConfig {
+        let streaming = |family: SortformerFamily, latency: &str| -> SortformerStreamingConfig {
             resolve(family, &[latency]).streaming.unwrap()
         };
 
@@ -365,12 +367,12 @@ mod tests {
         ];
         for (family, speakers, latencies) in [
             (
-                "nemotron",
+                SortformerFamily::Nemotron,
                 8,
                 &["ultra-low", "very-low", "low", "offline"][..],
             ),
             (
-                "sortformer-v2",
+                SortformerFamily::SortformerV2,
                 4,
                 &["ultra-low", "low", "high", "offline"][..],
             ),
@@ -382,11 +384,14 @@ mod tests {
                 assert_eq!(c.latency_frames(), want, "{family} {latency}");
             }
         }
-        let low = streaming("nemotron", "low");
+        let low = streaming(SortformerFamily::Nemotron, "low");
         assert_eq!((low.left_context, low.speaker_budget(8)), (0, 32));
-        let v2 = streaming("sortformer-v2", "low");
+        let v2 = streaming(SortformerFamily::SortformerV2, "low");
         assert_eq!((v2.left_context, v2.speaker_budget(4)), (1, 44));
-        assert_eq!(resolve("nemotron", &[]).streaming.unwrap(), low);
+        assert_eq!(
+            resolve(SortformerFamily::Nemotron, &[]).streaming.unwrap(),
+            low
+        );
     }
 
     /// The turn presets are `NeMo`'s tuned parameters, and with none
@@ -395,9 +400,12 @@ mod tests {
     fn test_family_turn_presets() {
         use crate::kits::speech::diarization::TurnFilterConfig;
 
-        assert_eq!(resolve("nemotron", &[]).turns, TurnFilterConfig::none());
         assert_eq!(
-            resolve("sortformer-v2", &["dihard3"]).turns,
+            resolve(SortformerFamily::Nemotron, &[]).turns,
+            TurnFilterConfig::none()
+        );
+        assert_eq!(
+            resolve(SortformerFamily::SortformerV2, &["dihard3"]).turns,
             TurnFilterConfig::new()
                 .with_onset(0.56)
                 .with_offset(1.0)
@@ -407,7 +415,9 @@ mod tests {
                 .with_min_duration_off(0.151)
         );
         assert_eq!(
-            resolve("nemotron", &["callhome"]).turns.min_duration_on,
+            resolve(SortformerFamily::Nemotron, &["callhome"])
+                .turns
+                .min_duration_on,
             0.511
         );
     }
@@ -416,14 +426,14 @@ mod tests {
     /// presets.
     #[test]
     fn test_catalog_rows_inherit_their_familys_presets() {
-        let provider = crate::data::catalog::BuiltinCatalog::expect_provider(
+        let provider = crate::data::catalog::ProcessCatalog::expect_provider(
             super::super::SORTFORMER_CATALOG_CONTRACT,
         );
         for row in provider.builds() {
             let family = if row.name.to_string().contains("nemotron") {
-                "nemotron"
+                SortformerFamily::Nemotron
             } else {
-                "sortformer-v2"
+                SortformerFamily::SortformerV2
             };
             assert_eq!(row.presets, family_presets(family), "{}", row.name);
         }
@@ -457,7 +467,7 @@ mod tests {
         };
         let toy = testdata!("nemo/toy_sortformer_v2.nemo");
         let dir = tempfile::tempdir().unwrap();
-        let cache = ResourceCache::new(
+        let cache = ResourceCache::try_new(
             ResourceCacheOptions::default().with_disk(
                 BunsenDiskCacheOptions::default()
                     .with_cache_dir(Some(dir.path().join("cache")))

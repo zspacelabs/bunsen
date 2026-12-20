@@ -1,0 +1,78 @@
+//! Image files through a semantic segmenter, to their class maps.
+
+use std::path::Path;
+
+use burn::prelude::Device;
+
+use super::{
+    ClassMap,
+    try_segment,
+};
+use crate::{
+    errors::BunsenResult,
+    kits::images::support::{
+        card::ImageModelCard,
+        dense::ImageDensePredictor,
+        eval::try_each_eval_file,
+    },
+};
+
+/// The class map of each image file at `paths`, through `card`'s eval
+/// transform and `model`, at each source's size.
+///
+/// Each image runs alone: a letterbox that pads to a stride multiple makes
+/// each input its own size.
+///
+/// See the [errors convention](crate::errors#convention-try_x-and-x).
+///
+/// # Returns
+/// One map per path, in order.
+///
+/// # Errors
+/// [`try_each_eval_file`]'s for a file (framed with its path);
+/// [`try_segment`]'s.
+pub fn try_segment_files(
+    model: &dyn ImageDensePredictor,
+    card: &ImageModelCard,
+    paths: &[impl AsRef<Path>],
+    device: &Device,
+) -> BunsenResult<Vec<ClassMap>> {
+    try_each_eval_file(card, paths, device, |input, geometry| {
+        let mut maps = try_segment(model, card, input, core::slice::from_ref(geometry))?;
+        Ok(maps.pop().expect("one map per image"))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use serial_test::serial;
+
+    use super::*;
+    use crate::{
+        kits::images::{
+            segmentation::driver::testing::{
+                toy_class_segmenter,
+                toy_class_segmenter_card,
+            },
+            support::testing::write_toy_images,
+        },
+        support::testing::cpu_device,
+    };
+
+    /// Each file runs at its own letterboxed size; its map has its size.
+    #[test]
+    #[serial]
+    fn test_segment_files() {
+        let device = cpu_device();
+        let (model, card) = (toy_class_segmenter(), toy_class_segmenter_card());
+        let dir = tempfile::tempdir().unwrap();
+        let paths = write_toy_images(dir.path(), &[(30, 20), (20, 45)]);
+        let maps = try_segment_files(&model, &card, &paths, &device).unwrap();
+        assert_eq!(maps.len(), 2);
+        assert_eq!(maps[0].indices.size(), [20, 30]);
+        assert_eq!(maps[1].indices.size(), [45, 20]);
+        for map in &maps {
+            assert!(map.indices.values().iter().all(|&i| i < 3));
+        }
+    }
+}

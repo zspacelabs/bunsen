@@ -10,7 +10,8 @@
 //! [`StagedVisionEncoderModel`](crate::blocks::transformers::models::staged_vision_encoder::StagedVisionEncoderModel),
 //! its blocks
 //! [`WindowAttention`](crate::blocks::transformers::attention::window::WindowAttention)
-//! mixers; a kit is its policy, its prefabs and timm's checkpoints.
+//! mixers; a kit is its policy, its architecture classes and timm's
+//! checkpoints.
 //!
 //! - [`v1`]: the Swin Transformer, and the Swin-S3 geometries.
 //! - [`v2`]: Swin Transformer V2.

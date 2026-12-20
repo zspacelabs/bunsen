@@ -45,23 +45,6 @@ pub fn is_segment(segment: &str) -> bool {
         && !YAML_WORDS.iter().any(|w| w.eq_ignore_ascii_case(segment))
 }
 
-/// The root a Hugging Face Hub repo's builds and resources are named under
-/// (`hf/openai/whisper-tiny`), which no catalog declares.
-pub const HUB_ROOT: &str = "hf";
-
-/// Whether `segment` is a legal segment under [`HUB_ROOT`]: the Hub's own
-/// rule for an org or a repo name, ASCII letters, digits, `_`, `-` and `.`,
-/// in any case and in any order (`01-ai`, `Qwen3-0.6B`), neither empty nor
-/// `.` or `..`.
-pub fn is_hub_segment(segment: &str) -> bool {
-    !segment.is_empty()
-        && segment != "."
-        && segment != ".."
-        && segment
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
-}
-
 /// Checks `segment` with [`is_segment`].
 ///
 /// # Errors
@@ -135,16 +118,6 @@ impl CatalogName {
         // entry's segment.
         let named = match segments.split_first() {
             Some((first, rest)) if first == CONTRACTS => rest,
-            // A Hub repo's names keep the Hub's spelling.
-            Some((first, rest)) if first == HUB_ROOT => {
-                if let Some(bad) = rest.iter().find(|s| !is_hub_segment(s)) {
-                    return Err(catalog_error(
-                        CatalogRule::Name,
-                        format!("in `{name}`: `{bad}` is not a Hub name segment"),
-                    ));
-                }
-                &[][..]
-            }
             _ => &segments[..],
         };
         for segment in named {
@@ -420,7 +393,10 @@ impl<'de> Deserialize<'de> for CatalogRef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::errors::{
+        BunsenBlame,
+        testing::ErrorMatcher,
+    };
 
     /// A segment is a plain YAML key starting with a letter or `_`: no YAML
     /// keyword, digit start, slash, space, colon, or non-ASCII.
@@ -452,25 +428,6 @@ mod tests {
         assert_ne!(name, "qwen/qwen3/qwen3-4b/x");
         assert_eq!(name.scope().unwrap().to_string(), "qwen/qwen3");
         assert_eq!(CatalogName::root("qwen").unwrap().scope(), None);
-    }
-
-    /// Under the Hub root, a name keeps the Hub's spelling: a leading digit,
-    /// capitals; a slash or a space is still refused.
-    #[test]
-    fn test_hub_names_keep_the_hubs_spelling() {
-        let name = CatalogName::parse("hf/01-ai/Yi-6B").unwrap();
-        assert_eq!(name.segments(), ["hf", "01-ai", "Yi-6B"]);
-        assert_eq!(name.to_string(), "hf/01-ai/Yi-6B");
-        for bad in ["hf/a b/c", "hf//c", "hf/../c", "hf/a:b"] {
-            ErrorMatcher::policy()
-                .message_contains(&format!("in `{bad}`: "))
-                .message_contains("is not a Hub name segment")
-                .assert_err(&CatalogName::parse(bad));
-        }
-        // Only under `hf`.
-        ErrorMatcher::policy()
-            .message_contains("in `other/01-ai`: `01-ai` is not a name segment")
-            .assert_err(&CatalogName::parse("other/01-ai"));
     }
 
     /// An empty name or segment, or a segment that is not plain, breaks the
@@ -544,10 +501,12 @@ mod tests {
             absolute.candidates(Some(&from)),
             [CatalogName::parse("release").unwrap()]
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("in `/x`: `` is not a name segment")
             .assert_err(&CatalogRef::parse("//x"));
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_eq("a name is empty (name)")
             .assert_err(&CatalogRef::parse("/"));
     }

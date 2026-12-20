@@ -188,9 +188,7 @@ impl ModuleInit<AttentiveStatsPooling> for AttentiveStatsPoolingConfig {
 }
 
 /// Attentive statistics pooling: a sequence's channels, `[B, C, T]`, to
-/// their attention-weighted means and standard deviations, `[B, 2 C]`
-/// (Okabe et al., 2018, "Attentive Statistics Pooling for Deep Speaker
-/// Embedding").
+/// their attention-weighted means and standard deviations, `[B, 2 C]`.
 ///
 /// Each channel has its own weights over time: a position-wise MLP over the
 /// channels (with the global context, over each frame's channels beside the
@@ -199,6 +197,11 @@ impl ModuleInit<AttentiveStatsPooling> for AttentiveStatsPoolingConfig {
 ///
 /// Built by [`AttentiveStatsPoolingConfig`]. Implements
 /// [`AttentiveStatsPoolingMeta`].
+///
+/// ## Discussion
+///
+/// The pooling is Okabe et al., 2018, "Attentive Statistics Pooling for Deep
+/// Speaker Embedding".
 #[derive(Module, Debug)]
 pub struct AttentiveStatsPooling {
     /// The scores: `attention_input -> bottleneck -> C`, over each frame.

@@ -151,7 +151,7 @@ pub trait AuditProbeEventView: Debug {
     /// event.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+    /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
     /// [`ValueMismatch`] cause, if the keys, value counts or shapes differ;
     /// the details list each differing key.
     fn assert_shape_signatures_eq(
@@ -306,7 +306,7 @@ mod tests {
             None,
         );
         let params = AuditProbeEventParams::AssertTensorApproxEx {
-            tolerance: ToleranceDesc::of::<f32>(TolerancePolicy::default())?,
+            tolerance: ToleranceDesc::try_of::<f32>(TolerancePolicy::default())?,
         };
 
         let a = TensorData::from([1, 2, 3]);

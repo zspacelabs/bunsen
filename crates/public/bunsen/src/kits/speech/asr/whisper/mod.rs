@@ -10,10 +10,9 @@
 //!   the part a checkpoint fixes).
 //! - [`pretrained`]: names to loaded models.
 //!   [`default_whisper_factory`](pretrained::default_whisper_factory) is the
-//!   index: `openai/base`, `large`, `catalog:openai/tiny.en`, and
-//!   `hf:openai/whisper-large-v3` for a Hugging Face repo. It resolves a name
-//!   to a [`WhisperConstruct`]: the model at the precision it ships in, its
-//!   token layout, and its vocabulary.
+//!   index: `openai/base`, `large`, `catalog:openai/tiny.en`. It resolves a
+//!   name to a [`WhisperConstruct`]: the model at the precision it ships in,
+//!   its token layout, and its vocabulary.
 //! - [`interop`]: its checkpoints' ecosystems: [`interop::openai_whisper`],
 //!   `OpenAI`'s `.pt`; [`interop::transformers`], a
 //!   `WhisperForConditionalGeneration`'s state-dict names. Each reads the
@@ -43,11 +42,11 @@
 //!    [`try_init`](driver::WhisperEngineConfig::try_init).
 //! 5. A [`WhisperStreamDriver`](driver::WhisperStreamDriver) over the engine
 //!    and an [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy),
-//!    from [`AsrStreamDriver::new`](crate::kits::speech::asr::driver::AsrStreamDriver::new),
+//!    from [`AsrStreamDriver::try_new`](crate::kits::speech::asr::driver::AsrStreamDriver::try_new),
 //!    as for every ASR engine: shared, and never mutated.
 //! 6. A [`WhisperStreamContext`](driver::WhisperStreamContext) per stream, from
-//!    [`new_context`](driver::WhisperStreamDriver::new_context): all of that
-//!    stream's state.
+//!    [`try_new_context`](driver::WhisperStreamDriver::try_new_context): all of
+//!    that stream's state.
 //! 7. [`TranscriptEvent`](crate::kits::speech::asr::driver::TranscriptEvent)s,
 //!    from [`write_read`](driver::WhisperStreamContext::write_read) as samples
 //!    arrive and [`end_read`](driver::WhisperStreamContext::end_read) at the
@@ -60,11 +59,11 @@
 //!
 //! # Example
 //!
-//! The default pathway, as `bunsen-tool asr family whisper` walks it, over any
-//! backend: a cache, the factory, a construct by name, a driver over it, and a
-//! context fed a stream. The first run fetches `openai/base` (145 MB,
-//! digest-checked) and its vocabulary into the cache; later runs find them
-//! there.
+//! The default pathway, as `bunsen-tool speech transcribe --family whisper`
+//! walks it, over any backend: a cache, the factory, a construct by name, a
+//! driver over it, and a context fed a stream. The first run fetches
+//! `openai/base` (145 MB, digest-checked) and its vocabulary into the cache;
+//! later runs find them there.
 //!
 //! ```rust,no_run
 //! # #[cfg(feature = "store")] {
@@ -101,12 +100,12 @@
 //!     name: &str,
 //!     device: &Device,
 //! ) -> BunsenResult<WhisperStreamDriver> {
-//!     let cache = ResourceCache::new(ResourceCacheOptions::default())?;
+//!     let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
 //!
 //!     // A name to a construct: the checkpoint read through the reader its
 //!     // row names, checked against the geometry the name promises, and
 //!     // the vocabulary its token layout selects.
-//!     let construct = default_whisper_factory()?.load_construct(
+//!     let construct = default_whisper_factory().load_construct(
 //!         name,
 //!         &cache,
 //!         device,
@@ -114,7 +113,7 @@
 //!     )?;
 //!
 //!     let engine = WhisperEngineConfig::new().try_init(construct, device)?;
-//!     AsrStreamDriver::new(engine, EmissionPolicy::offline())
+//!     AsrStreamDriver::try_new(engine, EmissionPolicy::offline())
 //! }
 //!
 //! /// One stream through the driver: mono samples at the model's rate
@@ -127,7 +126,7 @@
 //!     // A bare stream: a clock from zero at the model's rate, and the
 //!     // running level (the loudest heard so far) as each window's
 //!     // dynamic-range reference.
-//!     let mut ctx = driver.new_context(
+//!     let mut ctx = driver.try_new_context(
 //!         StreamClock::uniform(driver.sample_rate()),
 //!         LevelPolicy::Running,
 //!     )?;
@@ -167,13 +166,13 @@
 //! # Other ways in
 //!
 //! The same driver serves every other way to a construct. A checkpoint on disk
-//! is a given map, with the same hook the factory would attach. A Hugging
-//! Face repo is a ref of the `hf` provider, resolved through the cache (the
-//! hub's file listing is fetched once and kept). A vocabulary of one's own
+//! is a given map, with the same hook the factory would attach. A model
+//! outside the built-in catalog is a build of a catalog extension, which a
+//! probe of its repo writes. A vocabulary of one's own
 //! is an overlay on the resolved model. And the real-time emission presets
 //! decode on speech endpoints, so they want a voice-activity model, which
 //! the Silero kit's factory provides the same way; `bunsen-tool` attaches
-//! it with [`with_vad`](driver::WhisperStreamDriver::with_vad) as
+//! it with [`try_with_vad`](driver::WhisperStreamDriver::try_with_vad) as
 //! here.
 //!
 //! ```rust,no_run
@@ -234,28 +233,15 @@
 //!     )
 //! }
 //!
-//! /// A Hugging Face repo: `transformers`' safetensors, one file or shards.
-//! fn load_from_hub(
-//!     cache: &ResourceCache,
-//!     device: &Device,
-//! ) -> BunsenResult<Arc<WhisperConstruct>> {
-//!     default_whisper_factory()?.load_construct(
-//!         "hf:openai/whisper-large-v3",
-//!         cache,
-//!         device,
-//!         bunsen::data::formats::LoadPolicy::performance(),
-//!     )
-//! }
-//!
 //! /// A named model with a vocabulary file of one's own over its row's.
 //! fn load_with_vocabulary(
 //!     vocabulary: &Path,
 //!     cache: &ResourceCache,
 //!     device: &Device,
 //! ) -> BunsenResult<Arc<WhisperConstruct>> {
-//!     default_whisper_factory()?
+//!     default_whisper_factory()
 //!         .resolve("openai/tiny.en", cache)?
-//!         .with_overlay(ResourceSet::given(
+//!         .try_with_overlay(ResourceSet::given(
 //!             "--vocab", VOCABULARY, vocabulary,
 //!         ))?
 //!         .load_construct(
@@ -274,7 +260,7 @@
 //!     device: &Device,
 //! ) -> BunsenResult<WhisperStreamDriver> {
 //!     // Upstream's own region policy, the row's `[silero]` preset.
-//!     let vad = default_silero_factory()?
+//!     let vad = default_silero_factory()
 //!         .load(
 //!             "silero/vad-16k[silero]",
 //!             cache,
@@ -285,10 +271,11 @@
 //!     // The 16 kHz branch, the model's rate, and the filter the preset
 //!     // resolved to.
 //!     let engine = WhisperEngineConfig::new().try_init(construct, device)?;
-//!     AsrStreamDriver::new(engine, EmissionPolicy::conservative())?.with_vad(
-//!         Arc::new(vad.expect_branch(16_000).clone()),
-//!         vad.vad_filter().clone(),
-//!     )
+//!     AsrStreamDriver::try_new(engine, EmissionPolicy::conservative())?
+//!         .try_with_vad(
+//!             Arc::new(vad.expect_branch(16_000).clone()),
+//!             vad.vad_filter().clone(),
+//!         )
 //! }
 //! # }
 //! ```

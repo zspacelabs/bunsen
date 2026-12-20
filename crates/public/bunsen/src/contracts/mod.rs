@@ -71,9 +71,16 @@
 //! - [`assert_shape_contract_periodically!`] runs the same check through
 //!   [`run_periodically!`], on a schedule that thins out to one call in 1000.
 //!
-//! All three panic on a mismatch. To get the failure as a value, define the
-//! contract with [`shape_contract!`] or [`define_shape_contract!`] and call
-//! [`ShapeContract::try_assert_shape`] or [`ShapeContract::try_unpack_shape`].
+//! All three panic on a mismatch, with the report of the error the `try_`
+//! forms return. To get the failure as a
+//! [`BunsenResult`](crate::errors::BunsenResult), define the contract with
+//! [`shape_contract!`] or [`define_shape_contract!`] and call
+//! [`ShapeContract::try_assert_shape`] or [`ShapeContract::try_unpack_shape`]:
+//! a mismatch is a [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
+//! error with a [`ValueMismatch`](crate::errors::ValueMismatch) cause. Code that
+//! checks a shape it read from outside the program, such as a loader checking
+//! a checkpoint's tensor, uses the `try_` forms, so a bad file is an error and
+//! not a panic; a forward pass keeps the panicking forms.
 //!
 //! ## Contracts read like the docs
 //!
@@ -177,9 +184,15 @@
 //! [`ShapeContract`](ShapeContract#error-messages) describes each part.
 //!
 //! ```rust
-//! use bunsen::contracts::{
-//!     ShapeContract,
-//!     shape_contract,
+//! use bunsen::{
+//!     contracts::{
+//!         ShapeContract,
+//!         shape_contract,
+//!     },
+//!     errors::{
+//!         BunsenErrorCategory,
+//!         ValueMismatch,
+//!     },
 //! };
 //! use indoc::indoc;
 //!
@@ -209,20 +222,24 @@
 //!     )
 //!     .unwrap_err();
 //!
-//! // The first line is `at <file>:<line>: Shape Error`, naming the caller.
-//! let (location, body) = err.split_once('\n').unwrap();
-//! assert!(location.starts_with("at ") && location.ends_with(": Shape Error"));
+//! // A stated rule broke: the contract.
+//! assert_eq!(err.category(), BunsenErrorCategory::Constraint);
+//! assert!(err.find::<ValueMismatch>().is_some());
 //! assert_eq!(
-//!     body,
-//!     indoc! {r#"
-//!           8 !~ height=(h_wins*window) :: No integer solution.
+//!     err.message(),
+//!     "shape does not match its contract: \
+//!      8 !~ height=(h_wins*window) :: No integer solution."
+//! );
+//! assert_eq!(
+//!     err.details(),
+//!     Some(indoc! {r#"
 //!         Actual:
 //!           [1, 2, 3, 8, 12, 3]
 //!         Contract:
 //!           [..., height=(h_wins*window), width=(w_wins*window), color]
 //!         Bindings:
 //!           {"color": 3, "height": 8, "window": 5}"#
-//!     },
+//!     }),
 //! );
 //! ```
 

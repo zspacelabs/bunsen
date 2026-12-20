@@ -2,7 +2,8 @@
 $description: The Gemma checkpoints bunsen knows by name.
 gemma:
   $kind: namespace
-  $merge: update
+  $description: Google's Gemma models, from their unsloth/ mirrors.
+  $facet: publisher
   gemma:
     $kind: namespace
     $description: Google's Gemma 1, 2 and 3 text models, from their unsloth/ mirrors.
@@ -11,12 +12,26 @@ gemma:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     gemma:
       $kind: template_class
       $description: "Google's Gemma models: a row's own chat template where it has one, else
         bunsen's rendering of Gemma's turn format."
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        generation_config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       reasoning: false
       $presets:
         $common:
@@ -44,6 +59,30 @@ gemma:
             $default: no-thinking
         no-thinking:
           $description: "Answer at once: this model doesn't think."
+    gemma-chat:
+      $kind: template_class
+      $description: "The instruction-tuned Gemma models: a turn ends at `<end_of_turn>`."
+      $base: gemma
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <end_of_turn>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
+      $resources:
+        chat_template: $own
     gemma-3-270m:
       $kind: build
       $description: "Gemma 3 270M: the pretrained model."
@@ -51,16 +90,9 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-270m
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
-        - "*"
       parameters: 270000000
       $presets:
         $common:
@@ -126,21 +158,13 @@ gemma:
     gemma-3-270m-it:
       $kind: build
       $description: Gemma 3 270M, instruction-tuned.
-      $template_class: gemma
+      $template_class: gemma-chat
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-270m-it
       $contract: gemma-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
-        - "*"
       parameters: 270000000
       $presets:
         $common:
@@ -223,16 +247,9 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-1b-pt
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
-        - "*"
       parameters: 1000000000
       $presets:
         $common:
@@ -299,21 +316,13 @@ gemma:
     gemma-3-1b-it:
       $kind: build
       $description: Gemma 3 1B, instruction-tuned.
-      $template_class: gemma
+      $template_class: gemma-chat
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-1b-it
       $contract: gemma-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
-        - "*"
       parameters: 1000000000
       $presets:
         $common:
@@ -396,16 +405,9 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-4b-pt
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
-        - "*"
       parameters: 4000000000
       $presets:
         $common:
@@ -479,21 +481,13 @@ gemma:
     gemma-3-4b-it:
       $kind: build
       $description: "Gemma 3 4B, instruction-tuned: its text model."
-      $template_class: gemma
+      $template_class: gemma-chat
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-4b-it
       $contract: gemma-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
-        - "*"
       parameters: 4000000000
       $presets:
         $common:
@@ -583,16 +577,9 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2-2b
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -654,20 +641,13 @@ gemma:
     gemma-2-2b-it:
       $kind: build
       $description: Gemma 2 2B, instruction-tuned.
-      $template_class: gemma
+      $template_class: gemma-chat
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2-2b-it
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -736,16 +716,9 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2-9b
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
-        - "*"
       parameters: 9000000000
       $presets:
         $common:
@@ -820,20 +793,13 @@ gemma:
     gemma-2-9b-it:
       $kind: build
       $description: Gemma 2 9B, instruction-tuned.
-      $template_class: gemma
+      $template_class: gemma-chat
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2-9b-it
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
-        - "*"
       parameters: 9000000000
       $presets:
         $common:
@@ -915,16 +881,9 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2b
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -986,20 +945,13 @@ gemma:
     gemma-2b-it:
       $kind: build
       $description: Gemma 2B (Gemma 1), instruction-tuned.
-      $template_class: gemma
+      $template_class: gemma-chat
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2b-it
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -1068,16 +1020,9 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-7b
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
-        - "*"
       parameters: 7000000000
       $presets:
         $common:
@@ -1152,20 +1097,13 @@ gemma:
     gemma-7b-it:
       $kind: build
       $description: Gemma 7B (Gemma 1), instruction-tuned.
-      $template_class: gemma
+      $template_class: gemma-chat
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-7b-it
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
-        - "*"
       parameters: 7000000000
       $presets:
         $common:

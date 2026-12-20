@@ -226,9 +226,9 @@ impl ResNetContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no stages, or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no stages, or
     /// when `channels` doesn't give one width per stage;
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// replaced stem pool with anti-aliasing.
     pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetContractConfig> {
         if self.layers.is_empty() {
@@ -334,6 +334,7 @@ impl ToStructureConfig for ResNetContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use burn::Tensor;
     use serial_test::serial;
 
     use super::*;
@@ -349,18 +350,19 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
-        data::pretrained::Prefabs,
+        data::catalog::architecture_geometry,
         errors::testing::ErrorMatcher,
         support::testing::cpu_device,
     };
 
-    /// The prefabs' stage widths and depths are torchvision's: a basic
-    /// `resnet34` puts out 64 to 512 channels, a bottleneck `resnet50` 256 to
-    /// 2048 around mixers of 64 to 512.
+    /// The architecture classes' stage widths and depths are torchvision's: a
+    /// basic `resnet34` puts out 64 to 512 channels, a bottleneck `resnet50`
+    /// 256 to 2048 around mixers of 64 to 512.
     #[test]
-    fn test_prefabs_lower_to_torchvisions_widths() {
+    fn test_architectures_lower_to_torchvisions_widths() {
         let widths = |name: &str| -> Vec<(usize, usize, usize)> {
-            ResNetContractConfig::expect_prefab(name)
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &name)
+                .unwrap()
                 .try_to_conv_net()
                 .unwrap()
                 .stages
@@ -376,7 +378,10 @@ mod tests {
             widths("resnet50"),
             [(3, 64, 256), (4, 128, 512), (6, 256, 1024), (3, 512, 2048)]
         );
-        let structure = ResNetContractConfig::expect_prefab("resnet50").to_structure();
+        let structure =
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &"resnet50")
+                .unwrap()
+                .to_structure();
         assert_eq!(structure.num_stages(), 4);
         assert_eq!(structure.d_features(), 2048);
         assert_eq!(structure.num_classes(), 1000);
@@ -384,13 +389,14 @@ mod tests {
         assert_eq!(strides, [1, 2, 2, 2]);
     }
 
-    /// The grouped and widened prefabs' mixers are timm's
+    /// The grouped and widened architecture classes' mixers are timm's
     /// `floor(planes * base_width / 64) * cardinality`, in `cardinality`
     /// groups; their outputs are a `resnet50`'s.
     #[test]
-    fn test_grouped_prefabs_lower_to_timms_widths() {
+    fn test_grouped_architectures_lower_to_timms_widths() {
         let stages = |name: &str| -> Vec<(usize, usize, usize)> {
-            ResNetContractConfig::expect_prefab(name)
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &name)
+                .unwrap()
                 .try_to_conv_net()
                 .unwrap()
                 .stages
@@ -461,19 +467,17 @@ mod tests {
     #[serial]
     fn test_try_init_rejects_bad_stages() {
         let device = cpu_device();
-        let illegal = || ErrorMatcher::illegal();
+        let illegal = || ErrorMatcher::constraint();
         let none: BunsenResult<ConvNetModel> = ResNetContractConfig::new(vec![], 7)
             .with_channels(vec![])
             .try_init(&device);
         illegal()
-            .constraint("ResNetContractConfig", "layers")
+            .constraint_on("ResNetContractConfig", "layers")
             .assert_err(&none);
         let empty: BunsenResult<ConvNetModel> = ResNetContractConfig::new(vec![1, 0], 7)
             .with_channels(vec![8, 16])
             .try_init(&device);
-        illegal()
-            .frame_contains("conv net stage 1")
-            .assert_err(&empty);
+        illegal().frame_contains("stages[1]").assert_err(&empty);
         let unmatched: BunsenResult<ConvNetModel> =
             ResNetContractConfig::new(vec![1, 1], 7).try_init(&device);
         illegal()
@@ -494,7 +498,7 @@ mod tests {
             .init(&device);
         assert_eq!(model.in_channels(), 1);
         assert_eq!(model.d_features(), 24);
-        let logits = model.forward(burn::Tensor::<4>::zeros([2, 1, 32, 32], &device));
+        let logits = model.forward(Tensor::<4>::zeros([2, 1, 32, 32], &device));
         assert_eq!(logits.dims(), [2, 5]);
     }
 }

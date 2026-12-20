@@ -14,8 +14,11 @@
 //!   [`mllama_vision_rekey`], the vision encoder's;
 //!   [`mllama_vision_layer_rekey`] and [`mllama_text_layer_rekey`], one
 //!   layer's.
-//! - **Loading** (feature `store`): [`load_mllama_tensors`], and
-//!   [`load_mllama_vision_tensors`] for the vision encoder alone.
+//! - **Loading** (feature `store`): the kit's construct config's
+//!   [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+//!   ([`MllamaConstructConfig`](crate::kits::language::generation::mllama::pretrained::MllamaConstructConfig)),
+//!   under [`mllama_rekey`]; and [`load_mllama_vision_tensors`] for the
+//!   vision encoder alone.
 
 #[cfg(feature = "store")]
 mod weights;

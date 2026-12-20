@@ -6,7 +6,7 @@ use hashbrown::HashMap;
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     ParseError,
     sys_at,
@@ -47,7 +47,7 @@ impl TiktokenRanks {
     /// `0..len` in any order.
     ///
     /// # Errors
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
+    /// [`Malformed`](BunsenErrorCategory::Malformed), with a
     /// [`ParseError`] cause whose `at` names the line, for a malformed line, a
     /// rank that repeats or is missing, or an empty file.
     pub fn parse(text: &str) -> BunsenResult<Self> {
@@ -61,7 +61,7 @@ impl TiktokenRanks {
         origin: Option<&Path>,
     ) -> BunsenResult<Self> {
         let invalid =
-            |error: ParseError| BunsenError::from_cause(BunsenErrorKind::InvalidResource, error);
+            |error: ParseError| BunsenError::from_cause(BunsenErrorCategory::Malformed, error);
         // `<path>:<line>`, or `line <line>` for text with no path.
         let at_line = |number: usize| match origin {
             Some(path) => format!("{}:{number}", path.display()),
@@ -151,7 +151,7 @@ impl TiktokenRanks {
     /// Reads and parses a `.tiktoken` file.
     ///
     /// # Errors
-    /// [`Lookup`](BunsenErrorKind::Lookup), with a
+    /// [`Absent`](BunsenErrorCategory::Absent), with a
     /// [`LookupError`](crate::errors::LookupError) cause, if the file is
     /// missing or unreadable; another I/O failure by its kind (see
     /// [`sys_at`]); or whatever [`parse`](Self::parse) reports, with the
@@ -434,7 +434,7 @@ mod tests {
     }
 
     /// Malformed rank files (empty, a missing or extra field, a bad rank or
-    /// base64, a duplicate, a gap, a start past zero) are `InvalidResource`
+    /// base64, a duplicate, a gap, a start past zero) are `Malformed`
     /// with a `ParseError` cause.
     #[test]
     fn test_parse_rejects_malformed_input() {
@@ -451,7 +451,7 @@ mod tests {
             ("IQ== 1", "does not start at zero"),
         ] {
             let err = TiktokenRanks::parse(text).expect_err(why);
-            ErrorMatcher::invalid_resource()
+            ErrorMatcher::malformed()
                 .has_cause::<ParseError>()
                 .assert(&err);
         }
@@ -460,7 +460,7 @@ mod tests {
     /// A parse error names the line it is on.
     #[test]
     fn test_parse_errors_name_the_line() {
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .cause(predicate("at line 2", |e: &ParseError| {
                 e.at.as_deref() == Some("line 2")
             }))
@@ -484,18 +484,18 @@ Ig== x
         .unwrap();
         let at = format!("{}:2", path.display());
 
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .cause(predicate("at the file's line 2", move |e: &ParseError| {
                 e.at.as_deref() == Some(at.as_str())
             }))
             .assert_err(&TiktokenRanks::load(&path));
     }
 
-    /// Loading a missing file is a `Lookup` refusal of kind `Missing`, keyed by
-    /// the path.
+    /// Loading a missing file is an `Absent` refusal of kind `Missing`, keyed
+    /// by the path.
     #[test]
     fn test_load_reports_a_missing_file() {
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .cause(predicate("a missing path", |e: &LookupError| {
                 e.problem == LookupProblem::Missing && e.key == "/nonexistent/whisper.tiktoken"
             }))

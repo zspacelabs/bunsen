@@ -22,9 +22,9 @@ rejected on those grounds.
 | `udhr_{de,fr,es}.en.txt` | | **ground truth** for a translation of each to English |
 
 Fixtures that are a model's output on these clips live with the validation crate of the model that made them:
-`openai-whisper`'s decodes of `jfk_moon.mp3` with `whisper-model-validation`, the `transformers` and onnxruntime
+`openai-whisper`'s decodes of `jfk_moon.mp3` with `asr-model-validation` (`whisper::whisper`), the `transformers` and onnxruntime
 decodes with the Parakeet and Qwen3-ASR validation crates, and Silero's reference probabilities with
-`silero-model-validation`.
+`vad-model-validation` (`silero_vad::silero_vad`).
 
 ## Fetched
 

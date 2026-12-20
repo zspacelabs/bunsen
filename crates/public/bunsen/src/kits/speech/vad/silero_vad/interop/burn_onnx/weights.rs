@@ -16,7 +16,7 @@ use crate::{
     burner::module::ModuleInit,
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ResultContext,
         WithOkOrPanic,
@@ -77,12 +77,12 @@ pub fn burn_onnx_8khz_remapper() -> KeyRemapper {
 ///
 /// # Errors
 /// - as `cfg`'s [`try_init`](ModuleInit::try_init);
-/// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource), with
-///   the [`BurnpackError`] as its cause, when the store is not a burnpack or
-///   lacks a tensor the model needs;
-///   [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+/// - [`Malformed`](crate::errors::BunsenErrorCategory::Malformed), with the
+///   [`BurnpackError`] as its cause, when the store is not a burnpack or lacks
+///   a tensor the model needs;
+///   [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
 ///   burnpack version this build does not read;
-///   [`Sys`](crate::errors::BunsenErrorKind::Sys) when reading it fails.
+///   [`Sys`](crate::errors::BunsenErrorCategory::Sys) when reading it fails.
 pub fn load_silero_vad_from_burnpack<C>(
     store: BurnpackStore,
     cfg: C,
@@ -117,9 +117,9 @@ where
 /// Sorts a [`BurnpackError`] from loading a module by what it means.
 fn burnpack_load_error(error: BurnpackError) -> BunsenError {
     let kind = match &error {
-        BurnpackError::IoError(_) => BunsenErrorKind::Sys,
-        BurnpackError::InvalidVersion => BunsenErrorKind::Unsupported,
-        _ => BunsenErrorKind::InvalidResource,
+        BurnpackError::IoError(_) => BunsenErrorCategory::Sys,
+        BurnpackError::InvalidVersion => BunsenErrorCategory::Unsupported,
+        _ => BunsenErrorCategory::Malformed,
     };
     BunsenError::from_cause(kind, error)
 }
@@ -143,7 +143,7 @@ pub fn load_silero_vad_16khz_from_burnpack_bytes(
 /// The 16 kHz model of the burnpack at `path`.
 ///
 /// # Errors
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when `path` is
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when `path` is
 /// missing or forbidden; otherwise as [`load_silero_vad_from_burnpack`],
 /// under a frame naming the file.
 pub fn load_silero_vad_16khz_from_burnpack_path(
@@ -177,7 +177,7 @@ pub fn load_silero_vad_8khz_from_burnpack_bytes(
 /// The 8 kHz model of the burnpack at `path`.
 ///
 /// # Errors
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when `path` is
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when `path` is
 /// missing or forbidden; otherwise as [`load_silero_vad_from_burnpack`],
 /// under a frame naming the file.
 pub fn load_silero_vad_8khz_from_burnpack_path(

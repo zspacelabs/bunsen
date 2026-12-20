@@ -95,7 +95,7 @@ impl NemoSortformerMirror {
     /// model is refused naming its class, not the first section it lacks.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the class, for another model; as [`parse_nemo_yaml`] for text that
     /// is not YAML or lacks a section.
     pub fn from_yaml(yaml: &str) -> BunsenResult<Self> {
@@ -116,7 +116,7 @@ impl NemoSortformerMirror {
     /// As the sections' conversions
     /// ([`NemoConformerEncoderMirror::conformer_encoder_config`],
     /// [`NemoTransformerEncoderMirror::transformer_encoder_block_config`]);
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the field and its value, for another model class, sections that
     /// disagree on a width or on the subsampling, a transformer that ends
     /// with a norm, an upsampled output, a learned silence embedding, or an

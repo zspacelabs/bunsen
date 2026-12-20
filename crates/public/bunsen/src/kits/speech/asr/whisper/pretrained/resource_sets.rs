@@ -10,9 +10,6 @@ use crate::{
 /// The key of the `.tiktoken` vocabulary in a Whisper resource set.
 pub const VOCABULARY: &str = "vocabulary";
 
-/// The label on every `openai` checkpoint.
-pub const PYTORCH_FP16: &str = "pytorch fp16";
-
 /// The label on the vocabularies.
 pub const TIKTOKEN: &str = "tiktoken";
 
@@ -68,7 +65,7 @@ impl WhisperVocabulary {
     /// # Panics
     /// When the built-in catalog lacks it, a bug in the catalog.
     pub fn resource_set(self) -> ResourceSet {
-        crate::data::catalog::BuiltinCatalog::get()
+        crate::data::catalog::ProcessCatalog::get()
             .and_then(|c| c.resource(self.resource_name(), VOCABULARY))
             .unwrap_or_else(|e| panic!("the Whisper vocabulary {}: {e}", self.resource_name()))
     }
@@ -79,14 +76,15 @@ mod tests {
     use super::*;
     use crate::{
         data::{
-            pretrained::Prefabs,
+            catalog::build_geometry,
             resources::{
+                PYTORCH,
                 Source,
                 resolve_dir_template,
             },
         },
         kits::speech::asr::whisper::{
-            WhisperApiConfig,
+            WhisperGeometry,
             pretrained::{
                 OPENAI_LOCAL_DIR,
                 WHISPER_CATALOG_CONTRACT,
@@ -94,8 +92,10 @@ mod tests {
         },
     };
 
-    fn ids_of(prefab: &str) -> WhisperSpecialIds {
-        let cfg = WhisperApiConfig::expect_prefab(prefab);
+    /// The token layout of the built-in catalog's Whisper build `name`.
+    fn ids_of(name: &str) -> WhisperSpecialIds {
+        let geometry: WhisperGeometry = build_geometry(name).unwrap();
+        let cfg = geometry.to_api_config();
         *cfg.token_layout
             .policy_for_vocab(cfg.vocab_size)
             .unwrap()
@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn test_checkpoints_validate_and_pin_their_urls() {
         let provider =
-            crate::data::catalog::BuiltinCatalog::expect_provider(WHISPER_CATALOG_CONTRACT);
+            crate::data::catalog::ProcessCatalog::expect_provider(WHISPER_CATALOG_CONTRACT);
         // The rows of `bunsen-catalog/catalog/whisper.yml`: four sizes, each
         // multilingual and `.en`, `large-v1` to `large-v3`, and
         // `large-v3-turbo`.
@@ -120,11 +120,11 @@ mod tests {
 
         for row in provider.builds() {
             let name = &row.name;
-            row.resource_set().validate().unwrap();
+            row.resource_set().validate();
             let set_r = row.resource_set();
             let r = set_r.get(CHECKPOINT).unwrap();
             assert!(r.name.starts_with("openai/whisper/"), "{name}: {}", r.name);
-            assert_eq!(r.format.as_deref(), Some(PYTORCH_FP16), "{name}");
+            assert_eq!(r.format.as_deref(), Some(PYTORCH), "{name}");
             let sha256 = r.sha256.as_deref().expect("every checkpoint is pinned");
             assert_eq!(r.file, format!("{}.pt", name.leaf()), "{name}");
             assert_eq!(r.sources.len(), 2, "{name}");
@@ -157,7 +157,7 @@ mod tests {
     fn test_vocabulary_bundles() {
         for vocabulary in WhisperVocabulary::ALL {
             let owned = vocabulary.resource_set();
-            owned.validate().unwrap();
+            owned.validate();
             assert_eq!(owned.keys(), [VOCABULARY], "{}", owned.name);
             let r = owned.get(VOCABULARY).unwrap();
             assert_eq!(r.name, vocabulary.resource_name());
@@ -180,16 +180,19 @@ mod tests {
     /// one otherwise.
     #[test]
     fn test_vocabulary_rule() {
-        let rule = |prefab: &str| WhisperVocabulary::for_layout(&ids_of(prefab));
-        assert_eq!(rule("tiny"), WhisperVocabulary::Multilingual);
-        assert_eq!(rule("tiny.en"), WhisperVocabulary::Gpt2);
-        assert_eq!(rule("large-v3"), WhisperVocabulary::Multilingual);
+        let rule = |name: &str| WhisperVocabulary::for_layout(&ids_of(name));
+        assert_eq!(rule("openai/whisper/tiny"), WhisperVocabulary::Multilingual);
+        assert_eq!(rule("openai/whisper/tiny.en"), WhisperVocabulary::Gpt2);
         assert_eq!(
-            rule("tiny").resource_name(),
+            rule("openai/whisper/large/large-v3"),
+            WhisperVocabulary::Multilingual
+        );
+        assert_eq!(
+            rule("openai/whisper/tiny").resource_name(),
             "openai/whisper/multilingual.tiktoken"
         );
         assert_eq!(
-            rule("tiny.en").resource_name(),
+            rule("openai/whisper/tiny.en").resource_name(),
             "openai/whisper/gpt2.tiktoken"
         );
     }

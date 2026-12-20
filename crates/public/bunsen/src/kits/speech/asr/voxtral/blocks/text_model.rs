@@ -4,7 +4,10 @@ use burn::{
     config::Config,
     module::Module,
     nn::norm::RmsNormConfig,
-    tensor::Device,
+    tensor::{
+        Device,
+        FloatDType,
+    },
 };
 
 use crate::{
@@ -25,10 +28,9 @@ use crate::{
                 RotaryDirection,
                 RotaryEmbeddingConfig,
                 RotarySet,
-                TokenEmbeddingConfig,
             },
-            head::LmHeadConfig,
             models::language_decoder::{
+                LmContractMeta,
                 LmDecoderHolder,
                 LmDecoderMeta,
                 LmDecoderModel,
@@ -55,25 +57,22 @@ pub const VOXTRAL_ADA_HIDDEN: usize = 32;
 /// The base of the delay's sinusoidal embedding.
 pub const VOXTRAL_TIME_THETA: f32 = 10_000.0;
 
-/// The cache a Voxtral text model of this geometry decodes with, before it
-/// is built: its KV heads, head width and layer count,
+/// The cache a Voxtral text model of this config decodes with, before it is
+/// built: the built model's, its structure's ([`LmDecoderVariantConfig`]'s):
+/// its KV heads, head width and layer count, each layer keeping only the
+/// [`sliding_window`](VoxtralTextConfig::sliding_window),
 /// [`kv_cache_pre_size`](VoxtralTextConfig::kv_cache_pre_size) positions up
 /// front.
 impl KVCacheModel for VoxtralTextConfig {
     fn kv_cache_config(&self) -> KVCacheConfig {
-        KVCacheConfig::for_decode(
-            self.n_kv_heads(),
-            self.kv_cache_pre_size,
-            self.head_dim(),
-            self.n_layers(),
-        )
+        self.to_structure().kv_cache_config()
     }
 }
 
 /// Config for [`VoxtralTextModel`]: `transformers`'
 /// `VoxtralRealtimeTextConfig`.
 ///
-/// Implements [`LmDecoderMeta`].
+/// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
 pub struct VoxtralTextConfig {
     /// The token count.
@@ -117,13 +116,6 @@ pub struct VoxtralTextConfig {
 }
 
 impl VoxtralTextConfig {
-    /// `Voxtral-Mini-4B-Realtime-2602`'s (`Ministral-3-3B`'s geometry):
-    /// 131072 tokens, 26 layers of width 3072, 32 query and 8 key/value heads
-    /// of 128, a 9216-wide feed-forward, an 8192-position window.
-    pub fn voxtral_mini_4b_realtime() -> Self {
-        Self::new(131_072, 3072, 26, 32, 8, 128, 9216)
-    }
-
     /// The attention window, in positions, if any.
     pub fn sliding_window(&self) -> Option<usize> {
         self.sliding_window
@@ -182,7 +174,32 @@ impl LmDecoderMeta for VoxtralTextConfig {
     }
 }
 
-/// The language model: a plain token embedding, the head tied to it, and
+impl LmContractMeta for VoxtralTextConfig {
+    /// Always: the head is the embedding.
+    fn tied_head(&self) -> bool {
+        true
+    }
+
+    /// `None`: the logits leave in the model's dtype.
+    fn logits_dtype(&self) -> Option<FloatDType> {
+        None
+    }
+
+    fn kv_cache_pre_size(&self) -> usize {
+        self.kv_cache_pre_size
+    }
+
+    fn truncate_layers(
+        mut self,
+        n: usize,
+    ) -> Self {
+        self.n_layers = n;
+        self
+    }
+}
+
+/// The language model: a [plain embedding](LmContractMeta::plain_embedding),
+/// the [head](LmContractMeta::lm_head) tied to it, and
 /// [`stack`](VoxtralTextConfig::stack); its KV cache
 /// [`kv_cache_pre_size`](VoxtralTextConfig::kv_cache_pre_size) positions up
 /// front.
@@ -193,12 +210,14 @@ impl ToStructureConfig for VoxtralTextConfig {
     type Structure = LmDecoderVariantConfig;
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
-        Ok(LmDecoderVariantConfig::new(
-            TokenEmbeddingConfig::new(self.n_vocab, self.d_model),
-            LmHeadConfig::new(self.d_model, self.n_vocab),
-            self.stack().into(),
+        Ok(
+            LmDecoderVariantConfig::new(
+                self.plain_embedding(),
+                self.lm_head(),
+                self.stack().into(),
+            )
+            .with_kv_cache_pre_size(self.kv_cache_pre_size),
         )
-        .with_kv_cache_pre_size(self.kv_cache_pre_size))
     }
 }
 
@@ -352,7 +371,7 @@ mod tests {
         assert_eq!(model.lm.decoder.stack.norm.epsilon(), Some(1e-6));
         assert!(model.lm.decoder.stack.layers[0].mlp_scale.is_some());
         assert_eq!(model.kv_cache_config().seq_len, 1024, "80 s of positions");
-        assert_eq!(config.kv_cache_config().seq_len, 1024);
+        assert_eq!(config.kv_cache_config(), model.kv_cache_config());
         let sized: VoxtralTextModel = config.clone().with_kv_cache_pre_size(64).init(&device);
         assert_eq!(sized.kv_cache_config().seq_len, 64);
     }

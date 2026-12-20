@@ -7,7 +7,10 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    kits::support::pretrained::{
+        default_lm_factory,
+        default_lm_providers,
+    },
 };
 
 /// The Qwen3 kit's name: its rows' `kit` tag.
@@ -38,59 +41,53 @@ pub const QWEN3_CATALOG_CONTRACT: &str = "qwen3-lm";
 /// The name [`default_qwen3_factory`] loads when a caller names none.
 pub const DEFAULT_QWEN3_MODEL: &str = "qwen/qwen3/qwen3-0.6b";
 
-/// Qwen3's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in `transformers`'
-/// `Qwen3ForCausalLM` layout (its safetensors checkpoint, one file or
-/// shards, and its `config.json`), with its [`TOKENIZER`](crate::kits::support::construct::TOKENIZER),
-/// [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG) and [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG) files when it has them.
+/// Qwen3's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog
+/// ([`default_lm_providers`] of [`Qwen3ConstructConfig`]).
 pub fn default_qwen3_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
-            QWEN3_CATALOG_CONTRACT,
-        )),
-        Arc::new(crate::kits::support::pretrained::transformers_lm_hf_provider(false)),
-    ]
+    default_lm_providers::<Qwen3ConstructConfig>()
 }
 
 /// Qwen3's factory over [`default_qwen3_providers`], building through
-/// [`Qwen3ConstructConfig`].
+/// [`Qwen3ConstructConfig`]: [`default_lm_factory`] of it.
 ///
 /// [`load_construct`](BuildFactory::load_construct) with
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`Qwen3Construct`](crate::kits::language::generation::qwen3::Qwen3Construct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_qwen3_factory() -> BunsenResult<BuildFactory<Qwen3ConstructConfig>> {
-    BuildFactory::new().with_providers(default_qwen3_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_qwen3_factory() -> BuildFactory<Qwen3ConstructConfig> {
+    default_lm_factory::<Qwen3ConstructConfig>()
 }
 
 #[cfg(test)]
 mod tests {
-    use pretty_assertions::assert_eq;
-
     use super::*;
     use crate::{
         data::{
             builds::CONFIG,
-            pretrained::Prefabs,
-        },
-        kits::{
-            language::generation::qwen3::{
-                Qwen3ContractConfig,
-                interop::transformers::qwen3_config_from_str,
+            resources::{
+                SAFETENSORS,
+                SAFETENSORS_INDEX,
             },
-            support::construct::{
+        },
+        kits::support::{
+            construct::{
                 GENERATION_CONFIG,
                 TOKENIZER,
                 TOKENIZER_CONFIG,
             },
+            pretrained::{
+                catalog_contracts::testing::assert_contract_slots,
+                testing::{
+                    assert_committed_configs,
+                    assert_lm_rows,
+                },
+            },
         },
-        support::testing::{
-            config_eq,
-            testdata,
-        },
+        support::testing::testdata,
     };
 
     /// The kit's rows: the builds of the built-in catalog's `qwen3.yml`
@@ -120,88 +117,39 @@ mod tests {
     ];
 
     /// The factory lists every row, catalog first; every file of every row
-    /// is pinned to one URL; the default model is the smallest chat row.
+    /// is pinned to one URL; the default model is one of the rows.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_qwen3_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
-        assert_eq!(
-            factory.ids(),
-            NAMES
-                .iter()
-                .map(|n| format!("catalog:qwen/qwen3/{n}"))
-                .collect::<Vec<_>>()
-        );
-        crate::kits::support::pretrained::testing::assert_rows_pinned(
-            &factory,
+        assert_lm_rows(
+            &default_qwen3_factory(),
+            "qwen/qwen3",
+            &NAMES,
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, GENERATION_CONFIG],
             None,
-        );
-        for name in NAMES {
-            let (_, row) = factory.lookup(name).unwrap();
-            assert_eq!(row.name, format!("qwen/qwen3/{name}"));
-        }
-        assert_eq!(
-            factory.lookup(DEFAULT_QWEN3_MODEL).unwrap().1.name,
-            "qwen/qwen3/qwen3-0.6b"
         );
     }
 
     /// Each row's `config.json`, committed under `testdata/qwen3/` at the
-    /// row's digest, is the geometry of a prefab.
+    /// row's digest, is the pinned one and reads as the kit's config.
     #[test]
-    fn test_rows_match_their_prefabs() {
-        let factory = default_qwen3_factory().unwrap();
-        for name in NAMES {
-            let (_, row) = factory.lookup(name).unwrap();
-            let map = &row.resource_set();
-
-            let path = testdata!(format!("qwen3/{name}.config.json"));
-            assert_eq!(
-                Some(crate::data::cache::sha256_of(std::path::Path::new(&path)).unwrap()),
-                map.get(CONFIG).unwrap().sha256,
-                "{name}: the committed config.json is the pinned one"
-            );
-            let config = qwen3_config_from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-            assert!(
-                Qwen3ContractConfig::PREFABS
-                    .iter()
-                    .any(|(_, prefab)| config_eq(&prefab(), &config)),
-                "{name}: its config.json is no prefab's geometry"
-            );
-        }
+    fn test_the_committed_configs_are_the_pinned_ones() {
+        assert_committed_configs(&default_qwen3_factory(), &NAMES, &testdata!("qwen3"));
     }
 
     /// `contract.yml` loads as a base catalog's contracts, and its slots are
     /// the resource keys the loader reads, of the kinds it reads them as.
     #[test]
     fn test_the_contract_is_the_loaders() {
-        use crate::{
-            data::{
-                builds::CONFIG,
-                resources::{
-                    SAFETENSORS,
-                    SAFETENSORS_INDEX,
-                },
-            },
-            kits::support::{
-                construct::{
-                    GENERATION_CONFIG,
-                    TOKENIZER,
-                    TOKENIZER_CONFIG,
-                },
-                pretrained::catalog_contracts::testing::contract_lines,
-            },
-        };
-        assert_eq!(
-            contract_lines(QWEN3_CONTRACT),
-            [
-                format!("qwen3-lm: {CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
-                format!("qwen3-lm: {CONFIG} [{JSON}]"),
-                format!("qwen3-lm: {GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
-                format!("qwen3-lm: {TOKENIZER} [{TOKENIZER_JSON}]"),
-                format!("qwen3-lm: {TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
-            ]
+        assert_contract_slots(
+            QWEN3_CONTRACT,
+            QWEN3_CATALOG_CONTRACT,
+            &[
+                format!("{CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
+                format!("{CONFIG} [{JSON}]"),
+                format!("{GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
+                format!("{TOKENIZER} [{TOKENIZER_JSON}]"),
+                format!("{TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
+            ],
         );
     }
 }

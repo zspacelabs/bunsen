@@ -3,19 +3,19 @@
 //! timm publishes each set of weights as a Hub repo named for its
 //! architecture and its tag, `timm/<arch>.<tag>`
 //! (`timm/resnet50.a1_in1k`). A kit that loads timm's repos builds an
-//! architecture from its prefab of the same name, so the rows it can load are
-//! the repos of its prefabs' names. This module writes those rows into the
-//! kit's probe-contract source, between the [`BEGIN`] and [`END`] lines,
-//! never by hand:
+//! architecture from its template class of the same name, so the rows it can
+//! load are the repos of its classes' architectures. This module writes those
+//! rows into the kit's probe-contract source, between the [`BEGIN`] and [`END`]
+//! lines, never by hand:
 //!
-//! - every repo the Hub lists for each of the kit's architectures, in prefab
-//!   order, then by tag;
+//! - every repo the Hub lists for each of the kit's architectures (its family's
+//!   classes that name one, in its source), in class order, then by tag;
 //! - one that has a checkpoint in timm's layout ([`CHECKPOINTS`]: a
 //!   `model.safetensors`, else an older repo's `pytorch_model.bin`) and a
 //!   `config.json` whose head has an `ImageNet` label set's class count
-//!   ([`LABEL_SETS`]), so the labels the row binds are the head's; or, for a
-//!   kit that loads them, any other head (none, or a projection), with no
-//!   labels;
+//!   ([`IMAGENET_LABEL_SETS`](bunsen::kits::images::support::labels::IMAGENET_LABEL_SETS)),
+//!   so the labels the row binds are the head's; or, for a kit that loads them,
+//!   any other head (none, or a projection), with no labels;
 //! - except a `tv_in1k` repo whose architecture has a `torchvision/` row of its
 //!   name: that row holds the same weights.
 //!
@@ -33,42 +33,24 @@ use std::collections::BTreeMap;
 
 use bunsen::{
     data::{
-        catalog::document::OrderedNode,
-        pretrained::Prefabs,
+        catalog::{
+            CatalogErrorExt,
+            document::OrderedNode,
+        },
         resources::hub::{
             HUB_ORIGIN,
             HubRepo,
         },
     },
-    kits::images::classification::{
-        beit::BeitContractConfig,
-        cait::CaitContractConfig,
-        deit::DeiTContractConfig,
-        regnet::RegNetContractConfig,
-        res2net::Res2NetContractConfig,
-        resnest::ResNeStContractConfig,
-        resnet::ResNetContractConfig,
-        resnetv2::ResNetV2ContractConfig,
-        sknet::SKNetContractConfig,
-        swin::{
-            v1::SwinV1ContractConfig,
-            v2::SwinV2ContractConfig,
+    kits::{
+        images::support::labels::{
+            IMAGENET_LABEL_NAMES,
+            imagenet_label_set,
         },
-        vit::ViTContractConfig,
-        xcit::XcitContractConfig,
+        support::pretrained::catalog_build::CatalogRemote,
     },
 };
 use serde::Deserialize;
-
-use crate::{
-    remote::Remote,
-    tree::{
-        children,
-        get,
-        kind_of,
-        string_field,
-    },
-};
 
 /// The line that opens a source's generated rows, at the timm namespace's
 /// indent.
@@ -83,34 +65,12 @@ const TIMM_ORG: &str = "timm";
 /// The tag of torchvision's own weights, as timm republishes them.
 const TORCHVISION_TAG: &str = "tv_in1k";
 
-/// The `ImageNet` label sets the catalog holds, by their class count: the
-/// subsets of timm's `infer_imagenet_subset`
-/// ([`imagenet_subset_for`](bunsen::kits::images::support::labels::imagenet_subset_for)),
-/// each the `synsets-` resource of its name.
-pub const LABEL_SETS: &[(u64, &str)] = &[
-    (1000, "/imagenet/synsets-1k"),
-    (11221, "/imagenet/synsets-21k-miil"),
-    (11821, "/imagenet/synsets-12k"),
-    (21843, "/imagenet/synsets-21k-goog"),
-];
-
 /// The files a repo's timm checkpoint can be, in order of preference, each
 /// with its catalog format: a repo that has the first is a row of it.
 pub const CHECKPOINTS: &[(&str, &str)] = &[
     ("model.safetensors", "safetensors"),
-    ("pytorch_model.bin", "pytorch fp32"),
+    ("pytorch_model.bin", "pytorch"),
 ];
-
-/// The readable names of every label set's synsets.
-const LABEL_NAMES: &str = "/imagenet/lemmas";
-
-/// The label set of a head of `classes` classes, if the catalog holds one.
-fn labels_for(classes: u64) -> Option<&'static str> {
-    LABEL_SETS
-        .iter()
-        .find(|(n, _)| *n == classes)
-        .map(|(_, labels)| *labels)
-}
 
 /// A kit whose timm rows are generated.
 #[derive(Clone, Debug)]
@@ -123,9 +83,6 @@ pub struct TimmKit {
 
     /// The namespaces its builds join.
     pub join: &'static [&'static str],
-
-    /// The architectures it builds, by timm's names: its prefabs'.
-    pub architectures: Vec<&'static str>,
 
     /// Whether a row may have a head no label set fits: none (a headless
     /// tower), or a projection (CLIP's). Such a row binds no labels.
@@ -146,91 +103,78 @@ pub fn timm_kits() -> Vec<TimmKit> {
             name: "resnet",
             contract: "resnet-classifier",
             join: &["resnet"],
-            architectures: ResNetContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "regnet",
             contract: "regnet-classifier",
             join: &["regnet"],
-            architectures: RegNetContractConfig::prefab_names(),
             unlabelled: true,
         },
         TimmKit {
             name: "resnetv2",
             contract: "resnetv2-classifier",
             join: &["resnetv2"],
-            architectures: ResNetV2ContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "res2net",
             contract: "res2net-classifier",
             join: &["res2net"],
-            architectures: Res2NetContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "resnest",
             contract: "resnest-classifier",
             join: &["resnest"],
-            architectures: ResNeStContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "sknet",
             contract: "sknet-classifier",
             join: &["sknet"],
-            architectures: SKNetContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "vit",
             contract: "vit-classifier",
             join: &["vit"],
-            architectures: ViTContractConfig::prefab_names(),
             unlabelled: true,
         },
         TimmKit {
             name: "deit",
             contract: "deit-classifier",
             join: &["deit"],
-            architectures: DeiTContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "beit",
             contract: "beit-classifier",
             join: &["beit"],
-            architectures: BeitContractConfig::prefab_names(),
             unlabelled: true,
         },
         TimmKit {
             name: "cait",
             contract: "cait-classifier",
             join: &["cait"],
-            architectures: CaitContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "xcit",
             contract: "xcit-classifier",
             join: &["xcit"],
-            architectures: XcitContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "swin-v1",
             contract: "swin-v1-classifier",
             join: &["swin-v1"],
-            architectures: SwinV1ContractConfig::prefab_names(),
             unlabelled: true,
         },
         TimmKit {
             name: "swin-v2",
             contract: "swin-v2-classifier",
             join: &["swin-v2"],
-            architectures: SwinV2ContractConfig::prefab_names(),
             unlabelled: true,
         },
     ]
@@ -251,7 +195,7 @@ pub struct TimmRow {
     /// Its card's license.
     pub license: String,
 
-    /// The label set it binds ([`LABEL_SETS`]), if its head has one.
+    /// The label set it binds ([`IMAGENET_LABEL_SETS`](bunsen::kits::images::support::labels::IMAGENET_LABEL_SETS)), if its head has one.
     pub labels: Option<String>,
 
     /// Its checkpoint's file ([`CHECKPOINTS`]).
@@ -271,23 +215,21 @@ impl TimmRow {
         kit: &TimmKit,
     ) -> String {
         let name = self.name();
-        let join: String = kit.join.iter().map(|j| format!("      - {j}\n")).collect();
         let format = CHECKPOINTS
             .iter()
             .find(|(file, _)| *file == self.checkpoint)
             .map_or("safetensors", |(_, format)| format);
         let labels = self.labels.as_ref().map_or(String::new(), |labels| {
-            format!("      labels: {labels}\n      label_names: {LABEL_NAMES}\n")
+            format!("      labels: {labels}\n      label_names: {IMAGENET_LABEL_NAMES}\n")
         });
         format!(
             "  {name}:
     $kind: build
+    $template_class: /{kit}/{arch}
     $description: \"timm's `{arch}`, its `{tag}` weights.\"
     $license: {license}
     $origin: {HUB_ORIGIN}/{TIMM_ORG}/{name}
-    $contract: {contract}
-    $join:
-{join}    $hub:
+    $hub:
       $repo: {TIMM_ORG}/{name}
       $revision: {revision}
     $resources:
@@ -305,7 +247,7 @@ impl TimmRow {
             arch = self.architecture,
             tag = self.tag,
             license = self.license,
-            contract = kit.contract,
+            kit = kit.name,
             revision = self.revision,
             checkpoint = self.checkpoint,
         )
@@ -367,7 +309,7 @@ struct Sibling {
 /// # Errors
 /// A page that can't be fetched or read.
 pub fn listed_tags(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     architecture: &str,
 ) -> Result<Vec<String>, String> {
     let prefix = format!("{TIMM_ORG}/{architecture}.");
@@ -376,7 +318,7 @@ pub fn listed_tags(
     ));
     let mut tags = Vec::new();
     while let Some(page) = url {
-        let (body, next) = remote.get_page(&page)?;
+        let (body, next) = remote.get_page(&page).map_err(|e| e.to_string())?;
         let models: Vec<ListedModel> = serde_json::from_slice(&body)
             .map_err(|e| format!("{page}: not a model listing: {e}"))?;
         tags.extend(
@@ -394,15 +336,15 @@ pub fn listed_tags(
 /// The rows the source's timm namespace has, by name: their architecture
 /// and tag from the name, their pins from the build.
 fn existing_rows(source: &OrderedNode) -> Result<BTreeMap<String, TimmRow>, String> {
-    let Some(timm) = get(source, TIMM_ORG) else {
+    let Some(timm) = source.get(TIMM_ORG) else {
         return Ok(BTreeMap::new());
     };
     let mut rows = BTreeMap::new();
-    for (name, build) in children(timm) {
-        if kind_of(build) != Some("build") {
+    for (name, build) in timm.children() {
+        if build.kind() != Some("build") {
             continue;
         }
-        let Some(hub) = get(build, "$hub") else {
+        let Some(hub) = build.get("$hub") else {
             continue;
         };
         let (architecture, tag) = name
@@ -413,22 +355,26 @@ fn existing_rows(source: &OrderedNode) -> Result<BTreeMap<String, TimmRow>, Stri
             TimmRow {
                 architecture: architecture.to_string(),
                 tag: tag.to_string(),
-                revision: string_field(hub, "$revision")
-                    .map_err(|e| format!("timm/{name}: {e}"))?
+                revision: hub
+                    .string_field("$revision")
+                    .map_err(|e| format!("timm/{name}: {}", e.problem_message()))?
                     .to_string(),
-                license: string_field(build, "$license")
-                    .map_err(|e| format!("timm/{name}: {e}"))?
+                license: build
+                    .string_field("$license")
+                    .map_err(|e| format!("timm/{name}: {}", e.problem_message()))?
                     .to_string(),
-                checkpoint: match get(build, "checkpoint") {
-                    Some(checkpoint) => string_field(checkpoint, "$file")
-                        .map_err(|e| format!("timm/{name}: {e}"))?
+                checkpoint: match build.get("checkpoint") {
+                    Some(checkpoint) => checkpoint
+                        .string_field("$file")
+                        .map_err(|e| format!("timm/{name}: {}", e.problem_message()))?
                         .to_string(),
                     None => CHECKPOINTS[0].0.to_string(),
                 },
-                labels: match get(build, "$resources") {
-                    Some(resources) if get(resources, "labels").is_some() => Some(
-                        string_field(resources, "labels")
-                            .map_err(|e| format!("timm/{name}: {e}"))?
+                labels: match build.get("$resources") {
+                    Some(resources) if resources.get("labels").is_some() => Some(
+                        resources
+                            .string_field("labels")
+                            .map_err(|e| format!("timm/{name}: {}", e.problem_message()))?
                             .to_string(),
                     ),
                     _ => None,
@@ -442,14 +388,14 @@ fn existing_rows(source: &OrderedNode) -> Result<BTreeMap<String, TimmRow>, Stri
 /// A new row for `timm/<architecture>.<tag>`, pinned from the Hub, or why it
 /// is not one.
 fn new_row(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     kit: &TimmKit,
     architecture: &str,
     tag: &str,
 ) -> Result<Result<TimmRow, String>, String> {
     let repo = format!("{TIMM_ORG}/{architecture}.{tag}");
     let url = format!("{HUB_ORIGIN}/api/models/{repo}");
-    let info: ModelInfo = serde_json::from_slice(&remote.get(&url)?)
+    let info: ModelInfo = serde_json::from_slice(&remote.get(&url).map_err(|e| e.to_string())?)
         .map_err(|e| format!("{url}: not a model's info: {e}"))?;
     let has = |file: &str| info.siblings.iter().any(|s| s.rfilename == file);
     let Some(&(checkpoint, _)) = CHECKPOINTS.iter().find(|(file, _)| has(file)) else {
@@ -470,15 +416,16 @@ fn new_row(
     };
     let pinned = HubRepo::new(&repo, &info.sha);
     let config_url = pinned.file_url("config.json");
-    let config: serde_json::Value = serde_json::from_slice(&remote.get(&config_url)?)
-        .map_err(|e| format!("{config_url}: not JSON: {e}"))?;
+    let config: serde_json::Value =
+        serde_json::from_slice(&remote.get(&config_url).map_err(|e| e.to_string())?)
+            .map_err(|e| format!("{config_url}: not JSON: {e}"))?;
     let classes = config
         .get("num_classes")
         .and_then(serde_json::Value::as_u64);
     let Some(classes) = classes else {
         return Ok(Err("its `config.json` states no `num_classes`".into()));
     };
-    let labels = labels_for(classes);
+    let labels = imagenet_label_set(classes as usize);
     if labels.is_none() && !kit.unlabelled {
         return Ok(Err(format!(
             "{classes} classes: no ImageNet label set of the catalog's has that many"
@@ -494,6 +441,24 @@ fn new_row(
     }))
 }
 
+/// The architectures `kit` builds, by timm's names: the template classes of
+/// its family namespace in `source` that name one (`architecture`).
+pub fn source_architectures(
+    source: &OrderedNode,
+    kit: &TimmKit,
+) -> Vec<String> {
+    source
+        .get(kit.name)
+        .map(|family| {
+            family
+                .children()
+                .filter(|(_, c)| c.kind() == Some("template_class"))
+                .filter_map(|(_, c)| c.string_opt("architecture").ok().flatten())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// `source_text` with `kit`'s generated rows written from the Hub.
 ///
 /// # Errors
@@ -501,20 +466,22 @@ fn new_row(
 /// answer that can't be fetched or read, or a row of the source the Hub no
 /// longer lists.
 pub fn generate(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     kit: &TimmKit,
     source_text: &str,
     refresh: bool,
 ) -> Result<Generated, String> {
     let source = OrderedNode::from_yaml(source_text).map_err(|e| e.to_string())?;
     let mut existing = existing_rows(&source)?;
-    let torchvision: Vec<&String> = get(&source, "torchvision")
-        .map(|ns| children(ns).map(|(name, _)| name).collect())
+    let torchvision: Vec<&String> = source
+        .get("torchvision")
+        .map(|ns| ns.children().map(|(name, _)| name).collect())
         .unwrap_or_default();
 
+    let architectures = source_architectures(&source, kit);
     let mut rows = Vec::new();
     let mut skipped = Vec::new();
-    for &architecture in &kit.architectures {
+    for architecture in architectures.iter().map(String::as_str) {
         for tag in listed_tags(remote, architecture)? {
             let repo = format!("{TIMM_ORG}/{architecture}.{tag}");
             let name = format!("{architecture}.{tag}");
@@ -583,22 +550,24 @@ fn splice(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::remote::testing::FakeRemote;
+    use bunsen::kits::support::pretrained::catalog_build::testing::FakeRemote;
 
-    /// A kit of two architectures.
+    use super::*;
+
+    /// The resnet kit.
     fn kit() -> TimmKit {
-        TimmKit {
-            architectures: vec!["resnet18", "resnet50"],
-            ..timm_kits().remove(0)
-        }
+        timm_kits().remove(0)
     }
 
-    /// The source: a torchvision `resnet18`, one generated row, an alias of
-    /// it after the generated rows.
+    /// The source: the classes of two architectures, a torchvision
+    /// `resnet18`, one generated row, an alias of it after the generated rows.
     fn source(row: &str) -> String {
         format!(
-            "torchvision:
+            "resnet:
+  $kind: namespace
+  resnet18: {{ $kind: template_class, architecture: resnet18 }}
+  resnet50: {{ $kind: template_class, architecture: resnet50 }}
+torchvision:
   $kind: namespace
   resnet18:
     $kind: build
@@ -791,27 +760,9 @@ timm:
         assert_eq!(proj.checkpoint, "pytorch_model.bin");
         let rendered = proj.render(&kit);
         assert!(!rendered.contains("labels"), "{rendered}");
-        assert!(rendered.contains("$format: pytorch fp32"), "{rendered}");
+        assert!(rendered.contains("$format: pytorch"), "{rendered}");
         let written = OrderedNode::from_yaml(&generated.text).unwrap();
         assert_eq!(existing_rows(&written).unwrap()["resnet50.proj"], *proj);
-    }
-
-    /// Each label set is the subset bunsen infers from its class count, by
-    /// the subset's name.
-    #[test]
-    fn test_label_sets_are_the_inferred_subsets() {
-        use bunsen::kits::images::support::labels::imagenet_subset_for;
-        for &(classes, labels) in LABEL_SETS {
-            let subset = imagenet_subset_for(classes as usize).unwrap();
-            assert_eq!(
-                labels,
-                format!(
-                    "/imagenet/synsets-{}",
-                    subset.strip_prefix("imagenet-").unwrap()
-                ),
-                "{classes}"
-            );
-        }
     }
 
     #[test]

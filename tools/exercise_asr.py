@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise `bunsen-tool asr` on a local GPU: every kit with its default model, or every model.
+"""Exercise `bunsen-tool speech` on a local GPU: every kit with its default model, or every model.
 
 Builds `bunsen-tool` in release mode for one backend, runs each case of
 `tools/exercise_asr.toml` over a real clip, and reports what each took and how
@@ -9,9 +9,10 @@ worth running only on an accelerator.
 
 Usage: tools/exercise_asr.py {defaults,all} BACKEND [--only TEXT] [--dry-run]
 
-  defaults  each family's default model, each profile, Silero's VAD gate, and
+  defaults  each family's default model, each preset, Silero's VAD gate, and
             the diarizer (tools/exercise_asr.toml)
-  all       every model `bunsen-tool asr family <family> list` and `asr diarize list`
+  all       every model `bunsen-tool speech transcribe list --family <family>` and
+            `speech diarize list`
             name, at the time of the run
   BACKEND   wgpu, vulkan, cuda or metal: the feature `bunsen-tool` is built
             with. Required; there is no CPU default.
@@ -37,8 +38,8 @@ from pathlib import Path
 BACKENDS = ("wgpu", "vulkan", "cuda", "metal")
 CONFIG = Path("tools/exercise_asr.toml")
 BINARY = Path("target/release/bunsen-tool")
-# The speech-to-text commands: every case's `args` follow these.
-ASR = [str(BINARY), "asr"]
+# The speech commands: every case's `args` follow these.
+ASR = [str(BINARY), "speech"]
 
 # A model row in `list`: `provider:ref`, optionally `(default)`, at column 0.
 # `hf:org/repo` is a template, not a model, and is skipped.
@@ -84,7 +85,7 @@ def wer(reference: list[str], hypothesis: list[str]) -> float:
 
 def listed_models(command: list[str]) -> list[str]:
     """The model ids a `list` command prints."""
-    out = subprocess.run([*ASR, *command, "list"], check=True, capture_output=True, text=True).stdout
+    out = subprocess.run([*ASR, *command], check=True, capture_output=True, text=True).stdout
     return [m["id"] for line in out.splitlines() if (m := LIST_ROW.match(line))]
 
 
@@ -92,13 +93,13 @@ def all_cases(config: dict) -> list[dict]:
     """Every listed model of every family, transcribing, and of the diarizer."""
     cases = []
     for family in config["families"]:
-        for model in listed_models(["family", family]):
+        for model in listed_models(["transcribe", "list", "--family", family]):
             cases.append({
                 "name": f"{family} {model}",
                 "kind": "text",
-                "args": ["family", family, "transcribe", "--model", model],
+                "args": ["transcribe", "run", "--family", family, "--model", model],
             })
-    for model in listed_models(["diarize"]):
+    for model in listed_models(["diarize", "list"]):
         cases.append({"name": f"diarize {model}", "kind": "turns", "args": ["diarize", "run", "--model", model]})
     return cases
 
@@ -142,7 +143,7 @@ def main() -> int:
     build = ["cargo", "build", "--release", "-p", "bunsen-tool", "--features", args.backend]
     if args.dry_run and args.set == "all" and not BINARY.is_file():
         print(" ".join(build))
-        print(f"then every model `{BINARY} asr family <family> list` and `asr diarize list` name")
+        print(f"then every model `{BINARY} speech transcribe list --family <family>` and `speech diarize list` name")
         return 0
     if not args.dry_run:
         subprocess.run(build, check=True)

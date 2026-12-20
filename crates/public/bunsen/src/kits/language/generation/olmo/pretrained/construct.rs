@@ -1,35 +1,24 @@
 //! # Constructing an `OLMo` pretrained
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::Device,
-};
-
 use super::{
     CHECKPOINT,
+    DEFAULT_OLMICRO_MODEL,
+    DEFAULT_OLMOE_MODEL,
+    OLMICRO_CATALOG_CONTRACT,
     OLMO_KIT,
+    OLMOE_CATALOG_CONTRACT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
-    data::{
-        builds::CONFIG,
-        catalog::presets::ResolvedPresetSet,
-        formats::{
-            LoadPolicy,
-            NamedTensorsApplied,
-        },
-        resources::LoadedResourceSet,
-    },
+    burner::module::Rekey,
+    data::builds::CONFIG,
     errors::BunsenResult,
     kits::{
         language::generation::olmo::{
             OlmicroContractConfig,
             OlmoeContractConfig,
             interop::transformers::{
-                check_olmicro_tensors,
-                check_olmoe_tensors,
-                load_olmicro,
-                load_olmoe,
                 olmicro_config,
+                olmicro_rekey,
                 olmoe_config,
             },
         },
@@ -37,33 +26,38 @@ use crate::{
             construct::LmConstruct,
             pretrained::{
                 ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
+                TransformersLmDecoderKit,
             },
-            transformers::interop::TransformersConfigJson,
+            transformers::interop::{
+                TransformersConfigJson,
+                causal_lm_rekey,
+                llama_layer_rekey,
+            },
         },
     },
 };
 
 /// How an Olmicro pretrained is built: its safetensors checkpoint (one file or
 /// shards) read into the geometry its `config.json` gives
-/// ([`olmicro_config`]), or else the prefab its row names, in the dtype the
+/// ([`olmicro_config`]), in the dtype the
 /// load policy resolves; bundled with the positions the `config.json` says
 /// it was trained on, and every file of the checkpoint by its key.
 ///
 /// The `OLMo` kit's Olmicro construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
-/// [`TransformersLmKit`].
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`].
 /// [`default_olmicro_factory`](super::default_olmicro_factory) attaches it; a
 /// caller never builds one.
 #[derive(Clone, Debug, Default)]
 pub struct OlmicroConstructConfig;
 
-impl TransformersLmKit for OlmicroConstructConfig {
+impl TransformersLmDecoderKit for OlmicroConstructConfig {
     type Config = OlmicroContractConfig;
-    type Model = LmDecoderModel;
 
+    const CATALOG_CONTRACT: &'static str = OLMICRO_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_OLMICRO_MODEL;
     const KIT: &'static str = OLMO_KIT;
     const NAME: &'static str = "Olmicro";
 
@@ -71,36 +65,20 @@ impl TransformersLmKit for OlmicroConstructConfig {
         olmicro_config(c)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
-        config: &OlmicroContractConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<LmDecoderModel> {
-        load_olmicro(loaded, config, device, policy)
-    }
-
-    /// `tensors`, a checkpoint's header, held to `model`
-    /// ([`check_olmicro_tensors`]).
-    fn check_tensors(
+    /// [`olmicro_rekey`].
+    fn rekey(
         _config: &OlmicroContractConfig,
-        model: &LmDecoderModel,
-        tensors: Vec<PackTensor>,
-    ) -> BunsenResult<NamedTensorsApplied> {
-        check_olmicro_tensors(model, tensors)
+        _model: &LmDecoderModel,
+    ) -> Rekey {
+        olmicro_rekey()
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `config.json` read as a
-    /// `generation_config.json` (its `eos_token_id`, the stop token, and the
-    /// argmax), as `transformers` derives the generation config of a repo
-    /// that has none from the model's; probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[ProbeSpec::into_base("generation_config", CONFIG)],
-            &ResolvedPresetSet::default(),
-        )
+    /// Its `config.json` read as a `generation_config.json` (its
+    /// `eos_token_id`, the stop token, and the argmax), as `transformers`
+    /// derives the generation config of a repo that has none from the
+    /// model's; probed into the base.
+    fn probes() -> Vec<ProbeSpec> {
+        vec![ProbeSpec::into_base("generation_config", CONFIG)]
     }
 }
 
@@ -111,16 +89,18 @@ impl TransformersLmKit for OlmicroConstructConfig {
 /// trained on, and every file of the checkpoint by its key.
 ///
 /// The `OLMo` kit's `OLMoE` construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
-/// [`TransformersLmKit`]. A caller never builds one.
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`]. A caller never builds one.
 #[derive(Clone, Debug, Default)]
 pub struct OlmoeConstructConfig;
 
-impl TransformersLmKit for OlmoeConstructConfig {
+impl TransformersLmDecoderKit for OlmoeConstructConfig {
     type Config = OlmoeContractConfig;
-    type Model = LmDecoderModel;
 
+    const CATALOG_CONTRACT: &'static str = OLMOE_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_OLMOE_MODEL;
     const KIT: &'static str = OLMO_KIT;
     const NAME: &'static str = "OLMoE";
 
@@ -128,40 +108,33 @@ impl TransformersLmKit for OlmoeConstructConfig {
         olmoe_config(c)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
-        config: &OlmoeContractConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<LmDecoderModel> {
-        load_olmoe(loaded, config, device, policy)
-    }
-
-    /// `tensors`, a checkpoint's header, held to `model`
-    /// ([`check_olmoe_tensors`]).
-    fn check_tensors(
+    /// `transformers`' `OlmoeForCausalLM` state-dict names:
+    /// [`causal_lm_rekey`] over the Llama line's layers
+    /// ([`llama_layer_rekey`]: pre-norm, the attention's `{q,k}_norm` its
+    /// QK-norms, each a projection's width; the sparse `mlp`, its experts
+    /// stored one tensor per expert and stacked at load). Llama's and Qwen3's
+    /// rekeys are the same value.
+    ///
+    /// A tied model's `lm_head.weight` is unused, as `transformers` ties over
+    /// it under `tie_word_embeddings`.
+    fn rekey(
         _config: &OlmoeContractConfig,
-        model: &LmDecoderModel,
-        tensors: Vec<PackTensor>,
-    ) -> BunsenResult<NamedTensorsApplied> {
-        check_olmoe_tensors(model, tensors)
-    }
-
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one (the stop token), and the chat template its
-    /// `tokenizer_config.json` holds, when it has one; probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-            ],
-            &ResolvedPresetSet::default(),
-        )
+        _model: &LmDecoderModel,
+    ) -> Rekey {
+        causal_lm_rekey(llama_layer_rekey())
     }
 }
+
+pub use crate::kits::support::construct::{
+    GENERATION_CONFIG,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
+
+/// An `OLMo`-family model, the positions it was trained on, and its
+/// checkpoint's other files, unread: what a pretrained loads to
+/// ([`LmConstruct`]).
+pub type OlmoConstruct = LmConstruct<LmDecoderModel>;
 
 #[cfg(test)]
 mod tests {
@@ -177,7 +150,7 @@ mod tests {
     /// A small and a large row's resources pick the hook.
     #[test]
     fn test_the_hook_follows_the_kind() {
-        let catalog = crate::data::catalog::BuiltinCatalog::get().unwrap();
+        let catalog = crate::data::catalog::ProcessCatalog::get().unwrap();
         for row in [
             "allenai/olmicro/olmicro-275m-base",
             "allenai/olmicro/olmicro-2.7b-base",
@@ -192,7 +165,7 @@ mod tests {
     /// row has its presets.
     #[test]
     fn test_the_generation_presets() {
-        let factory = default_olmicro_factory().unwrap();
+        let factory = default_olmicro_factory();
         for row in [
             "olmicro-275m-base",
             "olmicro-810m-base",
@@ -218,7 +191,7 @@ mod tests {
     fn test_the_olmoe_generation_presets() {
         use crate::kits::language::generation::olmo::pretrained::default_olmoe_factory;
 
-        let factory = default_olmoe_factory().unwrap();
+        let factory = default_olmoe_factory();
         for (row, chat) in [
             ("olmoe-1b-7b-0924", false),
             ("olmoe-1b-7b-0924-sft", true),
@@ -240,14 +213,3 @@ mod tests {
         }
     }
 }
-
-pub use crate::kits::support::construct::{
-    GENERATION_CONFIG,
-    TOKENIZER,
-    TOKENIZER_CONFIG,
-};
-
-/// An `OLMo`-family model, the positions it was trained on, and its
-/// checkpoint's other files, unread: what a pretrained loads to
-/// ([`LmConstruct`]).
-pub type OlmoConstruct = LmConstruct<LmDecoderModel>;

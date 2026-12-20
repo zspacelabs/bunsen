@@ -51,7 +51,7 @@ pub struct DeltaNetStateConfig {
 /// A state of zeros, the start of a sequence, in f32.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a `conv_kernel`
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `conv_kernel`
 /// below 2.
 impl ModuleInit<DeltaNetState> for DeltaNetStateConfig {
     fn try_init(
@@ -185,7 +185,7 @@ impl DeltaNetCache {
     /// The state of the layer at `slot`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] on `slot`, if the cache has no such slot: a cache
     /// built for a model with fewer linear-attention layers.
     pub fn try_layer_mut(
@@ -310,7 +310,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_init_refuses_a_short_kernel() {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq(
                 "DeltaNetStateConfig.conv_kernel: 1 is outside >= 2",
             ))
@@ -401,8 +401,8 @@ mod tests {
         );
         cache.reset();
         assert_eq!(cache.snapshot_pos(), None);
-        ErrorMatcher::illegal()
-            .constraint("DeltaNetCache::try_layer_mut", "slot")
+        ErrorMatcher::constraint()
+            .constraint_on("DeltaNetCache::try_layer_mut", "slot")
             .assert_err(&cache.try_layer_mut(2).map(|_| ()));
     }
 

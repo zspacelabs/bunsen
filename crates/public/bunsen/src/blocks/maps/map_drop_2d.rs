@@ -11,8 +11,12 @@ use burn::{
 
 use crate::{
     blocks::{
-        images::drop::drop_block::DropBlock2d,
+        images::{
+            attention::FrameSelfAttention,
+            drop::drop_block::DropBlock2d,
+        },
         maps::{
+            FrameAttentionRun,
             MapSeq2d,
             MapSeq2dConfig,
             MapSeq2dMeta,
@@ -59,7 +63,7 @@ impl MapDrop2dConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause.
     pub fn try_validate(&self) -> BunsenResult<()> {
         self.inner.try_validate().context("inner")?;
@@ -133,7 +137,27 @@ impl MapDrop2d {
         &self,
         input: Tensor<4>,
     ) -> Tensor<4> {
-        self.inner.map_forward(input, |x| self.drop.forward(x))
+        self.forward_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// Applies the steps and the drop block, each frame attention in the
+    /// steps run by `attend` ([`MapSeq2d::map_forward_with_frame_attention`]).
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
+        self.inner
+            .map_forward_with_frame_attention(input, |x| self.drop.forward(x), attend)
     }
 
     /// The drop with `options` in place of its own.
@@ -174,7 +198,7 @@ mod tests {
         },
         ops::drop::drop_block_2d,
         support::testing::{
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -208,7 +232,8 @@ mod tests {
     #[test]
     #[serial]
     fn test_drops_at_the_conv_blocks_regularizer_site() {
-        let device = performance_device().autodiff();
+        let (device, _memory) = guarded_performance_device();
+        let device = device.autodiff();
         let drop: MapDrop2d = MapDrop2dConfig::around(conv())
             .with_options(dropping())
             .init(&device);
@@ -244,7 +269,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_is_inert_outside_training() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let drop: MapDrop2d = MapDrop2dConfig::around(conv())
             .with_options(dropping())
             .init(&device);
@@ -261,8 +286,9 @@ mod tests {
     /// around a residual whose path holds a drop. `drops` and `residuals`
     /// find them in forward order.
     #[test]
+    #[serial]
     fn test_setters_reach_nested_drops() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let inner = MapStep2dConfig::Drop(MapDrop2dConfig::around(conv()));
         let residual =
             MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::new(vec![inner])));

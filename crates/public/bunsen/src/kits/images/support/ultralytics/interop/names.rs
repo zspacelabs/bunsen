@@ -27,12 +27,11 @@ use crate::{
 ///
 /// # Errors
 /// As [`read_pytorch_object_attribute`];
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a
 /// model without `names`, or names that are not text indexed `0..n`.
 pub fn read_ultralytics_class_names(path: &Path) -> BunsenResult<Vec<String>> {
-    let invalid = |what: &str| {
-        BunsenError::invalid_resource(format!("{}'s class names: {what}", path.display()))
-    };
+    let invalid =
+        |what: &str| BunsenError::malformed(format!("{}'s class names: {what}", path.display()));
     let Some(PickleValue::Dict(entries)) =
         read_pytorch_object_attribute(path, ULTRALYTICS_MODEL_KEY, "names")?
     else {

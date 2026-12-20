@@ -43,6 +43,11 @@ pub enum FeatureStackingOrder {
 
 /// Common meta for [`FeatureStacking`] and [`FeatureStackingConfig`], and
 /// the key-map helper that follows from it.
+///
+/// ## Discussion
+///
+/// [`restack_from`](Self::restack_from)'s `[out, in]` weight is `PyTorch`'s
+/// layout.
 pub trait FeatureStackingMeta {
     /// The input frame's width.
     fn d_input(&self) -> usize;
@@ -66,7 +71,7 @@ pub trait FeatureStackingMeta {
 
     /// `rekey`, and, when `from`, the order a checkpoint stacks in, is not
     /// this one's, the projection's weight (`projection.weight`) permuted to
-    /// match: in `PyTorch`'s `[out, in]`, `[d_output, a * b]` to
+    /// match: in the checkpoint's `[out, in]` layout, `[d_output, a * b]` to
     /// `[d_output, b * a]`.
     fn restack_from(
         &self,
@@ -274,7 +279,7 @@ mod tests {
     };
 
     /// The config and the module agree on the meta, `output_len` rounds up to
-    /// whole groups, and a zero factor is `Illegal`.
+    /// whole groups, and a zero factor is `Constraint`.
     #[test]
     #[serial]
     fn test_meta() {
@@ -285,7 +290,7 @@ mod tests {
         assert_meta!([config, module] agree => d_input, d_output, factor);
         assert!(module.projection.bias.is_some());
         assert_eq!(module.output_len(7), 3);
-        ErrorMatcher::illegal().assert_err(&ModuleInit::<FeatureStacking>::try_init(
+        ErrorMatcher::constraint().assert_err(&ModuleInit::<FeatureStacking>::try_init(
             &config.with_factor(0),
             &cpu_device(),
         ));

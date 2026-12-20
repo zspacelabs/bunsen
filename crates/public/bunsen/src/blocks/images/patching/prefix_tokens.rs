@@ -2,15 +2,17 @@
 //!
 //! A vision transformer's learnt tokens before its patch tokens (a class
 //! token, a distillation token, register tokens), and the learnt absolute
-//! position embedding added to the sequence: timm's
-//! `VisionTransformer._pos_embed`. A computed
+//! position embedding added to the sequence. A computed
 //! [`FourierPositionEncoding`] of the patch grid may stand in for the learnt
-//! embedding.
+//! embedding. A learnt table is learnt over one patch grid; its
+//! [`PosEmbedResample`] rule resamples it to another, or keeps the model at
+//! its own size.
 //!
 //! ## Discussion
 //!
 //! The distillation token is `DeiT`'s, in its distilled models; the Fourier
-//! position encoding `XCiT`'s.
+//! position encoding `XCiT`'s. The prefix and the position embedding are
+//! timm's `VisionTransformer._pos_embed`.
 
 use alloc::{
     string::ToString,
@@ -27,13 +29,18 @@ use burn::{
     tensor::{
         Device,
         Distribution,
+        s,
     },
 };
 
 use crate::{
-    blocks::images::patching::fourier_position::{
-        FourierPositionEncoding,
-        FourierPositionEncodingConfig,
+    blocks::images::patching::{
+        fourier_position::{
+            FourierPositionEncoding,
+            FourierPositionEncodingConfig,
+            FourierPositionEncodingMeta,
+        },
+        pos_embed_resample::PosEmbedResample,
     },
     burner::module::ModuleInit,
     errors::{
@@ -62,9 +69,12 @@ pub trait PrefixTokensMeta {
     fn reg_tokens(&self) -> usize;
 
     /// Whether the position embedding covers the prefix tokens as well as
-    /// the patches (timm's default), or only the patches (timm's
-    /// `no_embed_class`). `None` when there is no position embedding.
+    /// the patches, or only the patches. `None` when there is no position
+    /// embedding.
     fn embed_prefix(&self) -> Option<bool>;
+
+    /// How the learnt position table meets another patch grid.
+    fn pos_resample(&self) -> PosEmbedResample;
 
     /// The tokens before the patch grid: the class token, the distillation
     /// token, then the register tokens.
@@ -88,6 +98,14 @@ pub trait PrefixTokensMeta {
 /// Config for [`PrefixTokens`].
 ///
 /// Implements [`PrefixTokensMeta`].
+///
+/// ## Discussion
+///
+/// The fields are timm's: `class_token`, `reg_tokens`, `pos_embed` (`'learn'`
+/// against `'none'`), and `embed_prefix` (true is timm's default, false its
+/// `no_embed_class`); a distillation token is timm's
+/// `VisionTransformerDistilled`. [`try_init`](ModuleInit::try_init)
+/// initialises the tokens as timm does.
 #[derive(Config, Debug)]
 pub struct PrefixTokensConfig {
     /// The token width.
@@ -97,27 +115,24 @@ pub struct PrefixTokensConfig {
     /// size.
     pub n_patches: usize,
 
-    /// Whether a class token leads the sequence (timm's `class_token`).
+    /// Whether a class token leads the sequence.
     #[config(default = true)]
     pub class_token: bool,
 
-    /// Whether a distillation token follows the class token (timm's
-    /// `VisionTransformerDistilled`).
+    /// Whether a distillation token follows the class token.
     #[config(default = false)]
     pub dist_token: bool,
 
-    /// The register tokens after the class token (timm's `reg_tokens`).
+    /// The register tokens after the class token.
     #[config(default = 0)]
     pub reg_tokens: usize,
 
-    /// Whether there is a learnt position embedding (timm's `pos_embed`
-    /// `'learn'`, against `'none'`).
+    /// Whether there is a learnt position embedding.
     #[config(default = true)]
     pub pos_embed: bool,
 
-    /// Whether the position embedding covers the prefix tokens too (timm's
-    /// default), or only the patches, the prefix joining after it (timm's
-    /// `no_embed_class`).
+    /// Whether the position embedding covers the prefix tokens too, or only
+    /// the patches, the prefix joining after it.
     #[config(default = true)]
     pub embed_prefix: bool,
 
@@ -126,6 +141,13 @@ pub struct PrefixTokensConfig {
     /// `false`). `None`, none.
     #[config(default = "None")]
     pub fourier_pos: Option<FourierPositionEncodingConfig>,
+
+    /// How the learnt position table, learnt over the model's patch grid,
+    /// meets another grid: [`Fixed`](PosEmbedResample::Fixed), the model
+    /// runs at its own size; otherwise resampled to the input's grid (its
+    /// patch rows; the prefix rows of a table that covers them kept).
+    #[config(default = "PosEmbedResample::Fixed")]
+    pub pos_resample: PosEmbedResample,
 }
 
 impl PrefixTokensMeta for PrefixTokensConfig {
@@ -152,16 +174,22 @@ impl PrefixTokensMeta for PrefixTokensConfig {
     fn embed_prefix(&self) -> Option<bool> {
         self.pos_embed.then_some(self.embed_prefix)
     }
+
+    fn pos_resample(&self) -> PosEmbedResample {
+        self.pos_resample
+    }
 }
 
-/// The tokens, initialised as timm does: the prefix tokens near zero, the
+/// The tokens, initialised: the prefix tokens near zero, the
 /// position embedding at `std` 0.02.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a zero width or
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a zero width or
 /// no patches; for a Fourier position encoding beside a learnt one, or not
-/// over the patches at the token width; as the Fourier encoding's
-/// `try_init`.
+/// over the patches at the token width; for a resample rule with no learnt
+/// table to resample; as the rule's
+/// [`try_validate`](PosEmbedResample::try_validate) and the Fourier
+/// encoding's `try_init`.
 impl ModuleInit<PrefixTokens> for PrefixTokensConfig {
     fn try_init(
         &self,
@@ -171,6 +199,16 @@ impl ModuleInit<PrefixTokens> for PrefixTokensConfig {
             if value == 0 {
                 return Err(ConstraintError::zero_or_empty("PrefixTokensConfig", field).into());
             }
+        }
+        self.pos_resample.try_validate()?;
+        if self.pos_resample.resamples() && !self.pos_embed {
+            return Err(ConstraintError::custom(
+                "PrefixTokensConfig",
+                "pos_resample",
+                "a resample rule needs a learnt position table to resample: `pos_embed` must \
+                 be true",
+            )
+            .into());
         }
         let d = self.d_model;
         if let Some(fourier) = &self.fourier_pos {
@@ -221,6 +259,7 @@ impl ModuleInit<PrefixTokens> for PrefixTokensConfig {
             pos_embed: self.pos_embed_len().map(|len| param(len, 0.02)),
             n_patches: self.n_patches,
             embed_prefix: self.embed_prefix,
+            pos_resample: self.pos_resample,
             fourier_pos: self
                 .fourier_pos
                 .as_ref()
@@ -237,13 +276,19 @@ impl ModuleInit<PrefixTokens> for PrefixTokensConfig {
 /// A vision transformer's prefix tokens and its learnt absolute position
 /// embedding: [`forward`](Self::forward) puts the class token and the
 /// register tokens before the patch tokens and adds the position embedding,
-/// as timm's `VisionTransformer._pos_embed` does at the model's own size.
+/// at the model's own size; [`forward_at`](Self::forward_at) at another
+/// grid, the learnt table resampled to it by
+/// [`pos_resample`](Self::pos_resample).
 ///
-/// The parameters keep timm's shapes and names: `cls_token` and
-/// `dist_token` `[1, 1, d]`, `reg_token` `[1, reg_tokens, d]`, `pos_embed`
-/// `[1, len, d]`.
+/// The parameters are `cls_token` and `dist_token` `[1, 1, d]`, `reg_token`
+/// `[1, reg_tokens, d]`, `pos_embed` `[1, len, d]`.
 ///
 /// Built by [`PrefixTokensConfig`]; implements [`PrefixTokensMeta`].
+///
+/// ## Discussion
+///
+/// [`forward`](Self::forward) is timm's `VisionTransformer._pos_embed`; the
+/// parameters keep timm's shapes and names.
 #[derive(Module, Debug)]
 pub struct PrefixTokens {
     /// The class token, `[1, 1, d]`.
@@ -264,6 +309,10 @@ pub struct PrefixTokens {
 
     /// Whether the position embedding covers the prefix tokens.
     pub embed_prefix: bool,
+
+    /// How the learnt table meets another patch grid.
+    #[module(skip)]
+    pub pos_resample: PosEmbedResample,
 
     /// The Fourier position encoding of the patch grid, if any.
     pub fourier_pos: Option<FourierPositionEncoding>,
@@ -308,6 +357,10 @@ impl PrefixTokensMeta for PrefixTokens {
     fn embed_prefix(&self) -> Option<bool> {
         self.pos_embed.as_ref().map(|_| self.embed_prefix)
     }
+
+    fn pos_resample(&self) -> PosEmbedResample {
+        self.pos_resample
+    }
 }
 
 impl PrefixTokens {
@@ -325,12 +378,102 @@ impl PrefixTokens {
         &self,
         patches: Tensor<3>,
     ) -> Tensor<3> {
-        let [batch] = crate::contracts::unpack_shape_contract!(
+        crate::contracts::assert_shape_contract!(
             ["batch", "n_patches", "d"],
             &patches,
-            &["batch"],
             &[("n_patches", self.n_patches), ("d", self.d_model())],
         );
+        self.join(patches, self.pos_embed.as_ref().map(Param::val))
+    }
+
+    /// As [`forward`](Self::forward), for patches over another `grid`: the
+    /// position embedding is [`pos_embed_at`](Self::pos_embed_at) `grid`.
+    ///
+    /// # Arguments
+    /// * `patches` - `[batch, grid[0] * grid[1], d]`, row by row.
+    /// * `table_grid` - `[height, width]`, the grid the table was learnt over:
+    ///   `n_patches` cells.
+    /// * `grid` - `[height, width]`, the patches' grid.
+    ///
+    /// # Returns
+    /// `[batch, n_prefix + grid[0] * grid[1], d]`.
+    ///
+    /// # Panics
+    /// As [`pos_embed_at`](Self::pos_embed_at); for another grid than the
+    /// table's with a Fourier position encoding, which is computed for its
+    /// own grid.
+    pub fn forward_at(
+        &self,
+        patches: Tensor<3>,
+        table_grid: [usize; 2],
+        grid: [usize; 2],
+    ) -> Tensor<3> {
+        crate::contracts::assert_shape_contract!(
+            ["batch", "grid_h" * "grid_w", "d"],
+            &patches,
+            &[
+                ("grid_h", grid[0]),
+                ("grid_w", grid[1]),
+                ("d", self.d_model())
+            ],
+        );
+        assert!(
+            grid == table_grid || self.fourier_pos.is_none(),
+            "a Fourier position encoding of a {table_grid:?} grid at {grid:?}"
+        );
+        self.join(patches, self.pos_embed_at(table_grid, grid))
+    }
+
+    /// The learnt position embedding at `grid`: the table, its patch rows
+    /// resampled from `table_grid` by [`pos_resample`](Self::pos_resample)
+    /// (the table itself at its own grid), its prefix rows, when it covers
+    /// the prefix, kept. `None` with no learnt table.
+    ///
+    /// # Returns
+    /// `[1, len, d]`: the prefix rows, when the table covers them, then
+    /// `grid[0] * grid[1]` patch rows.
+    ///
+    /// # Panics
+    /// When `table_grid` is not `n_patches` cells; for another grid under
+    /// [`PosEmbedResample::Fixed`], and as
+    /// [`PosEmbedResample::resample`].
+    pub fn pos_embed_at(
+        &self,
+        table_grid: [usize; 2],
+        grid: [usize; 2],
+    ) -> Option<Tensor<3>> {
+        let pos = self.pos_embed.as_ref()?.val();
+        assert_eq!(
+            table_grid[0] * table_grid[1],
+            self.n_patches,
+            "the table's grid {table_grid:?} is not its {} patches",
+            self.n_patches
+        );
+        if grid == table_grid {
+            return Some(pos);
+        }
+        let n_prefix = match self.embed_prefix {
+            true => self.n_prefix(),
+            false => 0,
+        };
+        let patches =
+            self.pos_resample
+                .resample(pos.clone().slice(s![.., n_prefix..]), table_grid, grid);
+        Some(match n_prefix {
+            0 => patches,
+            _ => Tensor::cat(alloc::vec![pos.slice(s![.., ..n_prefix]), patches], 1),
+        })
+    }
+
+    /// The prefix before `patches`, the position embedding `pos` added (with
+    /// the prefix, or to the patches alone), and the Fourier encoding to the
+    /// patches.
+    fn join(
+        &self,
+        patches: Tensor<3>,
+        pos: Option<Tensor<3>>,
+    ) -> Tensor<3> {
+        let batch = patches.dims()[0];
         let prefix: Vec<Tensor<3>> = [&self.cls_token, &self.dist_token, &self.reg_token]
             .into_iter()
             .flatten()
@@ -344,10 +487,10 @@ impl PrefixTokens {
             Some(fourier) => patches + fourier.forward(),
             None => patches,
         };
-        match (&self.pos_embed, self.embed_prefix) {
+        match (pos, self.embed_prefix) {
             (None, _) => with_prefix(patches),
-            (Some(pos), true) => with_prefix(patches) + pos.val(),
-            (Some(pos), false) => with_prefix(patches + pos.val()),
+            (Some(pos), true) => with_prefix(patches) + pos,
+            (Some(pos), false) => with_prefix(patches + pos),
         }
     }
 }
@@ -445,7 +588,7 @@ mod tests {
 
     /// A Fourier position encoding is added to the patches, and is the
     /// tokens' width; beside a learnt embedding, or not over the patches at
-    /// the width, it is `Illegal`.
+    /// the width, it is `Constraint`.
     #[test]
     fn test_fourier_pos() {
         let device = cpu_device();
@@ -478,7 +621,7 @@ mod tests {
                 "fourier_pos.d_model (6) must be == d_model (8)",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&config.try_init(&device));
         }
@@ -498,6 +641,7 @@ mod tests {
             pos_embed: pos.map(|p| param(p, &device)),
             n_patches: 2,
             embed_prefix,
+            pos_resample: PosEmbedResample::Fixed,
             fourier_pos: None,
         };
         assert_tensors_close(
@@ -530,6 +674,7 @@ mod tests {
             pos_embed: None,
             n_patches: 2,
             embed_prefix: true,
+            pos_resample: PosEmbedResample::Fixed,
             fourier_pos: None,
         };
         assert_tensors_close(
@@ -556,12 +701,92 @@ mod tests {
         );
     }
 
-    /// A zero width or zero patches is `Illegal`.
+    /// At another grid, the table's patch rows are resampled by the rule
+    /// and its prefix rows kept: over the prefix too, or the patches alone.
+    /// At its own grid, [`forward_at`](PrefixTokens::forward_at) is
+    /// [`forward`](PrefixTokens::forward).
+    #[test]
+    #[serial]
+    fn test_forward_at_resamples_the_patch_rows() {
+        let device = cpu_device();
+        for embed_prefix in [true, false] {
+            let config = PrefixTokensConfig::new(2, 4)
+                .with_reg_tokens(1)
+                .with_embed_prefix(embed_prefix)
+                .with_pos_resample(PosEmbedResample::ToSize);
+            let tokens: PrefixTokens = config.init(&device);
+            let pos = tokens.pos_embed.as_ref().unwrap().val();
+            let n_prefix = if embed_prefix { 2 } else { 0 };
+            let patches: Tensor<3> = Tensor::random([3, 6, 2], Distribution::Default, &device);
+            let resampled = PosEmbedResample::ToSize.resample(
+                pos.clone().slice(burn::tensor::s![.., n_prefix..]),
+                [2, 2],
+                [2, 3],
+            );
+            let prefix = Tensor::cat(
+                vec![
+                    tokens.cls_token.as_ref().unwrap().val(),
+                    tokens.reg_token.as_ref().unwrap().val(),
+                ],
+                1,
+            )
+            .expand([3, -1, -1]);
+            let expected = match embed_prefix {
+                true => {
+                    Tensor::cat(vec![prefix, patches.clone()], 1)
+                        + Tensor::cat(vec![pos.slice(burn::tensor::s![.., 0..2]), resampled], 1)
+                }
+                false => Tensor::cat(vec![prefix, patches.clone() + resampled], 1),
+            };
+            assert_tensors_close(
+                &tokens.forward_at(patches, [2, 2], [2, 3]),
+                &expected,
+                ROUNDING,
+            );
+            let own: Tensor<3> = Tensor::random([3, 4, 2], Distribution::Default, &device);
+            assert_tensors_close(
+                &tokens.forward_at(own.clone(), [2, 2], [2, 2]),
+                &tokens.forward(own),
+                IDENTICAL,
+            );
+        }
+    }
+
+    /// A fixed table at another grid panics.
+    #[test]
+    #[should_panic(expected = "the model runs at its own size")]
+    fn test_a_fixed_table_refuses_another_grid() {
+        let device = cpu_device();
+        let tokens: PrefixTokens = PrefixTokensConfig::new(2, 4).init(&device);
+        let _ = tokens.forward_at(Tensor::zeros([1, 6, 2], &device), [2, 2], [2, 3]);
+    }
+
+    /// A resample rule with no learnt table, or an illegal rule, is
+    /// `Constraint`.
+    #[test]
+    fn test_resample_rules_need_a_table() {
+        let device = cpu_device();
+        let config = PrefixTokensConfig::new(8, 4).with_pos_resample(PosEmbedResample::ToSize);
+        ErrorMatcher::constraint()
+            .constraint_on("PrefixTokensConfig", "pos_resample")
+            .assert_err(&ModuleInit::<PrefixTokens>::try_init(
+                &config.clone().with_pos_embed(false),
+                &device,
+            ));
+        ErrorMatcher::constraint()
+            .constraint_on("PosEmbedResample", "offset")
+            .assert_err(&ModuleInit::<PrefixTokens>::try_init(
+                &config.with_pos_resample(PosEmbedResample::ScaleOffset { offset: -1.0 }),
+                &device,
+            ));
+    }
+
+    /// A zero width or zero patches is `Constraint`.
     #[test]
     fn test_degenerate_configs_are_illegal() {
         let device = cpu_device();
         for config in [PrefixTokensConfig::new(0, 4), PrefixTokensConfig::new(8, 0)] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .assert_err(&ModuleInit::<PrefixTokens>::try_init(&config, &device));
         }
     }

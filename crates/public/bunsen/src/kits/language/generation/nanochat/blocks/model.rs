@@ -890,7 +890,9 @@ impl NanoChatGpt {
 
     /// Calculates the estimated FLOPs per token for the model.
     ///
-    /// Ref: <https://arxiv.org/abs/2204.02311>
+    /// Ref: [Chowdhery et al. 2022][ref:chowdhery2022]
+    ///
+    /// [ref:chowdhery2022]: https://arxiv.org/abs/2204.02311
     pub fn estimate_flops_per_token(&self) -> usize {
         let nparams = self.num_params();
         let nparams_embedding = self.lm.embedding.num_params()
@@ -1084,8 +1086,8 @@ mod tests {
         );
         assert_eq!(window_pattern_windows("l", 2048, 3).unwrap(), vec![2049; 3]);
         assert_eq!(window_pattern_windows("S", 4, 2).unwrap(), vec![129, 5]);
-        ErrorMatcher::illegal().assert_err(&window_pattern_windows("", 2048, 2));
-        ErrorMatcher::illegal().assert_err(&window_pattern_windows("SXL", 2048, 2));
+        ErrorMatcher::constraint().assert_err(&window_pattern_windows("", 2048, 2));
+        ErrorMatcher::constraint().assert_err(&window_pattern_windows("SXL", 2048, 2));
     }
 
     /// `with_upstream_2026` turns on every 2026 option, with upstream's

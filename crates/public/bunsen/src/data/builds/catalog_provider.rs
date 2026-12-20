@@ -15,11 +15,11 @@ use crate::{
             CATALOG,
         },
         catalog::{
-            BuiltinCatalog,
             BunsenCatalogStack,
             CatalogName,
             CatalogRef,
             CatalogRule,
+            ProcessCatalog,
             ResolvedBuild,
             builtin::find_spelling,
             catalog_error,
@@ -66,14 +66,14 @@ impl CatalogBuildProvider {
     /// # Errors
     /// A contract `$contracts` doesn't have, or a build that doesn't
     /// resolve.
-    pub fn new(
+    pub fn try_new(
         name: impl Into<String>,
         description: impl Into<String>,
         stack: &BunsenCatalogStack,
         contract: &str,
     ) -> BunsenResult<Self> {
         let contract_name = stack
-            .expect_contract(&CatalogRef::parse(contract)?)?
+            .try_contract(&CatalogRef::parse(contract)?)?
             .name()
             .clone();
         let mut builds = Vec::new();
@@ -109,7 +109,7 @@ impl CatalogBuildProvider {
     /// The build `name` names, if any.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when two builds
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when two builds
     /// match it and neither is named in full.
     pub fn find(
         &self,
@@ -170,13 +170,13 @@ impl BuildProvider for CatalogBuildProvider {
     }
 }
 
-impl BuiltinCatalog {
-    /// The built-in catalog's builds of `contract` (`qwen3-lm`; `qwen3-asr`
+impl ProcessCatalog {
+    /// The process catalog's builds of `contract` (`qwen3-lm`; `qwen3-asr`
     /// for both of its variants), as the [`CATALOG`] provider's, described by
     /// the contract.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a contract
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a contract
     /// `$contracts` doesn't have.
     pub fn provider(
         &self,
@@ -186,7 +186,7 @@ impl BuiltinCatalog {
         let description = self.contract_description(&contract_name).ok_or_else(|| {
             catalog_error(
                 CatalogRule::Lookup,
-                format!("the built-in catalog has no contract `{contract}`"),
+                format!("the process catalog has no contract `{contract}`"),
             )
         })?;
         let builds = self
@@ -207,9 +207,9 @@ impl BuiltinCatalog {
         ))
     }
 
-    /// [`provider`](Self::provider) of the process's built-in catalog, for a
-    /// kit's default providers: the built-in catalog is compiled in and
-    /// tested whole.
+    /// [`provider`](Self::provider) of the process catalog, for a kit's
+    /// default providers: the built-in layers are compiled in and tested
+    /// whole, and an extension was imported when it was installed.
     ///
     /// # Panics
     /// When [`get`](Self::get) or [`provider`](Self::provider) fails, a bug
@@ -217,7 +217,7 @@ impl BuiltinCatalog {
     pub fn expect_provider(contract: &str) -> CatalogBuildProvider {
         Self::get()
             .and_then(|catalog| catalog.provider(contract))
-            .unwrap_or_else(|e| panic!("the built-in catalog's `{contract}` builds: {e}"))
+            .unwrap_or_else(|e| panic!("the process catalog's `{contract}` builds: {e}"))
     }
 }
 
@@ -237,7 +237,7 @@ mod tests {
     };
 
     fn provider(contract: &str) -> CatalogBuildProvider {
-        CatalogBuildProvider::new(
+        CatalogBuildProvider::try_new(
             "examples",
             "the example catalogs",
             &fixtures::example_stack().unwrap(),
@@ -311,11 +311,11 @@ mod tests {
             return;
         }
 
-        let resnet = BuiltinCatalog::get()
+        let resnet = ProcessCatalog::get()
             .unwrap()
             .provider("resnet-classifier")
             .unwrap();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("`resnet34` is ambiguous: torchvision/resnet34, timm/resnet34")
             .assert_err(&resnet.lookup("resnet34"));
         assert_eq!(
@@ -371,7 +371,7 @@ mod tests {
             "a revision is the row's presets"
         );
 
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("has no revision `s9`; it has 1 (s1 .. s1)")
             .assert_err(&qwen.lookup("qwen3-0.6b@s9"));
         assert!(qwen.lookup("qwen3-8b@s1").unwrap().is_none());
@@ -403,7 +403,7 @@ mod tests {
         let listing: &'static [u8] = listing.into_bytes().leak();
         let dir = tempfile::tempdir().unwrap();
         let cache_at = |offline: bool| {
-            ResourceCache::new(
+            ResourceCache::try_new(
                 ResourceCacheOptions::default()
                     .with_disk(
                         BunsenDiskCacheOptions::default()

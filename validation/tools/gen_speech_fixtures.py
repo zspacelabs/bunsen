@@ -15,7 +15,7 @@ Everything runs on the CPU, deliberately: the fixture only has to be correct,
 and a CPU run is deterministic.
 
 One output per clip in `CLIPS` (under `crates/dev/bunsen-test-audio/testdata/`),
-under `validation/models/whisper-model-validation/testdata/`:
+under `validation/models/asr-model-validation/testdata/whisper/whisper/`:
 
 `{clip}.reference.json`
     What `openai-whisper` itself decodes for the clip, several ways, all from
@@ -55,7 +55,7 @@ import whisper
 import whisper.tokenizer
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/whisper-model-validation/testdata"
+OUT = ROOT / "validation/models/asr-model-validation/testdata/whisper/whisper"
 CLIPS = [ROOT / "crates/dev/bunsen-test-audio/testdata/jfk_moon.mp3"]
 
 SR = 16000

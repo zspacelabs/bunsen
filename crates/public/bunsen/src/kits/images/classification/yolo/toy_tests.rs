@@ -18,20 +18,21 @@
 //! stage's output, the pooled features and the logits are checked against the
 //! reference's.
 
-use burn::tensor::DType;
+use burn::tensor::FloatDType;
 use serial_test::serial;
 
 use super::{
     YoloClassifierContractConfig,
     YoloGeneration,
     YoloScaleConfig,
-    interop::ultralytics::yolo_classifier_rekey,
 };
 use crate::{
-    burner::module::CanonicalKeys,
     kits::images::support::{
-        testing::check_image_toy,
-        ultralytics::interop::read_ultralytics_tensors,
+        testing::assert_image_toy,
+        ultralytics::{
+            interop::read_ultralytics_tensors,
+            load_ultralytics_tensors,
+        },
     },
     support::testing::{
         Leftover,
@@ -51,15 +52,13 @@ fn check_toy(
     let (device, _memory) = guarded_performance_device();
     let policy = YoloClassifierContractConfig::new(generation, scale).with_num_classes(10);
     let checkpoint = testdata!("yolo").join(format!("{name}.pt"));
-    check_image_toy(
+    assert_image_toy(
         testdata!("yolo").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| {
             assert!(weights.is_empty(), "{name}: the answers hold no weights");
             let tensors = read_ultralytics_tensors(&checkpoint)?;
-            yolo_classifier_rekey(&policy)?
-                .then(model.canonical_rekey())
-                .apply_as(model, tensors, Some(DType::F32))
+            load_ultralytics_tensors(model, &policy, tensors, Some(FloatDType::F32))
         },
         Leftover::Suffix(".num_batches_tracked"),
         &device,

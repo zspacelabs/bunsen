@@ -12,10 +12,28 @@ qwen:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
+    common:
+      $kind: template_class
+      $description: "Every Qwen3 checkpoint: its generation config and chat template, probed."
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
+        generation_config: $own
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
     hybrid:
       $kind: template_class
+      $base: common
       $description: >-
         The Qwen3 chat models that think or answer at once, as the chat template's
         `enable_thinking` says.
@@ -64,26 +82,10 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 600000000
       $hub:
         $repo: Qwen/Qwen3-0.6B
         $revision: c1899de289a04d12100db370d81485cdf75e47ca
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -106,6 +108,7 @@ qwen:
         $format: generation_config.json
     qwen3-0.6b-base:
       $kind: build
+      $template_class: common
       $description: "Qwen3-0.6B-Base: the pretrained model, no chat tuning."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-0.6B-Base
@@ -113,28 +116,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 600000000
       $hub:
         $repo: Qwen/Qwen3-0.6B-Base
         $revision: da87bfb608c14b7cf20ba1ce41287e8de496c0cd
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -173,26 +160,10 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 1700000000
       $hub:
         $repo: Qwen/Qwen3-1.7B
         $revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -218,6 +189,7 @@ qwen:
         $format: generation_config.json
     qwen3-1.7b-base:
       $kind: build
+      $template_class: common
       $description: "Qwen3-1.7B-Base: the pretrained model, no chat tuning."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-1.7B-Base
@@ -225,28 +197,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 1700000000
       $hub:
         $repo: Qwen/Qwen3-1.7B-Base
         $revision: ea980cb0a6c2ae4b936e82123acc929f1cec04c1
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -285,26 +241,10 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       $hub:
         $repo: Qwen/Qwen3-4B
         $revision: 1cfa9a7208912126459214e8b04321603b3df60c
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -331,6 +271,7 @@ qwen:
         $format: generation_config.json
     qwen3-4b-base:
       $kind: build
+      $template_class: common
       $description: "Qwen3-4B-Base: the pretrained model, no chat tuning."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-Base
@@ -338,28 +279,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 4000000000
       $hub:
         $repo: Qwen/Qwen3-4B-Base
         $revision: 906bfd4b4dc7f14ee4320094d8b41684abff8539
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -394,6 +319,7 @@ qwen:
         $format: generation_config.json
     qwen3-4b-instruct-2507:
       $kind: build
+      $template_class: common
       $description: "Qwen3-4B-Instruct-2507: non-thinking chat, 256K context."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
@@ -403,28 +329,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: true
       reasoning: false
       parameters: 4000000000
       $hub:
         $repo: Qwen/Qwen3-4B-Instruct-2507
         $revision: cdbee75f17c01a7cc42f958dc650907174af0554
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -459,6 +369,7 @@ qwen:
         $format: generation_config.json
     qwen3-4b-thinking-2507:
       $kind: build
+      $template_class: common
       $description: "Qwen3-4B-Thinking-2507: thinking chat, 256K context."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
@@ -468,28 +379,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: true
       reasoning: true
       parameters: 4000000000
       $hub:
         $repo: Qwen/Qwen3-4B-Thinking-2507
         $revision: 768f209d9ea81521153ed38c47d515654e938aea
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -532,26 +427,10 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 8000000000
       $hub:
         $repo: Qwen/Qwen3-8B
         $revision: b968826d9c46dd6066d109eabc6255188de91218
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -580,6 +459,7 @@ qwen:
         $format: generation_config.json
     qwen3-8b-base:
       $kind: build
+      $template_class: common
       $description: "Qwen3-8B-Base: the pretrained model, no chat tuning."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-8B-Base
@@ -587,28 +467,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 8000000000
       $hub:
         $repo: Qwen/Qwen3-8B-Base
         $revision: 49e3418fbbbca6ecbdf9608b4d22e5a407081db4
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -654,26 +518,10 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 30000000000
       $hub:
         $repo: Qwen/Qwen3-30B-A3B
         $revision: ad44e777bcd18fa416d9da3bd8f70d33ebb85d39
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -713,6 +561,7 @@ qwen:
         $format: generation_config.json
     qwen3-30b-a3b-base:
       $kind: build
+      $template_class: common
       $description: "Qwen3-30B-A3B-Base: the pretrained mixture of experts, no chat tuning."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Base
@@ -720,28 +569,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 30000000000
       $hub:
         $repo: Qwen/Qwen3-30B-A3B-Base
         $revision: 1b75feb79f60b8dc6c5bc769a898c206a1c6a4f9
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -789,6 +622,7 @@ qwen:
         $format: generation_config.json
     qwen3-30b-a3b-instruct-2507:
       $kind: build
+      $template_class: common
       $description: "Qwen3-30B-A3B-Instruct-2507: a mixture of experts; non-thinking chat, 256K
         context."
       $license: Apache-2.0
@@ -799,28 +633,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: true
       reasoning: false
       parameters: 30000000000
       $hub:
         $repo: Qwen/Qwen3-30B-A3B-Instruct-2507
         $revision: 0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -868,6 +686,7 @@ qwen:
         $format: generation_config.json
     qwen3-30b-a3b-thinking-2507:
       $kind: build
+      $template_class: common
       $description: "Qwen3-30B-A3B-Thinking-2507: a mixture of experts; thinking chat, 256K
         context."
       $license: Apache-2.0
@@ -878,28 +697,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: true
       reasoning: true
       parameters: 30000000000
       $hub:
         $repo: Qwen/Qwen3-30B-A3B-Thinking-2507
         $revision: 144afc2f379b542fdd4e85a1fcd5e1f79112d95d
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -947,6 +750,7 @@ qwen:
         $format: generation_config.json
     qwen3-coder-30b-a3b-instruct:
       $kind: build
+      $template_class: common
       $description: "Qwen3-Coder-30B-A3B-Instruct: a mixture of experts for agentic coding;
         non-thinking chat, 256K context."
       $license: Apache-2.0
@@ -955,28 +759,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: true
       reasoning: false
       parameters: 30000000000
       $hub:
         $repo: Qwen/Qwen3-Coder-30B-A3B-Instruct
         $revision: b2cff646eb4bb1d68355c01b18ae02e7cf42d120
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -1033,26 +821,10 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 235093634560
       $hub:
         $repo: Qwen/Qwen3-235B-A22B
         $revision: 8efa61729e24bd65b1d152b5ab5409052aa80e65
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -1194,6 +966,7 @@ qwen:
         $format: generation_config.json
     qwen3-coder-480b-a35b-instruct:
       $kind: build
+      $template_class: common
       $description: "Qwen3-Coder-480B-A35B-Instruct: a mixture of 160 experts, 35B active, for
         agentic coding; non-thinking chat, 256K context. 960 GB in bf16."
       $license: Apache-2.0
@@ -1202,28 +975,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: true
       reasoning: false
       parameters: 480154875392
       $hub:
         $repo: Qwen/Qwen3-Coder-480B-A35B-Instruct
         $revision: 9d90cf8fca1bf7b7acca42d3fc9ae694a2194069
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -1505,26 +1262,10 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       $hub:
         $repo: Qwen/Qwen3-4B-SafeRL
         $revision: 1b95ccb88cabaf284ffb6968719c40ae6cd4085b
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -1551,6 +1292,7 @@ qwen:
         $format: generation_config.json
     qwen3guard-gen-0.6b:
       $kind: build
+      $template_class: common
       $description: "Qwen3Guard-Gen-0.6B: safety moderation, rating a prompt or a reply Safe, Unsafe
         or Controversial, with its categories."
       $license: Apache-2.0
@@ -1561,28 +1303,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: true
       reasoning: false
       parameters: 600000000
       $hub:
         $repo: Qwen/Qwen3Guard-Gen-0.6B
         $revision: fada3b2f655b89601929198343c94cd2f64d93cc
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -1613,6 +1339,7 @@ qwen:
         $format: generation_config.json
     qwen3guard-gen-4b:
       $kind: build
+      $template_class: common
       $description: "Qwen3Guard-Gen-4B: safety moderation, rating a prompt or a reply Safe, Unsafe
         or Controversial, with its categories."
       $license: Apache-2.0
@@ -1623,28 +1350,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: true
       reasoning: false
       parameters: 4000000000
       $hub:
         $repo: Qwen/Qwen3Guard-Gen-4B
         $revision: 6ec42827da0c1ff11e7a49dc269d2e810d27e108
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:
@@ -1679,6 +1390,7 @@ qwen:
         $format: generation_config.json
     qwen3guard-gen-8b:
       $kind: build
+      $template_class: common
       $description: "Qwen3Guard-Gen-8B: safety moderation, rating a prompt or a reply Safe, Unsafe
         or Controversial, with its categories."
       $license: Apache-2.0
@@ -1689,28 +1401,12 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: true
       reasoning: false
       parameters: 8000000000
       $hub:
         $repo: Qwen/Qwen3Guard-Gen-8B
         $revision: 4505cb1a6f1864f21f8b27f7daf1b9a1aab6edbb
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       $presets:
         $axes:
           thinking:

@@ -19,7 +19,7 @@ starts from them in full-name order: Whisper's `openai/...` first):
 | `large-v3` | `openai/whisper` | `multilingual` | | both | 1.55e9 | release 2023-11-06, `timestamps: true` |
 | `large-v3-turbo` | `openai/whisper` | `multilingual` | | transcribe only | 8.09e8 | |
 
-Qwen3's `language` is `["*"]`; Whisper's is `[en, "*"]`. The Qwen3 builds have the contract
+Whisper's `language` is `[en]`; Qwen3 lists none. The Qwen3 builds have the contract
 `qwen3-lm`, the Whisper builds `whisper-asr`. The supplemental catalog
 (`fixtures::supplemented_example_stack()`) adds `qwen3-1.7b`.
 
@@ -245,14 +245,15 @@ assert_eq!(build.resources["vocabulary"].set_by.leaf(), "multilingual");
 
 | field | holds |
 |---|---|
-| `name`, `description`, `license`, `origin` | as written |
+| `name`, `description` | as written |
+| `license`, `origin` | its own, or the nearest class's |
 | `template_chain` | the class chain, root first |
 | `memberships`, `facets` | every group the build is in; its group per facet |
 | `contract` | its contract, under `$contracts`: its own `$contract`, or the nearest class's |
 | `release` | `{group, released}`, when it joins a release group |
 | `tags` | each tag's value and source, by full name (`TagSource`: `Written` by the build or the class that writes it lowest in the chain, or implied by an `Axis`, a `Facet` or the `Contract`) |
 | `presets` | the folded `ResolvedPresetSet` |
-| `resources`, `args` | the contract's resource slots and argument slots, bound: each slot's resource (or value) and who bound it |
+| `resources`, `args` | the contract's resource slots and argument slots, bound: each slot's resource (or value, merged down the chain) and who bound it (lowest) |
 | `revisions`, `revision` | its `$revisions` table, if any; the revision it is at (`None` for the row) |
 
 A build with `$revisions` can be had at another commit of its repo: `at_revision` is the build at
@@ -398,7 +399,7 @@ with the stage and why.
 ### Derived keys
 
 A derive step adds tags the catalog doesn't hold. A query reads a derived key `k` as the `$`
-word `$k`, so it can't collide with a catalog name. `SelectEnv::with_derive` refuses a key that
+word `$k`, so it can't collide with a catalog name. `SelectEnv::try_with_derive` refuses a key that
 is a `$` word the language defines.
 
 ```rust
@@ -433,7 +434,7 @@ let gigabytes = DeriveEach {
     },
 };
 let steps: Vec<&dyn DeriveTags> = vec![&gigabytes];
-let env = SelectEnv::with_derive(&stack, steps).unwrap();
+let env = SelectEnv::try_with_derive(&stack, steps).unwrap();
 let query = SelectQuery::from_yaml(
     "{kind: build, run: [{keep: {$gigabytes: {le: 2}}}, {order: {asc: $gigabytes}}]}",
 )
@@ -473,10 +474,10 @@ starts with `$`.** A `$` word can never be a name, so nothing is reserved.
 | `$name` | the build's full name |
 | `$presets` | can take these presets together |
 | `$released` | the release time the build joined its release group with |
-| `$license`, `$origin` | the build's fields |
+| `$license`, `$origin` | the build's fields, resolved |
 | `$parent` | the naming scope, exactly (a bare name tests membership by closure) |
 | `$template_class` | the direct class (a bare class name tests the whole chain) |
-| `$contract` | the build's contract, by its name in `$contracts`; `eq` also matches the contracts nested in it, its variants |
+| `$contract` | the build's contract, by its name in `$contracts`; `eq` also matches the contracts nested in it, its variants (not a contract that extends it with `$base`, which keeps its own name) |
 | `$k` | a derived key `k` |
 
 Words where no names appear stay bare: stage names, value-test words and weighing words.
@@ -544,7 +545,10 @@ chooses.
 | `{exists: true}` | any | has a value |
 
 A build without a value fails every test but `{exists: false}`. A `languages` tag contains a
-language by RFC 4647 filtering: `en` contains `en-US`, not the other way round.
+language by RFC 4647 filtering: `en` contains `en-US`, not the other way round; it contains `*`,
+any language, whatever it lists. A list names the languages a model handles well, never the ones
+it refuses: a model may handle a language it doesn't list, less well, which is what `match`'s
+`else` weighs.
 
 ### Weighing
 
@@ -628,23 +632,23 @@ N` keeps the first N.
 - limit: 2
 # qwen3-0.6b, qwen3-4b-thinking-2507
 
-# British English, accepting builds that list only `en`, and none that merely wildcard it.
+# British English, accepting builds that list only `en`, and none that don't list it.
 - weigh: {by: [{match: {language: en-GB}, truncated: 0.8, else: 0.4}]}
 - keep: {$weight: {ge: 0.5}}
 - order: {desc: $weight}
-# the Whisper builds (0.8 each); Qwen3's `"*"` weighs 0.4, below the cut
+# the Whisper builds (0.8 each); Qwen3, listing no language, weighs 0.4, below the cut
 ```
 
 ## The CLI
 
 ```sh
 bunsen-tool catalog select <names> <flags>
-bunsen-tool catalog --catalog local.yml select <names> <flags>
+bunsen-tool catalog --catalog-ext-path local.yml select <names> <flags>
 ```
 
-`bunsen-tool catalog` runs over the built-in catalog, and the dev crate's `pretrained-catalog` runs
-the same commands over the example catalogs, without the model kits; `--catalog` imports an
-extension over either. It stands in for a tool that chooses builds, and takes the stages the same
+`bunsen-tool catalog` runs over the process catalog (the built-in one and its extensions), and the dev
+crate's `pretrained-catalog` runs the same commands over the example catalogs, without the model kits;
+`--catalog-ext-path` and `--catalog-ext-yaml` import extensions over either. It stands in for a tool that chooses builds, and takes the stages the same
 way the tools' `--select` does: the names are one `from`, then each `--select`'s stages, then each
 `--unset`. `--on`, `--off` and `--preset` are the presets the tool applies, and the prefix that
 keeps only the builds that can take them.
@@ -735,10 +739,11 @@ Every failure is a `BunsenError`. A catalog problem carries a `CatalogProblem` a
 `CatalogRule` it breaks, a message, and, where known, the entry and the catalog it was found in.
 An import that finds several problems returns one error whose cause is a `Multiple` of them.
 `CatalogErrorExt` reads either: `problems()`, `has(rule)`, `mentions(text)`, `rule()`,
-`problem_message()` and `problem_lines()`. A `Lookup` rule is a
-[`Lookup`](crate::errors::BunsenErrorKind::Lookup) error; every other rule is a
-[`Policy`](crate::errors::BunsenErrorKind::Policy) error: a catalog or a request read from
-outside the program that breaks it.
+`problem_message()` and `problem_lines()`. A `Lookup` rule is an
+[`Absent`](crate::errors::BunsenErrorCategory::Absent) error; every other rule is a
+[`Constraint`](crate::errors::BunsenErrorCategory::Constraint) error. Both are blamed on the
+[`User`](crate::errors::BunsenBlame::User): a catalog or a request read from outside the program
+breaks the rule.
 
 | rule | raised by |
 |---|---|

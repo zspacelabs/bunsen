@@ -5,7 +5,6 @@ qwen3-asr:
   $facet: family
   $description: Qwen's Qwen3-ASR speech recognizers.
   $requires:
-    - language
     - translate
     - parameters
 fermion:
@@ -51,6 +50,7 @@ fermion:
         text:
           d_ff: 3072
           d_model: 1024
+          dense_layers: []
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
@@ -66,6 +66,7 @@ fermion:
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
+          sparse_step: 1
           tied_head: true
     $hub:
       $repo: FermionResearch/Phonon-1
@@ -114,6 +115,7 @@ fermion:
         text:
           d_ff: 3072
           d_model: 1024
+          dense_layers: []
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
@@ -129,6 +131,7 @@ fermion:
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
+          sparse_step: 1
           tied_head: true
     $hub:
       $repo: FermionResearch/Phonon-1-Micro
@@ -177,6 +180,7 @@ fermion:
         text:
           d_ff: 3072
           d_model: 1024
+          dense_layers: []
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
@@ -192,6 +196,7 @@ fermion:
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
+          sparse_step: 1
           tied_head: true
     $hub:
       $repo: FermionResearch/Phonon-1-Big
@@ -214,10 +219,38 @@ qwen:
     $join:
       - qwen3-asr
     parameters: 800000000
+    # The card's 30 languages.
     language:
-      - en
       - zh
-      - "*"
+      - en
+      - yue
+      - ar
+      - de
+      - fr
+      - es
+      - pt
+      - id
+      - it
+      - ko
+      - ru
+      - th
+      - vi
+      - ja
+      - tr
+      - hi
+      - ms
+      - nl
+      - sv
+      - da
+      - fi
+      - pl
+      - cs
+      - fil
+      - fa
+      - el
+      - hu
+      - mk
+      - ro
     translate: false
     scores:
       wer.en: 6.31
@@ -255,10 +288,38 @@ qwen:
     $join:
       - qwen3-asr
     parameters: 2000000000
+    # The card's 30 languages.
     language:
-      - en
       - zh
-      - "*"
+      - en
+      - yue
+      - ar
+      - de
+      - fr
+      - es
+      - pt
+      - id
+      - it
+      - ko
+      - ru
+      - th
+      - vi
+      - ja
+      - tr
+      - hi
+      - ms
+      - nl
+      - sv
+      - da
+      - fi
+      - pl
+      - cs
+      - fil
+      - fa
+      - el
+      - hu
+      - mk
+      - ro
     translate: false
     scores:
       wer.en: 5.76

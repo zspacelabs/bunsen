@@ -15,7 +15,7 @@ use crate::{
     support::testing::assert_io_close,
 };
 
-/// A decoder with its toy input, as [`check_decoder_toy`] runs it: the
+/// A decoder with its toy input, as [`assert_decoder_toy`] runs it: the
 /// logits of any range of its positions, through a KV cache that holds the
 /// positions before the range, or through none.
 pub trait DecoderToy {
@@ -58,7 +58,7 @@ pub const KV_CACHE_STORAGES: [KVCacheStorage; 4] = [
 ///
 /// # Panics
 /// When a check fails; the message names the storage.
-pub fn check_decoder_toy(
+pub fn assert_decoder_toy(
     toy: &impl DecoderToy,
     uncached: Tensor<3>,
     cached: Tensor<3>,

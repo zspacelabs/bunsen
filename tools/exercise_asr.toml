@@ -1,8 +1,8 @@
-# What `tools/exercise_asr.py` runs: `bunsen-tool asr`, built for one GPU backend,
+# What `tools/exercise_asr.py` runs: `bunsen-tool speech`, built for one GPU backend,
 # over a real clip, one command line per case.
 #
 # `defaults` is every kit with its default model, as a user meets it: each
-# family, each profile, Silero's VAD gate, and the diarizer. `all` is every
+# family, each preset, Silero's VAD gate, and the diarizer. `all` is every
 # model every family and the diarizer list, read from `list` when it runs,
 # so a new row is exercised without an edit here.
 
@@ -16,62 +16,62 @@ transcript = "crates/dev/bunsen-test-audio/testdata/jfk_moon.txt"
 # or two worse. Numbers are normalized (`35` is `thirty-five`) before scoring.
 max_wer = 0.35
 
-# The families `all` lists, and the diarizer, by their `bunsen-tool asr` commands.
+# The families `all` lists, by their `--family` names.
 families = ["parakeet", "qwen3-asr", "voxtral", "whisper"]
 
 # `kind` says what the output is: `text`, scored against the transcript, or
 # `turns`, checked for at least one speaker turn. `args` follow
-# `bunsen-tool asr`; `--json`, `--quiet` and the clip are added.
+# `bunsen-tool speech`; `--json`, `--quiet` and the clip are added.
 
 [[defaults]]
 name = "parakeet (default model)"
 kind = "text"
-args = ["family", "parakeet", "transcribe"]
+args = ["transcribe", "run", "--family", "parakeet"]
 
 [[defaults]]
 name = "qwen3-asr (default model)"
 kind = "text"
-args = ["family", "qwen3-asr", "transcribe"]
+args = ["transcribe", "run", "--family", "qwen3-asr"]
 
 [[defaults]]
 name = "voxtral (default model)"
 kind = "text"
-args = ["family", "voxtral", "transcribe"]
+args = ["transcribe", "run", "--family", "voxtral"]
 
 [[defaults]]
 name = "whisper (default model)"
 kind = "text"
-args = ["family", "whisper", "transcribe"]
+args = ["transcribe", "run", "--family", "whisper"]
 
 [[defaults]]
 name = "whisper, Silero VAD gate"
 kind = "text"
-args = ["family", "whisper", "transcribe", "--preset", "conservative"]
+args = ["transcribe", "run", "--family", "whisper", "--emission", "conservative"]
 
 [[defaults]]
 name = "parakeet, Silero VAD gate"
 kind = "text"
-args = ["family", "parakeet", "transcribe", "--preset", "conservative"]
+args = ["transcribe", "run", "--family", "parakeet", "--emission", "conservative"]
 
 [[defaults]]
-name = "profile en"
+name = "preset en"
 kind = "text"
-args = ["transcribe", "--profile", "en"]
+args = ["transcribe", "run", "--preset", "en"]
 
 [[defaults]]
-name = "profile multi"
+name = "preset multi"
 kind = "text"
-args = ["transcribe", "--profile", "multi"]
+args = ["transcribe", "run", "--preset", "multi"]
 
 [[defaults]]
-name = "profile translate-en"
+name = "preset translate-en"
 kind = "text"
-args = ["transcribe", "--profile", "translate-en"]
+args = ["transcribe", "run", "--preset", "translate-en"]
 
 [[defaults]]
-name = "profile en, diarized"
+name = "preset en, diarized"
 kind = "text"
-args = ["transcribe", "--profile", "en", "--diarize"]
+args = ["transcribe", "run", "--preset", "en", "--diarize"]
 
 [[defaults]]
 name = "diarize (default model)"

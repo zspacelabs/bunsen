@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::speech::vad::silero_vad::pretrained::SileroConstructConfig,
 };
 
@@ -40,7 +40,7 @@ pub const SILERO_CATALOG_CONTRACT: &str = "silero-vad";
 /// revision of `snakers4/silero-vad`.
 pub fn default_silero_providers() -> Vec<Arc<dyn BuildProvider>> {
     let providers: Vec<Arc<dyn BuildProvider>> = vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(SILERO_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(SILERO_CATALOG_CONTRACT),
     )];
     providers
 }
@@ -52,11 +52,13 @@ pub fn default_silero_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// [`SileroVadCollection`](crate::kits::speech::vad::silero_vad::SileroVadCollection)
 /// of the 16 kHz model, from upstream's safetensors.
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_silero_factory() -> BunsenResult<BuildFactory<SileroConstructConfig>> {
-    BuildFactory::new().with_providers(default_silero_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_silero_factory() -> BuildFactory<SileroConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_silero_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -70,22 +72,22 @@ mod tests {
     /// name, finds nothing.
     #[test]
     fn test_only_upstream_is_listed() {
-        let factory = default_silero_factory().unwrap();
+        let factory = default_silero_factory();
         assert_eq!(factory.kit(), SILERO_KIT);
         assert_eq!(factory.ids(), ["catalog:silero/silero_vad/vad-16k"]);
-        ErrorMatcher::lookup().assert_err(&factory.lookup("vad"));
+        ErrorMatcher::absent().assert_err(&factory.lookup("vad"));
     }
 
     /// Upstream's row is pinned to one URL, and answers by its qualified and
     /// short names.
     #[test]
     fn test_the_upstream_row_is_pinned_and_named() {
-        let map = crate::data::catalog::BuiltinCatalog::get()
+        let map = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("vad-16k")
             .unwrap()
             .resource_set();
-        map.validate().unwrap();
+        map.validate();
         let r = map.get(CHECKPOINT).unwrap();
         assert!(r.is_pinned());
         assert_eq!(
@@ -95,7 +97,7 @@ mod tests {
             ]
         );
 
-        let factory = default_silero_factory().unwrap();
+        let factory = default_silero_factory();
         for spec in ["catalog:silero/vad-16k", "silero/vad-16k", "vad-16k"] {
             assert_eq!(
                 factory.lookup(spec).unwrap().1.name,

@@ -1,6 +1,9 @@
 use super::*;
 use crate::{
-    data::pretrained::Prefabs,
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::deit::DeiTContractConfig,
@@ -25,11 +28,11 @@ fn config(
     .unwrap()
 }
 
-/// Each prefab is a timm architecture of its name.
+/// Each architecture class is a timm architecture of its name.
 #[test]
-fn test_prefab_architectures_map() {
-    for name in DeiTContractConfig::prefab_names() {
-        let want = DeiTContractConfig::expect_prefab(name);
+fn test_architecture_classes_map() {
+    for name in architecture_names("deit-classifier").unwrap().iter() {
+        let want = architecture_geometry::<DeiTContractConfig>("deit-classifier", &name).unwrap();
         assert_config_eq(
             name,
             &deit_contract_config(&config(name, want.vit.image_size)).unwrap(),
@@ -37,6 +40,6 @@ fn test_prefab_architectures_map() {
         );
     }
     ErrorMatcher::unsupported()
-        .message_contains("timm's vit_base_patch16_224: the deit kit builds")
+        .message_contains("no `deit-classifier` architecture")
         .assert_err(&deit_contract_config(&config("vit_base_patch16_224", 224)));
 }

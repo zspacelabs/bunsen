@@ -106,13 +106,13 @@ fn open_state_dict(path: &Path) -> PytorchStore {
 /// names; `defaults` declares the rest.
 ///
 /// # Errors
-/// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when `path` is missing
-///   or forbidden;
-/// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource), with
-///   the [`PytorchStoreError`](burn::store::PytorchStoreError) as its cause,
-///   when the file is not a `PyTorch` checkpoint; without one, naming a tensor
-///   the layout requires and the checkpoint lacks, or has at another rank;
-/// - [`Sys`](crate::errors::BunsenErrorKind::Sys) when reading it fails
+/// - [`Absent`](crate::errors::BunsenErrorCategory::Absent) when `path` is
+///   missing or forbidden;
+/// - [`Malformed`](crate::errors::BunsenErrorCategory::Malformed), with the
+///   [`PytorchStoreError`](burn::store::PytorchStoreError) as its cause, when
+///   the file is not a `PyTorch` checkpoint; without one, naming a tensor the
+///   layout requires and the checkpoint lacks, or has at another rank;
+/// - [`Sys`](crate::errors::BunsenErrorCategory::Sys) when reading it fails
 ///   otherwise.
 pub fn whisper_config_from_path(
     path: impl AsRef<Path>,
@@ -131,7 +131,7 @@ pub fn whisper_config_from_path(
             .get_tensor(tensor)
             .map_err(pytorch_store_error(path))?
             .ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
+                BunsenError::malformed(format!(
                     "{}: not an OpenAI Whisper checkpoint: no {tensor}",
                     path.display()
                 ))
@@ -141,7 +141,7 @@ pub fn whisper_config_from_path(
         if shape.len() == rank {
             Ok(shape)
         } else {
-            Err(BunsenError::invalid_resource(format!(
+            Err(BunsenError::malformed(format!(
                 "{}: {tensor} has shape {shape:?}, not rank {rank}",
                 path.display()
             )))
@@ -199,7 +199,7 @@ pub fn load_whisper_tensors(
 /// placed under `policy`.
 ///
 /// # Errors
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when `loaded` has no
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when `loaded` has no
 /// checkpoint; as [`ModuleInit::try_init`] for `config`,
 /// [`load_whisper_tensors`] and
 /// [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
@@ -210,6 +210,6 @@ pub fn load_whisper(
     policy: crate::data::formats::LoadPolicy,
 ) -> BunsenResult<Whisper> {
     let mut module: Whisper = config.try_init(device)?;
-    load_whisper_tensors(&mut module, loaded.expect(CHECKPOINT)?)?;
+    load_whisper_tensors(&mut module, loaded.try_path(CHECKPOINT)?)?;
     policy.place(module, device, |_| true)
 }

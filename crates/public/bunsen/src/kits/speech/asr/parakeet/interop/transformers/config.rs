@@ -22,7 +22,7 @@ use crate::{
 };
 
 /// The [`ParakeetTdtConfig`] of a parsed `transformers` `ParakeetForTDT`
-/// `config.json`: what an `hf:` repo's geometry is.
+/// `config.json`: what a `transformers` repo's geometry is.
 ///
 /// The encoder's sizes, the prediction network's width and depth, the
 /// vocabulary and the durations come from the file. What bunsen's model fixes
@@ -30,21 +30,21 @@ use crate::{
 /// front end's), and depthwise-striding subsampling of kernel 3 and stride 2.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Parakeet is not (a CTC model,
 /// another subsampling).
 pub fn parakeet_tdt_config(c: &TransformersConfigJson) -> BunsenResult<ParakeetTdtConfig> {
-    c.expect_str("model_type", "parakeet_tdt")?;
+    c.check_str("model_type", "parakeet_tdt")?;
     let e = c.section("encoder_config")?;
-    e.expect_eq("num_mel_bins", e.usize("num_mel_bins")?, 128)?;
-    e.expect_eq(
+    e.check_eq("num_mel_bins", e.usize("num_mel_bins")?, 128)?;
+    e.check_eq(
         "subsampling_conv_kernel_size",
         e.usize("subsampling_conv_kernel_size")?,
         3,
     )?;
-    e.expect_eq(
+    e.check_eq(
         "subsampling_conv_stride",
         e.usize("subsampling_conv_stride")?,
         2,

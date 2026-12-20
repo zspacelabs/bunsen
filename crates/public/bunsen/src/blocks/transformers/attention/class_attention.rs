@@ -57,7 +57,7 @@ impl ModuleInit<ClassAttention> for ClassAttentionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no heads, or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no heads, or
     /// heads that don't divide the width.
     fn try_init(
         &self,
@@ -89,11 +89,16 @@ impl ModuleInit<ClassAttention> for ClassAttentionConfig {
     }
 }
 
-/// The class token's attention over every token (timm's `ClassAttn`): its
-/// one query is the first token's; its keys and values every token's.
+/// The class token's attention over every token: its one query is the first
+/// token's; its keys and values every token's.
 ///
-/// Its projections are `c_q`, `c_k`, `c_v` and `c_proj` (timm's `q`, `k`,
-/// `v` and `proj`). Built by [`ClassAttentionConfig`].
+/// Its projections are `c_q`, `c_k`, `c_v` and `c_proj`. Built by
+/// [`ClassAttentionConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `ClassAttn`; it names the projections `q`, `k`, `v` and
+/// `proj`.
 #[derive(Module, Debug)]
 pub struct ClassAttention {
     /// The attention heads.
@@ -157,7 +162,7 @@ mod tests {
         support::testing::cpu_device,
     };
 
-    /// No heads, or heads that don't split the width, are `Illegal`; the
+    /// No heads, or heads that don't split the width, are `Constraint`; the
     /// class token's update is one token wide.
     #[test]
     fn test_class_attention() {
@@ -166,7 +171,7 @@ mod tests {
             (ClassAttentionConfig::new(16, 0), "n_heads"),
             (ClassAttentionConfig::new(16, 3), "d_model"),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(field)
                 .assert_err(&config.try_init(&device));
         }

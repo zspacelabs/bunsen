@@ -2,10 +2,6 @@
 
 use alloc::{
     boxed::Box,
-    string::{
-        String,
-        ToString,
-    },
     sync::Arc,
     vec,
     vec::Vec,
@@ -17,16 +13,11 @@ use crate::{
     data::{
         builds::{
             BuildFactory,
-            BuildProvider,
-            BuildRef,
+            KitFactory,
+            kit_named,
         },
-        catalog::resolve::ResolvedBuild,
         formats::LoadPolicy,
-        pretrained::Prefabs,
-        resources::{
-            LoadedResourceSet,
-            ResourceCache,
-        },
+        resources::ResourceCache,
     },
     errors::BunsenResult,
     kits::images::{
@@ -52,62 +43,22 @@ use crate::{
         support::{
             card::ImageModelCard,
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
         },
     },
 };
 
-/// One image classification kit's pretrained pathway, type-erased: what a
-/// tool needs to list a kit's checkpoints and load one, whatever its model.
+/// One image classification kit's pretrained pathway, type-erased: a
+/// [`KitFactory`] that also names the kit's contract and loads its
+/// checkpoints as any kit's classifier.
 ///
 /// Every kit's [`BuildFactory`] is one ([`image_kit_factories`] lists them).
-pub trait ImageKitFactory {
-    /// The kit's name: its rows' `kit` tag.
-    fn kit(&self) -> &'static str;
-
-    /// The kit's architectures, by timm's names: its prefabs'.
-    fn architectures(&self) -> Vec<&'static str>;
-
-    /// The factory's providers, in search order.
-    fn providers(&self) -> Vec<Arc<dyn BuildProvider>>;
-
-    /// The factory's rows, by id, in order.
-    ///
-    /// # Errors
-    /// When a listed id doesn't look up.
-    fn rows(&self) -> BunsenResult<Vec<(String, ResolvedBuild)>>;
-
-    /// The provider that names `name`, and its build.
-    ///
-    /// # Errors
-    /// As [`BuildFactory::lookup`].
-    fn lookup(
-        &self,
-        name: &str,
-    ) -> BunsenResult<(String, ResolvedBuild)>;
-
-    /// The build `name` resolves to through the factory.
-    ///
-    /// # Errors
-    /// As [`BuildFactory::resolve`].
-    fn resolve(
-        &self,
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<BuildRef>;
-
-    /// The checkpoint `name`'s files, fetched into `cache`: its id, and the
-    /// loaded set.
-    ///
-    /// # Errors
-    /// As resolving, planning and loading the build.
-    fn fetch(
-        &self,
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<(String, LoadedResourceSet)>;
+pub trait ImageKitFactory: KitFactory {
+    /// The contract the kit's builds are of, by its name in `$contracts`
+    /// (`resnet-classifier`).
+    fn catalog_contract(&self) -> &'static str;
 
     /// The checkpoint `name`, loaded on `device` under `policy`: the model as
     /// any kit's classifier, and its card.
@@ -123,53 +74,13 @@ pub trait ImageKitFactory {
     ) -> BunsenResult<(Box<dyn ImageClassifier>, ImageModelCard)>;
 }
 
-impl<C> ImageKitFactory for BuildFactory<TimmConstructConfig<C>>
+impl<C> ImageKitFactory for BuildFactory<ImageConstructConfig<C>>
 where
-    C: TimmImageContract + Prefabs,
+    C: ImageKitContract,
     C::Model: ImageClassifier + Clone + 'static,
 {
-    fn kit(&self) -> &'static str {
-        C::KIT
-    }
-
-    fn architectures(&self) -> Vec<&'static str> {
-        C::prefab_names()
-    }
-
-    fn providers(&self) -> Vec<Arc<dyn BuildProvider>> {
-        BuildFactory::providers(self).to_vec()
-    }
-
-    fn rows(&self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-        self.ids()
-            .into_iter()
-            .map(|id| Ok((id.clone(), BuildFactory::lookup(self, &id)?.1)))
-            .collect()
-    }
-
-    fn lookup(
-        &self,
-        name: &str,
-    ) -> BunsenResult<(String, ResolvedBuild)> {
-        BuildFactory::lookup(self, name)
-    }
-
-    fn resolve(
-        &self,
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<BuildRef> {
-        Ok(BuildFactory::resolve(self, name, cache)?.model)
-    }
-
-    fn fetch(
-        &self,
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<(String, LoadedResourceSet)> {
-        let model = BuildFactory::resolve(self, name, cache)?;
-        let map = model.plan(cache)?;
-        Ok((model.id().to_string(), cache.load(&map)?))
+    fn catalog_contract(&self) -> &'static str {
+        C::CATALOG_CONTRACT
     }
 
     fn load(
@@ -184,6 +95,9 @@ where
     }
 }
 
+/// The image classifier a caller loads when it names none.
+pub const DEFAULT_IMAGE_CLASSIFIER_MODEL: &str = "timm/resnet50.a1_in1k";
+
 /// Every image classification kit's factory, in the order a listing shows
 /// them: the conv nets, then the transformers. A new kit is one entry here.
 ///
@@ -191,28 +105,26 @@ where
 /// When a kit's factory doesn't build.
 pub fn image_kit_factories() -> BunsenResult<Vec<Box<dyn ImageKitFactory>>> {
     Ok(vec![
-        Box::new(default_resnet_factory()?),
-        Box::new(default_resnetv2_factory()?),
-        Box::new(default_res2net_factory()?),
-        Box::new(default_resnest_factory()?),
-        Box::new(default_sknet_factory()?),
-        Box::new(default_regnet_factory()?),
-        Box::new(default_yolo_cls_factory()?),
-        Box::new(default_vit_factory()?),
-        Box::new(default_deit_factory()?),
-        Box::new(default_beit_factory()?),
-        Box::new(default_cait_factory()?),
-        Box::new(default_xcit_factory()?),
-        Box::new(default_swin_v1_factory()?),
-        Box::new(default_swin_v2_factory()?),
+        Box::new(default_resnet_factory()),
+        Box::new(default_resnetv2_factory()),
+        Box::new(default_res2net_factory()),
+        Box::new(default_resnest_factory()),
+        Box::new(default_sknet_factory()),
+        Box::new(default_regnet_factory()),
+        Box::new(default_yolo_cls_factory()),
+        Box::new(default_vit_factory()),
+        Box::new(default_deit_factory()),
+        Box::new(default_beit_factory()),
+        Box::new(default_cait_factory()),
+        Box::new(default_xcit_factory()),
+        Box::new(default_swin_v1_factory()),
+        Box::new(default_swin_v2_factory()),
     ])
 }
 
 /// The kit a checkpoint name loads through, among `kits`: the one whose
-/// catalog names it; else, for a hub repo (`hf:timm/vit_base_patch16_224.x`),
-/// the one with a prefab of the repo's architecture; else the first
-/// (`ResNet`, in [`image_kit_factories`]' order), whose factory then says
-/// what it is missing.
+/// catalog names it; else the first (`ResNet`, in [`image_kit_factories`]'
+/// order), whose factory then says what it is missing.
 ///
 /// # Panics
 /// When `kits` is empty.
@@ -220,26 +132,19 @@ pub fn image_kit_for<'k>(
     kits: &'k [Box<dyn ImageKitFactory>],
     name: &str,
 ) -> &'k dyn ImageKitFactory {
-    if let Some(kit) = kits.iter().find(|kit| {
-        kit.lookup(name)
-            .is_ok_and(|(provider, _)| provider == "catalog")
-    }) {
-        return kit.as_ref();
-    }
-    let repo = name.rsplit('/').next().unwrap_or(name);
-    let architecture = repo.split('.').next().unwrap_or(repo);
-    kits.iter()
-        .find(|kit| kit.architectures().contains(&architecture))
-        .unwrap_or_else(|| kits.first().expect("an image kit"))
-        .as_ref()
+    kit_named(kits, name).unwrap_or_else(|| kits.first().expect("an image kit").as_ref())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::catalog::{
+        BunsenCatalogStack,
+        document::EntryKind,
+    };
 
-    /// A catalog name loads through the kit whose catalog has it; a hub repo
-    /// through the kit of its architecture; anything else through `ResNet`.
+    /// A catalog name loads through the kit whose catalog has it; anything
+    /// else through `ResNet`.
     #[test]
     fn test_image_kit_for() {
         let kits = image_kit_factories().unwrap();
@@ -247,36 +152,113 @@ mod tests {
             ("timm/resnet50.a1_in1k", "resnet"),
             ("resnet50", "resnet"),
             ("timm/vit_base_patch16_224.augreg2_in21k_ft_in1k", "vit"),
-            ("hf:timm/vit_base_patch16_224.mine", "vit"),
             ("timm/deit_base_distilled_patch16_224.fb_in1k", "deit"),
-            ("hf:timm/deit3_small_patch16_224.mine", "deit"),
             ("timm/beit_base_patch16_224.in22k_ft_in22k_in1k", "beit"),
-            ("hf:timm/beitv2_large_patch16_224.mine", "beit"),
             ("timm/cait_s24_224.fb_dist_in1k", "cait"),
-            ("hf:timm/cait_m48_448.mine", "cait"),
             ("timm/xcit_small_12_p16_224.fb_in1k", "xcit"),
-            ("hf:timm/xcit_large_24_p8_384.mine", "xcit"),
-            ("timm/swin_s3_tiny_224.ms_in1k", "swin-v1"),
-            ("hf:timm/swin_tiny_patch4_window7_224.mine", "swin-v1"),
-            ("timm/swinv2_tiny_window8_256.ms_in1k", "swin-v2"),
-            ("hf:timm/swinv2_base_window12_192.mine", "swin-v2"),
+            ("timm/swin_s3_tiny_224.ms_in1k", "swin_v1"),
+            ("timm/swinv2_tiny_window8_256.ms_in1k", "swin_v2"),
             ("timm/regnety_032.ra_in1k", "regnet"),
             ("timm/regnety_320.seer", "regnet"),
-            ("hf:timm/regnetx_002.mine", "regnet"),
             ("timm/resnetv2_50x1_bit.goog_in21k_ft_in1k", "resnetv2"),
-            ("hf:timm/resnetv2_50.mine", "resnetv2"),
             ("timm/res2net50_26w_4s.in1k", "res2net"),
-            ("hf:timm/res2next50.mine", "res2net"),
             ("timm/resnest50d.in1k", "resnest"),
-            ("hf:timm/resnest14d.mine", "resnest"),
             ("timm/skresnet18.ra_in1k", "sknet"),
-            ("hf:timm/skresnext50_32x4d.mine", "sknet"),
-            ("ultralytics/yolov8n-cls", "yolo-cls"),
-            ("yolov8x-cls", "yolo-cls"),
-            ("hf:timm/resnet18.mine", "resnet"),
-            ("hf:someone/unknown", "resnet"),
+            ("ultralytics/yolov8n-cls", "yolo_cls"),
+            ("yolov8x-cls", "yolo_cls"),
+            ("someone/unknown", "resnet"),
         ] {
             assert_eq!(image_kit_for(&kits, name).kit(), kit, "{name}");
+        }
+    }
+
+    /// Every timm architecture is a template class of its kit's family, in
+    /// the built-in catalog: its contract, its `architecture` tag, and a
+    /// geometry that reads as its kit's config; every timm row names its
+    /// class.
+    #[test]
+    fn test_the_architecture_classes_read_as_their_kits_configs() {
+        use crate::{
+            data::catalog::{
+                CatalogName,
+                builtin_stack,
+                catalog_architectures,
+            },
+            kits::images::classification::{
+                beit::BEiTContractConfig,
+                cait::CaiTContractConfig,
+                deit::DeiTContractConfig,
+                regnet::RegNetContractConfig,
+                res2net::Res2NetContractConfig,
+                resnest::ResNeStContractConfig,
+                resnet::ResNetContractConfig,
+                resnetv2::ResNetV2ContractConfig,
+                sknet::SKNetContractConfig,
+                swin::{
+                    v1::SwinV1ContractConfig,
+                    v2::SwinV2ContractConfig,
+                },
+                vit::ViTContractConfig,
+                xcit::XCiTContractConfig,
+            },
+        };
+
+        fn check<C: serde::de::DeserializeOwned>(
+            _stack: &BunsenCatalogStack,
+            kit: &str,
+        ) -> usize {
+            let architectures = catalog_architectures(&format!("{kit}-classifier")).unwrap();
+            for architecture in &architectures {
+                assert_eq!(
+                    architecture.class.to_string(),
+                    format!("{kit}/{}", architecture.name)
+                );
+                if let Err(e) = serde_json::from_value::<C>(architecture.geometry.clone()) {
+                    panic!("{}: {e}", architecture.class);
+                }
+            }
+            architectures.len()
+        }
+
+        let stack = builtin_stack().unwrap();
+        let classes = check::<ResNetContractConfig>(&stack, "resnet")
+            + check::<RegNetContractConfig>(&stack, "regnet")
+            + check::<ResNetV2ContractConfig>(&stack, "resnetv2")
+            + check::<Res2NetContractConfig>(&stack, "res2net")
+            + check::<ResNeStContractConfig>(&stack, "resnest")
+            + check::<SKNetContractConfig>(&stack, "sknet")
+            + check::<ViTContractConfig>(&stack, "vit")
+            + check::<DeiTContractConfig>(&stack, "deit")
+            + check::<BEiTContractConfig>(&stack, "beit")
+            + check::<CaiTContractConfig>(&stack, "cait")
+            + check::<XCiTContractConfig>(&stack, "xcit")
+            + check::<SwinV1ContractConfig>(&stack, "swin-v1")
+            + check::<SwinV2ContractConfig>(&stack, "swin-v2");
+        assert_eq!(classes, 368);
+
+        // Every timm row names its architecture's class.
+        let timm = stack
+            .of_kind(EntryKind::Build)
+            .into_iter()
+            .map(|b| b.name().clone())
+            .filter(|n| n.to_string().starts_with("timm/"));
+        for build in timm {
+            let resolved = stack.resolve_build(&build).unwrap();
+            // The dataset rows timm publishes are no classifier's.
+            if !resolved
+                .contract
+                .as_ref()
+                .and_then(CatalogName::contract_path)
+                .is_some_and(|c| c.ends_with("-classifier"))
+            {
+                continue;
+            }
+            let arch = build.leaf().split('.').next().unwrap().to_string();
+            assert_eq!(
+                resolved.template_chain.last().map(|c| c.leaf().to_string()),
+                Some(arch),
+                "{build}"
+            );
         }
     }
 
@@ -288,8 +270,8 @@ mod tests {
         assert_eq!(
             names,
             [
-                "resnet", "resnetv2", "res2net", "resnest", "sknet", "regnet", "yolo-cls", "vit",
-                "deit", "beit", "cait", "xcit", "swin-v1", "swin-v2"
+                "resnet", "resnetv2", "res2net", "resnest", "sknet", "regnet", "yolo_cls", "vit",
+                "deit", "beit", "cait", "xcit", "swin_v1", "swin_v2"
             ]
         );
         for kit in &kits {

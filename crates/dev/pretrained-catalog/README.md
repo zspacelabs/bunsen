@@ -6,14 +6,14 @@ catalog document, and its `usage` page the API and the select language.
 
 ## The CLI
 
-The commands are `bunsen_app::catalog`, which `bunsen-tool catalog` runs over the built-in
-catalog. The `pretrained-catalog` bin here runs the same commands over the example catalogs,
-without the model kits bunsen-tool builds, so it builds quickly; `--catalog` imports an extension
-over them:
+The commands are `bunsen_app::catalog`, which `bunsen-tool catalog` runs over the process
+catalog (the built-in one and its extensions). The `pretrained-catalog` bin here runs the same
+commands over the example catalogs, without the model kits bunsen-tool builds, so it builds
+quickly; `--catalog-ext-path` and `--catalog-ext-yaml` import extensions over them:
 
 ```sh
 cargo run -p pretrained-catalog -- <command>                         # the examples
-cargo run -p pretrained-catalog -- --catalog local.yml <command>     # with an extension
+cargo run -p pretrained-catalog -- --catalog-ext-path local.yml <command>  # with an extension
 ```
 
 | command | does |

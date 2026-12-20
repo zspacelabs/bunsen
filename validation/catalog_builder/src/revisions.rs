@@ -27,27 +27,19 @@
 
 use std::collections::BTreeMap;
 
-use bunsen::data::{
-    catalog::{
-        document::OrderedNode,
-        revisions::is_revision_name,
+pub use bunsen::kits::support::pretrained::catalog_build::BRANCHES;
+use bunsen::{
+    data::{
+        catalog::{
+            CatalogErrorExt,
+            document::OrderedNode,
+            revisions::is_revision_name,
+        },
+        resources::hub::HUB_ORIGIN,
     },
-    resources::hub::HUB_ORIGIN,
+    kits::support::pretrained::catalog_build::CatalogRemote,
 };
 use serde::Deserialize;
-
-use crate::{
-    remote::Remote,
-    tree::{
-        children,
-        get,
-        kind_of,
-        string_field,
-    },
-};
-
-/// The builder key that names a table's branches.
-pub const BRANCHES: &str = "$branches";
 
 /// One build's request for a revision table.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,19 +97,20 @@ fn collect(
     path: &mut Vec<String>,
     found: &mut Vec<RevisionRequest>,
 ) -> Result<(), String> {
-    for (key, child) in children(node) {
+    for (key, child) in node.children() {
         path.push(key.clone());
-        if kind_of(child) == Some("build")
-            && let Some(table) = get(child, "$revisions")
-            && get(table, BRANCHES).is_some()
+        if child.kind() == Some("build")
+            && let Some(table) = child.get("$revisions")
+            && table.get(BRANCHES).is_some()
         {
             let at_path = path.join("/");
             let field = |name: &str| {
-                string_field(table, name)
+                table
+                    .string_field(name)
                     .map(str::to_string)
-                    .map_err(|e| format!("{at_path}: `$revisions`: {e}"))
+                    .map_err(|e| format!("{at_path}: `$revisions`: {}", e.problem_message()))
             };
-            let at = match get(table, "$at") {
+            let at = match table.get("$at") {
                 None => BTreeMap::new(),
                 Some(at) => serde_json::from_value(at.clone().into_value())
                     .map_err(|e| format!("{at_path}: `$revisions/$at`: {e}"))?,
@@ -158,11 +151,11 @@ pub fn refs_url(repo: &str) -> String {
 /// # Errors
 /// A refs answer that can't be fetched or doesn't read.
 pub fn hub_branches(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     repo: &str,
 ) -> Result<BTreeMap<String, String>, String> {
     let url = refs_url(repo);
-    let refs: HubRefs = serde_json::from_slice(&remote.get(&url)?)
+    let refs: HubRefs = serde_json::from_slice(&remote.get(&url).map_err(|e| e.to_string())?)
         .map_err(|e| format!("{url}: not a refs answer: {e}"))?;
     Ok(refs
         .branches
@@ -306,7 +299,7 @@ pub struct Generated {
 /// A source that doesn't parse, a refs answer that can't be had, or a table
 /// that [`table`] or [`write_table`] refuses.
 pub fn generate(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     text: &str,
     refresh: bool,
 ) -> Result<Generated, String> {
@@ -325,8 +318,9 @@ pub fn generate(
 
 #[cfg(test)]
 mod tests {
+    use bunsen::kits::support::pretrained::catalog_build::testing::FakeRemote;
+
     use super::*;
-    use crate::remote::testing::FakeRemote;
 
     const C1: &str = "1111111111111111111111111111111111111111";
     const C2: &str = "2222222222222222222222222222222222222222";

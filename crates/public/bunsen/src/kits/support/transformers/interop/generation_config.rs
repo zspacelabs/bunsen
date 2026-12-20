@@ -6,7 +6,9 @@ use serde::Deserialize;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::model_config::SamplingPolicy,
 };
@@ -60,18 +62,18 @@ impl TransformersGenerationConfigMirror {
     /// Parses a `generation_config.json`'s bytes.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it is not a JSON object of these fields' types.
     pub fn from_slice(json: &[u8]) -> BunsenResult<Self> {
         let value: serde_json::Value = serde_json::from_slice(json)
-            .map_err(|e| BunsenError::invalid_resource("a generation_config.json").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a generation_config.json")?;
         if !value.is_object() {
-            return Err(BunsenError::invalid_resource(
+            return Err(BunsenError::malformed(
                 "a generation_config.json that is not an object",
             ));
         }
         serde_json::from_value(value)
-            .map_err(|e| BunsenError::invalid_resource("a generation_config.json").with_cause(e))
+            .or_category(BunsenErrorCategory::Malformed, "a generation_config.json")
     }
 
     /// The ids that end a reply, in order, when the file names any.
@@ -101,7 +103,7 @@ mod tests {
 
     /// The mirror reads the stop ids, one or several, and a sampling policy
     /// only under `do_sample`; a file that is not an object is
-    /// `InvalidResource`.
+    /// `Malformed`.
     #[test]
     fn test_generation_config() {
         let c = TransformersGenerationConfigMirror::from_slice(
@@ -123,7 +125,7 @@ mod tests {
             TransformersGenerationConfigMirror::from_slice(br#"{"eos_token_id": 2}"#).unwrap();
         assert_eq!(greedy.stop_ids(), Some(alloc::vec![2]));
         assert_eq!(greedy.sampling_policy(), None);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .assert_err(&TransformersGenerationConfigMirror::from_slice(b"[1]"));
     }
 }

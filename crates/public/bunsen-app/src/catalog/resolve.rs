@@ -20,7 +20,7 @@ pub(super) fn resolve(
     stack: &BunsenCatalogStack,
     query: &str,
     args: &PresetArgs,
-    patch: Option<&str>,
+    patch: &[String],
 ) -> Result<(), String> {
     let b = build_at(stack, query)?;
     match &b.revision {
@@ -101,25 +101,24 @@ pub(super) fn resolve(
         }
     }
     // The flags as shortcuts, then the presets' document.
-    let mut presets = args.presets.clone();
-    for (axis, on) in args
-        .on
-        .iter()
-        .map(|a| (a, true))
-        .chain(args.off.iter().map(|a| (a, false)))
-    {
-        let flag = format!("--{} {axis}", if on { "on" } else { "off" });
-        let name = find(stack, axis, &[EntryKind::Axis])?;
-        let member = b
-            .presets
-            .bool_member(&name, on)
-            .map_err(|e| format!("`{flag}` doesn't apply: {}", e.problem_message()))?;
-        emit!(out, "  `{flag}` implies `--preset {member}`");
-        presets.push(member);
+    let mut presets = Vec::new();
+    for (preset, flag) in args.named(stack).map_err(errors)? {
+        if !flag.starts_with("--preset") {
+            emit!(out, "  `{flag}` implies `--preset {preset}`");
+        }
+        presets.push(preset);
+    }
+    let mut merged: Option<Value> = None;
+    for text in patch {
+        let value = parse_value(text)?;
+        bunsen::support::merge_patch::apply(
+            merged.get_or_insert_with(|| Value::Object(Default::default())),
+            &value,
+        );
     }
     let selection = PresetSelection {
         presets,
-        patch: patch.map(parse_value).transpose()?,
+        patch: merged,
     };
     let applied = b
         .presets

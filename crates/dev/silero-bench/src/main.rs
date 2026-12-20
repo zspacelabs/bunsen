@@ -5,8 +5,9 @@ use bunsen::{
     },
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ParseError,
         sys_at,
     },
@@ -54,8 +55,8 @@ fn main() -> BunsenResult<()> {
     println!("* device: {:?}", device);
 
     println!("* SileroVad");
-    let cache = ResourceCache::new(ResourceCacheOptions::default())?;
-    let vad: SileroVad = default_silero_factory()?
+    let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
+    let vad: SileroVad = default_silero_factory()
         .load(
             "silero/vad-16k",
             &cache,
@@ -100,10 +101,10 @@ fn main() -> BunsenResult<()> {
     let chunk_probs = chunk_probs.squeeze_dim::<1>(1).to_data();
     println!(
         "{:0.4?}",
-        chunk_probs
-            .clone()
-            .try_to_vec_as::<f32>()
-            .map_err(|e| BunsenError::illegal("the probabilities are not f32").with_cause(e))?
+        chunk_probs.clone().try_to_vec_as::<f32>().or_category(
+            BunsenErrorCategory::Constraint,
+            "the probabilities are not f32"
+        )?
     );
 
     if let Some(expected_path) = &args.expected {
@@ -114,7 +115,7 @@ fn main() -> BunsenResult<()> {
         let file = std::fs::File::open(expected_path).map_err(sys_at("open", expected_path))?;
         let expected: Vec<f32> = serde_json::from_reader(file).map_err(|e| {
             BunsenError::from_cause(
-                BunsenErrorKind::InvalidResource,
+                BunsenErrorCategory::Malformed,
                 ParseError::new("expected output")
                     .at(expected_path)
                     .with_source(e),

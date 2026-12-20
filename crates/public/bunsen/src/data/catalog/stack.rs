@@ -37,9 +37,11 @@ use crate::{
             BunsenCatalog,
             CatalogEntry,
             EntryKind,
+            FormatEntry,
             GroupEntry,
             Membership,
             MergeMode,
+            ResourceBinding,
             ResourceEntry,
             TEMPLATE_CLASS_ROOT,
             TemplateClassEntry,
@@ -65,6 +67,8 @@ use crate::{
     errors::{
         BunsenError,
         BunsenResult,
+        ResultContext,
+        sys_at,
     },
 };
 
@@ -148,8 +152,8 @@ pub struct TemplateLink<'a> {
 }
 
 /// The root names no catalog may declare: the resource cache keeps files
-/// off the catalog under them (`hf:` repos', and paths').
-pub const RESERVED_ROOTS: [&str; 2] = [crate::data::catalog::name::HUB_ROOT, "given"];
+/// off the catalog under them (paths').
+pub const RESERVED_ROOTS: [&str; 1] = ["given"];
 
 /// Catalogs imported in order, and the state they materialize.
 #[derive(Clone, Debug, Default)]
@@ -180,7 +184,7 @@ impl BunsenCatalogStack {
         path: Option<PathBuf>,
         document: BunsenCatalog,
     ) -> BunsenResult<()> {
-        let layer = BunsenCatalogLayer::new(label, path, document)?;
+        let layer = BunsenCatalogLayer::try_new(label, path, document)?;
         let label = layer.label().to_string();
         let declares_contracts = layer.document().contracts.is_some();
         let refusal = match (self.layers.is_empty(), declares_contracts) {
@@ -197,6 +201,21 @@ impl BunsenCatalogStack {
         if let Some(why) = refusal {
             return Err(catalog_error(CatalogRule::Contract, why).in_layer(&label));
         }
+        let declares_formats = layer.document().formats.is_some();
+        let refusal = match (self.layers.is_empty(), declares_formats) {
+            (true, false) => Some(
+                "the base catalog declares `$formats`, the resource formats every resource and \
+                 contract slot names (it may be empty)",
+            ),
+            (false, true) => Some(
+                "only the base catalog declares `$formats`: a format is what bunsen's loaders \
+                 read, and a later catalog can't add one",
+            ),
+            _ => None,
+        };
+        if let Some(why) = refusal {
+            return Err(catalog_error(CatalogRule::Reference, why).in_layer(&label));
+        }
         if let Some(reserved) = layer.document().entries.iter().find(|e| {
             RESERVED_ROOTS
                 .iter()
@@ -206,21 +225,19 @@ impl BunsenCatalogStack {
                 CatalogRule::Name,
                 format!(
                     "`{}` is reserved: the resource cache keeps the files no catalog names \
-                     under `hf` and `given`, so no catalog root is called either",
+                     under `given`, so no catalog root is called that",
                     reserved.name()
                 ),
             )
             .in_layer(&label));
         }
-        let case_errors = self.check_case(&layer);
-        if !case_errors.is_empty() {
-            return Err(catalog_errors(
-                case_errors
-                    .into_iter()
-                    .map(|e| e.in_layer(&label))
-                    .collect(),
-            ));
-        }
+        catalog_errors(
+            format!("the catalog `{label}` is not valid"),
+            self.check_case(&layer)
+                .into_iter()
+                .map(|e| e.in_layer(&label))
+                .collect(),
+        )?;
         let mut next = self.clone();
         next.layers.push(layer);
         let mut errors = next.apply_top();
@@ -234,14 +251,12 @@ impl BunsenCatalogStack {
             let recorded = next.recording.borrow_mut().take().unwrap_or_default();
             next.resolved.extend(recorded);
         }
-        if errors.is_empty() {
-            *self = next;
-            Ok(())
-        } else {
-            Err(catalog_errors(
-                errors.into_iter().map(|e| e.in_layer(&label)).collect(),
-            ))
-        }
+        catalog_errors(
+            format!("the catalog `{label}` is not valid"),
+            errors.into_iter().map(|e| e.in_layer(&label)).collect(),
+        )?;
+        *self = next;
+        Ok(())
     }
 
     /// Parses `yaml` and [`push`](Self::push)es it.
@@ -272,9 +287,9 @@ impl BunsenCatalogStack {
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| path.display().to_string());
-        let text = std::fs::read_to_string(path).map_err(|e| {
-            catalog_error(CatalogRule::Parse, format!("{}: {e}", path.display())).in_layer(&label)
-        })?;
+        let text = std::fs::read_to_string(path)
+            .map_err(sys_at("read", path))
+            .with_context(|| format!("the catalog layer `{label}`"))?;
         let document = if path.extension().is_some_and(|x| x == "json") {
             BunsenCatalog::from_json(&text)
         } else {
@@ -386,7 +401,7 @@ impl BunsenCatalogStack {
     /// # Errors
     /// [`CatalogRule::Reference`] when it resolves to nothing, or the
     /// nearest entry it names is of another kind.
-    pub fn expect_ref(
+    pub fn try_resolve_ref_as(
         &self,
         from: &CatalogName,
         reference: &CatalogRef,
@@ -412,7 +427,7 @@ impl BunsenCatalogStack {
     }
 
     /// Resolves the full name `name` to an entry of one of `kinds`.
-    pub(crate) fn expect(
+    pub(crate) fn try_declaration_as(
         &self,
         name: &CatalogName,
         what: &str,
@@ -518,14 +533,22 @@ impl BunsenCatalogStack {
         &self,
         entry: EntryRef<'_>,
     ) -> Vec<CatalogName> {
+        let (scope, mut joins) = self.direct_groups_split(entry);
+        joins.splice(0..0, scope);
+        joins
+    }
+
+    /// [`direct_groups`](Self::direct_groups), split: the naming scope, when
+    /// it is a group, and the groups the entry joins.
+    pub(crate) fn direct_groups_split(
+        &self,
+        entry: EntryRef<'_>,
+    ) -> (Option<CatalogName>, Vec<CatalogName>) {
+        let scope = entry
+            .name()
+            .scope()
+            .filter(|scope| self.declaration(scope).is_some_and(|d| d.kind().is_group()));
         let mut out = Vec::new();
-        if let Some(scope) = entry.name().scope()
-            && self
-                .declaration(&scope)
-                .is_some_and(|d| d.kind().is_group())
-        {
-            out.push(scope);
-        }
         let mut join = |from: &CatalogName, refs: &mut dyn Iterator<Item = &CatalogRef>| {
             for r in refs {
                 if let Some(d) = self.resolve_ref(from, r)
@@ -548,27 +571,57 @@ impl BunsenCatalogStack {
             }
             _ => {}
         }
-        out
+        (scope, out)
     }
 
-    /// The membership closure of the groups `start`: each, and every group
-    /// it is in, transitively.
-    pub(crate) fn group_closure(
+    /// Every group reached from `naming`, the groups an entry is in by its
+    /// naming scope, and `joined`, the groups it joins. A group reached by
+    /// naming brings its own naming scope and its joins; a group reached by a
+    /// join brings its joins, but not its naming scope: joining a family
+    /// (`qwen/qwen3`) doesn't make a member of its publisher (`qwen`).
+    pub(crate) fn membership_closure(
         &self,
-        start: Vec<CatalogName>,
+        naming: Vec<CatalogName>,
+        joined: Vec<CatalogName>,
     ) -> BTreeSet<CatalogName> {
         let mut seen = BTreeSet::new();
-        let mut todo = start;
-        while let Some(name) = todo.pop() {
+        let mut climbed = BTreeSet::new();
+        let mut todo: Vec<(CatalogName, bool)> = naming
+            .into_iter()
+            .map(|n| (n, true))
+            .chain(joined.into_iter().map(|n| (n, false)))
+            .collect();
+        while let Some((name, by_naming)) = todo.pop() {
             let Some(decl) = self.declaration(&name) else {
                 continue;
             };
-            if !decl.kind().is_group() || !seen.insert(name) {
+            if !decl.kind().is_group() {
                 continue;
             }
-            todo.extend(self.direct_groups(decl));
+            let first = seen.insert(name.clone());
+            let climb = by_naming && climbed.insert(name);
+            if !first && !climb {
+                continue;
+            }
+            let (scope, joins) = self.direct_groups_split(decl);
+            if first {
+                todo.extend(joins.into_iter().map(|n| (n, false)));
+            }
+            if climb && let Some(scope) = scope {
+                todo.push((scope, true));
+            }
         }
         seen
+    }
+
+    /// The groups `entry` is in: its naming scope's, and its joins'
+    /// ([`membership_closure`](Self::membership_closure)).
+    pub(crate) fn memberships_of(
+        &self,
+        entry: EntryRef<'_>,
+    ) -> BTreeSet<CatalogName> {
+        let (scope, joins) = self.direct_groups_split(entry);
+        self.membership_closure(scope.into_iter().collect(), joins)
     }
 
     /// Every group the build `name` is in.
@@ -577,7 +630,7 @@ impl BunsenCatalogStack {
         name: &CatalogName,
     ) -> BTreeSet<CatalogName> {
         match self.declaration(name) {
-            Some(decl) => self.group_closure(self.direct_groups(decl)),
+            Some(decl) => self.memberships_of(decl),
             None => BTreeSet::new(),
         }
     }
@@ -608,7 +661,7 @@ impl BunsenCatalogStack {
                 })
         };
         let mut next = match start {
-            Some(r) => self.expect_ref(from, r, "template class", &class_kind)?,
+            Some(r) => self.try_resolve_ref_as(from, r, "template class", &class_kind)?,
             None => the_root()?,
         };
         let mut chain: Vec<TemplateLink<'_>> = Vec::new();
@@ -630,7 +683,9 @@ impl BunsenCatalogStack {
                 break;
             }
             next = match &class.base {
-                Some(base) => self.expect_ref(next.name(), base, "template class", &class_kind)?,
+                Some(base) => {
+                    self.try_resolve_ref_as(next.name(), base, "template class", &class_kind)?
+                }
                 None => the_root()?,
             };
         }
@@ -646,7 +701,7 @@ impl BunsenCatalogStack {
         &self,
         group: &CatalogName,
     ) -> BunsenResult<Vec<(CatalogName, ReleaseTime)>> {
-        self.expect(group, "release group", &[EntryKind::Release])?;
+        self.try_declaration_as(group, "release group", &[EntryKind::Release])?;
         let mut out: Vec<(CatalogName, ReleaseTime)> = self
             .of_kind(EntryKind::Build)
             .into_iter()
@@ -869,7 +924,7 @@ impl BunsenCatalogStack {
         let Some(expected) = &group.facet else {
             return Vec::new();
         };
-        match self.expect_ref(entry.name(), expected, "facet", &[EntryKind::Facet]) {
+        match self.try_resolve_ref_as(entry.name(), expected, "facet", &[EntryKind::Facet]) {
             Err(e) => vec![e],
             Ok(expected) => {
                 let declared = self.group_facet(entry);
@@ -958,7 +1013,7 @@ impl BunsenCatalogStack {
                 if let Some(facet) = &g.facet {
                     push(
                         &mut errors,
-                        self.expect_ref(from, facet, "facet", &[EntryKind::Facet]),
+                        self.try_resolve_ref_as(from, facet, "facet", &[EntryKind::Facet]),
                     );
                 }
                 for joined in &g.join {
@@ -967,7 +1022,12 @@ impl BunsenCatalogStack {
                 for tag in &g.requires {
                     push(
                         &mut errors,
-                        self.expect_ref(from, tag, "tag", &[EntryKind::Tag, EntryKind::Axis]),
+                        self.try_resolve_ref_as(
+                            from,
+                            tag,
+                            "tag",
+                            &[EntryKind::Tag, EntryKind::Axis],
+                        ),
                     );
                 }
                 errors.extend(self.check_join_cycle(entry));
@@ -976,6 +1036,15 @@ impl BunsenCatalogStack {
             CatalogEntry::Contract(c) => {
                 push(&mut errors, described(&c.description));
                 errors.extend(self.check_contract(entry, c));
+                for (slot, spec) in &c.resources {
+                    for format in &spec.formats {
+                        push(
+                            &mut errors,
+                            self.try_format(format)
+                                .map_err(|e| e.context(format!("the resource slot `{slot}`"))),
+                        );
+                    }
+                }
             }
             CatalogEntry::Type(t) => {
                 push(&mut errors, described(&t.description));
@@ -1054,7 +1123,7 @@ impl BunsenCatalogStack {
                 } else {
                     push(
                         &mut errors,
-                        self.expect_ref(
+                        self.try_resolve_ref_as(
                             from,
                             &a.target.path,
                             a.target.kind.as_str(),
@@ -1064,6 +1133,7 @@ impl BunsenCatalogStack {
                 }
             }
             CatalogEntry::Resource(r) => {
+                push(&mut errors, self.try_format(&r.format));
                 let mut bad = |m: String| {
                     errors.push(catalog_error(CatalogRule::Structure, m));
                 };
@@ -1190,18 +1260,20 @@ impl BunsenCatalogStack {
                 for facet in &t.required_facets {
                     push(
                         &mut errors,
-                        self.expect_ref(from, facet, "facet", &[EntryKind::Facet]),
+                        self.try_resolve_ref_as(from, facet, "facet", &[EntryKind::Facet]),
                     );
                 }
                 for (tag, value) in &t.tags {
                     push(&mut errors, self.check_tag_value(from, tag, value));
                 }
                 if let Some(contract) = &t.contract {
-                    push(&mut errors, self.expect_contract(contract));
+                    push(&mut errors, self.try_contract(contract));
                 }
-                for (slot, resource) in &t.resources {
+                for (slot, binding) in &t.resources {
                     push(&mut errors, check_segment(slot));
-                    push(&mut errors, self.check_dependency_target(from, resource));
+                    if let ResourceBinding::Resource(resource) = binding {
+                        push(&mut errors, self.check_dependency_target(from, resource));
+                    }
                 }
                 for slot in t.args.keys() {
                     push(&mut errors, check_segment(slot));
@@ -1235,7 +1307,7 @@ impl BunsenCatalogStack {
         from: &CatalogName,
         joined: &CatalogRef,
     ) -> BunsenResult<CatalogName> {
-        let decl = self.expect_ref(
+        let decl = self.try_resolve_ref_as(
             from,
             joined,
             "group",
@@ -1299,8 +1371,36 @@ impl BunsenCatalogStack {
         from: &CatalogName,
         resource: &CatalogRef,
     ) -> BunsenResult<CatalogName> {
-        self.expect_ref(from, resource, "resource", &[EntryKind::Resource])
+        self.try_resolve_ref_as(from, resource, "resource", &[EntryKind::Resource])
             .map(|d| d.name().clone())
+    }
+
+    /// The resource formats the base catalog declares (`$formats`), in the
+    /// order written.
+    pub fn formats(&self) -> &[FormatEntry] {
+        self.layers
+            .first()
+            .and_then(|l| l.document().formats.as_deref())
+            .unwrap_or(&[])
+    }
+
+    /// The format `name`, as the base catalog declares it.
+    ///
+    /// # Errors
+    /// [`CatalogRule::Reference`] for a format `$formats` doesn't declare.
+    pub fn try_format(
+        &self,
+        name: &str,
+    ) -> BunsenResult<&FormatEntry> {
+        self.formats()
+            .iter()
+            .find(|f| f.name == name)
+            .ok_or_else(|| {
+                catalog_error(
+                    CatalogRule::Reference,
+                    format!("no format `{name}`: `$formats` doesn't declare it"),
+                )
+            })
     }
 
     /// The Hub mirror set: the origin each build of the `hf-mirror`
@@ -1325,7 +1425,7 @@ impl BunsenCatalogStack {
                 let CatalogEntry::Build(build) = entry.body() else {
                     return None;
                 };
-                let named = self.expect_contract(build.contract.as_ref()?).ok()?;
+                let named = self.try_contract(build.contract.as_ref()?).ok()?;
                 (named.name() == &mirror)
                     .then(|| {
                         build
@@ -1345,7 +1445,7 @@ impl BunsenCatalogStack {
     /// # Errors
     /// [`CatalogRule::Contract`] when `$contracts` has no such
     /// contract.
-    pub fn expect_contract(
+    pub fn try_contract(
         &self,
         reference: &CatalogRef,
     ) -> BunsenResult<EntryRef<'_>> {
@@ -1359,8 +1459,10 @@ impl BunsenCatalogStack {
         }
     }
 
-    /// The contract `name` and its ancestors, the outermost first: the
-    /// contracts whose slots it has.
+    /// The contract `name` and the contracts whose slots it has, the outermost
+    /// first: its ancestors, and before them its top-level contract's `$base`
+    /// and that contract's lineage. A base that names no contract, or loops,
+    /// ends it (the contract's checks say so).
     pub fn contract_lineage(
         &self,
         name: &CatalogName,
@@ -1368,18 +1470,29 @@ impl BunsenCatalogStack {
         let mut lineage = Vec::new();
         let mut at = Some(name.clone());
         while let Some(current) = at {
+            if lineage.iter().any(|(n, _)| n == &current) {
+                break;
+            }
             let Some(CatalogEntry::Contract(c)) = self.declaration(&current).map(|d| d.body())
             else {
                 break;
             };
-            at = current.scope();
+            at = match current.scope() {
+                Some(scope) if scope != CatalogName::contracts_root() => Some(scope),
+                _ => c
+                    .base
+                    .as_ref()
+                    .and_then(|base| self.try_contract(base).ok())
+                    .map(|d| d.name().clone()),
+            };
             lineage.push((current, c));
         }
         lineage.reverse();
         lineage
     }
 
-    /// The contracts nested in `name`, at any depth.
+    /// The contracts with `name`'s slots: those nested in it, at any depth,
+    /// and those that extend it with `$base`, with their variants.
     pub fn contract_variants(
         &self,
         name: &CatalogName,
@@ -1387,11 +1500,12 @@ impl BunsenCatalogStack {
         self.of_kind(EntryKind::Contract)
             .iter()
             .map(|c| c.name().clone())
-            .filter(|c| c != name && c.is_within(name))
+            .filter(|c| c != name && self.contract_lineage(c).iter().any(|(n, _)| n == name))
             .collect()
     }
 
-    /// The builds whose contract is `contract` or one of its variants.
+    /// The builds whose contract is `contract` or one of its variants
+    /// ([`contract_variants`](Self::contract_variants)).
     pub fn builds_of_contract(
         &self,
         contract: &CatalogName,
@@ -1400,9 +1514,9 @@ impl BunsenCatalogStack {
             .iter()
             .filter(|b| {
                 self.resolve_build(b.name()).is_ok_and(|r| {
-                    r.contract
-                        .as_ref()
-                        .is_some_and(|c| c == contract || c.is_within(contract))
+                    r.contract.as_ref().is_some_and(|c| {
+                        self.contract_lineage(c).iter().any(|(n, _)| n == contract)
+                    })
                 })
             })
             .map(|b| b.name().clone())
@@ -1410,8 +1524,9 @@ impl BunsenCatalogStack {
     }
 
     /// A contract's own rules: its slot names, its argument slots' types,
-    /// a variant adding slots rather than restating its parents', and an
-    /// abstract contract having a variant a build can name.
+    /// a variant adding slots rather than restating its parents' or its
+    /// base's, a `$base` being an abstract contract it doesn't loop through,
+    /// and an abstract contract having a variant a build can name.
     fn check_contract(
         &self,
         entry: EntryRef<'_>,
@@ -1419,6 +1534,37 @@ impl BunsenCatalogStack {
     ) -> Vec<BunsenError> {
         let mut errors = Vec::new();
         let name = entry.name();
+        if let Some(base) = &contract.base {
+            if name.scope() != Some(CatalogName::contracts_root()) {
+                errors.push(catalog_error(
+                    CatalogRule::Contract,
+                    "only a top-level contract states a `$base`: a variant has its parent's slots",
+                ));
+            }
+            match self.try_contract(base) {
+                Ok(decl) => match decl.body() {
+                    CatalogEntry::Contract(c) if !c.abstract_ => errors.push(catalog_error(
+                        CatalogRule::Contract,
+                        format!(
+                            "its base `{}` is not abstract: a contract extends an abstract one",
+                            base.path()
+                        ),
+                    )),
+                    _ if self
+                        .contract_lineage(decl.name())
+                        .iter()
+                        .any(|(n, _)| n == name) =>
+                    {
+                        errors.push(catalog_error(
+                            CatalogRule::Structure,
+                            format!("the `$base` chain loops at `{}`", base.path()),
+                        ));
+                    }
+                    _ => {}
+                },
+                Err(e) => errors.push(e.context("its `$base`")),
+            }
+        }
         let lineage = self.contract_lineage(name);
         let inherited: BTreeMap<&String, &CatalogName> = lineage
             .iter()
@@ -1433,8 +1579,8 @@ impl BunsenCatalogStack {
                 errors.push(catalog_error(
                     CatalogRule::Contract,
                     format!(
-                        "the slot `{slot}` is already its contract `{}`'s: a variant only adds \
-                         slots",
+                        "the slot `{slot}` is already its contract `{}`'s: a variant, or a \
+                         contract extending a base, only adds slots",
                         parent.contract_path().unwrap_or_default()
                     ),
                 ));
@@ -1489,7 +1635,7 @@ impl BunsenCatalogStack {
         from: &CatalogName,
         axis: &CatalogRef,
     ) -> BunsenResult<crate::data::catalog::presets::AxisInfo> {
-        let decl = self.expect_ref(from, axis, "axis", &[EntryKind::Axis])?;
+        let decl = self.try_resolve_ref_as(from, axis, "axis", &[EntryKind::Axis])?;
         let CatalogEntry::Axis(a) = decl.body() else {
             unreachable!("expected an axis")
         };
@@ -1536,7 +1682,7 @@ impl BunsenCatalogStack {
         let Some(facet) = self.group_facet(entry) else {
             return Vec::new();
         };
-        let mut above = self.group_closure(self.direct_groups(entry));
+        let mut above = self.memberships_of(entry);
         above.remove(entry.name());
         above
             .iter()
@@ -1815,7 +1961,10 @@ mod tests {
             lookup::LeafMatch,
             testing::fixtures,
         },
-        errors::testing::ErrorMatcher,
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
     };
 
     fn n(s: &str) -> CatalogName {
@@ -1842,10 +1991,10 @@ mod tests {
         errors
     }
 
-    /// A catalog root called `hf` or `given`, in any case, is refused.
+    /// A catalog root called `given`, in any case, is refused.
     #[test]
     fn test_reserved_roots_are_refused() {
-        for root in ["hf", "Given"] {
+        for root in ["given", "Given"] {
             let mut stack = fixtures::example_stack().unwrap();
             let err = stack
                 .push_yaml(
@@ -1884,6 +2033,43 @@ mod tests {
         );
         let in_families = stack.builds_in_facet(&n("family"));
         assert_eq!(in_families.len(), stack.of_kind(EntryKind::Build).len());
+    }
+
+    /// A build that joins a family from another publisher's namespace is in
+    /// that family and its own publisher, not the family's publisher: a
+    /// join doesn't climb the joined group's naming scope.
+    #[test]
+    fn test_a_join_does_not_climb_the_joined_groups_scope() {
+        let mut stack = fixtures::example_stack().unwrap();
+        stack
+            .push_yaml(
+                "acme",
+                r#"
+acme:
+  $kind: namespace
+  $facet: publisher
+  $description: "Acme."
+  tiny:
+    $kind: build
+    $description: "A Qwen3, by Acme."
+    $template_class: /qwen/qwen3/hybrid
+    $join: [/qwen/qwen3]
+    $resources: { checkpoint: /qwen/qwen3/qwen3-0.6b/checkpoint, config: /qwen/qwen3/qwen3-0.6b/config, tokenizer: /qwen/qwen3/qwen3-0.6b/tokenizer }
+    parameters: 600000000
+"#,
+            )
+            .unwrap();
+        assert_eq!(
+            stack
+                .build_memberships(&n("acme/tiny"))
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            ["acme", "qwen/qwen3"]
+        );
+        let build = stack.resolve_build(&n("acme/tiny")).unwrap();
+        assert_eq!(build.tag("publisher"), Some(&serde_json::json!("acme")));
+        assert_eq!(build.tag("family"), Some(&serde_json::json!("qwen/qwen3")));
     }
 
     /// An entry's occurrences fall through the layers that touch it, the
@@ -1946,7 +2132,8 @@ mod tests {
     }
 
     /// A release group's builds order by release time, the latest last; asking
-    /// a namespace for its releases is a `Policy` refusal.
+    /// a namespace for its releases is a `Constraint` refusal, blamed on the
+    /// user.
     #[test]
     fn test_releases_order_by_time() {
         let stack = fixtures::example_stack().unwrap();
@@ -1969,7 +2156,8 @@ mod tests {
             stack.latest(&group).unwrap(),
             Some(n("openai/whisper/large/large-v3"))
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_eq("`openai/whisper` is a namespace, not a release group (reference)")
             .has_cause::<CatalogProblem>()
             .assert_err(&stack.releases(&n("openai/whisper")));
@@ -2759,7 +2947,7 @@ openai:
         );
         assert_eq!(stack.aliases_of(&v3), [n("large")]);
         // The template-class lookup doesn't see a build's alias.
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_eq("nothing matches `large` (lookup)")
             .has_cause::<CatalogProblem>()
             .assert_err(&stack.find("large", &[EntryKind::TemplateClass], LeafMatch::Exact));
@@ -2991,7 +3179,7 @@ openai:
         let errors = empty
             .push_yaml(
                 "only",
-                "$contracts: {}\nb: { $kind: build, $description: \"B.\" }\n",
+                "$formats: {}\n$contracts: {}\nb: { $kind: build, $description: \"B.\" }\n",
             )
             .unwrap_err();
         assert!(errors.mentions("the prelude declares it"), "{errors}");

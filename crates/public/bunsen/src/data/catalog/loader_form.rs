@@ -223,6 +223,9 @@ mod tests {
             .push_yaml(
                 "prelude",
                 r#"
+$formats:
+  parquet: { $description: "A Parquet shard.", $files: ["*.parquet"] }
+  json: { $description: "A JSON document.", $files: ["*.json"] }
 $contracts:
   data-set:
     $kind: contract
@@ -326,6 +329,8 @@ data:
                 "prelude",
                 &format!(
                     r#"
+$formats:
+  json: {{ $description: "A JSON document.", $files: ["*.json"] }}
 $contracts:
 {}
   one-file:
@@ -383,7 +388,7 @@ template_class_root: {{ $kind: template_class, $description: "The root." }}
     /// The built-in mirror set is the Hub's own origin first.
     #[test]
     fn test_the_builtin_mirror_set_starts_at_the_hub() {
-        let catalog = crate::data::catalog::BuiltinCatalog::get().unwrap();
+        let catalog = crate::data::catalog::ProcessCatalog::get().unwrap();
         assert_eq!(
             catalog.hub_origins().first().map(String::as_str),
             Some(crate::data::resources::hub::HUB_ORIGIN)

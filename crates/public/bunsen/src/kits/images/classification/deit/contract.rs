@@ -45,7 +45,7 @@ impl ToStructureConfig for DeiTContractConfig {
     /// # Errors
     ///
     /// As the `ViT`'s lowering;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a distilled
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a distilled
     /// `DeiT` whose `ViT` pools other than by its class token (timm's
     /// distilled head reads the class and distillation tokens) or
     /// normalises after its pool.
@@ -109,10 +109,10 @@ mod tests {
     }
 
     /// A distilled encoder needs a pool that reads the class and distillation
-    /// tokens: an `Avg` global pool is `Illegal`.
+    /// tokens: an `Avg` global pool is `Constraint`.
     #[test]
     fn test_a_distilled_avg_pool_is_illegal() {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("reads the class and distillation tokens")
             .assert_err(
                 &DeiTContractConfig::new(tiny().with_global_pool(TokenPoolKind::Avg))

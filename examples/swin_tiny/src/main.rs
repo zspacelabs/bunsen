@@ -202,7 +202,7 @@ fn create_artifact_dir(artifact_dir: &str) {
 /// Train the model with the given configuration and devices.
 pub fn backend_main(args: &Args) -> BunsenResult<()> {
     // Training records gradients: autodiff before the model and inputs.
-    let device: Device = args.device.init(&DevicePrefs::training())?;
+    let device: Device = args.device.try_init(&DevicePrefs::training())?;
 
     // Square 32x32 images.
     let image_size: usize = 32;
@@ -304,7 +304,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
         });
 
         let batcher = FirehoseExecutorBatcher::new(
-            Arc::new(SequentialBatchExecutor::new(
+            Arc::new(SequentialBatchExecutor::try_new(
                 schema.clone(),
                 firehose_env.clone(),
             )?),
@@ -334,7 +334,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
         });
 
         let batcher = FirehoseExecutorBatcher::new(
-            Arc::new(SequentialBatchExecutor::new(
+            Arc::new(SequentialBatchExecutor::try_new(
                 schema.clone(),
                 firehose_env.clone(),
             )?),
@@ -352,7 +352,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
     /*
     let lr_scheduler = ExponentialLrSchedulerConfig::new(args.learning_rate, args.lr_gamma)
         .init()
-        .map_err(|e| BunsenError::illegal(e).context("initializing the learning rate scheduler"))?;
+        .map_err(|e| BunsenError::constraint(e).context("initializing the learning rate scheduler"))?;
      */
 
     // One cosine descent over the whole run.
@@ -360,7 +360,9 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
     let total_iters = batches_per_epoch * args.num_epochs;
     let lr_scheduler = CosineAnnealingLrSchedulerConfig::new(args.learning_rate, total_iters)
         .init()
-        .map_err(|e| BunsenError::illegal(e).context("initializing the learning rate scheduler"))?;
+        .map_err(|e| {
+            BunsenError::constraint(e).context("initializing the learning rate scheduler")
+        })?;
 
     let training = SupervisedTraining::new(
         artifact_dir,

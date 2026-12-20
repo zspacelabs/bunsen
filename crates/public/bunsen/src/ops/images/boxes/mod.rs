@@ -4,24 +4,27 @@
 //! box tower's raw map and a class tower's per level. The ops here turn them
 //! into detections.
 //!
-//! - **Decode** ([`decode_boxes`]): the levels flattened into points, finest
-//!   first and each row by row ([`flatten_levels`]); each point at its cell's
-//!   centre in input pixels ([`grid_points`]); its four distances to its box's
-//!   sides (left, top, right, bottom) from the box tower
+//! - **Decode** ([`try_decode_boxes`]): the levels flattened into points,
+//!   finest first and each row by row ([`flatten_levels`]); each point at its
+//!   cell's centre in input pixels ([`try_grid_points`]); its four distances to
+//!   its box's sides (left, top, right, bottom) from the box tower
 //!   ([`BoxDistanceEncoding`]: binned, the expectation of a softmax over
 //!   `0..bins` cells, [`binned_distances`]); and the corners
 //!   ([`distances_to_boxes`]).
-//! - **Select** ([`select_boxes`]): on the device, the best points above a
+//! - **Select** ([`try_select_boxes`]): on the device, the best points above a
 //!   confidence threshold, greedy suppression within each class by `IoU`
 //!   ([`pairwise_iou`]), and a cap ([`BoxSelectionConfig`]); only the selected
 //!   [`ScoredBox`]es are read back.
 //!
 //! ## Discussion
 //!
-//! - Binned distances are Generalized Focal Loss's distribution ([arXiv:2006.04388](https://arxiv.org/abs/2006.04388));
-//!   its loss is not needed at inference.
+//! - Binned distances are Generalized Focal Loss's distribution ([Li et al.
+//!   2020][ref:li2020gfl]); its loss is not needed at inference.
 //! - The device suppression's fixed point is greedy NMS's result: the iteration
-//!   Cluster-NMS describes ([arXiv:2005.03572](https://arxiv.org/abs/2005.03572)).
+//!   Cluster-NMS describes ([Zheng et al. 2022][ref:zheng2022cluster]).
+//!
+//! [ref:li2020gfl]: https://arxiv.org/abs/2006.04388
+//! [ref:zheng2022cluster]: https://arxiv.org/abs/2005.03572
 
 mod decode;
 mod select;

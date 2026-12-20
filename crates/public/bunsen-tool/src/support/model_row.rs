@@ -16,7 +16,6 @@ use crate::support::preset_lines;
 /// ```text
 /// providers:
 ///   catalog: A Qwen3-architecture causal LM, as transformers lays it out.
-///   hf: Hugging Face repos by ref: `hf:org/repo` is its safetensors checkpoint ...
 /// ```
 pub fn print_providers(providers: &[Arc<dyn BuildProvider>]) {
     println!("providers:");
@@ -25,9 +24,10 @@ pub fn print_providers(providers: &[Arc<dyn BuildProvider>]) {
     }
 }
 
-/// One row of a checkpoint `list` (`chat`'s, `decide`'s): its id, aliases,
-/// description, license and origin, and each file's state in `cache` and
-/// path in its repo; under `urls`, its first source too.
+/// One row of a checkpoint `list`: its id, aliases, description, size,
+/// dtypes, license and origin, its presets, and each file as its path in its
+/// repo, its format and its state in `cache`; under `urls`, its first source
+/// too.
 ///
 /// ```text
 /// catalog:nanochat-students/rl-d20 (default)
@@ -35,8 +35,7 @@ pub fn print_providers(providers: &[Arc<dyn BuildProvider>]) {
 ///   nanochat-students' d20 after its RL stage (step 650): upstream's 2025 model, 561M, chat
 ///   license: MIT
 ///   origin: https://huggingface.co/nanochat-students/rl-d20
-///   checkpoint: [cached]
-///     path: model_000650.pt
+///   checkpoint: model_000650.pt (pytorch) [cached]
 ///     url: https://huggingface.co/nanochat-students/rl-d20/resolve/22fbb6a8.../model_000650.pt
 /// ```
 pub fn print_model_row(
@@ -51,22 +50,21 @@ pub fn print_model_row(
     } else {
         ""
     };
+    let facts = row.facts();
     println!();
     println!("{id}{default}");
-    if !row.aliases.is_empty() {
-        let aliases: Vec<&str> = row.aliases.iter().map(|a| a.leaf()).collect();
-        println!("  aliases: {}", aliases.join(", "));
+    if !facts.aliases.is_empty() {
+        println!("  aliases: {}", facts.aliases.join(", "));
     }
     println!("  {}", row.description);
-    let resources = row.resource_set();
-    if let Some(size) = resources.size() {
+    if let Some(size) = facts.size {
         println!("  size: {}", human_bytes(size));
     }
-    let dtypes = resources.dtypes();
-    if !dtypes.is_empty() {
-        println!("  dtype: {}", dtypes.join(", "));
+    if !facts.dtypes.is_empty() {
+        println!("  dtype: {}", facts.dtypes.join(", "));
     }
-    println!("  license: {}", row.license.as_deref().unwrap_or("unknown"));
+    println!("  license: {}", facts.license.unwrap_or("unknown"));
+    let resources = row.resource_set();
     if let Some(origin) = &row.origin {
         println!("  origin: {origin}");
     }
@@ -74,8 +72,12 @@ pub fn print_model_row(
         println!("{line}");
     }
     for (key, r) in &resources.resources {
-        println!("  {key}: [{}]", cache.status(r));
-        println!("    path: {}", r.file);
+        println!(
+            "  {key}: {} ({}) [{}]",
+            r.file,
+            r.format.as_deref().unwrap_or("unlabeled"),
+            cache.status(r)
+        );
         if urls && !r.sources.is_empty() {
             println!("    {}", r.sources[0]);
         }

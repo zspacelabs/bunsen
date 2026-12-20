@@ -13,6 +13,10 @@ use super::{
     ResourceCache,
     ResourceSet,
 };
+use crate::errors::{
+    BunsenErrorCategory,
+    ForeignResultExt,
+};
 
 /// The revision of the converted-weights layout: part of every key, so a
 /// change to how weights are converted retires every copy made before it.
@@ -189,7 +193,7 @@ impl ConvertedManifest {
     /// to a `.partial` beside it first, then renamed.
     ///
     /// # Errors
-    /// A [`Sys`](crate::errors::BunsenErrorKind::Sys) error when it cannot be
+    /// A [`Sys`](crate::errors::BunsenErrorCategory::Sys) error when it cannot be
     /// written.
     pub fn write(
         &self,
@@ -198,9 +202,8 @@ impl ConvertedManifest {
         use crate::errors::sys_at;
         let path = converted_manifest_path(copy);
         let partial = path.with_extension("json.partial");
-        let text = serde_json::to_string_pretty(self).map_err(|e| {
-            crate::errors::BunsenError::internal("a converted manifest").with_cause(e)
-        })?;
+        let text = serde_json::to_string_pretty(self)
+            .or_category(BunsenErrorCategory::Invariant, "a converted manifest")?;
         fs::write(&partial, text).map_err(sys_at("write", &partial))?;
         fs::rename(&partial, &path).map_err(sys_at("rename", &partial))
     }
@@ -208,8 +211,8 @@ impl ConvertedManifest {
     /// The manifest of the copy at `copy`, when it has one.
     ///
     /// # Errors
-    /// A [`Sys`](crate::errors::BunsenErrorKind::Sys) error when it cannot be
-    /// read, [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// A [`Sys`](crate::errors::BunsenErrorCategory::Sys) error when it cannot be
+    /// read, [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it does not parse.
     pub fn read(copy: &std::path::Path) -> crate::errors::BunsenResult<Option<Self>> {
         use crate::errors::sys_at;
@@ -218,10 +221,11 @@ impl ConvertedManifest {
             return Ok(None);
         }
         let text = fs::read_to_string(&path).map_err(sys_at("read", &path))?;
-        serde_json::from_str(&text).map(Some).map_err(|e| {
-            crate::errors::BunsenError::invalid_resource(format!("{}", path.display()))
-                .with_cause(e)
-        })
+        serde_json::from_str(&text)
+            .map(Some)
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("{}", path.display())
+            })
     }
 }
 
@@ -237,7 +241,7 @@ mod tests {
     };
 
     fn cache(dir: &std::path::Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default().with_disk(
                 BunsenDiskCacheOptions::default().with_cache_dir(Some(dir.to_path_buf())),
             ),

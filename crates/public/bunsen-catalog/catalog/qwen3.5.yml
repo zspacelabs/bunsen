@@ -13,12 +13,40 @@ qwen:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
-    qwen3.5:
+    qwen3.5-thinking:
       $kind: template_class
       $description: "The Qwen3.5 chat models that think before answering unless the chat template's
         `enable_thinking` is false: the 4B and up."
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <|endoftext|>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
+      $resources:
+        chat_template: $own
+        checkpoint: $own
+        config: $own
+        generation_config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       instruct: true
       reasoning: true
       $presets:
@@ -58,6 +86,34 @@ qwen:
       $kind: template_class
       $description: "The small Qwen3.5 chat models, which answer at once unless the chat template's
         `enable_thinking` is true: the 0.8B and 2B."
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <|endoftext|>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
+      $resources:
+        chat_template: $own
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       instruct: true
       reasoning: true
       $presets:
@@ -93,6 +149,23 @@ qwen:
                 top_p: 1.0
               template_kwargs:
                 enable_thinking: false
+    qwen3.5-base:
+      $kind: template_class
+      $description: "The Qwen3.5 base models: pretrained, no chat tuning."
+      $probes:
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
     qwen3.5-0.8b:
       $kind: build
       $description: "Qwen3.5-0.8B: thinking and non-thinking chat (its text model)."
@@ -100,16 +173,9 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-0.8B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
-        - "*"
       parameters: 800000000
       $presets:
         $common:
@@ -177,19 +243,14 @@ qwen:
     qwen3.5-0.8b-base:
       $kind: build
       $description: "Qwen3.5-0.8B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
         - zh
-        - "*"
       parameters: 800000000
       reasoning: false
       $presets:
@@ -258,16 +319,9 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-2B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -335,19 +389,14 @@ qwen:
     qwen3.5-2b-base:
       $kind: build
       $description: "Qwen3.5-2B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-2B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
         - zh
-        - "*"
       parameters: 2000000000
       reasoning: false
       $presets:
@@ -412,20 +461,13 @@ qwen:
     qwen3.5-4b:
       $kind: build
       $description: "Qwen3.5-4B: thinking and non-thinking chat (its text model)."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-4B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       $presets:
         $common:
@@ -496,19 +538,14 @@ qwen:
     qwen3.5-4b-base:
       $kind: build
       $description: "Qwen3.5-4B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-4B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       reasoning: false
       $presets:
@@ -576,20 +613,13 @@ qwen:
     qwen3.5-9b:
       $kind: build
       $description: "Qwen3.5-9B: thinking and non-thinking chat (its text model)."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-9B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
-        - "*"
       parameters: 9000000000
       $presets:
         $common:
@@ -666,19 +696,14 @@ qwen:
     qwen3.5-9b-base:
       $kind: build
       $description: "Qwen3.5-9B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-9B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
         - zh
-        - "*"
       parameters: 9000000000
       reasoning: false
       $presets:
@@ -753,21 +778,13 @@ qwen:
       $kind: build
       $description: "Qwen3.5-27B: thinking and non-thinking chat (its text model); 54 GB in bf16,
         more than a card holds."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-27B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
-        - "*"
       parameters: 27000000000
       $presets:
         $common:
@@ -881,21 +898,13 @@ qwen:
       $kind: build
       $description: "Qwen3.5-35B-A3B: a mixture of 256 experts, 3B active; thinking and non-thinking
         chat (its text model); 72 GB in bf16, more than a card holds."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
-        - "*"
       parameters: 35000000000
       $presets:
         $common:
@@ -1017,19 +1026,14 @@ qwen:
     qwen3.5-35b-a3b-base:
       $kind: build
       $description: "Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
         - zh
-        - "*"
       parameters: 35000000000
       reasoning: false
       $presets:
@@ -1134,21 +1138,13 @@ qwen:
       $kind: build
       $description: "Qwen3.5-122B-A10B: a mixture of 256 experts, 10B active; thinking and
         non-thinking chat (its text model). 250 GB in bf16."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
-        - "*"
       parameters: 125086497008
       $presets:
         $common:
@@ -1346,21 +1342,13 @@ qwen:
       $kind: build
       $description: "Qwen3.5-397B-A17B: a mixture of 512 experts, 17B active; thinking and
         non-thinking chat (its text model). 807 GB in bf16."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
-        - "*"
       parameters: 403397928944
       $presets:
         $common:

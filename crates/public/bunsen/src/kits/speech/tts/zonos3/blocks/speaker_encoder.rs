@@ -201,7 +201,7 @@ impl Zonos3SpeakerEncoderConfig {
     /// Validates the geometry.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal): no stages or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint): no stages or
     /// an empty one; a block of no residual blocks, channels, strides or
     /// expansion; frequencies a block's stride does not divide; a block
     /// whose output width (`c f`) is not the input's (`C M`), which its
@@ -389,7 +389,7 @@ impl ModuleInit<Zonos3SpeakerEncoder> for Zonos3SpeakerEncoderConfig {
             .map(|stage| {
                 stage
                     .iter()
-                    .map(|block| Zonos3MectBlock::new(block, self, device))
+                    .map(|block| Zonos3MectBlock::try_new(block, self, device))
                     .collect::<BunsenResult<Vec<_>>>()
             })
             .collect::<BunsenResult<Vec<_>>>()?;
@@ -506,7 +506,7 @@ impl Zonos3SpeakerEncoder {
     /// the filterbank, mean-normalized, `[1, M, T]`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for fewer
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for fewer
     /// samples than one frame.
     pub fn features(
         &self,
@@ -514,7 +514,7 @@ impl Zonos3SpeakerEncoder {
     ) -> BunsenResult<Tensor<3>> {
         let frame = self.fbank.frame_len();
         if prepared.len() < frame {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "a speaker clip of {} samples at {} Hz; the encoder reads at least one frame, \
                  {frame}",
                 prepared.len(),

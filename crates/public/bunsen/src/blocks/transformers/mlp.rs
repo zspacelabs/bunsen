@@ -237,7 +237,7 @@ mod tests {
         let ff: TransformerFeedForward = config.init(&device);
         assert_eq!(ff.d_model(), 4);
         let resize: TransformerFeedForwardConfig = BunsenMlpConfig::new(4, 8, 2).into();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("d_output (2) must be == d_input (4)")
             .assert_err(&ModuleInit::<TransformerFeedForward>::try_init(
                 &resize, &device,

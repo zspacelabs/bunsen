@@ -1,0 +1,64 @@
+[package]
+name = "vad-model-validation"
+description = "Validates bunsen's voice activity kit (Silero VAD) against a Rust model generated from upstream's ONNX graph and against upstream's own run. Fetches its model assets; hosts none."
+publish = false
+
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+
+## Compile the tests against the pretrained checkpoints, which fetch them at
+## run time, through bunsen's pinned rows, into the weights cache
+## (`BUNSEN_CACHE_DIR`, or the user's cache directory).
+##
+## **Off by default**, so a plain `cargo test` here reaches no network.
+## Which models' tests run is the profile's (`validation/models.yml`,
+## `cargo validate`); this only compiles them.
+checkpoints = ["bunsen/fetch"]
+
+## Build Silero VAD's ONNX reference (fetched and generated at build time) and
+## compile its tests.
+silero-vad-reference = [
+    "dep:bind-silero-onnx",
+    "bind-silero-onnx/onnx_gen",
+    "bind-silero-onnx/checkpoint",
+]
+
+## Compile the `checkpoints` tests that run a model on a backend.
+##
+## **Off by default**, and orthogonal to the backend features: this selects
+## *whether* those tests are built, a backend feature selects *which*
+## accelerator runs them, and both are passed.
+gpu-tests = []
+
+## Run the checks on `wgpu`. The usual choice.
+wgpu = ["bunsen/wgpu"]
+
+## Run the checks on Vulkan.
+vulkan = ["bunsen/vulkan"]
+
+## Run the checks on CUDA.
+cuda = ["bunsen/cuda"]
+
+## Run the checks on Metal.
+metal = ["bunsen/metal"]
+
+[dependencies]
+validation-support = { path = "../../support" }
+burn = { workspace = true }
+bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache"] }
+bind-silero-onnx = { path = "../../onnx/bind-silero-onnx", optional = true }
+
+[dev-dependencies]
+bunsen-test-audio = { path = "../../../crates/dev/bunsen-test-audio" }
+serde_json = { workspace = true }
+serial_test = { workspace = true }

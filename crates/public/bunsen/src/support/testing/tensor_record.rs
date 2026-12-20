@@ -88,7 +88,7 @@ impl TensorRecord {
         let (rtol, atol) = tolerance.rel_abs_on(backend);
         let values = self.values(actual);
         #[cfg(feature = "std")]
-        self.report(&device, &values, rtol, atol);
+        self.report(&device, &values, &tolerance);
 
         let mut worst = (0.0f64, 0usize);
         for (k, expected) in self.samples.iter().enumerate() {
@@ -122,23 +122,38 @@ impl TensorRecord {
         self.worst(&values)
     }
 
-    /// The samples' comparison, into the tolerance report.
+    /// The samples' comparison, into the tolerance report: each sample in
+    /// the form [`assert_matches`](Self::assert_matches) holds it, and the
+    /// sums' shares of theirs.
     #[cfg(feature = "std")]
     #[track_caller]
     fn report(
         &self,
         device: &burn::tensor::Device,
         values: &[f32],
-        rtol: f64,
-        atol: f64,
+        tolerance: &NamedTolerance,
     ) {
+        if !super::ToleranceReportEntry::is_asked_for() {
+            return;
+        }
+        let (rtol, atol) = tolerance.rel_abs_on(TestBackend::of(device));
+        let sum: f64 = values.iter().map(|&v| v as f64).sum();
+        let abs_sum: f64 = values.iter().map(|&v| (v as f64).abs()).sum();
+        let sums_used = [(sum, self.sum), (abs_sum, self.abs_sum)]
+            .into_iter()
+            .map(|(got, expected)| {
+                super::tolerance_report::share((got - expected).abs(), rtol * self.abs_sum + atol)
+            })
+            .fold(0.0, f64::max);
         let actual: Vec<f32> = values.iter().step_by(self.stride).copied().collect();
         let expected: Vec<f32> = self.samples.iter().map(|&x| x as f32).collect();
-        super::tolerance_report::record(
+        super::tolerance_report::record_values(
             device,
             &actual,
             &expected,
-            burn::tensor::Tolerance::rel_abs(rtol, atol),
+            Some(tolerance),
+            super::tolerance_report::PairForm::Sum,
+            sums_used,
         );
     }
 
@@ -194,9 +209,12 @@ impl core::fmt::Display for SampleError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::{
-        ROUNDING,
-        cpu_device,
+    use crate::{
+        burner::device::BackendSet,
+        support::testing::{
+            ROUNDING,
+            cpu_device,
+        },
     };
 
     /// A record matches the tensor it describes with no error, and refuses one
@@ -218,7 +236,7 @@ mod tests {
             std::panic::catch_unwind(|| record.assert_matches("t", tensor() * 1.01, ROUNDING));
         assert!(off.is_err());
         // A tolerance is resolved on the tensor's backend.
-        let loose = NamedTolerance::new("t", 1e-6, 1e-6).on_backend(TestBackend::Cpu, 2e-2, 0.0);
+        let loose = NamedTolerance::new("t", 1e-6, 1e-6).on_set(BackendSet::CPU, 2e-2, 0.0);
         record.assert_matches("t", tensor() * 1.01, loose);
     }
 

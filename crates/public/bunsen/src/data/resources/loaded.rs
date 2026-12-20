@@ -31,7 +31,7 @@ use crate::{
 /// and what a kit's
 /// [`ConstructInit::try_init`](crate::data::builds::ConstructInit::try_init)
 /// is handed: all it is handed, besides the ref. The hook reads its parts
-/// by key, with [`expect`](Self::expect), [`get`](Self::get), or
+/// by key, with [`try_path`](Self::try_path), [`get`](Self::get), or
 /// [`family`](Self::family) for a checkpoint split across files (as
 /// [`SafetensorsCheckpoint::from_loaded`](crate::data::formats::SafetensorsCheckpoint::from_loaded)
 /// does). The [`Loaded`](crate::data::builds::Loaded) handle keeps
@@ -63,10 +63,10 @@ impl LoadedResourceSet {
     /// The path of the resource called `key`.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`](crate::errors::LookupError) naming the keys there
     /// are, under a frame naming the resource set.
-    pub fn expect(
+    pub fn try_path(
         &self,
         key: &str,
     ) -> BunsenResult<&Path> {
@@ -117,7 +117,7 @@ impl LoadedResourceSet {
     /// already at a part's place is replaced.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if two parts
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if two parts
     /// would land under one file name: the resource set is declared wrong.
     /// An `io::Error` sorted by [`sys_at`], naming the path, if the directory
     /// cannot be made or a file in the way removed; as [`link_or_copy`] if a
@@ -136,7 +136,7 @@ impl LoadedResourceSet {
                 .map(|r| r.file.as_str())
                 .unwrap_or_else(|| key);
             if let Some(other) = placed.insert(file, key) {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "{key} and {other} would both land as {file:?}"
                 ))
                 .context(&self.map.name));
@@ -172,7 +172,7 @@ mod tests {
 
     fn loaded() -> LoadedResourceSet {
         let mut checkpoint = Resource::given("checkpoint", "/models/tiny.pt");
-        checkpoint.format = Some("pytorch fp16".to_string());
+        checkpoint.format = Some("pytorch".to_string());
         let map = ResourceSet::new("m")
             .with_resource(checkpoint)
             .with_resource(Resource::given("vocabulary", "/models/gpt2.tiktoken"));
@@ -205,10 +205,10 @@ mod tests {
             Some(Provenance::LocalDir)
         );
         assert_eq!(
-            loaded.expect("vocabulary").unwrap(),
+            loaded.try_path("vocabulary").unwrap(),
             Path::new("/models/gpt2.tiktoken")
         );
-        assert_eq!(loaded.format("checkpoint"), Some("pytorch fp16"));
+        assert_eq!(loaded.format("checkpoint"), Some("pytorch"));
         assert_eq!(loaded.format("vocabulary"), None);
         assert_eq!(loaded.format("config"), None);
         assert_eq!(
@@ -217,13 +217,13 @@ mod tests {
         );
     }
 
-    /// `expect` of a missing key is a `Lookup` naming the set and the keys
+    /// `try_path` of a missing key is an `Absent` naming the set and the keys
     /// there are; an empty set names none.
     #[test]
-    fn test_expect_names_the_keys_there_are() {
+    fn test_try_path_names_the_keys_there_are() {
         let loaded = loaded();
-        let err = loaded.expect("config").unwrap_err();
-        ErrorMatcher::lookup()
+        let err = loaded.try_path("config").unwrap_err();
+        ErrorMatcher::absent()
             .cause(predicate("a missing \"config\"", |c: &LookupError| {
                 c.key == "config" && c.candidates == ["checkpoint", "vocabulary"]
             }))
@@ -237,10 +237,10 @@ mod tests {
             map: ResourceSet::new("empty"),
             parts: BTreeMap::new(),
         };
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_eq("no resource \"x\"")
             .frame_contains("empty")
-            .assert_err(&empty.expect("x"));
+            .assert_err(&empty.try_path("x"));
     }
 
     /// The view holds every part under its resource's file name, reads as
@@ -302,7 +302,7 @@ mod tests {
                 })
                 .collect(),
         };
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("same.bin")
             .frame_contains("clash")
             .assert_err(&clash.materialize(dir.path().join("clash")));

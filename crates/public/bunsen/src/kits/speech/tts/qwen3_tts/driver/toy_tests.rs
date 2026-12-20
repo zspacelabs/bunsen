@@ -15,7 +15,7 @@ use serial_test::serial;
 use super::*;
 use crate::{
     errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         testing::ErrorMatcher,
     },
     kits::{
@@ -30,7 +30,7 @@ use crate::{
                 TtsVoiceChoice,
                 testing::{
                     AudioMatcher,
-                    check_stream_is_synthesis,
+                    assert_stream_is_synthesis,
                 },
             },
             qwen3_tts::{
@@ -113,11 +113,13 @@ fn construct(
             ("english".to_string(), tag("en")),
             ("sichuan_dialect".to_string(), tag("zh")),
         ]),
+        policy: Default::default(),
+        presets: Default::default(),
     })
 }
 
 fn engine(config: Qwen3TtsEngineConfig) -> Qwen3TtsEngine<ToyTokenizer> {
-    Qwen3TtsEngine::new(
+    Qwen3TtsEngine::try_new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
         WORDS_TOKENIZER,
         config,
@@ -288,7 +290,7 @@ fn test_stream_is_the_synthesis() {
     ] {
         let driver =
             qwen3_tts_driver(engine(Qwen3TtsEngineConfig::new().with_decode(decode))).unwrap();
-        check_stream_is_synthesis(&driver, &request, 1e-4);
+        assert_stream_is_synthesis(&driver, &request, 1e-4);
     }
 }
 
@@ -301,28 +303,28 @@ fn test_refusals() {
     let (_device, _memory) = guarded_performance_device();
     let driver = qwen3_tts_driver(engine(Qwen3TtsEngineConfig::new())).unwrap();
     let ryan = || TtsRequest::new("hi").with_voice(TtsVoiceChoice::Stock("ryan".into()));
-    let kind = |request: TtsRequest| driver.synthesize(&request).unwrap_err().kind();
+    let kind = |request: TtsRequest| driver.synthesize(&request).unwrap_err().category();
     assert_eq!(
         kind(ryan().with_instruction("slowly")),
-        BunsenErrorKind::Illegal
+        BunsenErrorCategory::Constraint
     );
     assert_eq!(
         kind(TtsRequest::new("hi").with_voice(TtsVoiceChoice::Described("calm".into()))),
-        BunsenErrorKind::Unsupported
+        BunsenErrorCategory::Unsupported
     );
-    assert_eq!(kind(TtsRequest::new("hi")), BunsenErrorKind::Lookup);
+    assert_eq!(kind(TtsRequest::new("hi")), BunsenErrorCategory::Absent);
     assert_eq!(
         kind(ryan().with_language("klingon")),
-        BunsenErrorKind::Lookup
+        BunsenErrorCategory::Absent
     );
     assert_eq!(
         kind(ryan().with_sampling(TtsSamplingOverrides {
             min_p: Some(0.1),
             ..TtsSamplingOverrides::default()
         })),
-        BunsenErrorKind::Unsupported
+        BunsenErrorCategory::Unsupported
     );
-    let stripping = TtsDriver::new(
+    let stripping = TtsDriver::try_new(
         engine(Qwen3TtsEngineConfig::new()),
         TtsDriverConfig::new().with_strip_instruction(true),
     )
@@ -332,22 +334,22 @@ fn test_refusals() {
         .unwrap();
     assert_eq!(speech.notes.len(), 1);
 
-    let error = Qwen3TtsEngine::new(
+    let error = Qwen3TtsEngine::try_new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
         WORDS_TOKENIZER,
         Qwen3TtsEngineConfig::new().with_default_voice(Some("nobody".into())),
     )
     .unwrap_err();
-    ErrorMatcher::lookup().assert(&error);
+    ErrorMatcher::absent().assert(&error);
 
-    let error = Qwen3TtsEngine::new(
+    let error = Qwen3TtsEngine::try_new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
         WORDS_TOKENIZER,
         Qwen3TtsEngineConfig::new().with_decode(Some(Qwen3TtsDecodeConfig::new().with_chunk(0))),
     )
     .unwrap_err();
     // a decode chunk of no frames
-    ErrorMatcher::illegal().assert(&error);
+    ErrorMatcher::constraint().assert(&error);
 }
 
 /// A model that takes an instruction gets it.
@@ -356,7 +358,7 @@ fn test_refusals() {
 fn test_instruction() {
     let (_device, _memory) = guarded_performance_device();
     let instructed = qwen3_tts_driver(
-        Qwen3TtsEngine::new(
+        Qwen3TtsEngine::try_new(
             construct(Qwen3TtsModelKind::CustomVoice, true),
             WORDS_TOKENIZER,
             Qwen3TtsEngineConfig::new().with_default_voice(Some("ryan".into())),
@@ -376,7 +378,7 @@ fn test_instruction() {
 #[serial]
 fn test_voice_design() {
     let (_device, _memory) = guarded_performance_device();
-    let design = Qwen3TtsEngine::new(
+    let design = Qwen3TtsEngine::try_new(
         construct(Qwen3TtsModelKind::VoiceDesign, false),
         WORDS_TOKENIZER,
         Qwen3TtsEngineConfig::new(),

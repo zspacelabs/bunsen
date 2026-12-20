@@ -4,6 +4,7 @@ use alloc::collections::{
     BTreeMap,
     BTreeSet,
 };
+use core::fmt::Display;
 use std::{
     io::Read,
     path::{
@@ -26,11 +27,15 @@ use crate::data::resources::{
     ResourceSet,
 };
 use crate::{
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::TensorKeySetError,
+        resources::LoadedResourceSet,
+    },
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ParseError,
         sys_at,
     },
@@ -57,13 +62,13 @@ pub struct SafetensorsEntry {
 ///
 /// # Errors
 /// An `io::Error` sorted by [`sys_at`], naming the path, for a file that
-/// cannot be read: a [`Lookup`](BunsenErrorKind::Lookup) for one that is not
-/// there. [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
+/// cannot be read: an [`Absent`](BunsenErrorCategory::Absent) for one that is not
+/// there. [`Malformed`](BunsenErrorCategory::Malformed), with a
 /// [`ParseError`], for a file that is not safetensors: one shorter than the
 /// length prefix, a header that is not JSON or whose entries lack a dtype
 /// or a shape; a header length past the file or past 100 MB is refused
 /// before anything is allocated for it.
-pub fn safetensors_header(path: &Path) -> BunsenResult<BTreeMap<String, SafetensorsEntry>> {
+pub fn read_safetensors_header(path: &Path) -> BunsenResult<BTreeMap<String, SafetensorsEntry>> {
     let mut file = std::fs::File::open(path).map_err(sys_at("open", path))?;
     let mut len = [0u8; 8];
     file.read_exact(&mut len).map_err(|e| {
@@ -86,11 +91,8 @@ pub fn safetensors_header(path: &Path) -> BunsenResult<BTreeMap<String, Safetens
             format!("a header of {len} bytes, in a file of {file_len}"),
         ));
     }
-    let len = usize::try_from(len).map_err(|e| {
-        BunsenError::internal(format!(
-            "a header of {len} bytes, checked, does not fit usize"
-        ))
-        .with_cause(e)
+    let len = usize::try_from(len).or_category_with(BunsenErrorCategory::Invariant, || {
+        format!("a header of {len} bytes, checked, does not fit usize")
     })?;
     let mut header = vec![0u8; len];
     file.read_exact(&mut header).map_err(sys_at("read", path))?;
@@ -101,8 +103,8 @@ pub fn safetensors_header(path: &Path) -> BunsenResult<BTreeMap<String, Safetens
 /// length prefix), of the file `path` names.
 ///
 /// # Errors
-/// [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
-/// [`ParseError`], as [`safetensors_header`].
+/// [`Malformed`](BunsenErrorCategory::Malformed), with a
+/// [`ParseError`], as [`read_safetensors_header`].
 fn header_entries(
     path: &Path,
     header: &[u8],
@@ -110,7 +112,7 @@ fn header_entries(
     let header: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(header)
         .map_err(|e| {
             BunsenError::from_cause(
-                BunsenErrorKind::InvalidResource,
+                BunsenErrorCategory::Malformed,
                 ParseError::new("safetensors header")
                     .at(path.display())
                     .with_source(e),
@@ -153,18 +155,19 @@ fn header_entries(
     Ok(entries)
 }
 
-/// The header of the safetensors resource `res`, read through `cache`
-/// without bringing the file local: its length prefix, then the header,
+/// The header of the safetensors resource `res`, read through `cache`, as
+/// [`read_safetensors_header`] reads a file's, without bringing the file
+/// local: its length prefix, then the header,
 /// each a [`read_prefix`](ResourceCache::read_prefix) (for a remote file, a
 /// range request of a few bytes, then of the header's).
 ///
 /// # Errors
 /// As [`read_prefix`](ResourceCache::read_prefix);
-/// [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
-/// [`ParseError`], as [`safetensors_header`] refuses a file, under the
+/// [`Malformed`](BunsenErrorCategory::Malformed), with a
+/// [`ParseError`], as [`read_safetensors_header`] refuses a file, under the
 /// resource's name.
 #[cfg(feature = "cache")]
-pub fn read_safetensors_header(
+pub fn read_safetensors_header_in(
     cache: &ResourceCache,
     res: &Resource,
 ) -> BunsenResult<BTreeMap<String, SafetensorsEntry>> {
@@ -197,13 +200,13 @@ pub fn read_safetensors_header(
 }
 
 /// The headers of the checkpoint under `key` in `map`, merged, its files
-/// not brought local ([`read_safetensors_header`]): the one file keyed
+/// not brought local ([`read_safetensors_header_in`]): the one file keyed
 /// `key`, or the shards keyed `key.<n>` (the index, `key.index`, aside).
 /// What a header check reads of a checkpoint too large to fetch.
 ///
 /// # Errors
-/// As [`read_safetensors_header`]; [`ResourceSet::try_get`] when `map` has
-/// nothing under `key`; [`InvalidResource`](BunsenErrorKind::InvalidResource)
+/// As [`read_safetensors_header_in`]; [`ResourceSet::try_get`] when `map` has
+/// nothing under `key`; [`Malformed`](BunsenErrorCategory::Malformed)
 /// for a tensor two shards both hold.
 #[cfg(feature = "cache")]
 pub fn read_checkpoint_headers(
@@ -212,7 +215,7 @@ pub fn read_checkpoint_headers(
     key: &str,
 ) -> BunsenResult<BTreeMap<String, SafetensorsEntry>> {
     if let Some(single) = map.get(key) {
-        return read_safetensors_header(cache, single);
+        return read_safetensors_header_in(cache, single);
     }
     let index = format!("{key}.index");
     let shards: Vec<&Resource> = map
@@ -225,30 +228,48 @@ pub fn read_checkpoint_headers(
     if shards.is_empty() {
         map.try_get(key)?;
     }
+    merge_shard_headers(
+        shards
+            .into_iter()
+            .map(|shard| Ok((&shard.name, read_safetensors_header_in(cache, shard)?))),
+    )
+}
+
+/// The headers of a checkpoint's shards, merged: each shard read in turn,
+/// as `(name, header)`, its name the context of a collision.
+///
+/// # Errors
+/// The first shard's that fails to read;
+/// [`Malformed`](BunsenErrorCategory::Malformed) for a tensor two
+/// shards both hold.
+fn merge_shard_headers<N: Display>(
+    shards: impl IntoIterator<Item = BunsenResult<(N, BTreeMap<String, SafetensorsEntry>)>>
+) -> BunsenResult<BTreeMap<String, SafetensorsEntry>> {
     let mut merged = BTreeMap::new();
     for shard in shards {
-        for (name, entry) in read_safetensors_header(cache, shard)? {
+        let (shard, header) = shard?;
+        for (name, entry) in header {
             if merged.insert(name.clone(), entry).is_some() {
-                return Err(BunsenError::invalid_resource(format!(
-                    "{name} is in more than one shard"
-                ))
-                .context(&shard.name));
+                return Err(
+                    BunsenError::malformed(format!("{name} is in more than one shard"))
+                        .context(shard),
+                );
             }
         }
     }
     Ok(merged)
 }
 
-/// An [`InvalidResource`](BunsenErrorKind::InvalidResource) error: the file
+/// A [`Malformed`](BunsenErrorCategory::Malformed) error: the file
 /// at `path` does not parse as `what`, for `reason`.
 #[track_caller]
 fn not_safetensors(
     path: &Path,
     what: &'static str,
-    reason: impl core::fmt::Display,
+    reason: impl Display,
 ) -> BunsenError {
     BunsenError::from_cause(
-        BunsenErrorKind::InvalidResource,
+        BunsenErrorCategory::Malformed,
         ParseError::new(what).at(path.display()).because(reason),
     )
 }
@@ -270,13 +291,13 @@ impl SafetensorsIndex {
     /// # Errors
     /// An `io::Error` sorted by [`sys_at`], naming the path, for a file that
     /// cannot be opened;
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
+    /// [`Malformed`](BunsenErrorCategory::Malformed), with a
     /// [`ParseError`], for one that is not an index.
     pub fn read(path: &Path) -> BunsenResult<Self> {
         let file = std::fs::File::open(path).map_err(sys_at("open", path))?;
         serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| {
             BunsenError::from_cause(
-                BunsenErrorKind::InvalidResource,
+                BunsenErrorCategory::Malformed,
                 ParseError::new("safetensors index")
                     .at(path.display())
                     .with_source(e),
@@ -301,8 +322,7 @@ impl SafetensorsIndex {
 /// gathers it from a
 /// [family](crate::data::resources::LoadedResourceSet::family) of resources
 /// under the kit's checkpoint key, the one file or the index and the shards it
-/// names. That is the layout an [`HfProvider`](crate::data::builds::HfProvider)
-/// row has.
+/// names. That is the layout `transformers` saves a model in.
 ///
 /// A kit's [`ConstructInit`](crate::data::builds::ConstructInit)
 /// hook makes one from the [`LoadedResourceSet`] the cache brought local.
@@ -313,7 +333,7 @@ impl SafetensorsIndex {
 /// module was found in some shard. A safetensors file is contiguous and
 /// row-major, so the `PyTorch` adapter's `Linear` transposition is right
 /// as it stands; the strided-view repair `OpenAI`'s `.pt` files need does
-/// not apply. Whisper's hook reads `hf:` rows this way.
+/// not apply. Whisper's hook reads a `transformers` checkpoint this way.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SafetensorsCheckpoint {
     /// The files, in shard order; one for a checkpoint that is one file.
@@ -344,9 +364,9 @@ impl SafetensorsCheckpoint {
     /// which must be exactly the files the index names.
     ///
     /// # Errors
-    /// As [`LoadedResourceSet::expect`] when `loaded` has nothing under `key`,
-    /// naming what it has; as [`SafetensorsIndex::read`] for the index.
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource), under a frame
+    /// As [`LoadedResourceSet::try_path`] when `loaded` has nothing under
+    /// `key`, naming what it has; as [`SafetensorsIndex::read`] for the index.
+    /// [`Malformed`](BunsenErrorCategory::Malformed), under a frame
     /// naming the resource set, for a family with no index, or shards that
     /// are not the index's.
     pub fn from_loaded(
@@ -358,11 +378,11 @@ impl SafetensorsCheckpoint {
         }
         let family = loaded.family(key);
         if family.is_empty() {
-            loaded.expect(key)?;
+            loaded.try_path(key)?;
         }
         let index_key = format!("{key}.index");
         let Some((_, index)) = family.iter().find(|(k, _)| *k == index_key) else {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "{} shards under {key:?} and no {index_key:?}",
                 family.len()
             ))
@@ -391,7 +411,7 @@ impl SafetensorsCheckpoint {
                     files.join("\n  ")
                 }
             };
-            return Err(BunsenError::invalid_resource(
+            return Err(BunsenError::malformed(
                 "the map's shards are not the ones the index names",
             )
             .with_details(format!(
@@ -410,22 +430,15 @@ impl SafetensorsCheckpoint {
     /// type and shape.
     ///
     /// # Errors
-    /// As [`safetensors_header`];
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource) for a tensor two
+    /// As [`read_safetensors_header`];
+    /// [`Malformed`](BunsenErrorCategory::Malformed) for a tensor two
     /// shards both hold.
     pub fn headers(&self) -> BunsenResult<BTreeMap<String, SafetensorsEntry>> {
-        let mut merged = BTreeMap::new();
-        for shard in &self.shards {
-            for (name, entry) in safetensors_header(shard)? {
-                if merged.insert(name.clone(), entry).is_some() {
-                    return Err(BunsenError::invalid_resource(format!(
-                        "{name} is in more than one shard"
-                    ))
-                    .context(shard.display()));
-                }
-            }
-        }
-        Ok(merged)
+        merge_shard_headers(
+            self.shards
+                .iter()
+                .map(|shard| Ok((shard.display(), read_safetensors_header(shard)?))),
+        )
     }
 
     /// Every tensor of every shard, in shard order: for a kit that applies
@@ -433,8 +446,8 @@ impl SafetensorsCheckpoint {
     /// [`apply_named_tensors`](super::apply_named_tensors), say.
     ///
     /// # Errors
-    /// [`Sys`](BunsenErrorKind::Sys) when a shard cannot be read;
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource), with the
+    /// [`Sys`](BunsenErrorCategory::Sys) when a shard cannot be read;
+    /// [`Malformed`](BunsenErrorCategory::Malformed), with the
     /// store's error, for a shard the store refuses.
     pub fn tensors(&self) -> BunsenResult<Vec<burn::store::burn_pack::Tensor>> {
         use burn::store::ModuleStore;
@@ -460,11 +473,11 @@ impl SafetensorsCheckpoint {
     /// # Errors
     /// Under a frame naming the shard, the store's error as the cause: an
     /// `io::Error` sorted by [`sys_at`] for a file that cannot be read;
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource), with the
+    /// [`Malformed`](BunsenErrorCategory::Malformed), with the
     /// [`SafetensorsStoreError`], for anything else the store refuses, a
     /// tensor whose shape does not fit its parameter say.
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource) naming the
-    /// parameters no shard held, listed in the details.
+    /// [`Malformed`](BunsenErrorCategory::Malformed), with a
+    /// [`TensorKeySetError`], naming the parameters no shard held.
     pub fn load_into<M: ModuleSnapshot>(
         &self,
         module: &mut M,
@@ -494,18 +507,7 @@ impl SafetensorsCheckpoint {
             .filter(|p| !applied.contains(p))
             .collect();
         if !never.is_empty() {
-            let mut error = BunsenError::invalid_resource(format!(
-                "the checkpoint lacks {} of the model's parameters: {}{}",
-                never.len(),
-                never
-                    .iter()
-                    .take(8)
-                    .map(|s| s.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                if never.len() > 8 { ", ..." } else { "" }
-            ))
-            .with_details(never.join("\n"));
+            let mut error = BunsenError::from(TensorKeySetError::missing(never));
             if let Some(first) = self.shards.first() {
                 error = error.context(first.display());
             }
@@ -520,7 +522,7 @@ impl SafetensorsCheckpoint {
 
 /// The store's error for `shard`, sorted: an `io::Error` by [`sys_at`];
 /// the rest, a format the store refuses or a tensor that does not fit,
-/// [`InvalidResource`](BunsenErrorKind::InvalidResource) with the store's
+/// [`Malformed`](BunsenErrorCategory::Malformed) with the store's
 /// error as the cause.
 #[track_caller]
 fn store_error(
@@ -529,7 +531,7 @@ fn store_error(
 ) -> BunsenError {
     match error {
         SafetensorsStoreError::Io(e) => sys_at("load", shard)(e),
-        other => BunsenError::invalid_resource("the store refused the shard")
+        other => BunsenError::malformed("the store refused the shard")
             .with_cause(other)
             .context(shard.display()),
     }
@@ -572,7 +574,7 @@ mod tests {
                 ResourceCacheOptions,
             },
         };
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default().with_disk(
                 BunsenDiskCacheOptions::default()
                     .with_cache_dir(Some(dir.join("cache")))
@@ -619,20 +621,20 @@ mod tests {
         };
         let headers = read_checkpoint_headers(&cache, &sharded("b"), "checkpoint").unwrap();
         assert_eq!(headers.keys().collect::<Vec<_>>(), ["a", "b"]);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("a is in more than one shard")
             .assert_err(&read_checkpoint_headers(
                 &cache,
                 &sharded("a"),
                 "checkpoint",
             ));
-        ErrorMatcher::lookup().assert_err(&read_checkpoint_headers(&cache, &map, "weights"));
+        ErrorMatcher::absent().assert_err(&read_checkpoint_headers(&cache, &map, "weights"));
 
         let cut = dir.path().join("cut.safetensors");
         std::fs::write(&cut, b"\x40\x00\x00\x00\x00\x00\x00\x00{\"a\"").unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("a header of 64 bytes, in a file of 12")
-            .assert_err(&read_safetensors_header(
+            .assert_err(&read_safetensors_header_in(
                 &cache,
                 &Resource::given("checkpoint", &cut),
             ));
@@ -667,7 +669,7 @@ mod tests {
         };
         let dir = tempfile::tempdir().unwrap();
         let cache = cache_in(dir.path());
-        let entries = read_safetensors_header(&cache, &res).unwrap();
+        let entries = read_safetensors_header_in(&cache, &res).unwrap();
         assert_eq!(entries["w"].shape, [1, 2]);
         assert_eq!(cache.status(&res), CacheStatus::Remote);
     }
@@ -683,7 +685,7 @@ mod tests {
             r#"{"__metadata__":{"format":"pt"},"weight":{"dtype":"F32","shape":[2,3],"data_offsets":[0,24]},"bias":{"dtype":"F16","shape":[2],"data_offsets":[24,28]}}"#,
             &[0u8; 28],
         );
-        let header = safetensors_header(&path).unwrap();
+        let header = read_safetensors_header(&path).unwrap();
         assert_eq!(header.keys().collect::<Vec<_>>(), ["bias", "weight"]);
         assert_eq!(
             header["weight"],
@@ -698,22 +700,24 @@ mod tests {
         // allocated for.
         let junk = dir.path().join("junk.safetensors");
         std::fs::write(&junk, b"not a safetensors file at all").unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("cannot parse safetensors file")
             .has_cause::<ParseError>()
-            .assert_err(&safetensors_header(&junk));
+            .assert_err(&read_safetensors_header(&junk));
 
         // Shorter than the length prefix: not safetensors either.
         let short = dir.path().join("short.safetensors");
         std::fs::write(&short, b"abc").unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("shorter than its 8-byte length prefix")
-            .assert_err(&safetensors_header(&short));
+            .assert_err(&read_safetensors_header(&short));
 
         // Not there at all: a lookup of the path.
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .has_cause::<LookupError>()
-            .assert_err(&safetensors_header(&dir.path().join("absent.safetensors")));
+            .assert_err(&read_safetensors_header(
+                &dir.path().join("absent.safetensors"),
+            ));
     }
 
     /// A sharded checkpoint written to a temp dir, kept while the fixture
@@ -809,6 +813,40 @@ mod tests {
         assert_eq!(headers["b"].shape, [6]);
     }
 
+    /// Shard headers merge in order; a tensor two shards hold is refused
+    /// under the second shard's name, and a shard that fails to read fails
+    /// the merge with its own error.
+    #[test]
+    fn test_merge_shard_headers() {
+        let entry = |dtype: &str| SafetensorsEntry {
+            dtype: dtype.to_string(),
+            shape: vec![2],
+        };
+        let header = |names: &[&str]| -> BTreeMap<String, SafetensorsEntry> {
+            names
+                .iter()
+                .map(|n| (n.to_string(), entry("F32")))
+                .collect()
+        };
+        let merged =
+            merge_shard_headers([Ok(("s1", header(&["a"]))), Ok(("s2", header(&["b", "c"])))])
+                .unwrap();
+        assert_eq!(merged.keys().collect::<Vec<_>>(), ["a", "b", "c"]);
+        ErrorMatcher::malformed()
+            .message_contains("b is in more than one shard")
+            .frame_contains("s2")
+            .assert_err(&merge_shard_headers([
+                Ok(("s1", header(&["a", "b"]))),
+                Ok(("s2", header(&["b"]))),
+            ]));
+        ErrorMatcher::category(BunsenErrorCategory::Sys)
+            .message_contains("an unreadable shard")
+            .assert_err(&merge_shard_headers([
+                Ok(("s1", header(&["a"]))),
+                Err(BunsenError::sys("an unreadable shard")),
+            ]));
+    }
+
     /// A checkpoint from loaded resources without an index is the one file.
     #[test]
     fn test_a_single_checkpoint_is_the_one_file() {
@@ -829,17 +867,17 @@ mod tests {
             ("checkpoint.index", &f.index_path),
             ("checkpoint.00001", &f.s1),
         ]);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("the map's shards are not the ones the index names")
             .details_contains("model-00002-of-00002.safetensors")
             .frame_contains("sharded")
             .assert_err(&SafetensorsCheckpoint::from_loaded(&short, "checkpoint"));
         let no_index = loaded(vec![("checkpoint.00001", &f.s1)]);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("no \"checkpoint.index\"")
             .assert_err(&SafetensorsCheckpoint::from_loaded(&no_index, "checkpoint"));
         let nothing = loaded(vec![("config", &f.index_path)]);
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .has_cause::<LookupError>()
             .assert_err(&SafetensorsCheckpoint::from_loaded(&nothing, "checkpoint"));
     }

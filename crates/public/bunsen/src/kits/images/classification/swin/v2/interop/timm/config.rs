@@ -7,24 +7,40 @@ use crate::{
             interop::timm::swin_timm_input,
             v2::SwinV2ContractConfig,
         },
-        support::timm::interop::TimmModelConfigMirror,
+        support::timm::interop::{
+            TimmModelConfigMirror,
+            timm_architecture,
+        },
     },
 };
 
-/// The [`SwinV2ContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`swinv2_tiny_window8_256`, …), with its class
+/// The [`SwinV2ContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`swinv2_tiny_window8_256`, …), with its class
 /// count, its pool and its input size.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of, a pool the head doesn't build, or
-/// an input that isn't square or has other channels than the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
+/// architecture the kit has no architecture class of, a pool the head doesn't
+/// build, or an input that isn't square or has other channels than the
 /// architecture's.
 pub fn swin_v2_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<SwinV2ContractConfig> {
-    let mut contract: SwinV2ContractConfig =
-        crate::kits::images::support::timm::interop::timm_prefab(config, "swin v2")?;
+    let contract: SwinV2ContractConfig = timm_architecture(config, "swin-v2-classifier")?;
+    try_with_swin_v2_timm_config(contract, config)
+}
+
+/// `contract`, an architecture's geometry, with a timm `config.json`'s
+/// per-weights settings onto it: its classes, its pool and its input size. The
+/// architecture's geometry is its template class's, in the catalog.
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
+/// the kit can't take.
+pub fn try_with_swin_v2_timm_config(
+    mut contract: SwinV2ContractConfig,
+    config: &TimmModelConfigMirror,
+) -> BunsenResult<SwinV2ContractConfig> {
     let (image_size, pool) = swin_timm_input(config, "swin v2", contract.in_channels)?;
     contract.image_size = image_size;
     if let Some(pool) = pool {

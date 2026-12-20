@@ -1,6 +1,7 @@
 //! Shape contracts: dimension matchers, matching, and failure messages.
 
 use alloc::{
+    borrow::Cow,
     format,
     string::{
         String,
@@ -9,22 +10,31 @@ use alloc::{
     vec,
     vec::Vec,
 };
-use core::{
-    fmt::{
-        Display,
-        Formatter,
-    },
-    panic::Location,
+use core::fmt::{
+    Display,
+    Formatter,
 };
 
-use crate::contracts::{
-    StackEnvironment,
-    expressions::{
-        DimExpr,
-        ExprDisplayAdapter,
-        MatchResult,
+use crate::{
+    contracts::{
+        StackEnvironment,
+        expressions::{
+            DimExpr,
+            ExprDisplayAdapter,
+            MatchResult,
+        },
+        shape_view::ShapeView,
     },
-    shape_view::ShapeView,
+    errors::{
+        BunsenBlame,
+        BunsenCause,
+        BunsenError,
+        BunsenErrorCategory,
+        BunsenResult,
+        LookupError,
+        ValueMismatch,
+        WithOkOrPanic,
+    },
 };
 
 /// One term of a shape pattern: `_`, `...`, or an expression, each with an
@@ -174,8 +184,9 @@ impl<'a> Display for MatcherDisplayAdapter<'a> {
 ///   [`try_unpack_shape`](Self::try_unpack_shape) check it, then return the
 ///   values of chosen names.
 ///
-/// The `try_` forms return the failure message as `Err`; the others panic
-/// with it.
+/// The `try_` forms return a failure as a [`BunsenError`]; the others panic
+/// with its report, as the
+/// [`try_x` and `x`](crate::errors#convention-try_x-and-x) convention has it.
 ///
 /// ```rust
 /// use bunsen::contracts::{
@@ -236,7 +247,7 @@ impl<'a> Display for MatcherDisplayAdapter<'a> {
 /// let err = BACKWARD
 ///     .try_unpack_shape(&[12, 4], &["a", "b"], &[])
 ///     .unwrap_err();
-/// assert!(err.contains("Too many unbound params."));
+/// assert!(err.to_string().contains("Too many unbound params."));
 /// assert_eq!(
 ///     BACKWARD.unpack_shape(&[12, 4], &["a", "b"], &[("b", 3)]),
 ///     [4, 3],
@@ -259,7 +270,7 @@ impl<'a> Display for MatcherDisplayAdapter<'a> {
 ///
 /// // 7 is odd, so `2 * "k"` has no integer solution.
 /// let err = PAIRS.try_assert_shape(&[7, 7], &[]).unwrap_err();
-/// assert!(err.contains("No integer solution."));
+/// assert!(err.to_string().contains("No integer solution."));
 ///
 /// // A labelled `_` binds its size.
 /// static SQUARE: ShapeContract = shape_contract!["n" = _, "n"];
@@ -268,30 +279,37 @@ impl<'a> Display for MatcherDisplayAdapter<'a> {
 ///
 /// # Error messages
 ///
-/// A failed match produces this message. The `try_` methods return it as
-/// `Err`; the other methods and the macros panic with it:
+/// A failed match is a [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
+/// error, blamed on the [`Caller`](crate::errors::BunsenBlame::Caller), whose
+/// cause is a [`ValueMismatch::ShapeContract`] holding the shape, the pattern,
+/// the failing term and the bindings. The `try_` methods return it; the other
+/// methods and the macros panic with its report:
 ///
 /// ```text
-/// at src/model.rs:42: Shape Error
-///   8 !~ height=(h_wins*window) :: No integer solution.
-/// Actual:
-///   [1, 2, 3, 8, 12, 3]
-/// Contract:
-///   [..., height=(h_wins*window), width=(w_wins*window), color]
-/// Bindings:
-///   {"color": 3, "height": 8, "window": 5}
+/// error[Constraint/Caller]: shape does not match its contract: 8 !~ height=(h_wins*window) :: No integer solution.
+///   at src/model.rs:42:17
+///   | Actual:
+///   |   [1, 2, 3, 8, 12, 3]
+///   | Contract:
+///   |   [..., height=(h_wins*window), width=(w_wins*window), color]
+///   | Bindings:
+///   |   {"color": 3, "height": 8, "window": 5}
 /// ```
 ///
-/// - `at file:line` is the code that called the check (the methods are
-///   `#[track_caller]`); for the macros, it is the macro call.
-/// - The second line is `size !~ term :: reason` for the first dimension that
+/// - The message ends `size !~ term :: reason` for the first dimension that
 ///   failed. The term prints with its label, and with every compound expression
 ///   in parentheses.
-/// - `Actual:` is the shape, and `Contract:` is the whole pattern.
-/// - `Bindings:` lists every name bound when the match stopped, in
+/// - `at file:line:column` is the code that called the check (the methods are
+///   `#[track_caller]`); for the macros, it is the macro call.
+/// - The details: `Actual:` is the shape, and `Contract:` is the whole pattern.
+///   `Bindings:` lists every name bound when the match stopped, in
 ///   [`index`](Self::index) order, which is alphabetical. It includes the
 ///   caller's bindings and every value bound during the match, up to and
 ///   including the failing term's label (`"height": 8` above).
+///
+/// A check that reads a shape from outside the program (a checkpoint's tensor,
+/// a config's sizes) passes the blame on with
+/// [`blame_passed`](crate::errors::BunsenError::blame_passed).
 ///
 /// The reason is one of:
 ///
@@ -306,18 +324,17 @@ impl<'a> Display for MatcherDisplayAdapter<'a> {
 ///   size, as `"b"` does in `["a", "a"+"b"]` against `[5, 3]`;
 /// - `Too many unbound params.`: the term still has more than one unknown.
 ///
-/// A rank mismatch replaces the second line with
+/// A rank mismatch ends the message with
 /// `Shape rank R != pattern dim count N` (no `...`) or
-/// `Shape rank R < non-ellipsis pattern term count N`.
+/// `Shape rank R < non-ellipsis pattern term count N` instead.
 ///
-/// Three failures don't use this format. A binding whose name is not in the
-/// pattern fails with `The key "k" is not indexed in the contract:`, then the
-/// pattern, and no location; the `try_` methods return it as `Err`. An unpack
-/// key that is not in the pattern panics with the same message, even from
-/// [`try_unpack_shape`](Self::try_unpack_shape). A shape of `i32`s with a
-/// negative size panics with `Shape [-1, 3] has a negative size` (for that
-/// shape) while it converts to a [`ShapeView`], before any matching, even
-/// from a `try_` method.
+/// Two failures don't use this format. A binding or unpack key whose name is
+/// not in the pattern is an [`Absent`](crate::errors::BunsenErrorCategory::Absent)
+/// error, blamed on the `Caller`, with a
+/// [`LookupError`] cause listing the pattern's names, and the pattern as its
+/// details. A shape of `i32`s with a negative size panics with
+/// `Shape [-1, 3] has a negative size` (for that shape) while it converts to a
+/// [`ShapeView`], before any matching, even from a `try_` method.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShapeContract<'a> {
     /// Every name in the pattern, params and labels, sorted.
@@ -433,10 +450,9 @@ impl<'a> ShapeContract<'a> {
     ///
     /// # Panics
     ///
-    /// If the shape doesn't match, with the message described under
-    /// [Error messages](Self#error-messages), located at the caller. Also if
-    /// `env` binds a name that is not in the pattern, or if an `i32` shape has
-    /// a negative size ([`ShapeView`]).
+    /// When [`try_assert_shape`](Self::try_assert_shape) fails, with its
+    /// error's report ([Error messages](Self#error-messages)), located at the
+    /// caller. Also if an `i32` shape has a negative size ([`ShapeView`]).
     ///
     /// # Examples
     ///
@@ -475,10 +491,7 @@ impl<'a> ShapeContract<'a> {
         S: Into<ShapeView<'b>>,
     {
         let shape = shape.into();
-        match self._loc_try_assert_shape(&shape, env, Location::caller()) {
-            Ok(()) => (),
-            Err(msg) => panic!("{}", msg),
-        }
+        self._loc_try_assert_shape(&shape, env).ok_or_panic()
     }
 
     /// Checks that the shape matches the pattern.
@@ -490,10 +503,13 @@ impl<'a> ShapeContract<'a> {
     ///
     /// # Errors
     ///
-    /// Returns `Err` with the message described under
-    /// [Error messages](Self#error-messages) if the shape doesn't match, and
-    /// with the unknown-key message if `env` binds a name that is not in the
-    /// pattern.
+    /// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), blamed
+    ///   on the [`Caller`](crate::errors::BunsenBlame::Caller), with a
+    ///   [`ValueMismatch::ShapeContract`] cause, if the shape doesn't match
+    ///   ([Error messages](Self#error-messages)), located at the caller.
+    /// - [`Absent`](crate::errors::BunsenErrorCategory::Absent), blamed on the
+    ///   `Caller`, with a [`LookupError`] cause, if `env` binds a name that is
+    ///   not in the pattern.
     ///
     /// # Panics
     ///
@@ -519,7 +535,7 @@ impl<'a> ShapeContract<'a> {
     ///    "channels",
     /// ];
     ///
-    /// // Assert the shape, given the bindings; or throw.
+    /// // Assert the shape, given the bindings; or return the error.
     /// CONTRACT
     ///     .try_assert_shape(
     ///         &shape,
@@ -532,42 +548,51 @@ impl<'a> ShapeContract<'a> {
         &'a self,
         shape: S,
         env: StackEnvironment<'a>,
-    ) -> Result<(), String>
+    ) -> BunsenResult<()>
     where
         S: Into<ShapeView<'b>>,
     {
         let sv = shape.into();
-        self._loc_try_assert_shape(&sv, env, Location::caller())
+        self._loc_try_assert_shape(&sv, env)
     }
 
+    /// The error for a key or binding name the pattern doesn't use: `Absent`,
+    /// blamed on the `Caller`, with the pattern's names as the candidates.
+    #[track_caller]
+    fn unknown_name(
+        &self,
+        key: &str,
+    ) -> BunsenError {
+        let lookup = LookupError::missing("shape contract name", key)
+            .with_candidates(self.index.iter().copied());
+        BunsenError::from_cause_blamed(BunsenErrorCategory::Absent, BunsenBlame::Caller, lookup)
+            .with_details(format!("Contract:\n  {self}"))
+    }
+
+    #[track_caller]
     fn _key_index(
         &'a self,
         env: StackEnvironment<'a>,
-    ) -> Result<Vec<Option<isize>>, String> {
+    ) -> BunsenResult<Vec<Option<isize>>> {
         let mut key_index: Vec<Option<isize>> = vec![None; self.index.len()];
         for (k, v) in env.iter() {
             let v = *v as isize;
             match self.maybe_key_to_index(k) {
                 Some(param_id) => key_index[param_id] = Some(v),
-                None => {
-                    return Err(
-                        format!("The key \"{k}\" is not indexed in the contract:\n{self}")
-                            .to_string(),
-                    );
-                }
+                None => return Err(self.unknown_name(k)),
             }
         }
         Ok(key_index)
     }
 
+    #[track_caller]
     fn _loc_try_assert_shape(
         &'a self,
         shape: &ShapeView,
         env: StackEnvironment<'a>,
-        loc: &Location<'a>,
-    ) -> Result<(), String> {
+    ) -> BunsenResult<()> {
         let mut key_index = self._key_index(env)?;
-        self.format_resolve(shape, key_index.as_mut_slice(), loc)
+        self.format_resolve(shape, key_index.as_mut_slice())
     }
 
     /// Checks that the shape matches the pattern, then returns the values of
@@ -590,10 +615,9 @@ impl<'a> ShapeContract<'a> {
     ///
     /// # Panics
     ///
-    /// If the shape doesn't match, with the message described under
-    /// [Error messages](Self#error-messages), located at the caller. Also if
-    /// a key or a binding names something that is not in the pattern, or if
-    /// an `i32` shape has a negative size ([`ShapeView`]).
+    /// When [`try_unpack_shape`](Self::try_unpack_shape) fails, with its
+    /// error's report ([Error messages](Self#error-messages)), located at the
+    /// caller. Also if an `i32` shape has a negative size ([`ShapeView`]).
     ///
     /// # Examples
     ///
@@ -636,20 +660,17 @@ impl<'a> ShapeContract<'a> {
         S: Into<ShapeView<'b>>,
     {
         let sv: ShapeView = shape.into();
-        self._loc_unpack_shape(&sv, keys, env, Location::caller())
+        self._loc_unpack_shape(&sv, keys, env)
     }
 
+    #[track_caller]
     fn _loc_unpack_shape<const K: usize>(
         &'a self,
         shape: &ShapeView,
         keys: &[&'a str; K],
         env: StackEnvironment<'a>,
-        loc: &Location<'a>,
     ) -> [usize; K] {
-        match self._loc_try_unpack_shape(shape, keys, env, loc) {
-            Ok(values) => values,
-            Err(msg) => panic!("{msg}"),
-        }
+        self._loc_try_unpack_shape(shape, keys, env).ok_or_panic()
     }
 
     /// Checks that the shape matches the pattern, then returns the values of
@@ -672,15 +693,14 @@ impl<'a> ShapeContract<'a> {
     ///
     /// # Errors
     ///
-    /// As [`try_assert_shape`](Self::try_assert_shape): `Err` with the message
-    /// described under [Error messages](Self#error-messages) if the shape
-    /// doesn't match, and with the unknown-key message if `env` binds a name
-    /// that is not in the pattern.
+    /// As [`try_assert_shape`](Self::try_assert_shape): `Constraint` if the
+    /// shape doesn't match; `Absent` if a key in `keys` or a name `env` binds
+    /// is not in the pattern.
     ///
     /// # Panics
     ///
-    /// Even though this is the `try_` form: if a key is not in the pattern, and
-    /// if an `i32` shape has a negative size ([`ShapeView`]).
+    /// Even though this is the `try_` form: if an `i32` shape has a negative
+    /// size ([`ShapeView`]).
     ///
     /// # Examples
     ///
@@ -701,7 +721,7 @@ impl<'a> ShapeContract<'a> {
     ///    "channels",
     /// ];
     ///
-    /// // Unpack the shape, given the bindings; or throw.
+    /// // Unpack the shape, given the bindings; or return the error.
     /// let [h, w, c] = CONTRACT
     ///     .try_unpack_shape(
     ///         &shape,
@@ -719,27 +739,27 @@ impl<'a> ShapeContract<'a> {
         shape: S,
         keys: &[&'a str; K],
         env: StackEnvironment<'a>,
-    ) -> Result<[usize; K], String>
+    ) -> BunsenResult<[usize; K]>
     where
         S: Into<ShapeView<'b>>,
     {
         let sv: ShapeView = shape.into();
-        self._loc_try_unpack_shape(&sv, keys, env, Location::caller())
+        self._loc_try_unpack_shape(&sv, keys, env)
     }
 
+    #[track_caller]
     fn _loc_try_unpack_shape<const K: usize>(
         &'a self,
         shape: &ShapeView,
         keys: &[&'a str; K],
         env: StackEnvironment<'a>,
-        loc: &Location<'a>,
-    ) -> Result<[usize; K], String> {
-        let selection = self.expect_keys_to_selection(keys);
+    ) -> BunsenResult<[usize; K]> {
+        let selection = self._try_keys_to_selection(keys)?;
 
         let mut key_index = self._key_index(env)?;
 
         let selected: [isize; K] =
-            self._loc_try_select(shape, &selection, key_index.as_mut_slice(), loc)?;
+            self._loc_try_select(shape, &selection, key_index.as_mut_slice())?;
 
         let result: [usize; K] = selected
             .into_iter()
@@ -755,32 +775,42 @@ impl<'a> ShapeContract<'a> {
     ///
     /// # Panics
     ///
-    /// If a key is not in the index.
+    /// If a key is not in the index, with the report of the `Absent` error
+    /// that [`try_unpack_shape`](Self::try_unpack_shape) returns for it.
+    #[track_caller]
     pub fn expect_keys_to_selection<const D: usize>(
         &'a self,
         keys: &[&'a str; D],
     ) -> [usize; D] {
+        self._try_keys_to_selection(keys).ok_or_panic()
+    }
+
+    #[track_caller]
+    fn _try_keys_to_selection<const D: usize>(
+        &'a self,
+        keys: &[&'a str; D],
+    ) -> BunsenResult<[usize; D]> {
         let mut selection = [0; D];
         for (i, key) in keys.iter().enumerate() {
             match self.maybe_key_to_index(key) {
                 Some(param_id) => selection[i] = param_id,
-                None => panic!("The key \"{key}\" is not indexed in the contract:\n{self}"),
+                None => return Err(self.unknown_name(key)),
             }
         }
-        selection
+        Ok(selection)
     }
 
+    #[track_caller]
     fn _loc_try_select<const K: usize>(
         &'a self,
         shape: &ShapeView,
         selection: &[usize; K],
         env: &mut [Option<isize>],
-        loc: &Location<'a>,
-    ) -> Result<[isize; K], String> {
+    ) -> BunsenResult<[isize; K]> {
         let num_slots = self.index.len();
         assert_eq!(env.len(), num_slots);
 
-        self.format_resolve(shape, env, loc)?;
+        self.format_resolve(shape, env)?;
 
         let mut out = [0; K];
         for (i, &k) in selection.iter().enumerate() {
@@ -795,35 +825,38 @@ impl<'a> ShapeContract<'a> {
     ///
     /// - `shape`: the shape to match.
     /// - `env`: the mutable environment to bind parameters.
-    /// - `location`: the location reference from ``#[track_caller]``.
     ///
     /// # Returns
     ///
     /// - `Ok(())`: if the shape matches the pattern; will update the `env`.
-    /// - `Err(String)`: if the shape does not match the pattern, with the
-    ///   message described under [Error messages](Self#error-messages).
+    /// - `Err`: if the shape does not match the pattern, the error described
+    ///   under [Error messages](Self#error-messages), located at the caller.
+    #[track_caller]
     pub(crate) fn format_resolve(
         &'a self,
         shape: &ShapeView,
         env: &mut [Option<isize>],
-        location: &Location,
-    ) -> Result<(), String> {
-        match self._resolve(shape.as_ref(), env) {
-            Ok(()) => Ok(()),
-            Err(msg) => Err(format!(
-                "at {file}:{line}: Shape Error\n  {msg}\nActual:\n  {shape:?}\nContract:\n  {self}\nBindings:\n  {{{}}}",
-                self.index
-                    .iter()
-                    .zip(env.iter())
-                    .filter(|(_, v)| v.is_some())
-                    .map(|(k, v)| format!("\"{}\": {}", *k, v.unwrap()))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                file = location.file(),
-                line = location.line(),
-                shape = shape.as_ref(),
-            )),
-        }
+    ) -> BunsenResult<()> {
+        let Err(failure) = self._resolve(shape.as_ref(), env) else {
+            return Ok(());
+        };
+        let mismatch = ValueMismatch::ShapeContract {
+            actual: shape.as_ref().to_vec(),
+            contract: self.to_string(),
+            failure,
+            bindings: self
+                .index
+                .iter()
+                .zip(env.iter())
+                .filter_map(|(k, v)| v.map(|v| (k.to_string(), v as usize)))
+                .collect(),
+        };
+        let details = mismatch.details().map(Cow::into_owned);
+        let error = BunsenError::from_cause_blamed(mismatch.category(), mismatch.blame(), mismatch);
+        Err(match details {
+            Some(details) => error.with_details(details),
+            None => error,
+        })
     }
 
     /// Low-level resolver.
@@ -946,10 +979,13 @@ mod tests {
     use indoc::indoc;
 
     use super::*;
-    use crate::contracts::{
-        DimExpr,
-        assert_shape_contract,
-        shape_contract,
+    use crate::{
+        contracts::{
+            DimExpr,
+            assert_shape_contract,
+            shape_contract,
+        },
+        errors::testing::ErrorMatcher,
     };
 
     static WINDOWS: ShapeContract = shape_contract![
@@ -959,16 +995,22 @@ mod tests {
         "color",
     ];
 
-    /// The second line of a failure message: `size !~ term :: reason`.
-    fn reason(msg: String) -> String {
-        msg.lines().nth(1).unwrap().trim().to_string()
+    /// The failing term and reason of a shape mismatch: `size !~ term ::
+    /// reason`.
+    fn reason(error: BunsenError) -> String {
+        match error.find::<ValueMismatch>() {
+            Some(ValueMismatch::ShapeContract { failure, .. }) => failure.clone(),
+            other => panic!("not a shape contract mismatch: {other:?}\n{error:#}"),
+        }
     }
 
-    /// A failure message opens with the location and `Shape Error`, then gives
-    /// the failing term and reason, the actual shape, the contract, and the
-    /// bindings.
+    /// A failed match is a `Constraint` blamed on the caller, located at the
+    /// call: its message gives the failing term and reason, its details the
+    /// actual shape, the contract, and the bindings, and its
+    /// `ValueMismatch::ShapeContract` cause holds each of them.
     #[test]
-    fn test_error_message_format() {
+    fn test_error_format() {
+        let line = line!() + 2;
         let err = WINDOWS
             .try_unpack_shape(
                 &[1usize, 2, 3, 8, 12, 3],
@@ -977,24 +1019,43 @@ mod tests {
             )
             .unwrap_err();
 
-        let (location, body) = err.split_once('\n').unwrap();
-        assert!(
-            location.starts_with(&format!("at {}:", file!())),
-            "{location}"
-        );
-        assert!(location.ends_with(": Shape Error"), "{location}");
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::Caller)
+            .has_cause::<ValueMismatch>()
+            .assert(&err);
+        assert_eq!(err.location().file(), file!());
+        assert_eq!(err.location().line(), line);
         assert_eq!(
-            body,
-            indoc! {r#"
-                  8 !~ height=(h_wins*window) :: No integer solution.
+            err.message(),
+            "shape does not match its contract: \
+             8 !~ height=(h_wins*window) :: No integer solution."
+        );
+        assert_eq!(
+            err.details(),
+            Some(indoc! {r#"
                 Actual:
                   [1, 2, 3, 8, 12, 3]
                 Contract:
                   [..., height=(h_wins*window), width=(w_wins*window), color]
                 Bindings:
                   {"color": 3, "height": 8, "window": 5}"#
-            },
+            }),
         );
+        assert_eq!(
+            err.find::<ValueMismatch>(),
+            Some(&ValueMismatch::ShapeContract {
+                actual: vec![1, 2, 3, 8, 12, 3],
+                contract: "[..., height=(h_wins*window), width=(w_wins*window), color]".to_string(),
+                failure: "8 !~ height=(h_wins*window) :: No integer solution.".to_string(),
+                bindings: vec![
+                    ("color".to_string(), 3),
+                    ("height".to_string(), 8),
+                    ("window".to_string(), 5),
+                ],
+            })
+        );
+        // The message says what the cause says, so the report prints it once.
+        assert!(!format!("{err:#}").contains("caused by"), "{err:#}");
     }
 
     /// Each way to fail has its reason: a value mismatch, no integer solution,
@@ -1036,26 +1097,42 @@ mod tests {
         );
     }
 
-    /// A binding for a key the contract does not index is refused, naming the
-    /// key and the contract.
+    /// A binding for a key the contract does not index is `Absent`, blamed on
+    /// the caller, naming the key and the contract's names.
     #[test]
     fn test_unknown_binding_key() {
         let err = WINDOWS
             .try_assert_shape(&[8usize, 12, 3], &[("nope", 1)])
             .unwrap_err();
-        assert_eq!(
-            err,
-            "The key \"nope\" is not indexed in the contract:\n\
-             [..., height=(h_wins*window), width=(w_wins*window), color]"
-        );
+        ErrorMatcher::absent()
+            .blame(BunsenBlame::Caller)
+            .has_cause::<LookupError>()
+            .message_eq(
+                "no shape contract name \"nope\"; \
+                 there are: color, h_wins, height, w_wins, width, window",
+            )
+            .details_contains("[..., height=(h_wins*window), width=(w_wins*window), color]")
+            .assert(&err);
     }
 
-    /// Asking `try_unpack_shape` for a key the contract does not index panics,
-    /// even in the `try_` form.
+    /// Asking `try_unpack_shape` for a key the contract does not index is the
+    /// same `Absent` error; `unpack_shape` panics with its report.
     #[test]
-    #[should_panic(expected = "The key \"nope\" is not indexed in the contract:")]
-    fn test_unknown_unpack_key_panics_in_try() {
-        let _ = WINDOWS.try_unpack_shape(&[8usize, 12, 3], &["nope"], &[]);
+    fn test_unknown_unpack_key() {
+        let err = WINDOWS
+            .try_unpack_shape(&[8usize, 12, 3], &["nope"], &[])
+            .unwrap_err();
+        ErrorMatcher::absent()
+            .blame(BunsenBlame::Caller)
+            .message_contains("no shape contract name \"nope\"")
+            .assert(&err);
+    }
+
+    /// `unpack_shape` panics with the report of `try_unpack_shape`'s error.
+    #[test]
+    #[should_panic(expected = "error[Absent/Caller]: no shape contract name \"nope\"")]
+    fn test_unknown_unpack_key_panics() {
+        let _ = WINDOWS.unpack_shape(&[8usize, 12, 3], &["nope"], &[]);
     }
 
     /// `ShapeContract::new` panics on an ellipsis with a label.
@@ -1117,8 +1194,8 @@ mod tests {
         assert_eq!(reason(err), "9 !~ ((-x)^2) :: Negative solution.");
     }
 
-    /// `assert_shape_contract!` reports the line of the macro call, not a line
-    /// inside the crate.
+    /// `assert_shape_contract!` panics with the error's report, located at
+    /// the macro call, not a line inside the crate.
     #[test]
     fn test_macro_failure_location_is_the_call() {
         use std::panic::catch_unwind;
@@ -1129,9 +1206,13 @@ mod tests {
         let payload = r.unwrap_err();
         let msg = payload.downcast_ref::<String>().unwrap();
         assert!(
-            msg.starts_with(&format!("at {}:{line}: Shape Error", file!())),
+            msg.starts_with(
+                "error[Constraint/Caller]: shape does not match its contract: \
+                 2 !~ a :: Value MissMatch.\n"
+            ),
             "{msg}"
         );
+        assert!(msg.contains(&format!("  at {}:{line}:", file!())), "{msg}");
     }
 
     /// A contract with an `any`, an ellipsis, products, and a cube checks a

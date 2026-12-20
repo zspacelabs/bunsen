@@ -1,7 +1,5 @@
 //! # Constructing a pretrained YOLO detector
 
-use alloc::vec;
-
 use burn::tensor::Device;
 
 use crate::{
@@ -10,48 +8,20 @@ use crate::{
         formats::LoadPolicy,
         resources::LoadedResourceSet,
     },
-    errors::{
-        BunsenError,
-        BunsenResult,
-    },
+    errors::BunsenResult,
     kits::images::{
         detection::yolo::{
-            YOLO_BOX_SET,
-            YOLO_CLASS_SET,
-            YOLO_ONE_TO_ONE_BOX_SET,
-            YOLO_ONE_TO_ONE_CLASS_SET,
-            YOLO_SUPPRESSION_MODE,
-            YOLO_TOP_K_MODE,
             YoloDetectorContractConfig,
             interop::ultralytics::load_yolo_detector,
-            pretrained::{
-                CHECKPOINT,
-                YOLO_DET_KIT,
-            },
+            pretrained::YOLO_DET_KIT,
         },
         support::{
-            card::{
-                ImageDetectionCard,
-                ImageDetectionMode,
-                ImageModelCard,
-            },
-            labels::ImageLabelSet,
+            card::ImageModelCard,
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
-            },
-            timm::interop::TimmModelConfigMirror,
-            ultralytics::{
-                YoloGeneration,
-                interop::read_ultralytics_class_names,
+                ImageConstructConfig,
+                ImageKitContract,
             },
         },
-    },
-    ops::images::boxes::{
-        BoxDecodeConfig,
-        BoxDistanceEncoding,
-        BoxSelectionConfig,
-        BoxSelectionMode,
     },
 };
 
@@ -68,68 +38,17 @@ use crate::{
 ///
 /// The config comes from [`with_config`](Self::with_config), which wins;
 /// else from the geometry the build states. Every row states one.
-pub type YoloDetectorConstructConfig = TimmConstructConfig<YoloDetectorContractConfig>;
+pub type YoloDetectorConstructConfig = ImageConstructConfig<YoloDetectorContractConfig>;
 
-impl YoloDetectorContractConfig {
-    /// The card's detection modes for this geometry, at the reference's
-    /// prediction defaults (confidence 0.25, overlap 0.5, at most 1000
-    /// detections):
-    /// - `YOLOv8` and `YOLO11`: [`YOLO_SUPPRESSION_MODE`], the box and class
-    ///   sets decoded from their bins, suppressed per class;
-    /// - `YOLO26`: [`YOLO_TOP_K_MODE`] by default, the second copy's sets
-    ///   (trained one-to-one) selected by top-k, its 1000 best pairs; then
-    ///   [`YOLO_SUPPRESSION_MODE`] on the first copy. Both decode their
-    ///   distances directly.
-    pub fn detection_card(&self) -> ImageDetectionCard {
-        let decode = BoxDecodeConfig::new(match self.bins {
-            1 => BoxDistanceEncoding::Direct,
-            bins => BoxDistanceEncoding::Binned(bins),
-        });
-        let suppression = ImageDetectionMode {
-            name: YOLO_SUPPRESSION_MODE.into(),
-            box_set: YOLO_BOX_SET.into(),
-            class_set: YOLO_CLASS_SET.into(),
-            decode: decode.clone(),
-            selection: BoxSelectionConfig::new(),
-        };
-        match self.generation {
-            YoloGeneration::V26 => ImageDetectionCard {
-                modes: vec![
-                    ImageDetectionMode {
-                        name: YOLO_TOP_K_MODE.into(),
-                        box_set: YOLO_ONE_TO_ONE_BOX_SET.into(),
-                        class_set: YOLO_ONE_TO_ONE_CLASS_SET.into(),
-                        decode,
-                        selection: BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK),
-                    },
-                    suppression,
-                ],
-            },
-            _ => ImageDetectionCard::single(suppression),
-        }
-    }
-}
-
-impl TimmImageContract for YoloDetectorContractConfig {
+impl ImageKitContract for YoloDetectorContractConfig {
     type Model = DensePredictionModel;
 
+    const CATALOG_CONTRACT: &'static str = super::YOLO_DET_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "YoloDetectorConstructConfig";
     const KIT: &'static str = YOLO_DET_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.num_classes
-    }
-
-    /// No timm hub repo holds a YOLO detector.
-    ///
-    /// # Errors
-    /// Always [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
-    fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
-        Err(BunsenError::unsupported(format!(
-            "the yolo kit reads no timm `config.json` (architecture `{}`): its rows state their \
-             geometry",
-            config.architecture
-        )))
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.num_classes)
     }
 
     fn load(
@@ -145,18 +64,14 @@ impl TimmImageContract for YoloDetectorContractConfig {
     /// model's class names), unless the build binds labels of its own.
     ///
     /// # Errors
-    /// As [`read_ultralytics_class_names`], for a release file whose names
-    /// do not read.
+    /// As [`ImageModelCard::try_with_ultralytics_names`], for a release file
+    /// whose names do not read.
     fn finish_card(
         &self,
         card: ImageModelCard,
         loaded: &LoadedResourceSet,
     ) -> BunsenResult<ImageModelCard> {
-        let card = card.with_detection(Some(self.detection_card()));
-        if card.labels.is_some() {
-            return Ok(card);
-        }
-        let names = read_ultralytics_class_names(loaded.expect(CHECKPOINT)?)?;
-        Ok(card.with_labels(Some(ImageLabelSet::try_from_names(names)?)))
+        card.with_task(self.detection_card())
+            .try_with_ultralytics_names(loaded)
     }
 }

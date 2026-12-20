@@ -20,27 +20,36 @@ use clap::{
 };
 use validate::{
     profile,
-    profile::Backend,
+    profile::{
+        Backend,
+        Selection,
+    },
     schedule::{
-        Dtype,
+        DtypeSelector,
         ValidationSchedule,
     },
     validation_dir,
 };
 
-/// The validation crates whose models the runner can time: those whose kit
-/// has a `TimedDecode`: every `CachedLm`, Whisper, Voxtral, ZONOS3's
-/// language model and Qwen3-TTS.
+/// The families whose models the runner can time, by their name (their test
+/// path's family level): those whose kit has a `TimedDecode`: every
+/// `CachedLm`, Whisper, Voxtral, ZONOS3's language model and Qwen3-TTS.
 const TIMED: &[&str] = &[
     "qwen3",
-    "qwen3-5",
+    "qwen3_5",
     "gemma",
     "nanochat",
     "whisper",
     "voxtral",
     "zonos3",
-    "qwen3-tts",
+    "qwen3_tts",
 ];
+
+/// A family's name: its test path's family level (`qwen3` of
+/// `lm_decoder::qwen3`).
+fn family_name(family: &str) -> &str {
+    family.split("::").nth(1).unwrap_or(family)
+}
 
 /// Times bunsen's decodes on the validation catalog's checkpoints.
 #[derive(Parser)]
@@ -58,9 +67,10 @@ enum Cmd {
         #[arg(long, env = "BUNSEN_VALIDATE_PROFILE", default_value = "small-core")]
         profile: String,
 
-        /// Only this crate (repeatable).
-        #[arg(long = "crate")]
-        crates: Vec<String>,
+        /// Only what this test-path prefix selects: a crate, a group, a family
+        /// or a row, `generation::lm_decoder::qwen3::qwen3_0_6b` (repeatable).
+        #[arg(long = "select")]
+        selections: Vec<String>,
 
         /// Only this model, as `models.yml` names it (repeatable).
         #[arg(long = "model")]
@@ -70,9 +80,10 @@ enum Cmd {
         #[arg(long, value_enum)]
         backend: Option<Backend>,
 
-        /// Over the profile's: `f32`, `bf16` (on cuda alone).
+        /// Over the profile's: `f32`, `bf16`, `f16`, or `half`, each model's
+        /// stored half precision (the half precisions on cuda alone).
         #[arg(long, value_enum, value_delimiter = ',')]
-        dtypes: Option<Vec<Dtype>>,
+        dtypes: Option<Vec<DtypeSelector>>,
 
         /// Build the runner with burn's fusion.
         #[arg(long)]
@@ -131,7 +142,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
         }
         Cmd::Run {
             profile: profile_name,
-            crates,
+            selections,
             models,
             backend,
             dtypes,
@@ -146,7 +157,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let schedule = ValidationSchedule::load(&validation.join("models.yml"))?;
             let profile = profile::load(&profile_name, &validation.join("profiles"))?;
             let backend = backend.or(profile.backend).unwrap_or(Backend::Wgpu);
-            let dtypes = dtypes.unwrap_or_else(|| profile.dtypes());
+            let dtypes = dtypes.map_or_else(|| profile.dtypes(), |d| DtypeSelector::expand(&d));
             let out = out.unwrap_or_else(|| {
                 let unix = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -155,34 +166,45 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             });
             let label = label.unwrap_or_else(|| describe(&validation));
 
-            let chosen = profile::choose(&schedule, &profile, &crates, &dtypes);
+            let selections = selections
+                .iter()
+                .map(|s| Selection::parse(s))
+                .collect::<Result<Vec<_>, _>>()?;
+            Selection::check(&selections, &schedule)?;
+            let chosen = profile::choose(&schedule, &profile, &selections, &dtypes);
             let mut code = ExitCode::SUCCESS;
             for dtype in dtypes {
-                if dtype == Dtype::Bf16 && backend != Backend::Cuda {
-                    eprintln!("timing: bf16 on cuda alone; skipped on {backend:?}");
+                if dtype.is_half() && backend != Backend::Cuda {
+                    eprintln!(
+                        "timing: {} on cuda alone; skipped on {backend:?}",
+                        dtype.name()
+                    );
                     continue;
                 }
                 let mut rows: Vec<String> = Vec::new();
+                let mut untimed: Vec<&str> = Vec::new();
                 for (krate, picks) in &chosen {
-                    if !TIMED.contains(&krate.as_str()) {
-                        continue;
-                    }
                     for (model, keep) in picks {
-                        if *keep
-                            && (models.is_empty() || models.contains(model))
-                            && schedule.crates[krate].models[model].dtypes.contains(&dtype)
+                        let (family, spec) = schedule.crates[krate]
+                            .model(model)
+                            .expect("a chosen model is the schedule's");
+                        let family = family_name(family);
+                        if !*keep {
+                            continue;
+                        }
+                        if !TIMED.contains(&family) {
+                            if !untimed.contains(&family) {
+                                untimed.push(family);
+                            }
+                            continue;
+                        }
+                        if (models.is_empty() || models.contains(model))
+                            && spec.dtypes.contains(&dtype)
                         {
-                            rows.push(format!("{krate}:{model}"));
+                            rows.push(format!("{family}:{model}"));
                         }
                     }
                 }
-                let untimed: Vec<&String> = chosen
-                    .iter()
-                    .filter(|(krate, picks)| {
-                        !TIMED.contains(&krate.as_str()) && picks.values().any(|k| *k)
-                    })
-                    .map(|(krate, _)| krate)
-                    .collect();
                 if !untimed.is_empty() {
                     eprintln!("timing: no timing adapter yet for {untimed:?}; skipped");
                 }

@@ -1,29 +1,11 @@
-# The publishers, which more than one kit's builds are in.
-$description: The publishers, which more than one kit's builds are in.
-laya:
-  $kind: namespace
-  $facet: publisher
-  $description: convaiinnovations, Laya's authors.
-torchvision:
-  $kind: namespace
-  $facet: publisher
-  $description: TorchVision, PyTorch's computer vision library.
+# The publishers two or more kits' sources use: a publisher is declared here only when builds in
+# two kit files are under it. A publisher one kit's builds alone are under is declared in that
+# kit's source, and a second kit that comes to use it moves it here.
+$description: The publishers whose builds are in more than one kit's catalog.
 timm:
   $kind: namespace
   $facet: publisher
   $description: pytorch-image-models (timm), Ross Wightman's.
-gemma:
-  $kind: namespace
-  $facet: publisher
-  $description: Google's Gemma models, from their unsloth/ mirrors.
-nanochat-students:
-  $kind: namespace
-  $facet: publisher
-  $description: nanochat-students, who publish nanochat training runs.
-nitishpandey04:
-  $kind: namespace
-  $facet: publisher
-  $description: nitishpandey04, who publishes nanochat training runs.
 qwen:
   $kind: namespace
   $facet: publisher
@@ -36,23 +18,3 @@ nvidia:
   $kind: namespace
   $facet: publisher
   $description: NVIDIA.
-mistralai:
-  $kind: namespace
-  $facet: publisher
-  $description: Mistral AI.
-openai:
-  $kind: namespace
-  $facet: publisher
-  $description: OpenAI.
-silero:
-  $kind: namespace
-  $facet: publisher
-  $description: Silero, snakers4/silero-vad's authors.
-meta:
-  $kind: namespace
-  $facet: publisher
-  $description: Meta, Llama's authors.
-zyphra:
-  $kind: namespace
-  $facet: publisher
-  $description: Zyphra.

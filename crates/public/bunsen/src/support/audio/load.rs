@@ -39,13 +39,13 @@ use crate::errors::{
 ///
 /// # Errors
 /// Every error names the file.
-/// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a missing or
-///   forbidden file; [`Sys`](crate::errors::BunsenErrorKind::Sys) (or another
-///   kind [`sys_at`] sorts it to) for any other io failure;
-/// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
-///   file that does not decode, has no audio track, is not mono, or is not at
+/// - [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a missing or
+///   forbidden file; [`Sys`](crate::errors::BunsenErrorCategory::Sys) (or
+///   another kind [`sys_at`] sorts it to) for any other io failure;
+/// - [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a file
+///   that does not decode, has no audio track, is not mono, or is not at
 ///   `sample_rate`; the decoder's error, if any, is the cause;
-/// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+/// - [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
 ///   container, codec or WAV format the decoders do not support.
 pub fn load_audio_mono_sr(
     filename: impl AsRef<Path>,
@@ -76,7 +76,7 @@ pub struct DecodedAudio {
 ///
 /// # Errors
 /// As [`load_audio_mono_sr`]'s, but for the channel and rate checks; and
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// a compressed file whose rate or channels change mid-stream.
 pub fn load_audio(filename: impl AsRef<Path>) -> BunsenResult<DecodedAudio> {
     let filename = filename.as_ref();
@@ -114,13 +114,13 @@ fn check_mono_sr(
     expected: usize,
 ) -> BunsenResult<()> {
     if channels != 1 {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "{}: the audio has {channels} channels; it must be single-channel",
             filename.display()
         )));
     }
     if rate != expected {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "{}: the sample rate is {rate}; it must be {expected}",
             filename.display()
         )));
@@ -146,7 +146,7 @@ pub(super) fn hound_error(
             filename.display()
         ))
         .with_cause(e),
-        e => BunsenError::invalid_resource(format!(
+        e => BunsenError::malformed(format!(
             "{}: {op}: not a readable WAV file",
             filename.display()
         ))
@@ -174,7 +174,7 @@ fn symphonia_error(
             filename.display()
         ))
         .with_cause(e),
-        e => BunsenError::invalid_resource(format!(
+        e => BunsenError::malformed(format!(
             "{}: {op}: the audio does not decode",
             filename.display()
         ))
@@ -237,7 +237,7 @@ fn decode_compressed(
         .map_err(symphonia_error("probe", filename))?;
 
     let track = format.default_track(TrackType::Audio).ok_or_else(|| {
-        BunsenError::invalid_resource(format!(
+        BunsenError::malformed(format!(
             "{}: the file has no decodable audio track",
             filename.display()
         ))
@@ -250,7 +250,7 @@ fn decode_compressed(
         .as_ref()
         .and_then(|params| params.audio())
         .ok_or_else(|| {
-            BunsenError::invalid_resource(format!(
+            BunsenError::malformed(format!(
                 "{}: the audio track has no audio codec parameters",
                 filename.display()
             ))
@@ -284,7 +284,7 @@ fn decode_compressed(
         match layout {
             None => layout = Some(this),
             Some(first) if first != this => {
-                return Err(BunsenError::invalid_resource(format!(
+                return Err(BunsenError::malformed(format!(
                     "{}: the stream changes from {} Hz, {} channels to {} Hz, {} channels",
                     filename.display(),
                     first.0,
@@ -308,7 +308,7 @@ fn decode_compressed(
 mod tests {
     use super::*;
     use crate::errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         LookupError,
         testing::{
             ErrorMatcher,
@@ -336,7 +336,7 @@ mod tests {
         assert_eq!(samples.len(), EXPECTED);
 
         // A sample-rate mismatch is an error, not a silent resample.
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("tone.wav: the sample rate is 16000; it must be 8000")
             .assert_err(&load_audio_mono_sr(wav(), 8000));
     }
@@ -365,7 +365,7 @@ mod tests {
             audio.channels,
             vec![vec![0.25, 0.5, 0.0], vec![-0.25, 0.0, 0.5]]
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("2 channels")
             .assert_err(&load_audio_mono_sr(&path, 22_050));
 
@@ -398,32 +398,32 @@ mod tests {
         );
 
         // A sample-rate mismatch is an error, not a silent resample.
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("tone.mp3: the sample rate is 16000; it must be 44100")
             .assert_err(&load_audio_mono_sr(mp3(), 44100));
     }
 
-    /// A missing file is a `Lookup` naming the path, in both decoders.
+    /// A missing file is an `Absent` naming the path, in both decoders.
     #[test]
     fn test_missing_file_is_a_lookup() {
         for name in ["no-such-file.wav", "no-such-file.mp3"] {
             let path = bunsen_test_audio::testdata_dir().join(name);
-            ErrorMatcher::lookup()
+            ErrorMatcher::absent()
                 .message_contains(name)
                 .has_cause::<LookupError>()
                 .assert_err(&load_audio_mono_sr(&path, 16000));
         }
     }
 
-    /// A file that is not audio is an `InvalidResource` or `Unsupported`
+    /// A file that is not audio is a `Malformed` or `Unsupported`
     /// naming the path.
     #[test]
     fn test_non_audio_file_names_the_file() {
         let wav = load_audio_mono_sr(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"), 16000);
         ErrorMatcher::new()
-            .with_kind_matching(value::one_of([
-                BunsenErrorKind::InvalidResource,
-                BunsenErrorKind::Unsupported,
+            .with_category_matching(value::one_of([
+                BunsenErrorCategory::Malformed,
+                BunsenErrorCategory::Unsupported,
             ]))
             .message_contains("Cargo.toml")
             .assert_err(&wav);

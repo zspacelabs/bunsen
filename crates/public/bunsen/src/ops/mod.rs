@@ -176,10 +176,14 @@
 //!   cuts for long audio, with per-stream contexts.
 //!
 //! ### Images
-//! - [`images`]: the tensor half of image preprocessing: center crops (with
-//!   padding where an image is smaller) at torchvision's offsets, and
-//!   per-channel normalisation; and [`images::windows`], the window partition,
-//!   shift and merge a windowed vision transformer does around its attention.
+//! - [`images`]: the tensor half of image preprocessing (center crops, with
+//!   padding where an image is smaller, at torchvision's offsets, and
+//!   per-channel normalisation); a dense detector's maps to detections
+//!   ([`images::boxes`]); a dense model's maps back onto the source image
+//!   ([`images::source_maps`]), a class per pixel ([`images::class_maps`]) and
+//!   instance masks ([`images::masks`]); and [`images::windows`], the window
+//!   partition, shift and merge a windowed vision transformer does around its
+//!   attention.
 //!
 //! [`DropBlock2d`]: crate::blocks::images::drop::drop_block::DropBlock2d
 //! [`DropBlock2dConfig`]: crate::blocks::images::drop::drop_block::DropBlock2dConfig

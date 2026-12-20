@@ -23,11 +23,15 @@ use crate::{
             NormAct,
             NormActConfig,
         },
-        images::drop::drop_path::{
-            DropPath,
-            DropPathConfig,
+        images::{
+            attention::FrameSelfAttention,
+            drop::drop_path::{
+                DropPath,
+                DropPathConfig,
+            },
         },
         maps::{
+            FrameAttentionRun,
             MapSeq2d,
             MapSeq2dConfig,
             MapSeq2dMeta,
@@ -167,7 +171,7 @@ impl MapResidual2dConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, naming the field.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "MapResidual2dConfig";
@@ -208,31 +212,22 @@ impl MapResidual2dConfig {
             }
             MapShortcut2dConfig::Projection(projection) => {
                 let in_channels = fixed("shortcut")?;
-                projection.try_validate().context("shortcut")?;
-                let path = (self.path.out_channels_for(in_channels), stride);
                 let short = (
-                    projection.out_channels_for(in_channels),
+                    projection.try_out_channels_at(OWNER, "shortcut".into(), in_channels)?,
                     projection.stride(),
                 );
-                if projection.in_channels().is_some_and(|c| c != in_channels) || path != short {
+                let path = (self.path.out_channels_for(in_channels), stride);
+                if path != short {
                     return Err(ConstraintError::new(
                         OWNER,
                         "shortcut",
                         Rule::Relation {
                             lhs: (
-                                "the projection's (in, out, stride)".into(),
-                                format!(
-                                    "({:?}, {}, {:?})",
-                                    projection.in_channels(),
-                                    short.0,
-                                    short.1
-                                ),
+                                "the projection's (out, stride)".into(),
+                                format!("({}, {:?})", short.0, short.1),
                             ),
                             op: "==",
-                            rhs: (
-                                "the path's".into(),
-                                format!("({in_channels}, {}, {:?})", path.0, path.1),
-                            ),
+                            rhs: ("the path's".into(), format!("({}, {:?})", path.0, path.1)),
                         },
                     )
                     .into());
@@ -374,6 +369,25 @@ impl MapResidual2d {
         &self,
         input: Tensor<4>,
     ) -> Tensor<4> {
+        self.forward_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// Applies the residual, each frame attention in its path run by
+    /// `attend` ([`MapSeq2d::forward_with_frame_attention`]).
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, in_channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
         let raw = (self.pre.is_some() && self.shortcut_kind == MapShortcutKind::RawIdentity)
             .then(|| input.clone());
         let x = match &self.pre {
@@ -389,7 +403,7 @@ impl MapResidual2d {
             (MapShortcutKind::RawIdentity, _) => Some(raw.unwrap_or_else(|| x.clone())),
             (MapShortcutKind::Identity, _) => Some(x.clone()),
         };
-        let r = self.path.forward(x);
+        let r = self.path.forward_with_frame_attention(x, attend);
         let r = match &self.scale {
             Some(scale) => {
                 let [width] = scale.dims();
@@ -466,10 +480,7 @@ mod tests {
             conv::Conv2dConfig,
             pool::MaxPool2dConfig,
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -488,6 +499,8 @@ mod tests {
             text,
         },
         support::testing::{
+            IDENTICAL,
+            assert_tensors_close,
             cpu_device,
             seeded_tensor,
         },
@@ -656,9 +669,10 @@ mod tests {
             .with_layer_scale(Some(1e-6))
             .init(&device);
         let scale = r.scale.as_ref().expect("a layer scale");
-        scale.val().into_data().assert_approx_eq::<f32>(
-            &Tensor::<1>::full([4], 1e-6, &device).into_data(),
-            Tolerance::absolute(1e-12),
+        assert_tensors_close(
+            &scale.val(),
+            &Tensor::<1>::full([4], 1e-6, &device),
+            IDENTICAL,
         );
         let gamma = seeded_tensor::<1>(5, [4], Distribution::Default, &device);
         r.scale = Some(Param::from_tensor(gamma.clone()));
@@ -706,7 +720,7 @@ mod tests {
     #[test]
     fn test_refusals() {
         let illegal = |config: MapResidual2dConfig| {
-            ErrorMatcher::illegal().assert_err(&config.try_validate());
+            ErrorMatcher::constraint().assert_err(&config.try_validate());
         };
         // An identity over a path that widens, or strides.
         illegal(MapResidual2dConfig::new(pair([4, 8], 1)));
@@ -742,7 +756,7 @@ mod tests {
             .with_shortcut(MapShortcut2dConfig::PathOnly)
             .try_validate()
             .unwrap();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::contains("drop_path_prob"))
             .assert_err(
                 &MapResidual2dConfig::new(pair([4, 8], 2))

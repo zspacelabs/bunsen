@@ -53,13 +53,14 @@
 //!    (language, task, timestamps, search, fallback ladder) built by
 //!    [`try_init`](WhisperEngineConfig::try_init). The driver is the engine
 //!    under an [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy),
-//!    from [`AsrStreamDriver::new`](crate::kits::speech::asr::driver::AsrStreamDriver::new),
-//!    as for every ASR engine. [`with_vad`](WhisperStreamDriver::with_vad)
-//!    attaches a voice-activity model, which the real-time presets need.
+//!    from [`AsrStreamDriver::try_new`](crate::kits::speech::asr::driver::AsrStreamDriver::try_new),
+//!    as for every ASR engine.
+//!    [`try_with_vad`](WhisperStreamDriver::try_with_vad) attaches a
+//!    voice-activity model, which the real-time presets need.
 //! 3. One context per stream, from
-//!    [`new_context`](WhisperStreamDriver::new_context), given the stream's
-//!    [`StreamClock`](crate::kits::speech::asr::driver::StreamClock) and a
-//!    [`LevelPolicy`](crate::kits::speech::asr::driver::LevelPolicy).
+//!    [`try_new_context`](WhisperStreamDriver::try_new_context), given the
+//!    stream's [`StreamClock`](crate::kits::speech::asr::driver::StreamClock)
+//!    and a [`LevelPolicy`](crate::kits::speech::asr::driver::LevelPolicy).
 //! 4. Samples in through [`write_read`](WhisperStreamContext::write_read),
 //!    [`TranscriptEvent`](crate::kits::speech::asr::driver::TranscriptEvent)s
 //!    out; [`end_read`](WhisperStreamContext::end_read) ends the stream and

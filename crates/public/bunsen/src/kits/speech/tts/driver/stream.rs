@@ -66,7 +66,7 @@ impl TtsChunkPolicy {
     /// Refuses a policy of no first frames, or a `max` under `first`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), naming the
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), naming the
     /// field.
     pub fn check(&self) -> BunsenResult<()> {
         if self.first == 0 {
@@ -276,7 +276,7 @@ impl<E: TtsEngine> TtsDriver<E> {
     ///
     /// # Errors
     /// As `synthesize` prepares a request; and
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a chunk
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a chunk
     /// policy [`check`](TtsChunkPolicy::check) refuses.
     pub fn stream(
         &self,

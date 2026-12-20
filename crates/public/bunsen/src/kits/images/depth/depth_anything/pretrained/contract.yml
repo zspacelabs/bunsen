@@ -1,0 +1,37 @@
+# What the depth_anything kit's loader reads: a `transformers` Depth Anything checkpoint and the
+# `config.json` its geometry is read from, or an upstream Video Depth Anything `.pth` in the
+# geometry its build states; and the eval transform.
+depth-anything:
+  $kind: contract
+  $description: >-
+    A Depth Anything depth estimator: a `transformers` `DepthAnythingForDepthEstimation`
+    checkpoint (a Hub `-hf` repo's `model.safetensors`) and its `config.json`, or an upstream
+    Video Depth Anything checkpoint (a `.pth` state dict) in the geometry its build states.
+  $resources:
+    checkpoint:
+      $format: [safetensors, pytorch]
+      $description: >-
+        The state dict: a `-hf` repo's `model.safetensors`, or a Video Depth Anything repo's
+        `.pth`.
+    config:
+      $format: [json]
+      $optional: true
+      $description: >-
+        A `-hf` repo's `config.json`: a `DepthAnythingConfig`, its `DINOv2` backbone section, the
+        neck's and the head's widths, and the head's kind, which the model is built from. A
+        Video Depth Anything build has none: it states its geometry.
+  $args:
+    eval_transform:
+      $type: $object
+      $description: >-
+        The eval transform its images go through: an `ImageEvalTransformConfig`, as it serializes.
+    geometry:
+      $type: geometry
+      $optional: true
+      $description: "The model's policy; without it, `config.json`'s."
+  geometry:
+    $kind: type
+    $description: >-
+      A `DepthAnythingContractConfig`, as it serializes: a Video Depth Anything build's, which
+      no `config.json` carries.
+    $type: $object

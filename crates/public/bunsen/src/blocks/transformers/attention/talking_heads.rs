@@ -8,9 +8,11 @@
 //!
 //! ## Discussion
 //!
-//! This is `CaiT`'s `TalkingHeadAttn` (Shazeer et al., *Talking-Heads
-//! Attention*, [arXiv:2003.02436](https://arxiv.org/abs/2003.02436)): its
+//! This is `CaiT`'s `TalkingHeadAttn` (*Talking-Heads Attention*,
+//! [Shazeer et al. 2020][ref:shazeer2020talking]): its
 //! `proj_l` mixes the scaled scores, `proj_w` the softmax's weights.
+//!
+//! [ref:shazeer2020talking]: https://arxiv.org/abs/2003.02436
 
 use burn::{
     module::Module,
@@ -28,12 +30,16 @@ use burn::{
 use crate::contracts::unpack_shape_contract;
 
 /// The head mixes of talking-heads attention; built by [`TalkingHeads::init`].
+///
+/// ## Discussion
+///
+/// The fields keep timm's names, `proj_l` and `proj_w`.
 #[derive(Module, Debug)]
 pub struct TalkingHeads {
-    /// The mix of the scaled scores, before the softmax (timm's `proj_l`).
+    /// The mix of the scaled scores, before the softmax.
     pub proj_l: Linear,
 
-    /// The mix of the softmax's weights (timm's `proj_w`).
+    /// The mix of the softmax's weights.
     pub proj_w: Linear,
 }
 

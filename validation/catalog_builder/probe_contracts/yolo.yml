@@ -1,8 +1,11 @@
 # The yolo kits' builds: a probe-contract source of the built-in catalog. Ultralytics' released
-# YOLO classifiers (YOLOv8, YOLO11 and YOLO26) and detectors (YOLOv8), the `ultralytics/assets`
-# release `v8.4.0` files, each checked against its release digest; the geometries are the kits'
-# prefabs, which the probe of each file confirms.
-$description: "The YOLO classifiers and detectors bunsen knows by name: Ultralytics' releases."
+# YOLO classifiers (YOLOv8, YOLO11 and YOLO26), detectors (YOLOv8, YOLO11 and YOLO26), instance
+# and semantic segmenters (YOLO26), and depth estimators (YOLO26), the `ultralytics/assets` release
+# `v8.4.0` files, each checked against its release digest. A template class per kit states what
+# its builds share, its contract, its eval transform and the geometry common to the task; each
+# build states its release line and scale, which the probe of each file confirms.
+$description: "The YOLO classifiers, detectors, instance and semantic segmenters, and depth
+  estimators bunsen knows by name: Ultralytics' releases."
 yolo:
   $kind: namespace
   $facet: family
@@ -11,14 +14,89 @@ ultralytics:
   $kind: namespace
   $facet: publisher
   $description: Ultralytics, the YOLO releases' publisher.
+  yolo:
+    $kind: template_class
+    $description: "Ultralytics' YOLO releases: what every one shares."
+    $join:
+      - /yolo
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $args:
+      geometry:
+        in_channels: 3
+      eval_transform:
+        channels: 3
+        crop_pct: 1.0
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+  yolo-cls:
+    $kind: template_class
+    $description: "The YOLO classifiers: ImageNet-1k, at 224 pixels, center-cropped."
+    $base: yolo
+    $contract: yolo-classifier
+    $args:
+      geometry:
+        num_classes: 1000
+        head_width: 1280
+        norm_eps: 0.00001
+        drop_rate: 0.0
+      eval_transform:
+        size: [224, 224]
+        interpolation: Bilinear
+        crop_mode: Center
+    $resources:
+      labels: /imagenet/synsets-1k
+      label_names: /imagenet/lemmas
+  yolo-det:
+    $kind: template_class
+    $description: "The YOLO detectors and instance segmenters: COCO's 80 classes, at 640 pixels,
+      letterboxed."
+    $base: yolo
+    $contract: yolo-detector
+    $args:
+      geometry:
+        num_classes: 80
+        norm_eps: 0.001
+      eval_transform:
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_mode: Letterbox
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+  yolo-sem:
+    $kind: template_class
+    $description: "The YOLO semantic segmenters: Cityscapes' 19 classes, at 1024 pixels,
+      letterboxed."
+    $base: yolo
+    $contract: yolo-semantic-segmenter
+    $args:
+      geometry:
+        num_classes: 19
+        norm_eps: 0.001
+      eval_transform:
+        size: [1024, 1024]
+        interpolation: BilinearUnaliased
+        crop_mode: Letterbox
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+  yolo-depth:
+    $kind: template_class
+    $description: "The YOLO depth estimators: metric depth, at 768 pixels, squashed."
+    $base: yolo
+    $contract: yolo-depth-estimator
+    $args:
+      geometry:
+        head_width: 256
+        clamp: [-4.0, 5.0]
+        norm_eps: 0.001
+      eval_transform:
+        size: [768, 768]
+        interpolation: BilinearUnaliased
+        crop_mode: Squash
   yolov8n-cls:
     $kind: build
     $description: Ultralytics YOLOv8n-cls (nano), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V8
@@ -27,27 +105,12 @@ ultralytics:
           width: 0.25
           max_channels: 1024
           nested_units: false
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolov8n-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 11fa19f2aea79bc960d680a13f82f22105982b325eb9e17a4a5e1a9f8245980a
       $dtype: float16
       $sources:
@@ -55,11 +118,7 @@ ultralytics:
   yolov8s-cls:
     $kind: build
     $description: Ultralytics YOLOv8s-cls (small), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V8
@@ -68,27 +127,12 @@ ultralytics:
           width: 0.5
           max_channels: 1024
           nested_units: false
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolov8s-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 8079e739ded3ce0837ceaade760d6d17d496f38aaa4ed73c3da5b91ee5a9ca3c
       $dtype: float16
       $sources:
@@ -96,11 +140,7 @@ ultralytics:
   yolov8m-cls:
     $kind: build
     $description: Ultralytics YOLOv8m-cls (medium), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V8
@@ -109,27 +149,12 @@ ultralytics:
           width: 0.75
           max_channels: 1024
           nested_units: false
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolov8m-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 864010e833b46be542ed849b2eb0fdacf51e4679dc677c18dcc4505244d08ec1
       $dtype: float16
       $sources:
@@ -137,11 +162,7 @@ ultralytics:
   yolov8l-cls:
     $kind: build
     $description: Ultralytics YOLOv8l-cls (large), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V8
@@ -150,27 +171,12 @@ ultralytics:
           width: 1.0
           max_channels: 1024
           nested_units: false
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolov8l-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: d8c5632820bd627110f8dee97fe42edbc30f0f8c097d42bd41a3a83dda20bd84
       $dtype: float16
       $sources:
@@ -178,11 +184,7 @@ ultralytics:
   yolov8x-cls:
     $kind: build
     $description: Ultralytics YOLOv8x-cls (extra-large), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V8
@@ -191,27 +193,12 @@ ultralytics:
           width: 1.25
           max_channels: 1024
           nested_units: false
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolov8x-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 78eee110c8dddafcd5b0b7742eba9a351f117a2f67944c86019bd53138f00954
       $dtype: float16
       $sources:
@@ -219,11 +206,7 @@ ultralytics:
   yolo11n-cls:
     $kind: build
     $description: Ultralytics YOLO11n-cls (nano), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V11
@@ -232,27 +215,12 @@ ultralytics:
           width: 0.25
           max_channels: 1024
           nested_units: false
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo11n-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: c62d41bf9625777760018bf914d2e6cd472420ccd01706d97a61cb6c82502bd7
       $dtype: float16
       $sources:
@@ -260,11 +228,7 @@ ultralytics:
   yolo11s-cls:
     $kind: build
     $description: Ultralytics YOLO11s-cls (small), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V11
@@ -273,27 +237,12 @@ ultralytics:
           width: 0.5
           max_channels: 1024
           nested_units: false
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo11s-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: e2b605d1c8c212b434a75a32759a6f7adf1d2b29c35f76bdccd4c794cb653cf2
       $dtype: float16
       $sources:
@@ -301,11 +250,7 @@ ultralytics:
   yolo11m-cls:
     $kind: build
     $description: Ultralytics YOLO11m-cls (medium), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V11
@@ -314,27 +259,12 @@ ultralytics:
           width: 1.0
           max_channels: 512
           nested_units: true
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo11m-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 80583b974e44292d56fc5ba4d26cd0bb04e77edc8bbf4317f7ce678147156dd5
       $dtype: float16
       $sources:
@@ -342,11 +272,7 @@ ultralytics:
   yolo11l-cls:
     $kind: build
     $description: Ultralytics YOLO11l-cls (large), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V11
@@ -355,27 +281,12 @@ ultralytics:
           width: 1.0
           max_channels: 512
           nested_units: true
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo11l-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 6b56513a5d8bdae6b8f0a36dacaf01b26d5a522ba1b34197c3bac9fa6463366c
       $dtype: float16
       $sources:
@@ -383,11 +294,7 @@ ultralytics:
   yolo11x-cls:
     $kind: build
     $description: Ultralytics YOLO11x-cls (extra-large), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V11
@@ -396,27 +303,12 @@ ultralytics:
           width: 1.5
           max_channels: 512
           nested_units: true
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo11x-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 5b99af0f075efcd88349746fad4ff0a88cd591712b578a887286790544bd449c
       $dtype: float16
       $sources:
@@ -424,11 +316,7 @@ ultralytics:
   yolo26n-cls:
     $kind: build
     $description: Ultralytics YOLO26n-cls (nano), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V26
@@ -437,27 +325,12 @@ ultralytics:
           width: 0.25
           max_channels: 1024
           nested_units: false
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo26n-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 0dd6f8dbc448870ac98a3cbb7156f923f7ce21fed3755d4019169ffffd279e81
       $dtype: float16
       $sources:
@@ -465,11 +338,7 @@ ultralytics:
   yolo26s-cls:
     $kind: build
     $description: Ultralytics YOLO26s-cls (small), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V26
@@ -478,27 +347,12 @@ ultralytics:
           width: 0.5
           max_channels: 1024
           nested_units: false
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo26s-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 816790029d5df3fef358f03c8144b96339d8824ee25577aeda8be0963e5c5f09
       $dtype: float16
       $sources:
@@ -506,11 +360,7 @@ ultralytics:
   yolo26m-cls:
     $kind: build
     $description: Ultralytics YOLO26m-cls (medium), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V26
@@ -519,27 +369,12 @@ ultralytics:
           width: 1.0
           max_channels: 512
           nested_units: true
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo26m-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 9f6546f33a70d910e2cd6dcca5265c4617b5670b19a1f287c39e99258bade01a
       $dtype: float16
       $sources:
@@ -547,11 +382,7 @@ ultralytics:
   yolo26l-cls:
     $kind: build
     $description: Ultralytics YOLO26l-cls (large), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V26
@@ -560,27 +391,12 @@ ultralytics:
           width: 1.0
           max_channels: 512
           nested_units: true
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo26l-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 7a3aebb7de6f5d79f0153da627a5f68bd3d7df30e648c0fdb7f9217986ee129e
       $dtype: float16
       $sources:
@@ -588,11 +404,7 @@ ultralytics:
   yolo26x-cls:
     $kind: build
     $description: Ultralytics YOLO26x-cls (extra-large), an ImageNet-1k classifier.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-classifier
-    $join:
-      - yolo
+    $template_class: yolo-cls
     $args:
       geometry:
         generation: V26
@@ -601,27 +413,12 @@ ultralytics:
           width: 1.5
           max_channels: 512
           nested_units: true
-        num_classes: 1000
-        in_channels: 3
-        head_width: 1280
-        norm_eps: 0.00001
-        drop_rate: 0.0
-      eval_transform:
-        channels: 3
-        size: [224, 224]
-        interpolation: Bilinear
-        crop_pct: 1.0
-        crop_mode: Center
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
     $resources:
       checkpoint: checkpoint
-      labels: /imagenet/synsets-1k
-      label_names: /imagenet/lemmas
     checkpoint:
       $kind: resource
       $file: yolo26x-cls.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: ee88a0c71e9596cdfdbb71892725929cb4489b874d24fb581d20bffe79724386
       $dtype: float16
       $sources:
@@ -629,11 +426,7 @@ ultralytics:
   yolov8n:
     $kind: build
     $description: Ultralytics YOLOv8n (nano), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V8
@@ -642,26 +435,13 @@ ultralytics:
           width: 0.25
           max_channels: 1024
           nested_units: false
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolov8n.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36
       $dtype: float16
       $sources:
@@ -669,11 +449,7 @@ ultralytics:
   yolov8s:
     $kind: build
     $description: Ultralytics YOLOv8s (small), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V8
@@ -682,26 +458,13 @@ ultralytics:
           width: 0.5
           max_channels: 1024
           nested_units: false
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolov8s.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 1f47a78bf100391c2a140b7ac73a1caae18c32779be7d310658112f7ac9aa78a
       $dtype: float16
       $sources:
@@ -709,11 +472,7 @@ ultralytics:
   yolov8m:
     $kind: build
     $description: Ultralytics YOLOv8m (medium), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V8
@@ -722,26 +481,13 @@ ultralytics:
           width: 0.75
           max_channels: 768
           nested_units: false
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolov8m.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 5d4a90cdc7a21786cc59cd19778e9eafff836df9e2da32524737c7ee6efe4fe5
       $dtype: float16
       $sources:
@@ -749,11 +495,7 @@ ultralytics:
   yolov8l:
     $kind: build
     $description: Ultralytics YOLOv8l (large), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V8
@@ -762,26 +504,13 @@ ultralytics:
           width: 1.0
           max_channels: 512
           nested_units: false
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolov8l.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 64c9115303f6a25575f82200d1b22ec409fa6bd7d08d0313884fc20d919478cd
       $dtype: float16
       $sources:
@@ -789,11 +518,7 @@ ultralytics:
   yolov8x:
     $kind: build
     $description: Ultralytics YOLOv8x (extra large), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V8
@@ -802,26 +527,13 @@ ultralytics:
           width: 1.25
           max_channels: 512
           nested_units: false
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolov8x.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 3df4ada6b4dad6d657868f2fdf7faecfb34dcfccf3a25c4b82079064718524c8
       $dtype: float16
       $sources:
@@ -829,11 +541,7 @@ ultralytics:
   yolo11n:
     $kind: build
     $description: Ultralytics YOLO11n (nano), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V11
@@ -842,26 +550,13 @@ ultralytics:
           width: 0.25
           max_channels: 1024
           nested_units: false
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo11n.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1
       $dtype: float16
       $sources:
@@ -869,11 +564,7 @@ ultralytics:
   yolo11s:
     $kind: build
     $description: Ultralytics YOLO11s (small), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V11
@@ -882,26 +573,13 @@ ultralytics:
           width: 0.5
           max_channels: 1024
           nested_units: false
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo11s.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 85a76fe86dd8afe384648546b56a7a78580c7cb7b404fc595f97969322d502d5
       $dtype: float16
       $sources:
@@ -909,11 +587,7 @@ ultralytics:
   yolo11m:
     $kind: build
     $description: Ultralytics YOLO11m (medium), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V11
@@ -922,26 +596,13 @@ ultralytics:
           width: 1.0
           max_channels: 512
           nested_units: true
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo11m.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95
       $dtype: float16
       $sources:
@@ -949,11 +610,7 @@ ultralytics:
   yolo11l:
     $kind: build
     $description: Ultralytics YOLO11l (large), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V11
@@ -962,26 +619,13 @@ ultralytics:
           width: 1.0
           max_channels: 512
           nested_units: true
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo11l.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 9ebd0e09d59811db4b1d61e2bc6730649608b1ac47f8dd01e2da6bca7c20023f
       $dtype: float16
       $sources:
@@ -989,11 +633,7 @@ ultralytics:
   yolo11x:
     $kind: build
     $description: Ultralytics YOLO11x (extra-large), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V11
@@ -1002,26 +642,13 @@ ultralytics:
           width: 1.5
           max_channels: 512
           nested_units: true
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 16
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo11x.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 7bc158aa95c0ebfdd87f70f01653c1131b93e92522dbe15c228bcd742e773a24
       $dtype: float16
       $sources:
@@ -1029,11 +656,7 @@ ultralytics:
   yolo26n:
     $kind: build
     $description: Ultralytics YOLO26n (nano), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V26
@@ -1042,26 +665,13 @@ ultralytics:
           width: 0.25
           max_channels: 1024
           nested_units: false
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 1
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo26n.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef
       $dtype: float16
       $sources:
@@ -1069,11 +679,7 @@ ultralytics:
   yolo26s:
     $kind: build
     $description: Ultralytics YOLO26s (small), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V26
@@ -1082,26 +688,13 @@ ultralytics:
           width: 0.5
           max_channels: 1024
           nested_units: false
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 1
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo26s.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b
       $dtype: float16
       $sources:
@@ -1109,11 +702,7 @@ ultralytics:
   yolo26m:
     $kind: build
     $description: Ultralytics YOLO26m (medium), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V26
@@ -1122,26 +711,13 @@ ultralytics:
           width: 1.0
           max_channels: 512
           nested_units: true
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 1
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo26m.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 401cea9ab23ad19246ff7744859816bc599f350e93c9dd30367b6f0a0745d0b7
       $dtype: float16
       $sources:
@@ -1149,11 +725,7 @@ ultralytics:
   yolo26l:
     $kind: build
     $description: Ultralytics YOLO26l (large), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V26
@@ -1162,26 +734,13 @@ ultralytics:
           width: 1.0
           max_channels: 512
           nested_units: true
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 1
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo26l.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 9fe3c544f2b19bebad7ea41e76d7ad3d88b7c2f10d11d24430c5311f6b32db26
       $dtype: float16
       $sources:
@@ -1189,11 +748,7 @@ ultralytics:
   yolo26x:
     $kind: build
     $description: Ultralytics YOLO26x (extra-large), a COCO 80-class object detector.
-    $license: agpl-3.0
-    $origin: https://github.com/ultralytics/ultralytics
-    $contract: yolo-detector
-    $join:
-      - yolo
+    $template_class: yolo-det
     $args:
       geometry:
         generation: V26
@@ -1202,27 +757,354 @@ ultralytics:
           width: 1.5
           max_channels: 512
           nested_units: true
-        num_classes: 80
-        in_channels: 3
-        norm_eps: 0.001
         bins: 1
-      eval_transform:
-        channels: 3
-        size: [640, 640]
-        interpolation: BilinearUnaliased
-        crop_pct: 1.0
-        crop_mode: Letterbox
-        mean: [0.0, 0.0, 0.0]
-        std: [1.0, 1.0, 1.0]
-        pad_fill: [0.44705883, 0.44705883, 0.44705883]
-        pad_multiple: 32
     $resources:
       checkpoint: checkpoint
     checkpoint:
       $kind: resource
       $file: yolo26x.pt
-      $format: pytorch fp16
+      $format: pytorch
       $sha256: 9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26n-seg:
+    $kind: build
+    $description: Ultralytics YOLO26n-seg (nano), a COCO 80-class instance segmenter.
+    $template_class: yolo-det
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.25
+          max_channels: 1024
+          nested_units: false
+        bins: 1
+        mask_coefficients: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26n-seg.pt
+      $format: pytorch
+      $sha256: 361fbfabab285c3237700b6bb91d7ecfa602cd945fffda8dbe1242829b71e73f
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26s-seg:
+    $kind: build
+    $description: Ultralytics YOLO26s-seg (small), a COCO 80-class instance segmenter.
+    $template_class: yolo-det
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.5
+          max_channels: 1024
+          nested_units: false
+        bins: 1
+        mask_coefficients: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26s-seg.pt
+      $format: pytorch
+      $sha256: 3da1d83e31caec96f9300eb4064f4f62882c133c7c264d63dfe61a7c197837a4
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26m-seg:
+    $kind: build
+    $description: Ultralytics YOLO26m-seg (medium), a COCO 80-class instance segmenter.
+    $template_class: yolo-det
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+        bins: 1
+        mask_coefficients: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26m-seg.pt
+      $format: pytorch
+      $sha256: 16b636f04e8fb6a325b3370f22dc5e5535ff473e384f4d041fd28d788f6ee9f5
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26l-seg:
+    $kind: build
+    $description: Ultralytics YOLO26l-seg (large), a COCO 80-class instance segmenter.
+    $template_class: yolo-det
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+        bins: 1
+        mask_coefficients: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26l-seg.pt
+      $format: pytorch
+      $sha256: 636024306410afa1732692322fba57d22ea2b1c2f07613fcee131a93d7dd380c
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26x-seg:
+    $kind: build
+    $description: Ultralytics YOLO26x-seg (extra-large), a COCO 80-class instance segmenter.
+    $template_class: yolo-det
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.5
+          max_channels: 512
+          nested_units: true
+        bins: 1
+        mask_coefficients: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26x-seg.pt
+      $format: pytorch
+      $sha256: 92b3de0065766a17180d6219858717dc9d03cdce8a3ca9576c97fd75aabb64f3
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26n-sem:
+    $kind: build
+    $description: Ultralytics YOLO26n-sem (nano), a Cityscapes 19-class semantic segmenter.
+    $template_class: yolo-sem
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.25
+          max_channels: 1024
+          nested_units: false
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26n-sem.pt
+      $format: pytorch
+      $sha256: f3f293cca764de1f93044030d8d5612de9c5ffbf37c9c8ea1b69418b73038999
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26s-sem:
+    $kind: build
+    $description: Ultralytics YOLO26s-sem (small), a Cityscapes 19-class semantic segmenter.
+    $template_class: yolo-sem
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.5
+          max_channels: 1024
+          nested_units: false
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26s-sem.pt
+      $format: pytorch
+      $sha256: bc3e2152329831303de83e1af91d4b57d547e8794de8bb6edb1f2a622d1d5435
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26m-sem:
+    $kind: build
+    $description: Ultralytics YOLO26m-sem (medium), a Cityscapes 19-class semantic segmenter.
+    $template_class: yolo-sem
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26m-sem.pt
+      $format: pytorch
+      $sha256: 3de52574cf1b18e38d32d9e51fc57135abc4f8dda37ff13ccbf44dcf99986233
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26l-sem:
+    $kind: build
+    $description: Ultralytics YOLO26l-sem (large), a Cityscapes 19-class semantic segmenter.
+    $template_class: yolo-sem
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26l-sem.pt
+      $format: pytorch
+      $sha256: e4dfbd78b4bd54cbcb984aef035248af7e2559d227dc8fbf41b4f1864bc2cd21
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26x-sem:
+    $kind: build
+    $description: Ultralytics YOLO26x-sem (extra-large), a Cityscapes 19-class semantic segmenter.
+    $template_class: yolo-sem
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.5
+          max_channels: 512
+          nested_units: true
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26x-sem.pt
+      $format: pytorch
+      $sha256: eae8ff0d95bf96863c59c40bade61037870c7a39f2c53a8c49fd1b5022ed331d
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26n-depth:
+    $kind: build
+    $description: Ultralytics YOLO26n-depth (nano), a monocular depth estimator, in metres.
+    $template_class: yolo-depth
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.25
+          max_channels: 1024
+          nested_units: false
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26n-depth.pt
+      $format: pytorch
+      $sha256: befed1b8561d8b2eaa66274b070cdfc9c44853bda6d6d62a04759f9383af74e9
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26s-depth:
+    $kind: build
+    $description: Ultralytics YOLO26s-depth (small), a monocular depth estimator, in metres.
+    $template_class: yolo-depth
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.5
+          max_channels: 1024
+          nested_units: false
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26s-depth.pt
+      $format: pytorch
+      $sha256: 0ab8fa24504a5efa8dd8dd46870c25146ebd22508c64f5e29656e17c59bc24dd
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26m-depth:
+    $kind: build
+    $description: Ultralytics YOLO26m-depth (medium), a monocular depth estimator, in metres.
+    $template_class: yolo-depth
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26m-depth.pt
+      $format: pytorch
+      $sha256: c0ff310571f0f159436e95a2a4fa3f8c40e1fbf36fac66a211347bd189990165
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26l-depth:
+    $kind: build
+    $description: Ultralytics YOLO26l-depth (large), a monocular depth estimator, in metres.
+    $template_class: yolo-depth
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26l-depth.pt
+      $format: pytorch
+      $sha256: 8d6210f3d17c7633cd3fbf02436265d9006cd72a67f4b43c08e762397aa3ad7e
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26x-depth:
+    $kind: build
+    $description: Ultralytics YOLO26x-depth (extra-large), a monocular depth estimator, in metres.
+    $template_class: yolo-depth
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.5
+          max_channels: 512
+          nested_units: true
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26x-depth.pt
+      $format: pytorch
+      $sha256: a01d5e38f66db8617720d7765ef6228343e75c49b2790fbeb10316c5b8db817c
       $dtype: float16
       $sources:
         - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0

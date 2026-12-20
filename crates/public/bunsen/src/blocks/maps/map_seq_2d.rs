@@ -1,11 +1,9 @@
 //! `MapSeq2d`: a sequence of [`MapStep2d`]s.
 
 use alloc::{
+    borrow::Cow,
     format,
-    string::{
-        String,
-        ToString,
-    },
+    string::ToString,
     vec::Vec,
 };
 
@@ -20,18 +18,23 @@ use crate::{
     blocks::{
         activation::BunsenActivationConfig,
         conv::ConvBlock2dConfig,
+        images::attention::FrameSelfAttention,
         maps::{
+            FrameAttentionRun,
             MapDrop2d,
             MapResidual2d,
             MapStep2d,
             MapStep2dConfig,
             MapStep2dMeta,
             map_step_2d::step_metas,
+            seq_chain::{
+                self,
+                try_validate_chain,
+            },
         },
         norm::BunsenNormalizationConfig,
     },
     burner::module::{
-        Indices,
         ModuleInit,
         Rekey,
     },
@@ -83,6 +86,15 @@ pub trait MapSeq2dMeta {
         self.in_channels().map(|c| self.out_channels_for(c))
     }
 
+    /// The window of each frame attention in the sequence, nested ones
+    /// included, in forward order ([`MapStep2dMeta::frame_windows`]).
+    fn frame_windows(&self) -> Vec<usize> {
+        self.step_metas()
+            .iter()
+            .flat_map(|m| m.frame_windows())
+            .collect()
+    }
+
     /// The total stride; the per-axis product of the steps'.
     fn stride(&self) -> [usize; 2] {
         self.step_metas().iter().fold([1, 1], |acc, m| {
@@ -96,39 +108,96 @@ pub trait MapSeq2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: an empty sequence, or a channel break.
     fn try_validate(&self) -> BunsenResult<()> {
-        let metas = self.step_metas();
-        if metas.is_empty() {
-            return Err(ConstraintError::zero_or_empty("MapSeq2d", "steps").into());
+        try_validate_chain(
+            "MapSeq2d",
+            &self.step_metas(),
+            |m| m.in_channels(),
+            |m, c| m.out_channels_for(c),
+        )
+    }
+
+    /// Validates the sequence as `owner`'s `field`, fed `channels`: valid,
+    /// and taking `channels` when it fixes its input channels. Its output
+    /// channels.
+    ///
+    /// # Errors
+    ///
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`] cause: the sequence is invalid (in `field`'s
+    /// context), or it requires other input channels.
+    fn try_out_channels_at(
+        &self,
+        owner: &'static str,
+        field: Cow<'static, str>,
+        channels: usize,
+    ) -> BunsenResult<usize> {
+        self.try_validate().with_context(|| field.to_string())?;
+        self.try_check_takes(owner, field, channels)?;
+        Ok(self.out_channels_for(channels))
+    }
+
+    /// Checks that the sequence, as `owner`'s `field`, takes `channels`:
+    /// any, or the input channels it fixes.
+    ///
+    /// # Errors
+    ///
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`] cause, when it requires other input channels.
+    fn try_check_takes(
+        &self,
+        owner: &'static str,
+        field: Cow<'static, str>,
+        channels: usize,
+    ) -> BunsenResult<()> {
+        match self.in_channels() {
+            Some(required) if required != channels => Err(ConstraintError::new(
+                owner,
+                field,
+                Rule::Relation {
+                    lhs: ("input channels".into(), channels.to_string()),
+                    op: "==",
+                    rhs: ("in_channels".into(), required.to_string()),
+                },
+            )
+            .into()),
+            _ => Ok(()),
         }
-        let mut running: Option<usize> = None;
-        for (index, m) in metas.iter().enumerate() {
-            if let (Some(out), Some(r#in)) = (running, m.in_channels())
-                && out != r#in
-            {
-                return Err(ConstraintError::new(
-                    "MapSeq2d",
-                    "steps",
-                    Rule::Chain {
-                        index,
-                        out: format!("{out} channels"),
-                        r#in: format!("{in} channels"),
-                    },
-                )
-                .into());
-            }
-            running = running.or(m.in_channels()).map(|c| m.out_channels_for(c));
+    }
+
+    /// As [`try_out_channels_at`](Self::try_out_channels_at), and the
+    /// sequence keeps its input's resolution (stride `[1, 1]`).
+    ///
+    /// # Errors
+    ///
+    /// As [`try_out_channels_at`](Self::try_out_channels_at), and a stride
+    /// other than `[1, 1]`.
+    fn try_resident_at(
+        &self,
+        owner: &'static str,
+        field: Cow<'static, str>,
+        channels: usize,
+    ) -> BunsenResult<usize> {
+        let out = self.try_out_channels_at(owner, field.clone(), channels)?;
+        let stride = self.stride();
+        if stride != [1, 1] {
+            return Err(ConstraintError::custom(
+                owner,
+                field,
+                format!("stride {stride:?}: it keeps its input's resolution (stride [1, 1])"),
+            )
+            .into());
         }
-        Ok(())
+        Ok(out)
     }
 
     /// Predicts the output resolution, folded through the steps.
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if some step has
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if some step has
     /// no legal output for its input.
     fn try_output_resolution(
         &self,
@@ -147,7 +216,7 @@ pub trait MapSeq2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the input's
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the input's
     /// channels differ from those the sequence requires, or its resolution
     /// has no legal output.
     fn try_output_shape(
@@ -155,20 +224,7 @@ pub trait MapSeq2dMeta {
         input_shape: [usize; 4],
     ) -> BunsenResult<[usize; 4]> {
         let [batch, channels, height, width] = input_shape;
-        if let Some(required) = self.in_channels()
-            && required != channels
-        {
-            return Err(ConstraintError::new(
-                "MapSeq2d",
-                "input_shape",
-                Rule::Relation {
-                    lhs: ("in_channels".into(), channels.to_string()),
-                    op: "==",
-                    rhs: ("the sequence's in_channels".into(), required.to_string()),
-                },
-            )
-            .into());
-        }
+        self.try_check_takes("MapSeq2d", "input_shape".into(), channels)?;
         let [h, w] = self.try_output_resolution([height, width])?;
         Ok([batch, self.out_channels_for(channels), h, w])
     }
@@ -265,29 +321,12 @@ impl MapSeq2d {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), as
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), as
     /// [`MapSeq2dMeta::try_validate`].
     pub fn try_new(steps: Vec<MapStep2d>) -> BunsenResult<Self> {
         let seq = Self { steps };
         seq.try_validate()?;
         Ok(seq)
-    }
-
-    /// The module path of conv step `index`'s convolution, for a sequence at
-    /// `seq_path`: `{seq_path}.steps.{index}.conv`.
-    ///
-    /// ```
-    /// use bunsen::blocks::maps::MapSeq2d;
-    /// assert_eq!(
-    ///     MapSeq2d::step_conv_path("encoder.stem", 1),
-    ///     "encoder.stem.steps.1.conv"
-    /// );
-    /// ```
-    pub fn step_conv_path(
-        seq_path: &str,
-        index: usize,
-    ) -> String {
-        format!("{seq_path}.steps.{index}.conv")
     }
 
     /// A checkpoint's flatly named, 1-based convolutions, relative to their
@@ -317,12 +356,7 @@ impl MapSeq2d {
     /// );
     /// ```
     pub fn one_based_conv_rekey() -> Rekey {
-        Rekey::pass_rest().mount_indexed_with(
-            "",
-            "steps.",
-            Indices::From(1),
-            Rekey::keep_rest().rename("", "conv."),
-        )
+        seq_chain::one_based_conv_rekey()
     }
 
     /// Applies the steps in order.
@@ -339,11 +373,33 @@ impl MapSeq2d {
         &self,
         input: Tensor<4>,
     ) -> Tensor<4> {
+        self.forward_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// Applies the steps in order, each frame attention in them run by
+    /// `attend` ([`MapStep2d::forward_with_frame_attention`]).
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
         #[cfg(any(debug_assertions, test))]
         let [batch, out_channels, out_height, out_width] = self
             .try_output_shape(input.dims())
             .unwrap_or_else(|e| panic!("a map sequence's input: {e}"));
-        let output = self.steps.iter().fold(input, |x, s| s.forward(x));
+        let output = self
+            .steps
+            .iter()
+            .fold(input, |x, s| s.forward_with_frame_attention(x, attend));
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
             ["batch", "out_channels", "out_height", "out_width"],
@@ -377,10 +433,26 @@ impl MapSeq2d {
     where
         F: FnOnce(Tensor<4>) -> Tensor<4>,
     {
+        self.map_forward_with_frame_attention(input, f, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`map_forward`](Self::map_forward), each frame attention in the steps
+    /// run by `attend` ([`MapStep2d::forward_with_frame_attention`]).
+    pub fn map_forward_with_frame_attention<F>(
+        &self,
+        input: Tensor<4>,
+        f: F,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4>
+    where
+        F: FnOnce(Tensor<4>) -> Tensor<4>,
+    {
         match self.steps.split_last() {
             Some((last, init)) => {
-                let x = init.iter().fold(input, |x, s| s.forward(x));
-                last.map_forward(x, f)
+                let x = init
+                    .iter()
+                    .fold(input, |x, s| s.forward_with_frame_attention(x, attend));
+                last.map_forward_with_frame_attention(x, f, attend)
             }
             None => f(input),
         }
@@ -401,8 +473,9 @@ impl MapSeq2d {
         }
     }
 
-    /// The sequence's drops, nested ones included, in forward order
-    /// ([`MapStep2d::collect_drops`]).
+    /// The sequence's drops, nested ones included, in forward order: a drop,
+    /// then those in its wrapped steps; those in a residual's path and an
+    /// aggregation's chain.
     pub fn drops(&self) -> Vec<&MapDrop2d> {
         let mut out = Vec::new();
         self.collect_drops(&mut out);
@@ -410,15 +483,16 @@ impl MapSeq2d {
     }
 
     /// Pushes the sequence's drops onto `out` ([`Self::drops`]).
-    pub fn collect_drops<'a>(
+    pub(crate) fn collect_drops<'a>(
         &'a self,
         out: &mut Vec<&'a MapDrop2d>,
     ) {
         self.steps.iter().for_each(|s| s.collect_drops(out));
     }
 
-    /// The sequence's residuals, nested ones included, in forward order
-    /// ([`MapStep2d::collect_residuals`]).
+    /// The sequence's residuals, nested ones included, in forward order: a
+    /// residual, then those in its path; those in an aggregation's chain and
+    /// in a drop's wrapped steps.
     pub fn residuals(&self) -> Vec<&MapResidual2d> {
         let mut out = Vec::new();
         self.collect_residuals(&mut out);
@@ -426,7 +500,7 @@ impl MapSeq2d {
     }
 
     /// Pushes the sequence's residuals onto `out` ([`Self::residuals`]).
-    pub fn collect_residuals<'a>(
+    pub(crate) fn collect_residuals<'a>(
         &'a self,
         out: &mut Vec<&'a MapResidual2d>,
     ) {
@@ -460,11 +534,21 @@ impl MapSeq2d {
         &self,
         input: Tensor<4>,
     ) -> Vec<Tensor<4>> {
+        self.forward_taps_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`forward_taps`](Self::forward_taps), each frame attention in the
+    /// steps run by `attend` ([`MapStep2d::forward_with_frame_attention`]).
+    pub fn forward_taps_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Vec<Tensor<4>> {
         let mut x = input;
         self.steps
             .iter()
             .map(|s| {
-                x = s.forward(x.clone());
+                x = s.forward_with_frame_attention(x.clone(), attend);
                 x.clone()
             })
             .collect()
@@ -530,11 +614,11 @@ mod tests {
         )
     }
 
-    /// An empty step list is `Illegal` (`ZeroOrEmpty`), from the module and
+    /// An empty step list is `Constraint` (`ZeroOrEmpty`), from the module and
     /// from the config alike.
     #[test]
     fn test_validate_empty() {
-        let empty = ErrorMatcher::illegal()
+        let empty = ErrorMatcher::constraint()
             .cause(predicate("empty steps", |e: &ConstraintError| {
                 e.rule == Rule::ZeroOrEmpty
             }));
@@ -548,7 +632,7 @@ mod tests {
     #[serial]
     fn test_validate_channel_mismatch() {
         let chain = |index| {
-            ErrorMatcher::illegal().cause(predicate(
+            ErrorMatcher::constraint().cause(predicate(
                 "a chain break",
                 move |e: &ConstraintError| matches!(e.rule, Rule::Chain { index: i, .. } if i == index),
             ))
@@ -592,7 +676,7 @@ mod tests {
             MapSeq2dConfig::new(vec![pool(3), MapStep2dConfig::Conv(block_config(3, 6, 1))])
                 .init(&cpu_device());
         assert_eq!(seq.in_channels(), Some(3));
-        ErrorMatcher::illegal().assert_err(&seq.try_output_shape([1, 4, 8, 8]));
+        ErrorMatcher::constraint().assert_err(&seq.try_output_shape([1, 4, 8, 8]));
 
         let pools: MapSeq2d = MapSeq2dConfig::new(vec![pool(5), pool(5)]).init(&cpu_device());
         assert_eq!(pools.in_channels(), None);

@@ -72,7 +72,38 @@ use crate::{
     },
 };
 
+/// [`MllamaVisionModel`] Meta: its width, its tiles' tokens, and its
+/// output width.
+///
+/// Implemented by [`MllamaVisionConfig`] and [`MllamaVisionModel`].
+pub trait MllamaVisionMeta {
+    /// The encoder's width.
+    fn d_model(&self) -> usize;
+
+    /// The tiles an image is cut into, at most.
+    fn max_tiles(&self) -> usize;
+
+    /// A tile's tokens: its patches and the class token.
+    fn n_tokens(&self) -> usize;
+
+    /// The local layers whose outputs are concatenated with the last global
+    /// layer's, in order.
+    fn intermediate_layers(&self) -> &[usize];
+
+    /// A tile's tokens padded to a multiple of 8, as the encoder runs them.
+    fn n_padded_tokens(&self) -> usize {
+        self.n_tokens().next_multiple_of(8)
+    }
+
+    /// The output width: the last layer's and each intermediate layer's.
+    fn d_output(&self) -> usize {
+        self.d_model() * (1 + self.intermediate_layers().len())
+    }
+}
+
 /// Config for [`MllamaVisionModel`].
+///
+/// Implements [`MllamaVisionMeta`].
 #[derive(Config, Debug)]
 pub struct MllamaVisionConfig {
     /// The encoder's width.
@@ -119,23 +150,28 @@ pub struct MllamaVisionConfig {
     pub norm_eps: f64,
 }
 
-impl MllamaVisionConfig {
-    /// A tile's tokens: its patches and the class token.
-    pub fn n_tokens(&self) -> usize {
-        let side = self.image_size / self.patch_size;
+impl MllamaVisionMeta for MllamaVisionConfig {
+    fn d_model(&self) -> usize {
+        self.d_model
+    }
+
+    fn max_tiles(&self) -> usize {
+        self.max_tiles
+    }
+
+    /// The patches of a tile's side squared, and the class token; the
+    /// class token alone for a zero patch size.
+    fn n_tokens(&self) -> usize {
+        let side = self.image_size.checked_div(self.patch_size).unwrap_or(0);
         side * side + 1
     }
 
-    /// A tile's tokens padded to a multiple of 8, as the encoder runs them.
-    pub fn n_padded_tokens(&self) -> usize {
-        self.n_tokens().next_multiple_of(8)
+    fn intermediate_layers(&self) -> &[usize] {
+        &self.intermediate_layers
     }
+}
 
-    /// The output width: the last layer's and each intermediate layer's.
-    pub fn d_output(&self) -> usize {
-        self.d_model * (1 + self.intermediate_layers.len())
-    }
-
+impl MllamaVisionConfig {
     /// A layer of the encoder: pre-norm, `LayerNorm`s, bidirectional
     /// multi-head attention without biases, a GELU MLP with biases; gated
     /// residuals (`tanh(g)`, `g` starting at pi/4) in a global layer.
@@ -179,7 +215,7 @@ impl MllamaVisionConfig {
 
 impl ModuleInit<MllamaVisionModel> for MllamaVisionConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for an intermediate layer past the local
     /// layers or a tile its patches don't divide; as the stacks' and the
     /// norms' own `try_init`.
@@ -373,9 +409,10 @@ impl MllamaPositionEmbedding {
 /// cut into patches with a class token, through local layers over all of
 /// an image's tiles' tokens, then gated global layers; the output is the
 /// last layer's, each token's concatenated with the
-/// [`intermediate_layers`](MllamaVisionConfig::intermediate_layers)'.
+/// [`intermediate_layers`](MllamaVisionMeta::intermediate_layers)'.
 ///
 /// Built by [`MllamaVisionConfig`].
+/// Implements [`MllamaVisionMeta`].
 ///
 /// ## Discussion
 ///
@@ -425,22 +462,25 @@ pub struct MllamaVisionModel {
     pub n_padded_tokens: usize,
 }
 
-impl MllamaVisionModel {
-    /// The encoder's width.
-    pub fn d_model(&self) -> usize {
+impl MllamaVisionMeta for MllamaVisionModel {
+    fn d_model(&self) -> usize {
         self.class_embedding.dims()[0]
     }
 
-    /// The output width.
-    pub fn d_output(&self) -> usize {
-        self.d_model() * (1 + self.intermediate_layers.len())
-    }
-
-    /// The tiles an image is cut into, at most.
-    pub fn max_tiles(&self) -> usize {
+    fn max_tiles(&self) -> usize {
         self.pre_tile_positional_embedding.max_tiles
     }
 
+    fn n_tokens(&self) -> usize {
+        self.n_tokens
+    }
+
+    fn intermediate_layers(&self) -> &[usize] {
+        &self.intermediate_layers
+    }
+}
+
+impl MllamaVisionModel {
     /// Which keys each query sees: every pair but two padding tokens, a
     /// token padding when its tile is (`real_tiles` false) or it is past a
     /// tile's tokens.
@@ -606,20 +646,41 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     fn config() -> MllamaVisionConfig {
         MllamaVisionConfig::new(16, 2, 32, 4, 2, 28, 14, vec![1, 3])
     }
 
-    /// A tile's tokens, padded, and the output width.
+    /// A tile's tokens, padded, and the output width; the config and the
+    /// model answer the meta alike.
     #[test]
     fn test_geometry() {
         let c = config();
         assert_eq!(
             (c.n_tokens(), c.n_padded_tokens(), c.d_output()),
             (5, 8, 48)
+        );
+        let model: MllamaVisionModel = c.init(&cpu_device());
+        assert_meta!([c, model] => {
+            d_model: 16,
+            max_tiles: 4,
+            n_tokens: 5,
+            intermediate_layers: [1, 3],
+            n_padded_tokens: 8,
+            d_output: 48,
+        });
+        assert_eq!(
+            MllamaVisionConfig {
+                patch_size: 0,
+                ..config()
+            }
+            .n_tokens(),
+            1
         );
         let real = MllamaVisionConfig::new(1280, 16, 5120, 32, 8, 560, 14, vec![3, 7, 15, 23, 30]);
         assert_eq!(
@@ -650,7 +711,7 @@ mod tests {
     #[test]
     fn test_refusals() {
         let device = cpu_device();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("intermediate_layers")
             .assert_err(&ModuleInit::<MllamaVisionModel>::try_init(
                 &MllamaVisionConfig {
@@ -659,7 +720,7 @@ mod tests {
                 },
                 &device,
             ));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("image_size")
             .assert_err(&ModuleInit::<MllamaVisionModel>::try_init(
                 &MllamaVisionConfig {

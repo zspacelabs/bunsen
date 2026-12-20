@@ -41,8 +41,12 @@
 //!
 //! - [`device`] &mdash; [`DeviceSession`](device::DeviceSession), a device that
 //!   waits for its queued work when it goes away, so a program exits with its
-//!   device idle; and [`max_buffer_bytes`](device::max_buffer_bytes), the
-//!   largest buffer a device's backend allocates.
+//!   device idle; [`BackendStack`](device::BackendStack) and
+//!   [`DeviceRuntime`](device::DeviceRuntime), what a device's backend is;
+//!   [`BackendSet`](device::BackendSet) and [`BackendMap`](device::BackendMap),
+//!   choices stated over sets of backends; and
+//!   [`max_buffer_bytes`](device::max_buffer_bytes), the largest buffer it
+//!   allocates.
 //! - [`dtypes`] &mdash; what a device does with each float dtype (store,
 //!   compute, accelerate), and what burn does with an op on mixed float dtypes.
 //! - [`descriptors`] &mdash; serializable, generics-free descriptors of

@@ -13,11 +13,16 @@
 //!   - a constant pad ([`ConstantPad2d`]);
 //!   - a binomial blur that strides ([`BlurPool2d`]);
 //!   - a channel attention ([`ChannelAttention`]);
-//!   - self-attention over the map's positions ([`SpatialSelfAttention`]);
+//!   - self-attention over the map's positions ([`SpatialSelfAttention`]), or
+//!     over a clip's frames at each position ([`FrameSelfAttention`]): a batch
+//!     of clips;
 //!   - a spatial mixer ([`Res2Conv`], [`SplitAttn`], [`SelectiveKernel`]);
 //!   - a residual around an inner sequence ([`MapResidual2d`]);
 //!   - an aggregation over a chain of steps ([`MapAggregate2d`]);
-//!   - a drop around wrapped steps ([`MapDrop2d`]).
+//!   - a drop around wrapped steps ([`MapDrop2d`]);
+//!   - a per-channel affine, exponentiated, after an optional clamp
+//!     ([`MapExpAffine2d`]): a log-space regression's output;
+//!   - a fixed scale ([`MapScale2d`]): a bounded regression's range.
 //!
 //!   [`MapStep2dMeta`] gives a step's channels (a pool, pad, blur or
 //!   activation takes any and passes them through) and its geometry (stride,
@@ -25,6 +30,9 @@
 //!   [`map_forward`](MapStep2d::map_forward) runs a function at the step's
 //!   regularizer site: between a conv block's norm and its activation, else
 //!   on its output.
+//!   [`forward_with_frame_attention`](MapStep2d::forward_with_frame_attention)
+//!   runs each frame attention in it, nested ones too, by a caller's
+//!   [`FrameAttentionRun`] (a streaming forward's), in forward order.
 //! - [`MapDrop2d`]: a drop block ([`DropBlock2d`]) at its wrapped steps'
 //!   regularizer site, the identity outside training or at a drop probability
 //!   of 0. Its channels and geometry are its steps'.
@@ -76,6 +84,7 @@
 //! [`DropBlock2d`]: crate::blocks::images::drop::drop_block::DropBlock2d
 //! [`ChannelAttention`]: crate::blocks::images::attention::ChannelAttention
 //! [`SpatialSelfAttention`]: crate::blocks::images::attention::SpatialSelfAttention
+//! [`FrameSelfAttention`]: crate::blocks::images::attention::FrameSelfAttention
 //! [`Res2Conv`]: crate::blocks::images::mixers::Res2Conv
 //! [`SplitAttn`]: crate::blocks::images::mixers::SplitAttn
 //! [`SelectiveKernel`]: crate::blocks::images::mixers::SelectiveKernel
@@ -83,16 +92,22 @@
 mod constant_pad_2d;
 mod map_aggregate_2d;
 mod map_drop_2d;
+mod map_exp_affine_2d;
 mod map_residual_2d;
+mod map_scale_2d;
 mod map_seq_1d;
 mod map_seq_2d;
 mod map_step_1d;
 mod map_step_2d;
+mod map_step_2d_kinds;
+mod seq_chain;
 
 pub use constant_pad_2d::*;
 pub use map_aggregate_2d::*;
 pub use map_drop_2d::*;
+pub use map_exp_affine_2d::*;
 pub use map_residual_2d::*;
+pub use map_scale_2d::*;
 pub use map_seq_1d::*;
 pub use map_seq_2d::*;
 pub use map_step_1d::*;

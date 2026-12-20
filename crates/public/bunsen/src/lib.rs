@@ -170,13 +170,14 @@
 //!     algorithm without rebuilding the shapes from its reshapes.
 //! - **Before defining a type or a reader that burn or an established crate
 //!   has, use theirs**: burn's `FloatDType`, burn-store's `PytorchStore`,
-//!   `serde_pickle`. A duplicate competes with the upstream vocabulary, and
-//!   blocks moving code upstream.
+//!   `uast-pickle` (for every pickle: a checkpoint's object graph and a pickle
+//!   of plain data alike). A duplicate competes with the upstream vocabulary,
+//!   and blocks moving code upstream.
 //! - **Interop is by layer, not a module.** Below `kits`, a module or reader
 //!   per format or source *is* that ecosystem's interop, named for it
 //!   (`data::formats::nemo`, `data::formats::fermion`, the Hub's
-//!   `data::builds::HfProvider`); `kits`, organized by model, gives an
-//!   ecosystem's code an `interop` namespace: a shared tier is ecosystem first
+//!   `data::resources::hub`); `kits`, organized by model, gives an ecosystem's
+//!   code an `interop` namespace: a shared tier is ecosystem first
 //!   (`kits::support::{ecosystem}::interop` for any kit,
 //!   `kits::{area}::support::{ecosystem}::interop` for one area's), a kit's own
 //!   is interop first (`{kit}::interop::{ecosystem}`). There is no crate-level
@@ -196,8 +197,8 @@
 //! Each ecosystem's pieces, by layer: its container (how bytes become named
 //! tensors, `data::formats`), its shared schema and names (what any kit
 //! reads alike, its shared tier's `interop`), and the kits whose own `interop`
-//! maps their model onto it. Where the files come from is `data::builds`
-//! (the Hub, `data::builds::HfProvider`), and a tensor's layout (torch's `[out,
+//! maps their model onto it. Where the files come from is `data::resources`
+//! (the Hub, `data::resources::hub`), and a tensor's layout (torch's `[out,
 //! in]` linear, a norm's `weight`) is `burner::module`'s load transforms.
 //!
 //! | Ecosystem | Container | Shared schema and names | Kits |
@@ -238,6 +239,7 @@ pub use bunsen_contracts_macros::shape_contract as __proc_shape_contract;
 pub mod public {
     pub use burn;
     pub use hashbrown;
+    pub use num_rational;
 }
 
 #[cfg(feature = "audit")]
@@ -250,6 +252,13 @@ pub mod data;
 pub mod errors;
 #[cfg(feature = "kits")]
 pub mod kits;
+// The Bunsen Modelopedia's concept registry, as intra-doc links that `cargo
+// doc` checks; `cargo make doc-links` writes it from
+// `book/modelopedia/concepts.toml`. Its items include the speech kits and the
+// `store`-gated loaders.
+#[cfg(all(doc, feature = "speech", feature = "store"))]
+#[doc(hidden)]
+pub mod modelopedia_registry;
 pub mod ops;
 pub mod prelude;
 pub mod rust_ext;

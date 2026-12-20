@@ -1,0 +1,485 @@
+pub(crate) use std::collections::BTreeMap;
+
+pub(crate) use bunsen::{
+    data::formats::LoadPolicy,
+    kits::language::generation::qwen3::{
+        Qwen3Construct,
+        pretrained::default_qwen3_factory,
+    },
+    ops::transformers::attention::KVCacheStorage,
+    support::testing::{
+        NamedTolerance,
+        TensorRecord,
+        TestBackend,
+    },
+};
+pub(crate) use burn::{
+    prelude::*,
+    tensor::FloatDType,
+};
+pub(crate) use serde::Deserialize;
+pub(crate) use validation_support::{
+    chat::{
+        MessageCase,
+        SessionRecord,
+        TemplateCase,
+    },
+    lm::{
+        EncodeCase,
+        GreedyRecord,
+        decode_through_kv_cache,
+    },
+    load_cached_construct,
+    read_testdata,
+};
+
+/// The reference model, generated from the rewritten export.
+#[cfg(feature = "qwen3-reference")]
+pub mod reference {
+    pub use bind_qwen3_onnx::onnx_gen::*;
+}
+
+/// `Qwen3-0.6B`'s layer count.
+pub const N_LAYERS: usize = 28;
+
+/// `Qwen3-0.6B`'s key/value heads.
+pub const N_KV_HEADS: usize = 8;
+
+/// `Qwen3-0.6B`'s head width.
+pub const HEAD_DIM: usize = 128;
+
+/// The vocabulary size of every Qwen3 checkpoint.
+pub const N_VOCAB: usize = 151_936;
+
+/// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_0_6b => "qwen3-0.6b",
+            qwen3_1_7b => "qwen3-1.7b",
+            qwen3_4b => "qwen3-4b",
+            qwen3_4b_instruct_2507 => "qwen3-4b-instruct-2507",
+        );
+    };
+}
+rows!(
+    /// The rows `testdata/lm_decoder/qwen3/transformers.json` holds, in the order the tests run
+    /// them.
+    pub const ROWS
+);
+
+/// The positions a validation cache allocates up front, and grows by: small,
+/// so that every decode here grows its cache several times.
+pub const CACHE_CHUNK: usize = 8;
+
+/// The `test => "row"` pairs of [`BF16_ROWS`]: `qwen3_bf16_rows!(check)` writes
+/// a test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! qwen3_bf16_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_8b => "qwen3-8b",
+        );
+    };
+}
+qwen3_bf16_rows!(
+    /// The rows held to `transformers` in bf16 on CUDA alone
+    /// (`testdata/lm_decoder/qwen3/transformers_bf16.json`): those too large for a float32 run on
+    /// a 24 GB device.
+    pub const BF16_ROWS
+);
+
+/// The `test => "row"` pairs of [`SMOKE_ROWS`]: `smoke_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! smoke_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_30b_a3b => "qwen3-30b-a3b",
+        );
+    };
+}
+smoke_rows!(
+    /// The rows `testdata/lm_decoder/qwen3/transformers_smoke.json` holds: the mixtures of
+    /// experts too large for a device, checked on the CPU in float32 by a `load`
+    /// and a `smoke` check (`large::`).
+    pub const SMOKE_ROWS
+);
+
+/// The tolerance of a bf16 prefill's logits against the reference's bf16
+/// logits, on cuda alone: an absolute part within
+/// [`BF16_NEAR_TIE`](validation_support::lm::BF16_NEAR_TIE)'s reach of two
+/// bf16 implementations. The reference's own bf16 and float32 prefill logits
+/// differ by its fixture's `f32_last_logits_max_abs`; two bf16
+/// implementations can each be that far from float32, in opposite
+/// directions.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`qwen3` / `bf16 logits`).
+pub const BF16_LOGITS: NamedTolerance = NamedTolerance::new("bf16 logits", 5e-2, 0.5);
+
+/// The `test => "row"` pairs of [`LONG_ROWS`]: `qwen3_long_rows!(check)` writes
+/// a test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! qwen3_long_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_0_6b => "qwen3-0.6b",
+            qwen3_4b => "qwen3-4b",
+            /// The 8B's weights and a 2263-position prefill fill a 24 GB card: run
+            /// it on one nothing else uses (`CUDA_VISIBLE_DEVICES`), as a desktop's
+            /// 1.4 GB is enough to run it out of memory.
+            qwen3_8b => "qwen3-8b",
+        );
+    };
+}
+qwen3_long_rows!(
+    /// The rows `testdata/lm_decoder/qwen3/transformers_long.json` holds, each in float32 and in
+    /// bf16.
+    pub const LONG_ROWS
+);
+
+/// The `test => "row"` pairs of [`LONG_F32_ROWS`]: `long_f32_rows!(check)`
+/// writes a test of each row ([`validation_support::row_tests!`]).
+macro_rules! long_f32_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_0_6b => "qwen3-0.6b",
+            qwen3_4b => "qwen3-4b",
+        );
+    };
+}
+long_f32_rows!(
+    /// The [`LONG_ROWS`] bunsen runs in float32 on a 24 GB device: the 8B's
+    /// float32 decode is only the yardstick for bf16's own error.
+    pub const LONG_F32_ROWS
+);
+
+/// The positions [`LONG_ROWS`]' prompt renders to, at least.
+pub const LONG_MIN_POSITIONS: usize = 2048;
+
+/// `testdata/lm_decoder/qwen3/onnx_reference.json`: onnxruntime's run of the
+/// published graph.
+#[derive(Debug, Deserialize)]
+pub struct OnnxReference {
+    /// The export and revision the fixture was made from.
+    pub source: String,
+    /// The prefill's ids.
+    pub ids: Vec<i64>,
+    /// `[1, ids, vocab]`.
+    pub prefill_logits: TensorRecord,
+    /// Layer 0's key cache after the prefill, `[1, 8, ids, 128]`.
+    pub prefill_key_0: TensorRecord,
+    /// Layer 27's value cache after the prefill.
+    pub prefill_value_27: TensorRecord,
+    /// The prefill's greedy next token, the step's input.
+    pub step_id: i64,
+    /// `[1, 1, vocab]`.
+    pub step_logits: TensorRecord,
+    /// Layer 27's key cache after the step, `[1, 8, ids + 1, 128]`.
+    pub step_key_27: TensorRecord,
+}
+
+/// The crate's committed fixture `testdata/lm_decoder/qwen3/{name}`.
+pub(crate) fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
+    read_testdata(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/lm_decoder/qwen3"),
+        name,
+    )
+}
+
+/// Reads `testdata/lm_decoder/qwen3/onnx_reference.json`.
+pub fn onnx_reference() -> OnnxReference {
+    read("onnx_reference.json")
+}
+
+/// Reads `testdata/lm_decoder/qwen3/transformers.json`, by row.
+pub fn transformers_reference() -> BTreeMap<String, GreedyRecord> {
+    read("transformers.json")
+}
+
+/// Reads `testdata/lm_decoder/qwen3/transformers_smoke.json`, by row:
+/// `transformers`' short greedy decodes in float32 on the CPU, of
+/// [`SMOKE_ROWS`].
+pub fn transformers_smoke_reference() -> BTreeMap<String, GreedyRecord> {
+    read("transformers_smoke.json")
+}
+
+/// Reads `testdata/lm_decoder/qwen3/transformers_bf16.json`, by row:
+/// `transformers`' greedy decodes in bf16, of [`BF16_ROWS`].
+pub fn transformers_bf16_reference() -> BTreeMap<String, GreedyRecord> {
+    read("transformers_bf16.json")
+}
+
+/// `testdata/lm_decoder/qwen3/transformers_long.json`: one long conversation,
+/// and each row's greedy decodes at its end, in float32 and in bf16.
+#[derive(Debug, Deserialize)]
+pub struct LongReference {
+    /// The conversation: a generated warehouse ledger, two questions and
+    /// their answers, and a last question about a line far behind.
+    pub conversation: Vec<MessageCase>,
+    /// Qwen3's thinking switch, as the template was rendered.
+    pub enable_thinking: bool,
+    /// The tokens each decode generates.
+    pub new_tokens: usize,
+    /// Each of [`LONG_ROWS`].
+    pub rows: BTreeMap<String, LongRecord>,
+}
+
+/// One row of a [`LongReference`].
+#[derive(Debug, Deserialize)]
+pub struct LongRecord {
+    /// The conversation as the row's chat template renders it, generation
+    /// prompt on.
+    pub prompt_ids: Vec<i64>,
+    /// `transformers`' greedy decode in float32.
+    pub f32: DecodeRecord,
+    /// `transformers`' greedy decode in bf16.
+    pub bf16: DecodeRecord,
+    /// How far the two prefills' last logits are apart: bf16's own error.
+    pub bf16_vs_f32_last_logits_max_abs: f64,
+    /// How many leading tokens the two decodes agree on.
+    pub bf16_f32_agree: usize,
+}
+
+/// One greedy decode, through `transformers`' own KV cache.
+#[derive(Debug, Deserialize)]
+pub struct DecodeRecord {
+    /// The generated ids.
+    pub ids: Vec<i64>,
+    /// The generated text.
+    pub text: String,
+    /// Each step's top-1 minus top-2 logit.
+    pub margins: Vec<f64>,
+    /// The prefill's last-position logits, `[1, vocab]`, as float32.
+    pub last_logits: TensorRecord,
+}
+
+/// Reads `testdata/lm_decoder/qwen3/transformers_long.json`.
+pub fn transformers_long_reference() -> LongReference {
+    read("transformers_long.json")
+}
+
+/// `testdata/lm_decoder/qwen3/chat.json`, by row: `transformers`' tokenizer and
+/// chat template on fixed texts and conversations.
+#[derive(Debug, Deserialize)]
+pub struct ChatRecord {
+    /// Texts, and the ids `transformers` encodes them to.
+    pub encode: Vec<EncodeCase>,
+    /// Conversations, under each setting, rendered and encoded.
+    pub templates: Vec<TemplateCase>,
+}
+
+/// Reads `testdata/lm_decoder/qwen3/chat.json`, by row.
+pub fn chat_reference() -> BTreeMap<String, ChatRecord> {
+    read("chat.json")
+}
+
+/// Reads `testdata/lm_decoder/qwen3/chat_replies.json`, by row.
+pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
+    read("chat_replies.json")
+}
+
+/// The tolerance of bunsen's and the generated model's logits, against
+/// onnxruntime's run of the published graph.
+///
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// absolute part of its own.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`qwen3` / `onnx logits`).
+pub const ONNX_LOGITS: NamedTolerance =
+    NamedTolerance::new("onnx logits", 1e-2, 2e-3).on_backend(TestBackend::Cuda, 1e-2, 3e-2);
+
+/// The tolerance of the generated model's first layer's cache, against
+/// onnxruntime's run of the published graph: one layer's rounding.
+///
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// absolute part of its own.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`qwen3` / `onnx first cache`).
+pub const ONNX_FIRST_CACHE: NamedTolerance =
+    NamedTolerance::new("onnx first cache", 1e-3, 1e-4).on_backend(TestBackend::Cuda, 1e-3, 8e-2);
+
+/// The tolerance of a deep layer's cache, against onnxruntime's run of the
+/// published graph: the error of every layer below it.
+///
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// absolute part of its own.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`qwen3` / `onnx deep cache`).
+pub const ONNX_DEEP_CACHE: NamedTolerance =
+    NamedTolerance::new("onnx deep cache", 1e-2, 1e-3).on_backend(TestBackend::Cuda, 1e-2, 8e-2);
+
+/// The tolerance of bunsen's float32 prefill logits against `transformers`'
+/// float32, value by value: two float32 implementations of the model, summing
+/// in their own orders, part by their rounding.
+///
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// absolute part of its own.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`qwen3` / `transformers logits`).
+pub const TRANSFORMERS_LOGITS: NamedTolerance = NamedTolerance::new(
+    "transformers logits",
+    1e-2,
+    5e-3,
+)
+.on_backend(TestBackend::Cuda, 1e-2, 3e-2);
+
+pub use validation_support::weights_cache;
+
+/// A Qwen3 pretrained by name, through bunsen's factory and
+/// [`weights_cache`], in f32 at least: what the f32 suites hold to
+/// `transformers` in f32.
+pub fn load_construct(
+    name: &str,
+    device: &Device,
+) -> std::sync::Arc<Qwen3Construct> {
+    load_construct_with(name, device, LoadPolicy::min_precision(FloatDType::F32))
+}
+
+/// A Qwen3 pretrained by name under `policy`: the bf16 checks load with
+/// [`LoadPolicy::performance`], bf16 on a device that accelerates it.
+pub fn load_construct_with(
+    name: &str,
+    device: &Device,
+    policy: LoadPolicy,
+) -> std::sync::Arc<Qwen3Construct> {
+    load_cached_construct(&default_qwen3_factory(), name, device, policy)
+}
+
+/// A bunsen cached decode: a prefill of `prompt`, then one step per token
+/// of `fed`, through a cache of `storage` that starts at [`CACHE_CHUNK`]
+/// positions and grows by as many.
+///
+/// # Returns
+/// The `[1, vocab]` logits after the prefill and after each step, one more
+/// row than `fed` has tokens.
+pub fn bunsen_decode(
+    bundle: &Qwen3Construct,
+    prompt: &[i64],
+    fed: &[i64],
+    storage: KVCacheStorage,
+    device: &Device,
+) -> Vec<Tensor<2>> {
+    decode_through_kv_cache(&bundle.model, prompt, fed, storage, CACHE_CHUNK, device).0
+}
+
+#[cfg(test)]
+mod tests {
+    use validation_support::lm::BF16_NEAR_TIE;
+
+    use super::*;
+
+    /// The fixtures are self-consistent: every record's samples cover its
+    /// shape, the shapes are the model's, and every row decoded its whole
+    /// budget.
+    #[test]
+    fn test_fixture_integrity() {
+        let fixture = onnx_reference();
+        let seq = fixture.ids.len();
+        for record in [
+            &fixture.prefill_logits,
+            &fixture.prefill_key_0,
+            &fixture.prefill_value_27,
+            &fixture.step_logits,
+            &fixture.step_key_27,
+        ] {
+            assert_eq!(record.samples.len(), record.expected_samples());
+        }
+        assert_eq!(fixture.prefill_logits.shape, [1, seq, N_VOCAB]);
+        assert_eq!(fixture.prefill_key_0.shape, [1, N_KV_HEADS, seq, HEAD_DIM]);
+        assert_eq!(fixture.step_logits.shape, [1, 1, N_VOCAB]);
+        assert_eq!(
+            fixture.step_key_27.shape,
+            [1, N_KV_HEADS, seq + 1, HEAD_DIM]
+        );
+
+        let greedy = transformers_reference();
+        let mut rows = ROWS.to_vec();
+        rows.sort_unstable();
+        assert_eq!(greedy.keys().map(String::as_str).collect::<Vec<_>>(), rows);
+        for (row, record) in &greedy {
+            assert_eq!(record.ids.len(), record.margins.len(), "{row}");
+            assert_eq!(record.last_logits.shape, [1, N_VOCAB], "{row}");
+            assert_eq!(
+                record.last_logits.samples.len(),
+                record.last_logits.expected_samples(),
+                "{row}"
+            );
+        }
+        assert_eq!(greedy["qwen3-0.6b"].lm_head_vs_embed_max_abs, Some(0.0));
+
+        let smoke = transformers_smoke_reference();
+        assert_eq!(
+            smoke.keys().map(String::as_str).collect::<Vec<_>>(),
+            SMOKE_ROWS
+        );
+        for (row, record) in &smoke {
+            assert_eq!(record.ids.len(), record.margins.len(), "{row}");
+            assert_eq!(record.last_logits.shape, [1, N_VOCAB], "{row}");
+        }
+
+        let bf16 = transformers_bf16_reference();
+        assert_eq!(
+            bf16.keys().map(String::as_str).collect::<Vec<_>>(),
+            BF16_ROWS
+        );
+        for (row, record) in &bf16 {
+            assert_eq!(record.ids.len(), record.margins.len(), "{row}");
+            assert_eq!(record.last_logits.shape, [1, N_VOCAB], "{row}");
+            assert_eq!(
+                record.last_logits.samples.len(),
+                record.last_logits.expected_samples(),
+                "{row}"
+            );
+            let gap = record.f32_last_logits_max_abs.expect("bf16's own error");
+            assert!(
+                gap < BF16_NEAR_TIE.value.default_value() / 2.0,
+                "{row}: {gap}"
+            );
+        }
+
+        let long = transformers_long_reference();
+        assert_eq!(
+            long.rows.keys().map(String::as_str).collect::<Vec<_>>(),
+            LONG_ROWS
+        );
+        assert!(!long.enable_thinking);
+        assert!(long.conversation.len() >= 5, "a multi-turn conversation");
+        for (row, record) in &long.rows {
+            assert!(record.prompt_ids.len() >= LONG_MIN_POSITIONS, "{row}");
+            for decode in [&record.f32, &record.bf16] {
+                assert_eq!(decode.ids.len(), long.new_tokens, "{row}");
+                assert_eq!(decode.ids.len(), decode.margins.len(), "{row}");
+                assert_eq!(decode.last_logits.shape, [1, N_VOCAB], "{row}");
+                assert_eq!(
+                    decode.last_logits.samples.len(),
+                    decode.last_logits.expected_samples(),
+                    "{row}"
+                );
+            }
+            assert!(record.bf16_f32_agree <= long.new_tokens, "{row}");
+        }
+
+        let chat = chat_reference();
+        assert_eq!(
+            chat.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["qwen3-0.6b", "qwen3-4b-instruct-2507"]
+        );
+        for record in chat.values() {
+            assert!(!record.encode.is_empty() && !record.templates.is_empty());
+        }
+        for (row, sessions) in chat_replies_reference() {
+            for session in sessions {
+                for reply in &session.replies {
+                    assert_eq!(reply.ids.len(), reply.margins.len(), "{row}");
+                    assert!(reply.ids.len() <= session.budget, "{row}");
+                }
+            }
+        }
+    }
+}

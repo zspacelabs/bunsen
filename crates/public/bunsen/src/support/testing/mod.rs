@@ -67,12 +67,17 @@
 //!
 //! **Tightening a tolerance.** With
 //! [`BUNSEN_TEST_TOLERANCE_REPORT`](TOLERANCE_REPORT_ENV) naming a file, each
-//! tensor assertion appends its caller's location, the backend, the tolerance,
-//! the largest difference, whether every value passes [`ROUNDING`],
-//! [`REORDER`] and [`TOY`] with ten times headroom, and the relative tolerance
-//! each absolute floor would need. A test is tightened to the tightest name
-//! its comparisons pass that way, on every backend it runs on; a CUDA value is
-//! set from the same report run on CUDA.
+//! tensor assertion, record match and bound check appends a
+//! [`ToleranceReportEntry`], one JSON line: its caller's location, the test
+//! that ran it, the backend, the tolerance's name, and what it measured
+//! ([`ToleranceMeasurement`]): for values, the largest difference, the share
+//! of the tolerance the worst pair takes, whether every value passes
+//! [`ROUNDING`], [`REORDER`] and [`TOY`] with ten times headroom, and the
+//! relative tolerance each absolute floor would need. A test is tightened to
+//! the tightest name its comparisons pass that way, on every backend it runs
+//! on; a CUDA value is set from the same report run on CUDA. A check of its
+//! own reports through [`NamedTolerance::report_comparison`], or an entry it
+//! appends itself.
 //!
 //! To check that two backends agree with each other, or that a result has not
 //! drifted from a recorded run, use `bunsen::audit` (the `audit` feature).
@@ -85,7 +90,7 @@
 //! (the `store` feature), and [`assert_io_close`] compares at the toy
 //! tolerance. A decoder is checked through
 //! [`DecoderToy`](crate::ops::transformers::attention::testing::DecoderToy)
-//! by [`check_decoder_toy`](crate::ops::transformers::attention::testing::check_decoder_toy):
+//! by [`assert_decoder_toy`](crate::ops::transformers::attention::testing::assert_decoder_toy):
 //! its uncached logits, then a cached decode through every KV cache storage.
 //!
 //! A module test that loads a fixture's state dict by hand builds its torch
@@ -151,18 +156,40 @@
 //!
 //! # Matchers
 //!
-//! [`matching`]: checks that describe themselves (hamcrest's style), the
-//! core every fluent matcher builds on;
-//! [`TensorMatcher`](matching::TensorMatcher) is its matcher of tensors,
+//! [`matching`]: checks that describe themselves, as
+//! [googletest](https://docs.rs/googletest/0.14.4) matchers;
+//! [`TensorMatcher`](matching::TensorMatcher) is the matcher of tensors,
 //! [`ErrorMatcher`](crate::errors::testing::ErrorMatcher) of errors.
 //!
+//! **googletest is part of this API.** bunsen's matchers implement
+//! googletest's [`Matcher`](googletest::matcher::Matcher), and their clauses
+//! take googletest matchers, so a test of code built on bunsen depends on the
+//! same googletest. bunsen pins it exactly (`=0.14.4`), and a googletest
+//! minor bump is a breaking change of the `testing` API.
+//!
 //! **A refusal test says what was refused.** It checks the error with an
-//! `ErrorMatcher`: the kind (`ErrorMatcher::illegal()`, `::unsupported()`),
-//! and the constraint (`.constraint(owner, field)`) when a `ConstraintError`
+//! `ErrorMatcher`: the category (`ErrorMatcher::constraint()`,
+//! `::unsupported()`), and the constraint (`.constraint_on(owner, field)`)
+//! when a `ConstraintError`
 //! is the cause, else a fragment of the message; never a bare `is_err()`,
 //! which passes on any error. A panicking `x` with a `try_x` twin is tested
 //! through `try_x`; `#[should_panic(expected = ..)]` is for calls that only
 //! panic (shape contracts, `ok_or_panic`) and for the panicking twin itself.
+//!
+//! # Writing tests
+//!
+//! New and touched tests may use googletest's assertions and matchers where
+//! they read better: `assert_that!`, `expect_that!` (in a `#[gtest]` test),
+//! `matches_pattern!` for an `assert!(matches!(..))`, `elements_are!` for a
+//! list. A failure then prints the actual value and how it missed. `assert_eq!`
+//! stays fine, and existing tests are not converted wholesale. Examples: the
+//! tests of `data::builds::factory` (error matchers as values),
+//! `blocks::transformers::sublayer` (`some`, `none`, `elements_are!`) and
+//! `blocks::images::models::conv_net` (`matches_pattern!`).
+//!
+//! A matcher of a value whose `Debug` reads badly (a tensor, a clip) is
+//! checked with its own `assert`, which summarizes the value; `assert_that!`
+//! would print its `Debug`.
 //!
 //! # Speech
 //!
@@ -227,7 +254,11 @@ pub use tensor_record::*;
 #[cfg(feature = "std")]
 pub use testdata::*;
 #[cfg(feature = "std")]
-pub use tolerance_report::TOLERANCE_REPORT_ENV;
+pub use tolerance_report::{
+    TOLERANCE_REPORT_ENV,
+    ToleranceMeasurement,
+    ToleranceReportEntry,
+};
 pub use tolerances::*;
 pub use torch_layers::*;
 #[cfg(feature = "store")]

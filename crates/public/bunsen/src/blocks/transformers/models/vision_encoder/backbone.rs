@@ -25,15 +25,15 @@ use crate::{
     },
 };
 
-/// A vision encoder's conv backbone: the config of a [`VisionBackbone`]
-/// (timm's `HybridEmbed`'s `backbone`).
+/// A vision encoder's conv backbone: the config of a [`VisionBackbone`].
 ///
 /// The images go through the conv net first; the patch embedding cuts its
 /// last map, not the images.
 ///
 /// ## Discussion
 ///
-/// The hybrid `ViT`'s backbone is a `ResNetV2`.
+/// The hybrid `ViT`'s backbone is a `ResNetV2`, timm's `HybridEmbed`'s
+/// `backbone`.
 #[derive(Config, Debug)]
 pub struct VisionBackboneConfig {
     /// The conv net, headless: its last map
@@ -59,7 +59,7 @@ impl VisionBackboneConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a head of
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a head of
     /// classes; as [`ConvNetStructureConfig::try_validate`].
     pub fn try_validate(&self) -> BunsenResult<()> {
         self.net.try_validate().context("the backbone")?;

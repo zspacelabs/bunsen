@@ -5,19 +5,25 @@ use serde::{
     Serialize,
 };
 
-use crate::data::catalog::document::{
-    CatalogEntry,
-    MergeMode,
-    TypeExpr,
-    support::is_false,
+use crate::data::catalog::{
+    document::{
+        CatalogEntry,
+        MergeMode,
+        TypeExpr,
+        support::is_false,
+    },
+    name::CatalogRef,
 };
 
 /// A contract: what a loader implements, as the resources and arguments a
 /// build binds ([`ContractEntry::resources`], [`ContractEntry::args`]).
 ///
 /// Contracts live in `$contracts`. A contract may hold variants, child
-/// contracts that add slots to its own, and `type` entries. A build names
-/// one contract that isn't [`abstract_`](Self::abstract_) with `$contract`.
+/// contracts that add slots to its own, and `type` entries. A top-level
+/// contract may extend an abstract one, its [`base`](Self::base): it has
+/// the base's slots, as a variant has its parent's, under its own name. A
+/// build names one contract that isn't [`abstract_`](Self::abstract_) with
+/// `$contract`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ContractEntry {
@@ -36,6 +42,12 @@ pub struct ContractEntry {
     /// Whether no build may name it: it holds the slots its variants share.
     #[serde(rename = "$abstract", default, skip_serializing_if = "is_false")]
     pub abstract_: bool,
+
+    /// The abstract contract it extends, by its name in `$contracts`: its
+    /// slots come before this contract's own, which only add to them. Only a
+    /// top-level contract states one.
+    #[serde(rename = "$base", default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<CatalogRef>,
 
     /// The resource slots it adds, by slot name.
     #[serde(

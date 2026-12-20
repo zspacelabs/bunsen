@@ -10,21 +10,24 @@ use crate::{
     },
     kits::images::{
         classification::vit::ViTContractConfig,
-        support::timm::interop::TimmModelConfigMirror,
+        support::timm::interop::{
+            TimmModelConfigMirror,
+            timm_architecture,
+        },
     },
 };
 
-/// The [`ViTContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`vit_base_patch16_224`, …), with the config's
-/// classes, pool and size ([`with_timm_config`]).
+/// The [`ViTContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`vit_base_patch16_224`, …), with the config's
+/// classes, pool and size ([`try_with_timm_config`]).
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of; as [`with_timm_config`].
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
+/// architecture the kit has no architecture class of; as
+/// [`try_with_timm_config`].
 pub fn vit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<ViTContractConfig> {
-    let contract: ViTContractConfig =
-        crate::kits::images::support::timm::interop::timm_prefab(config, "vit")?;
-    with_timm_config(contract, config)
+    let contract: ViTContractConfig = timm_architecture(config, "vit-classifier")?;
+    try_with_timm_config(contract, config)
 }
 
 /// `contract`, the geometry of a timm `config.json`'s architecture, with
@@ -32,10 +35,10 @@ pub fn vit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<ViTCo
 /// its input size, the size the position embedding is learnt for.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a pool
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a pool
 /// the head doesn't build (`prr`, `''`), or an input that isn't square or
 /// has other channels than the architecture's.
-pub fn with_timm_config(
+pub fn try_with_timm_config(
     mut contract: ViTContractConfig,
     config: &TimmModelConfigMirror,
 ) -> BunsenResult<ViTContractConfig> {

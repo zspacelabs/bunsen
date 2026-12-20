@@ -21,6 +21,10 @@
 //!   model of [`speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr).
 //! - [`qwen3_5`]: the dense Qwen3.5 decoder, a hybrid of gated `DeltaNet`
 //!   (linear-attention) and gated full-attention layers.
+//! - [`pretrained`]: every kit's pretrained pathway as one table,
+//!   [`lm_kit_factories`](pretrained::lm_kit_factories) (feature `store`): each
+//!   entry's default checkpoint, the `transformers` architectures it builds,
+//!   and a load to a type-erased model.
 //! - [`driver`]: the model-generic parts of a driver that streams a model's
 //!   output: text deltas, stop strings, and the cached prefix a multi-turn
 //!   session keeps.
@@ -36,5 +40,6 @@ pub mod llama;
 pub mod mllama;
 pub mod nanochat;
 pub mod olmo;
+pub mod pretrained;
 pub mod qwen3;
 pub mod qwen3_5;

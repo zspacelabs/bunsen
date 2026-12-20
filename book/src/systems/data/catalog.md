@@ -17,12 +17,19 @@ and a kind:
   reads, each with the formats it accepts, and the argument slots it is
   told. A kit's contract is its own `contract.yml`, gathered into the base
   layer's `$contracts`; a dataset contract, such as `parquet-shards`, is
-  `data::datasets`'.
+  `data::datasets`'. Kits whose loaders read the same slots share an
+  abstract contract that each kit's extends (its `$base`) under its own
+  name: `timm-classifier` for the timm classifiers, `yolo-dense` for the
+  YOLO dense predictors. Each format a slot accepts is one the base layer's
+  `$formats` declares, with the file names it takes (`pytorch`:
+  `*.pt`); core's `formats.yml` holds them, and the builder writes them into
+  the prelude.
 - a **build** is one thing a loader builds: a model, or a data source. It
   names its contract, binds the contract's slots to resources and arguments
   (a stated geometry, for a kit whose weights carry none), and carries its
   tags and presets. A **template class** is what builds of one family
-  share, and a build's presets fold down its chain.
+  share, down to the slots each build binds to a file of its own
+  (`checkpoint: $own`), and a build's presets fold down its chain.
 - a **resource** is one artifact: a file, a sharded checkpoint (its index
   and shards), or a templated set of numbered files, a dataset's shards. Its
   sources are places (`$hub`, `$base_url`, `$local_dir`) or URLs.
@@ -31,20 +38,24 @@ and a kind:
   base layer, and builds state them; a tag's declaration is its type.
 
 Names are looked up by shorter spellings too (`qwen3-0.6b`), and an alias
-is another name for one entry. A Hugging Face repo that no catalog names is
-a build under the reserved root `hf` (`hf/openai/whisper-tiny`), whose names
-keep the Hub's spelling.
+is another name for one entry. A namespace that declares an entry of its own
+name yields its bare name to that entry: `olmicro` is the template class
+`allenai/olmicro/olmicro`, and `allenai/olmicro` the namespace. A spelling that
+still matches more than one entry is refused, and the error names each match by
+a spelling that finds it alone.
 
 ## The built-in catalog
 
 The catalog bunsen ships is
 [`bunsen-catalog`](https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-catalog):
-the prelude (the vocabulary and the contracts), the commons (the
-publishers), the Hub's mirrors, the datasets, and a layer per kit, each with the bunsen feature
-it needs. [`BuiltinCatalog::get`](bunsen::data::catalog::BuiltinCatalog::get)
-imports and resolves it once in a process; its
-[`build`](bunsen::data::catalog::BuiltinCatalog::build) is what a name
-means, and its [`provider`](bunsen::data::catalog::BuiltinCatalog::provider)
+the prelude (the vocabulary, the contracts and the formats), the commons (the
+publishers two or more kits' builds are under; one kit's own is in its layer), the Hub's
+mirrors, the datasets, and a layer per kit, each with the bunsen feature it needs. A process
+reads it as its process catalog, with any extensions the program installed over it (below).
+[`ProcessCatalog::get`](bunsen::data::catalog::ProcessCatalog::get)
+imports and resolves that once in a process; its
+[`build`](bunsen::data::catalog::ProcessCatalog::build) is what a name
+means, and its [`provider`](bunsen::data::catalog::ProcessCatalog::provider)
 is a kit's `catalog:` provider.
 
 The layers are built, not hand-written. `cargo catalog`, in the validation
@@ -93,8 +104,7 @@ the config. A kit's hook resolves presets before it builds, and
 resolves a build's config with nothing fetched or built.
 
 A catalog states presets once per template class, and its builds inherit
-them under their own. An `hf:` repo that no build describes gets its
-template class's. Some presets are read from a model's own files: a source
+them under their own. Some presets are read from a model's own files: a source
 names probes, such as one that reads `generation_config.json`, and `cargo
 catalog` runs them when it builds the catalog, so a build's presets are
 fixed data and need no probing when the model loads. A probe may read a
@@ -123,11 +133,14 @@ row@revision` shows one.
 
 The catalog also chooses among builds: a selection is a pipeline of stages
 over the builds a command may pick from, which keep, weigh and order them by
-their tags ([`select`](bunsen::data::catalog::select)). `bunsen-tool chat`'s
-`--model` and `--select` (stages in the select language; `--select-help`
-prints it) are stages, `--model list` ranks the builds the command chooses
-among, and `--think` is a shortcut into a build's presets: it keeps only the
-builds that can think, and selects the preset that makes them.
+their tags ([`select`](bunsen::data::catalog::select)). A command's
+`--model` is a lookup expression: its name is the pipeline's `from`, and its
+box and patch are asked of the build chosen, the box keeping only the builds
+that offer its presets (`--model 'qwen3[thinking]'`). `--select` adds stages
+in the select language (`--select-help` prints it), and `--model list` ranks
+the builds the command chooses among. The preset flags are shortcuts into the
+box: `--think` (or `--on thinking`) keeps only the builds that can think, and
+selects the preset that makes them, as `[thinking]` does.
 
 ## Extension layers
 
@@ -140,6 +153,15 @@ source to a resource the build declares.
 
 That is how a deployment ships its files: a layer that updates its builds'
 resources with local-dir sources, so the same name loads from the shipped
-files. `whisper-model-validation` builds its bundle's layer that way, and
+files. `asr-model-validation` (`whisper::whisper`) builds its bundle's layer that way, and
 loads `openai/whisper/base` through two factories, with the layer and
 without it.
+
+A program extends its own process catalog by installing the layers before
+anything reads it
+([`install_catalog_extensions`](bunsen::data::catalog::install_catalog_extensions)):
+every kit's provider, every menu and every helper load then sees them.
+`bunsen-tool` takes them as `--catalog-ext-path PATH` and
+`--catalog-ext-yaml TEXT`, each repeatable, before the command; the
+files import first, then the texts. A model outside the built-in catalog
+loads as a build of such a layer.

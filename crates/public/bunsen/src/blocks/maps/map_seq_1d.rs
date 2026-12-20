@@ -25,11 +25,14 @@ use crate::{
             MapStep1dConfig,
             MapStep1dMeta,
             map_step_1d::step_metas,
+            seq_chain::{
+                self,
+                try_validate_chain,
+            },
         },
         norm::BunsenNormalizationConfig,
     },
     burner::module::{
-        Indices,
         ModuleInit,
         Rekey,
     },
@@ -90,39 +93,22 @@ pub trait MapSeq1dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: an empty sequence, or a channel break.
     fn try_validate(&self) -> BunsenResult<()> {
-        let metas = self.step_metas();
-        if metas.is_empty() {
-            return Err(ConstraintError::zero_or_empty("MapSeq1d", "steps").into());
-        }
-        let mut running: Option<usize> = None;
-        for (index, m) in metas.iter().enumerate() {
-            if let (Some(out), Some(r#in)) = (running, m.in_channels())
-                && out != r#in
-            {
-                return Err(ConstraintError::new(
-                    "MapSeq1d",
-                    "steps",
-                    Rule::Chain {
-                        index,
-                        out: format!("{out} channels"),
-                        r#in: format!("{in} channels"),
-                    },
-                )
-                .into());
-            }
-            running = running.or(m.in_channels()).map(|c| m.out_channels_for(c));
-        }
-        Ok(())
+        try_validate_chain(
+            "MapSeq1d",
+            &self.step_metas(),
+            |m| m.in_channels(),
+            |m, c| m.out_channels_for(c),
+        )
     }
 
     /// Predicts the output length, folded through the steps.
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if some step has
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if some step has
     /// no legal output for its input.
     fn try_output_length(
         &self,
@@ -141,7 +127,7 @@ pub trait MapSeq1dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the input's
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the input's
     /// channels differ from those the sequence requires, or its length
     /// has no legal output.
     fn try_output_shape(
@@ -258,7 +244,7 @@ impl MapSeq1d {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), as
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), as
     /// [`MapSeq1dMeta::try_validate`].
     pub fn try_new(steps: Vec<MapStep1d>) -> BunsenResult<Self> {
         let seq = Self { steps };
@@ -331,12 +317,7 @@ impl MapSeq1d {
     /// );
     /// ```
     pub fn one_based_conv_rekey() -> Rekey {
-        Rekey::pass_rest().mount_indexed_with(
-            "",
-            "steps.",
-            Indices::From(1),
-            Rekey::keep_rest().rename("", "conv."),
-        )
+        seq_chain::one_based_conv_rekey()
     }
 
     /// Applies the steps in order.
@@ -369,29 +350,6 @@ impl MapSeq1d {
             ]
         );
         output
-    }
-
-    /// Applies the steps in order, returning every step's output.
-    ///
-    /// # Arguments
-    ///
-    /// - `input`: `[batch, channels, length]`.
-    ///
-    /// # Returns
-    ///
-    /// One map per step, in order; the last is [`Self::forward`]'s.
-    pub fn forward_taps(
-        &self,
-        input: Tensor<3>,
-    ) -> Vec<Tensor<3>> {
-        let mut x = input;
-        self.steps
-            .iter()
-            .map(|s| {
-                x = s.forward(x.clone());
-                x.clone()
-            })
-            .collect()
     }
 }
 
@@ -443,11 +401,11 @@ mod tests {
         MapStep1d::Conv(block_config(in_channels, out_channels, stride).init(&cpu_device()))
     }
 
-    /// An empty step list is `Illegal` (`ZeroOrEmpty`), from the module and
+    /// An empty step list is `Constraint` (`ZeroOrEmpty`), from the module and
     /// from the config alike.
     #[test]
     fn test_validate_empty() {
-        let empty = ErrorMatcher::illegal()
+        let empty = ErrorMatcher::constraint()
             .cause(predicate("empty steps", |e: &ConstraintError| {
                 e.rule == Rule::ZeroOrEmpty
             }));
@@ -460,7 +418,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_validate_channel_mismatch() {
-        let chain = ErrorMatcher::illegal().cause(predicate(
+        let chain = ErrorMatcher::constraint().cause(predicate(
             "a chain break at step 1",
             |e: &ConstraintError| matches!(e.rule, Rule::Chain { index: 1, .. }),
         ));
@@ -532,7 +490,7 @@ mod tests {
     #[serial]
     fn test_output_shape_channel_mismatch() {
         let seq = MapSeq1d::try_new(vec![block(2, 4, 1)]).unwrap();
-        ErrorMatcher::illegal().assert_err(&seq.try_output_shape([1, 3, 8]));
+        ErrorMatcher::constraint().assert_err(&seq.try_output_shape([1, 3, 8]));
     }
 
     /// The forward is the conv blocks' forwards in order, and predicted by

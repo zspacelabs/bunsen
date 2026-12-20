@@ -57,6 +57,9 @@ zyphra-textnorm = "0.3.1"
 
 # Language tags (BCP 47 with Unicode extensions); no locale data.
 icu_locale_core = { version = "2.4.0", default-features = false, features = ["alloc"] }
+# Language tags canonicalized, with ICU's compiled locale data: a catalog
+# layer's build (`bunsen`'s `catalog-build`).
+icu_locale = "2.4.0"
 
 rand = "0.10.3"
 # TODO: back to a version once burn releases `buffer-allocator` (0.23). A
@@ -66,6 +69,8 @@ rand = "0.10.3"
 burn = { git = "https://github.com/skewballfox/burn", rev = "6bc2878a737e1fdda2bf75f1979497543dc0370a", default-features = false }
 burn-backend = { git = "https://github.com/skewballfox/burn", rev = "6bc2878a737e1fdda2bf75f1979497543dc0370a", default-features = false }
 burn-dispatch = { git = "https://github.com/skewballfox/burn", rev = "6bc2878a737e1fdda2bf75f1979497543dc0370a", default-features = false }
+burn-cubecl = { git = "https://github.com/skewballfox/burn", rev = "6bc2878a737e1fdda2bf75f1979497543dc0370a", default-features = false }
+cubecl = { git = "https://github.com/tracel-ai/cubecl", rev = "dc5195f5714d1d3a408cb8fe42f6e8f187a007a1", default-features = false }
 
 # Burn coupled-dependencies
 globwalk = "0.9.1"
@@ -76,14 +81,16 @@ serde = "1.0.229"
 serde_json = "1.0.151"
 # A TTS voice file: tensors and an identity header (`kits::speech::tts::driver::TtsVoicePrint`).
 safetensors = "0.8.0"
-# Python pickles that are not tensors: nanochat's `tokenizer.pkl`, a pickled
-# `tiktoken` `Encoding`, read as data without resolving its class.
-serde-pickle = { version = "1.2.0", default-features = false }
+# Python pickles, read as an object graph without running them: a `torch.save`
+# archive's `data.pkl`, and nanochat's `tokenizer.pkl` (a pickled `tiktoken`
+# `Encoding`).
 uast-core = "0.1.4"
 uast-pickle = "0.1.4"
 zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 serde-saphyr = { version = "2", default-features = false, features = ["deserialize"] }
 ciborium = "0.2.2"
+# The Bunsen Modelopedia's bibliography and concept registry (`crates/dev/source-checks`).
+toml = "1.2.0"
 
 dashmap = "6.2.1"
 
@@ -102,11 +109,22 @@ hound = "3.5.1"
 # Compressed-audio decoding (mp3). `default-features = false` drops the
 # codecs bunsen has no fixtures for; enable more as formats are needed.
 symphonia = { version = "0.6.1", default-features = false, features = ["mp3"] }
-# Audio capture (`bunsen-tool asr live`). The Linux backend links ALSA, so a
+# Audio capture (`bunsen-tool speech transcribe live`). The Linux backend links ALSA, so a
 # Linux build needs `libasound2-dev` (or the distribution's equivalent).
 cpal = "0.18.2"
 # Ctrl-C as a clean stop, so a live stream decodes its tail before exiting.
 ctrlc = "3.5.2"
+# A video file's or a camera's frames, decoded by an `ffmpeg` binary on the
+# PATH (`bunsen`'s `ffmpeg` feature). `default-features = false` is the point:
+# its default, `download_ffmpeg`, fetches an ffmpeg build at run time.
+ffmpeg-sidecar = { version = "2.7.1", default-features = false }
+# A preview window that shows an RGB buffer (`bunsen-tool video depth live`,
+# feature `preview`): Cocoa on macOS, Win32 on Windows, and X11 on Linux,
+# `libX11` loaded at run time (no system `-dev` package to build). X11 alone:
+# a Wayland session runs it through Xwayland, whose windows the compositor
+# decorates (a title bar, a close button); minifb's own Wayland backend has no
+# decorations of its own, so under GNOME its window has neither.
+minifb = { version = "0.29.1", default-features = false, features = ["x11"] }
 
 arrow = "60.0.0"
 parquet = "60.0.0"
@@ -127,6 +145,10 @@ syn = "3.0.6"
 
 # Test and/or Examples dependencies
 criterion = "0.8.2"
+# The matcher library under bunsen's `testing` API. Pinned exactly: bunsen's
+# matchers implement its `Matcher` trait, so a googletest minor bump is a
+# breaking change of that API.
+googletest = "=0.14.4"
 image-compare = "0.5.0"
 pretty_assertions = "1.4.1"
 serial_test = "4.0.1"

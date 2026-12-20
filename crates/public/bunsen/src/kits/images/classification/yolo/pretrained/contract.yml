@@ -1,4 +1,4 @@
-# What the yolo kit's loader reads: a released YOLO classifier, and the geometry its layers are
+# What the yolo_cls kit's loader reads: a released YOLO classifier, and the geometry its layers are
 # laid out in, which a state dict doesn't carry: stated.
 yolo-classifier:
   $kind: contract
@@ -7,7 +7,7 @@ yolo-classifier:
     the geometry its build states.
   $resources:
     checkpoint:
-      $format: [pytorch fp16]
+      $format: [pytorch]
       $description: "The release file: a pickle whose `model` is the pickled classifier."
     labels:
       $format: [synsets]

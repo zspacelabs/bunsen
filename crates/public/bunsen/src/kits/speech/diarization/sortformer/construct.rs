@@ -20,6 +20,7 @@ use crate::{
     burner::module::ModuleInit,
     data::catalog::presets::PresetSelection,
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
         ConstraintError,
@@ -61,7 +62,7 @@ pub struct SortformerPolicy {
 /// [`diarizer`](Self::diarizer) makes it a [`SpeakerActivityModel`] under a
 /// streaming config (the one its presets resolved to,
 /// [`streaming`](Self::streaming), say), which a stream driver attaches with
-/// [`with_speakers`](crate::kits::speech::asr::driver::AsrStreamDriver::with_speakers);
+/// [`try_with_speakers`](crate::kits::speech::asr::driver::AsrStreamDriver::try_with_speakers);
 /// [`diarize`](Self::diarize) runs a whole recording.
 ///
 /// [`default_sortformer_factory`](super::pretrained::default_sortformer_factory)
@@ -90,10 +91,10 @@ impl SortformerConstruct {
     /// configures.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when the front end's mel count is not the
     /// model's; as the front end's construction.
-    pub fn new(
+    pub fn try_new(
         model: Sortformer,
         family: SortformerFamily,
         front_end: &NemoMelFrontEndConfig,
@@ -135,14 +136,15 @@ impl SortformerConstruct {
     /// latency the lookup selected.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) when no preset set
-    /// one: a lookup should select a `latency`.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)/[`User`](crate::errors::BunsenBlame::User)
+    /// when no preset set one: a lookup should select a `latency`.
     pub fn streaming(&self) -> BunsenResult<SortformerStreamingConfig> {
         self.policy.streaming.clone().ok_or_else(|| {
-            BunsenError::policy(format!(
+            BunsenError::constraint(format!(
                 "{} has no streaming latency: select a `latency` preset",
                 self.family
             ))
+            .with_blame(BunsenBlame::User)
         })
     }
 
@@ -232,9 +234,9 @@ impl SortformerDiarizer {
     /// Opens a stream.
     ///
     /// # Errors
-    /// As [`SortformerStream::new`].
+    /// As [`SortformerStream::try_new`].
     pub fn stream(&self) -> BunsenResult<SortformerStream> {
-        SortformerStream::new(
+        SortformerStream::try_new(
             self.model.clone(),
             self.front_end.clone(),
             self.streaming.clone(),
@@ -269,7 +271,7 @@ impl SpeakerActivityModel for SortformerDiarizer {
         self.model.n_speakers()
     }
 
-    fn new_stream(&self) -> BunsenResult<Box<dyn SpeakerActivityStream>> {
+    fn try_new_stream(&self) -> BunsenResult<Box<dyn SpeakerActivityStream>> {
         Ok(Box::new(self.stream()?))
     }
 }
@@ -294,7 +296,7 @@ mod tests {
             .with_d_hidden(8)
             .with_n_speakers(3)
             .init(&cpu_device());
-        SortformerConstruct::new(
+        SortformerConstruct::try_new(
             model,
             SortformerFamily::Nemotron,
             &NemoMelFrontEndConfig::nemotron_diarization().with_n_mels(24),
@@ -317,13 +319,13 @@ mod tests {
         assert_eq!(diarizer.sample_rate(), 16_000);
         assert_eq!(diarizer.frame_samples(), 160);
         assert_eq!(diarizer.max_speakers(), 3);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .assert_err(&construct.diarizer(SortformerStreamingConfig::new(3, 1, 6, 5, 4)));
         assert!(construct.to_string().contains("3 speakers"));
         assert!(construct.to_string().contains("10 ms"));
 
         let samples = vec![0.0f32; 16_000];
-        let mut stream = diarizer.new_stream().unwrap();
+        let mut stream = diarizer.try_new_stream().unwrap();
         let mut activity = stream.push(&samples).unwrap();
         activity.append(stream.finish().unwrap()).unwrap();
         assert_eq!(activity.frames(), 100);
@@ -354,7 +356,8 @@ mod tests {
                 .to_string()
                 .starts_with("Nemotron-3-Diarization: ")
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("select a `latency` preset")
             .assert_err(&construct.streaming());
         assert_eq!(construct.turns(), &TurnFilterConfig::none());
@@ -372,13 +375,13 @@ mod tests {
         assert_eq!(construct.presets.presets, ["low"]);
     }
 
-    /// `SortformerConstruct::new` refuses a front end that does not read the
-    /// model's mels, naming `front_end.n_mels`.
+    /// `SortformerConstruct::try_new` refuses a front end that does not read
+    /// the model's mels, naming `front_end.n_mels`.
     #[test]
     #[serial]
     fn test_front_end_must_read_the_models_mels() {
         let model = Arc::try_unwrap(construct().model).unwrap();
-        let err = SortformerConstruct::new(
+        let err = SortformerConstruct::try_new(
             model,
             SortformerFamily::Nemotron,
             &NemoMelFrontEndConfig::nemotron_diarization(),

@@ -23,8 +23,8 @@ use crate::{
 };
 
 /// The [`Qwen3AsrConfig`] of a `transformers`
-/// `Qwen3ASRForConditionalGeneration` `config.json`, parsed: what an `hf:`
-/// repo's geometry is, `Qwen3-ASR-0.6B`'s or `Qwen3-ASR-1.7B`'s.
+/// `Qwen3ASRForConditionalGeneration` `config.json`, parsed: what a
+/// `transformers` repo's geometry is, `Qwen3-ASR-0.6B`'s or `Qwen3-ASR-1.7B`'s.
 ///
 /// The audio tower's and the text model's sizes, the attention windows, the
 /// norm epsilon, the rotary base and the audio placeholder come from the
@@ -36,20 +36,20 @@ use crate::{
 /// of its own.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Qwen3-ASR is not.
 pub fn qwen3_asr_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3AsrConfig> {
-    c.expect_str("model_type", "qwen3_asr")?;
+    c.check_str("model_type", "qwen3_asr")?;
 
     let a = c.section("audio_config")?;
-    a.expect_str("activation_function", "gelu")?;
+    a.check_str("activation_function", "gelu")?;
     let heads = a.usize("encoder_attention_heads")?;
     if let Ok(kv) = a.usize("num_key_value_heads") {
-        a.expect_eq("num_key_value_heads", kv, heads)?;
+        a.check_eq("num_key_value_heads", kv, heads)?;
     }
-    a.expect_eq(
+    a.check_eq(
         "scale_embedding",
         a.bool_or("scale_embedding", false)?,
         false,
@@ -65,15 +65,15 @@ pub fn qwen3_asr_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3AsrConf
     .with_n_window(a.usize("n_window")?)
     .with_n_window_infer(a.usize("n_window_infer")?);
     if let Ok(positions) = a.usize("max_position_embeddings") {
-        a.expect_eq("max_position_embeddings", positions, audio.chunk_out())?;
+        a.check_eq("max_position_embeddings", positions, audio.chunk_out())?;
     }
 
     let text = qwen3_config(
         &c.section("text_config")?,
         c.bool_or("tie_word_embeddings", true)?,
     )?;
-    c.expect_eq("tie_word_embeddings", text.tied_head, true)?;
-    a.expect_eq("output_dim", a.usize("output_dim")?, text.d_model())?;
+    c.check_eq("tie_word_embeddings", text.tied_head, true)?;
+    a.check_eq("output_dim", a.usize("output_dim")?, text.d_model())?;
 
     Ok(Qwen3AsrConfig::new(audio, text).with_audio_token(c.usize("audio_token_id")?))
 }

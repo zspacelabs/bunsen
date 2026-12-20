@@ -58,6 +58,13 @@ pub enum DwStridingFlattenOrder {
 /// Common meta for [`DwStridingSubsampling`] and
 /// [`DwStridingSubsamplingConfig`], and the key-map helpers that follow from
 /// it.
+///
+/// ## Discussion
+///
+/// [`sequential_rekey`](Self::sequential_rekey) reads the keys a `PyTorch`
+/// `nn.Sequential` of the layers gives them, and
+/// [`reflatten_from`](Self::reflatten_from)'s `[out, in]` weight is
+/// `PyTorch`'s layout.
 pub trait DwStridingSubsamplingMeta {
     /// The mel channels it reads.
     fn n_mels(&self) -> usize;
@@ -93,12 +100,11 @@ pub trait DwStridingSubsamplingMeta {
     /// How the last convolution's output is flattened for the projection.
     fn flatten(&self) -> DwStridingFlattenOrder;
 
-    /// A flat list of its layers' tensors, `{prefix}{k}.*` as a `PyTorch`
-    /// `nn.Sequential` of them indexes them, onto its module paths, relative
-    /// to it: `0` the stem's convolution, then each stage's depthwise and
-    /// pointwise convolutions, the activations between them counted. An
-    /// activation's index, or one past the stages, is dropped; anything else
-    /// is kept as it is.
+    /// A flat list of its layers' tensors, `{prefix}{k}.*` with `k` a layer's
+    /// index in the list, onto its module paths, relative to it: `0` the stem's
+    /// convolution, then each stage's depthwise and pointwise convolutions, the
+    /// activations between them counted. An activation's index, or one past the
+    /// stages, is dropped; anything else is kept as it is.
     fn sequential_rekey(
         &self,
         prefix: &'static str,
@@ -116,7 +122,7 @@ pub trait DwStridingSubsamplingMeta {
 
     /// `rekey`, and, when `from`, the order a checkpoint flattens in, is not
     /// this one's, the projection's weight (`linear.weight`) permuted to
-    /// match: in `PyTorch`'s `[out, in]`, `[d_model, a * b]` to
+    /// match: in the checkpoint's `[out, in]` layout, `[d_model, a * b]` to
     /// `[d_model, b * a]`.
     fn reflatten_from(
         &self,
@@ -236,7 +242,7 @@ pub struct DwStridingStage {
     pub pointwise: ConvBlock2d,
 }
 
-/// Depthwise-striding subsampling (`dw_striding` in `NeMo`): `n_stages`
+/// Depthwise-striding subsampling: `n_stages`
 /// stride-2 convolutions over time and frequency, then a projection of the
 /// flattened channels and remaining frequencies to `d_model`.
 ///
@@ -252,7 +258,7 @@ pub struct DwStridingStage {
 /// ## Discussion
 ///
 /// This is the `FastConformer`'s subsampling: Rybakov et al. (2023), "Fast
-/// Conformer".
+/// Conformer"; `NeMo` names it `dw_striding`.
 #[derive(Module, Debug)]
 pub struct DwStridingSubsampling {
     /// The first stage: kernel 3, stride 2, `1 -> channels`, then `ReLU`.

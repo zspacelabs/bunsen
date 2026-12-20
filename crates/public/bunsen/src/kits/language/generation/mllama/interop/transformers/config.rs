@@ -8,12 +8,13 @@ use crate::{
         language::generation::{
             llama::{
                 LlamaContractConfig,
-                interop::transformers::LLAMA_DEFAULT_ROPE_THETA,
+                interop::transformers::llama_config_section,
             },
             mllama::{
                 blocks::{
                     MllamaConfig,
                     MllamaVisionConfig,
+                    MllamaVisionMeta,
                 },
                 processor::MllamaImageProcessorConfig,
             },
@@ -51,10 +52,10 @@ pub fn mllama_config_from_path(path: &Path) -> BunsenResult<MllamaConfig> {
 ///
 /// # Errors
 /// As [`mllama_vision_config`] and [`mllama_text_config`];
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for another
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for another
 /// `model_type`.
 pub fn mllama_config(t: &TransformersConfigJson) -> BunsenResult<MllamaConfig> {
-    t.expect_str("model_type", "mllama")?;
+    t.check_str("model_type", "mllama")?;
     let text = t.section("text_config")?;
     Ok(MllamaConfig::new(
         mllama_vision_config(&t.section("vision_config")?)?,
@@ -66,36 +67,13 @@ pub fn mllama_config(t: &TransformersConfigJson) -> BunsenResult<MllamaConfig> {
 }
 
 /// The text decoder of a `transformers` Mllama config's `text_config`, as a
-/// [`LlamaContractConfig`]: the sizes (the head width `hidden_size /
-/// num_attention_heads`, as `MllamaTextSelfAttention` has it), the norm
-/// epsilon, the rotary base and scaling, and whether the head is tied. What
-/// bunsen's model fixes is checked: `model_type` `mllama_text_model`, and
-/// `SiLU`.
+/// [`LlamaContractConfig`]: [`llama_config_section`] of a `model_type`
+/// `mllama_text_model` section.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
-/// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
-/// field and its value, for a model bunsen's Mllama is not.
+/// As [`llama_config_section`].
 pub fn mllama_text_config(t: &TransformersConfigJson) -> BunsenResult<LlamaContractConfig> {
-    t.expect_str("model_type", "mllama_text_model")?;
-    t.expect_str("hidden_act", "silu")?;
-    let (theta, scaling) = t.rope(None, Some(LLAMA_DEFAULT_ROPE_THETA))?;
-    let hidden = t.usize("hidden_size")?;
-    let heads = t.usize("num_attention_heads")?;
-    Ok(LlamaContractConfig::new(
-        t.usize("vocab_size")?,
-        hidden,
-        t.usize("num_hidden_layers")?,
-        heads,
-        t.usize_opt("num_key_value_heads")?.unwrap_or(heads),
-        hidden / heads.max(1),
-        t.usize("intermediate_size")?,
-    )
-    .with_rms_eps(t.f64_opt("rms_norm_eps")?.unwrap_or(1e-6))
-    .with_rope_theta(theta)
-    .with_rope_scaling(scaling)
-    .with_tied_head(t.bool_or("tie_word_embeddings", false)?))
+    llama_config_section(t, "mllama_text_model")
 }
 
 /// The image processor's settings in a `preprocessor_config.json`.
@@ -133,14 +111,14 @@ struct TileSize {
 /// `do_normalize`, `do_convert_rgb`, where it names them).
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a processor bunsen's is not.
 pub fn mllama_image_processor_config(
     t: &TransformersConfigJson
 ) -> BunsenResult<MllamaImageProcessorConfig> {
-    t.expect_str("image_processor_type", "MllamaImageProcessor")?;
+    t.check_str("image_processor_type", "MllamaImageProcessor")?;
     for step in [
         "do_resize",
         "do_pad",
@@ -148,11 +126,11 @@ pub fn mllama_image_processor_config(
         "do_normalize",
         "do_convert_rgb",
     ] {
-        t.expect_eq(step, t.bool_or(step, true)?, true)?;
+        t.check_eq(step, t.bool_or(step, true)?, true)?;
     }
     let m = t.mirror::<PreprocessorMirror>()?;
-    t.expect_eq("size.width", m.size.width, m.size.height)?;
-    t.expect_eq("resample", m.resample.unwrap_or(2), 2)?;
+    t.check_eq("size.width", m.size.width, m.size.height)?;
+    t.check_eq("resample", m.resample.unwrap_or(2), 2)?;
     let defaults = MllamaImageProcessorConfig::new();
     Ok(MllamaImageProcessorConfig::new()
         .with_tile_size(m.size.height)
@@ -191,13 +169,13 @@ struct Arrangements {
 /// (`vision_output_dim`) the layers make.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Mllama is not.
 pub fn mllama_vision_config(t: &TransformersConfigJson) -> BunsenResult<MllamaVisionConfig> {
-    t.expect_str("model_type", "mllama_vision_model")?;
-    t.expect_str("hidden_act", "gelu")?;
+    t.check_str("model_type", "mllama_vision_model")?;
+    t.check_str("hidden_act", "gelu")?;
     let arrangements = t
         .mirror::<Arrangements>()?
         .supported_aspect_ratios
@@ -218,7 +196,7 @@ pub fn mllama_vision_config(t: &TransformersConfigJson) -> BunsenResult<MllamaVi
     .with_n_aspect_ratios(arrangements)
     .with_norm_eps(t.f64_opt("norm_eps")?.unwrap_or(1e-5));
     if let Some(out) = t.usize_opt("vision_output_dim")? {
-        t.expect_eq("vision_output_dim", out, config.d_output())?;
+        t.check_eq("vision_output_dim", out, config.d_output())?;
     }
     Ok(config)
 }

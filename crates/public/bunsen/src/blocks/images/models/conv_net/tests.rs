@@ -8,6 +8,7 @@ use alloc::{
 use burn::{
     nn::{
         PaddingConfig2d,
+        conv::Conv2dConfig,
         pool::MaxPool2dConfig,
     },
     prelude::Tensor,
@@ -16,6 +17,10 @@ use burn::{
         Device,
         Distribution,
     },
+};
+use googletest::prelude::{
+    assert_that,
+    matches_pattern,
 };
 use serial_test::serial;
 
@@ -115,11 +120,14 @@ fn kinds(seq: &MapSeq2dConfig) -> Vec<String> {
             MapStep2dConfig::Drop(drop) => format!("drop:{}", kinds(&drop.inner).join(",")),
             MapStep2dConfig::ChannelAttention(_) => "attn".into(),
             MapStep2dConfig::SpatialAttention(_) => "spatial_attn".into(),
+            MapStep2dConfig::FrameAttention(_) => "frame_attn".into(),
             MapStep2dConfig::Res2(_) => "res2".into(),
             MapStep2dConfig::SplitAttn(_) => "split_attn".into(),
             MapStep2dConfig::SelectiveKernel(_) => "sk".into(),
             MapStep2dConfig::Residual(_) => "residual".into(),
             MapStep2dConfig::Aggregate(_) => "aggregate".into(),
+            MapStep2dConfig::ExpAffine(_) => "exp_affine".into(),
+            MapStep2dConfig::Scale(_) => "scale".into(),
         })
         .collect()
 }
@@ -198,8 +206,9 @@ fn test_basic_units_lower_to_resnets() {
         convs(first).into_iter().map(conv_shape).collect::<Vec<_>>(),
         [([8, 8], 3, 1, 1, 1, true), ([8, 8], 3, 1, 1, 1, false)]
     );
-    assert!(
-        matches!(first.shortcut, MapShortcut2dConfig::Identity),
+    assert_that!(
+        first.shortcut,
+        matches_pattern!(MapShortcut2dConfig::Identity),
         "8 -> 8 at stride 1 is the identity"
     );
     assert!(first.act.is_some());
@@ -212,10 +221,10 @@ fn test_basic_units_lower_to_resnets() {
     let shortcut = projection(down);
     assert_eq!(kinds(shortcut), ["conv"]);
     assert_eq!(conv_shape(&shortcut.steps[0]), ([8, 16], 1, 2, 1, 1, false));
-    assert!(matches!(
+    assert_that!(
         unit(&structure, 1, 1).shortcut,
-        MapShortcut2dConfig::Identity
-    ));
+        matches_pattern!(MapShortcut2dConfig::Identity)
+    );
     assert_eq!((structure.d_features(), structure.num_classes()), (16, 7));
 }
 
@@ -352,6 +361,56 @@ fn test_odd_stage_sizes() {
     assert_eq!(sides, [20, 10, 5, 3]);
 }
 
+/// The stage maps' shapes, read from the structure or the model, are the
+/// channels and total strides of the maps `stage_maps` returns: the stem's
+/// before its pool, then each stage's.
+#[test]
+#[serial]
+fn test_stage_map_shapes_are_the_stage_maps() {
+    let device = cpu_device();
+    let structure = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).to_structure();
+    let model: ConvNetModel = structure.init(&device);
+    let maps: Vec<_> = model
+        .stage_maps(Tensor::<4>::zeros([1, 3, 32, 32], &device))
+        .iter()
+        .map(|x| {
+            let [_, channels, height, width] = x.dims();
+            (channels, [32 / height, 32 / width])
+        })
+        .collect();
+    assert_eq!(maps, [(8, [2, 2]), (8, [4, 4]), (16, [8, 8])]);
+    assert_meta!([structure, model] => {
+        stage_map_shapes: vec![(8, [2, 2]), (8, [4, 4]), (16, [8, 8])],
+    });
+}
+
+/// A backbone is a valid net that ends at its last stage and is headless:
+/// pre-pool layers or a head of any classes are `Constraint`.
+#[test]
+fn test_validate_as_backbone() {
+    let mut structure = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).to_structure();
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetStructureConfig", "head")
+        .message_contains("headless")
+        .assert_err(&structure.try_validate_as_backbone());
+    structure.head.num_classes = 0;
+    structure.try_validate_as_backbone().unwrap();
+
+    let mut pre_pooled = structure.clone();
+    pre_pooled.pre_pool = Some(MapSeq2dConfig::convs(vec![ConvBlock2dConfig::new(
+        Conv2dConfig::new([16, 16], [1, 1]),
+    )]));
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetStructureConfig", "pre_pool")
+        .assert_err(&pre_pooled.try_validate_as_backbone());
+
+    let mut unchained = structure;
+    unchained.stages.swap(0, 1);
+    ErrorMatcher::constraint()
+        .message_contains("ConvNetStructureConfig.stages")
+        .assert_err(&unchained.try_validate_as_backbone());
+}
+
 /// A stem with no pool strides by its convs alone.
 #[test]
 #[serial]
@@ -446,7 +505,7 @@ fn test_avg_conv_shortcuts_are_timms() {
 fn test_try_init_rejects_bad_trees() {
     let device = cpu_device();
     let structure = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).to_structure();
-    let illegal = || ErrorMatcher::illegal().has_cause::<ConstraintError>();
+    let illegal = || ErrorMatcher::constraint().has_cause::<ConstraintError>();
     let init = |s: ConvNetStructureConfig| -> BunsenResult<ConvNetModel> { s.try_init(&device) };
 
     illegal()
@@ -601,6 +660,34 @@ fn test_drop_block_schedules_match_timm() {
     assert_eq!(logits.dims(), [1, 7]);
 }
 
+/// The schedule's defaults are timm's `drop_blocks`: block sizes 5 and 3,
+/// gamma scales 0.25 and 1.0; a 4-stage net drops in stages 3 and 4.
+#[test]
+fn test_drop_block_config_defaults_are_timms() {
+    let config = ConvNetDropBlockConfig::new(0.1);
+    assert_eq!(config.block_size, [5, 3]);
+    assert_eq!(config.gamma_scale, [0.25, 1.0]);
+    assert_eq!(
+        config.try_stage_options(4).unwrap(),
+        vec![
+            None,
+            None,
+            Some(
+                DropBlockOptions::default()
+                    .with_drop_prob(0.1)
+                    .with_block_size(5)
+                    .with_gamma_scale(0.25)
+            ),
+            Some(
+                DropBlockOptions::default()
+                    .with_drop_prob(0.1)
+                    .with_block_size(3)
+                    .with_gamma_scale(1.0)
+            ),
+        ]
+    );
+}
+
 /// With fewer than 2 stages there is no second-to-last stage for the
 /// `DropBlock` schedule: a nonzero rate is an error; a rate of 0 turns every
 /// site off.
@@ -609,10 +696,10 @@ fn test_drop_block_schedules_match_timm() {
 fn test_drop_block_schedules_reject_one_stage() {
     let model: ConvNetModel = resnet_like(&[2], 8, ConvUnitKind::Basic).init(&cpu_device());
 
-    ErrorMatcher::illegal()
-        .constraint("standard_drop_block_options", "num_stages")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetDropBlockConfig", "num_stages")
         .assert_err(&model.clone().try_with_stochastic_drop_block(0.1));
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .frame_contains("drop_prob")
         .assert_err(&model.clone().try_with_stochastic_drop_block(1.5));
 
@@ -623,7 +710,7 @@ fn test_drop_block_schedules_reject_one_stage() {
 /// The panicking twin panics with a message that names the problem.
 #[test]
 #[serial]
-#[should_panic(expected = "standard_drop_block_options.num_stages")]
+#[should_panic(expected = "ConvNetDropBlockConfig.num_stages")]
 fn test_drop_block_schedule_panics_on_one_stage() {
     let model: ConvNetModel = resnet_like(&[2], 8, ConvUnitKind::Basic).init(&cpu_device());
     let _ = model.with_stochastic_drop_block(0.1);
@@ -661,14 +748,14 @@ fn test_mixer_attention_lowers_as_regnets() {
             "a squeeze-excite",
         );
         assert_eq!((se.channels, se.rd_channels), (24, rd));
-        assert!(matches!(se.act, BunsenActivationConfig::Silu));
+        assert_that!(se.act, matches_pattern!(BunsenActivationConfig::Silu));
     }
 
     let mut wrong = unit(&structure, 0, 0).clone();
     wrong.path.steps[2] = MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Se(
         SqueezeExciteConfig::new(8, 2),
     ));
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .frame_contains("path")
         .message_contains("MapSeq2d.steps")
         .assert_err(&wrong.try_validate());
@@ -726,18 +813,18 @@ fn test_unshortcut_units() {
     policy.layers.shortcut = ConvShortcutKind::None;
     let structure = policy.to_structure();
     for stage in 0..2 {
-        assert!(matches!(
+        assert_that!(
             unit(&structure, stage, 0).shortcut,
-            MapShortcut2dConfig::PathOnly
-        ));
+            matches_pattern!(MapShortcut2dConfig::PathOnly)
+        );
     }
     let mut policy = resnet_like(&[2], 8, ConvUnitKind::Basic);
     policy.layers.shortcut = ConvShortcutKind::None;
     let structure = policy.to_structure();
-    assert!(matches!(
+    assert_that!(
         unit(&structure, 0, 1).shortcut,
-        MapShortcut2dConfig::Identity
-    ));
+        matches_pattern!(MapShortcut2dConfig::Identity)
+    );
 }
 
 /// `ResNetV2`'s pieces: a pre-activation basic unit (a bare first conv, the
@@ -765,7 +852,10 @@ fn test_resnetv2_pieces() {
     );
     let config = unit(&structure, 0, 0);
     assert!(config.pre.is_some());
-    assert!(matches!(config.shortcut, MapShortcut2dConfig::RawIdentity));
+    assert_that!(
+        config.shortcut,
+        matches_pattern!(MapShortcut2dConfig::RawIdentity)
+    );
     assert_eq!(kinds(&config.path), ["drop:preact", "preact"]);
     expect_variant!(
         let MapStep2dConfig::PreActConv(first) = convs(config)[0],
@@ -836,7 +926,8 @@ fn test_same_padded_net() {
         .chain(projection(unit).steps.iter())
         .map(block);
     for block in blocks {
-        assert!(block.variant.same_pad && matches!(block.conv.padding, PaddingConfig2d::Valid));
+        assert!(block.variant.same_pad);
+        assert_that!(block.conv.padding, matches_pattern!(PaddingConfig2d::Valid));
     }
     // 19: the stem's stride-2 conv, 10; its pool, 5; the stage, 3.
     assert_eq!(structure.try_feature_size([19, 21]).unwrap(), [3, 3]);
@@ -925,7 +1016,7 @@ fn test_res2_mixer() {
         .assert_err(&basic.try_to_structure());
     let mut uneven = resnet_like(&[1], 8, ConvUnitKind::Bottleneck);
     uneven.layers.mixer = ConvMixerKind::Res2 { scale: 3 };
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("a scale split of 3 chunks from 8 to 8 channels")
         .assert_err(&uneven.try_to_structure());
 }
@@ -1206,17 +1297,17 @@ fn test_regularizers_refuse_nets_without_their_sites() {
             .collect()
     });
     assert_eq!(bare.residuals().count(), 0);
-    ErrorMatcher::illegal()
-        .constraint("ConvNetModel", "drop_path_rate")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetModel", "drop_path_rate")
         .assert_err(&bare.clone().try_with_stochastic_path_depth(0.1));
-    ErrorMatcher::illegal()
-        .constraint("ConvNetModel", "options")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetModel", "options")
         .assert_err(&bare.clone().try_with_stochastic_drop_block(0.1));
     // A rate of 0 asks for nothing, and is fine.
     bare.clone().try_with_stochastic_path_depth(0.0).unwrap();
     bare.try_with_stochastic_drop_block(0.0).unwrap();
     // One option per stage.
-    ErrorMatcher::illegal()
-        .constraint("ConvNetModel", "options")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetModel", "options")
         .assert_err(&model.try_with_drop_block_options(vec![None]));
 }

@@ -4,7 +4,10 @@
 //! the entry's leaf and the query's segments appear in the entry's full
 //! name in order: `large-v3`, `whisper/large-v3` and `openai/large-v3` all
 //! match `openai/whisper/large-v3`. A query resolves when exactly one entry
-//! matches, or when it is some entry's full name.
+//! matches, or when it is some entry's full name. A namespace that declares
+//! an entry of its own name yields its bare name to that entry: `olmicro`
+//! is the template class `allenai/olmicro/olmicro`, and `allenai/olmicro`
+//! the namespace.
 
 use crate::{
     data::catalog::{
@@ -27,7 +30,7 @@ use crate::{
 
 /// The kinds a lookup searches when it isn't told which: every kind but
 /// `alias` and `contract`. An alias is found as its target; a contract is
-/// named in `$contracts` (`expect_contract`).
+/// named in `$contracts` (`try_contract`).
 pub const SEARCHABLE: [EntryKind; 9] = [
     EntryKind::Build,
     EntryKind::TemplateClass,
@@ -39,6 +42,9 @@ pub const SEARCHABLE: [EntryKind; 9] = [
     EntryKind::Resource,
     EntryKind::Type,
 ];
+
+/// The matches an ambiguous lookup's error spells out; it counts the rest.
+const AMBIGUITY_HINTS: usize = 8;
 
 /// How a query's last segment matches a leaf.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +116,13 @@ impl BunsenCatalogStack {
     /// alias that matches stands for its target when its target's kind is
     /// among `kinds`; it is matched itself only when `kinds` asks for
     /// aliases and not for its target's kind.
+    ///
+    /// Under [`LeafMatch::Exact`], a match that holds another match yields
+    /// to it: a namespace's bare name means the entry of the same name it
+    /// declares (`olmicro` is `allenai/olmicro/olmicro`, not
+    /// `allenai/olmicro`; `large` is the alias `openai/whisper/large/large`,
+    /// not the namespace `openai/whisper/large`). The namespace keeps its
+    /// full name, which a lookup takes before matching.
     pub fn matches(
         &self,
         query: &str,
@@ -117,14 +130,21 @@ impl BunsenCatalogStack {
         leaf: LeafMatch,
     ) -> Vec<CatalogName> {
         let parts: Vec<&str> = query.split('/').collect();
-        let mut found: Vec<CatalogName> = Vec::new();
-        for name in self
+        let hits: Vec<(&CatalogName, CatalogName)> = self
             .declarations()
             .filter(|e| e.name().matches_query_segments(&parts, leaf))
-            .filter_map(|e| self.as_found(e, kinds))
-        {
-            if !found.contains(&name) {
-                found.push(name);
+            .filter_map(|e| self.as_found(e, kinds).map(|found| (e.name(), found)))
+            .collect();
+        let holds_another = |declared: &CatalogName| {
+            leaf == LeafMatch::Exact
+                && hits
+                    .iter()
+                    .any(|(other, _)| *other != declared && other.is_within(declared))
+        };
+        let mut found: Vec<CatalogName> = Vec::new();
+        for (_, name) in hits.iter().filter(|(declared, _)| !holds_another(declared)) {
+            if !found.contains(name) {
+                found.push(name.clone());
             }
         }
         found
@@ -194,7 +214,8 @@ impl BunsenCatalogStack {
     ///
     /// # Errors
     /// [`CatalogRule::Lookup`] when nothing matches, or more than one
-    /// entry does and none is named in full.
+    /// entry does and none is named in full; the error spells the first
+    /// matches each by the shortest name that finds it alone, with its kind.
     pub fn find(
         &self,
         query: &str,
@@ -215,17 +236,39 @@ impl BunsenCatalogStack {
                 CatalogRule::Lookup,
                 format!("nothing matches `{query}`"),
             )),
-            _ => Err(catalog_error(
-                CatalogRule::Lookup,
-                format!(
-                    "`{query}` is ambiguous: {}",
-                    found
-                        .iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
-            )),
+            n => {
+                let mut hints: Vec<String> = found
+                    .iter()
+                    .take(AMBIGUITY_HINTS)
+                    .map(|name| self.spelling_hint(name, kinds))
+                    .collect();
+                if n > AMBIGUITY_HINTS {
+                    hints.push(format!("and {} more", n - AMBIGUITY_HINTS));
+                }
+                Err(catalog_error(
+                    CatalogRule::Lookup,
+                    format!("`{query}` is ambiguous; name one: {}", hints.join(", ")),
+                ))
+            }
+        }
+    }
+
+    /// One match of an ambiguous lookup for `kinds`, for its error: the
+    /// least specified spelling that finds it alone, its kind, and its full
+    /// name when the spelling is shorter.
+    fn spelling_hint(
+        &self,
+        name: &CatalogName,
+        kinds: &[EntryKind],
+    ) -> String {
+        let short = self.short_name(name, kinds);
+        let kind = self
+            .declaration(name)
+            .map_or("entry", |d| d.kind().as_str());
+        if *name == short {
+            format!("`{short}` ({kind})")
+        } else {
+            format!("`{short}` ({kind} `{name}`)")
         }
     }
 
@@ -247,6 +290,19 @@ impl BunsenCatalogStack {
         &self,
         name: &CatalogName,
     ) -> DisplayName {
+        DisplayName {
+            short: self.short_name(name, &SEARCHABLE),
+            full: name.clone(),
+        }
+    }
+
+    /// The least specified spelling a lookup for `kinds` resolves to `name`
+    /// by matching: its full name when none shorter does.
+    fn short_name(
+        &self,
+        name: &CatalogName,
+        kinds: &[EntryKind],
+    ) -> String {
         let segments = name.segments();
         let (leaf, scope) = segments.split_last().expect("a name has a segment");
         let mut short = name.to_string();
@@ -257,16 +313,13 @@ impl BunsenCatalogStack {
                 let mut parts: Vec<&str> = picked.iter().map(|&i| scope[i].as_str()).collect();
                 parts.push(leaf);
                 let query = parts.join("/");
-                if self.matches(&query, &SEARCHABLE, LeafMatch::Exact) == [name.clone()] {
+                if self.matches(&query, kinds, LeafMatch::Exact) == [name.clone()] {
                     short = query;
                     break 'search;
                 }
             }
         }
-        DisplayName {
-            short,
-            full: name.clone(),
-        }
+        short
     }
 }
 
@@ -353,6 +406,95 @@ mod tests {
                 .to_string(),
             "qwen/qwen3/qwen3-0.6b/checkpoint"
         );
+    }
+
+    /// A namespace's bare name is the entry of its name it declares: the
+    /// namespace yields every spelling the entry's name also answers to, and
+    /// keeps its full name. A leaf prefix still finds both.
+    #[test]
+    fn test_a_namespace_yields_its_name_to_its_entry() {
+        let mut stack = fixtures::example_stack().unwrap();
+        let namespace = CatalogName::parse("openai/whisper/large").unwrap();
+        let v3 = CatalogName::parse("openai/whisper/large/large-v3").unwrap();
+        assert_eq!(
+            stack.find("large", &SEARCHABLE, LeafMatch::Exact).unwrap(),
+            namespace,
+            "alone, the namespace answers to its name"
+        );
+        stack
+            .push_yaml(
+                "large-alias",
+                r#"
+openai:
+  $kind: namespace
+  $merge: update
+  whisper:
+    $kind: namespace
+    $merge: update
+    large:
+      $kind: namespace
+      $merge: update
+      large: { $kind: alias, $ref: { $path: large-v3, $kind: build } }
+"#,
+            )
+            .unwrap();
+        assert_eq!(
+            stack.matches("large", &SEARCHABLE, LeafMatch::Exact),
+            [v3.clone()]
+        );
+        assert_eq!(
+            stack.find("large", &SEARCHABLE, LeafMatch::Exact).unwrap(),
+            v3
+        );
+        assert_eq!(
+            stack
+                .find("whisper/large", &SEARCHABLE, LeafMatch::Exact)
+                .unwrap(),
+            v3
+        );
+        assert_eq!(
+            stack
+                .find("openai/whisper/large", &SEARCHABLE, LeafMatch::Exact)
+                .unwrap(),
+            namespace
+        );
+        assert_eq!(stack.display_name(&namespace).short, "openai/whisper/large");
+        assert!(
+            stack
+                .matches("larg", &SEARCHABLE, LeafMatch::Prefix)
+                .contains(&namespace)
+        );
+    }
+
+    /// An ambiguous lookup's error names each match by a spelling that finds
+    /// it alone, with its kind and, when the spelling is shorter, its full
+    /// name.
+    #[test]
+    fn test_an_ambiguity_names_a_spelling_for_each_match() {
+        let stack = fixtures::example_stack().unwrap();
+        let err = stack
+            .find("checkpoint", &SEARCHABLE, LeafMatch::Exact)
+            .unwrap_err();
+        let message = err.problem_message();
+        assert!(
+            message.starts_with("`checkpoint` is ambiguous; name one: "),
+            "{message}"
+        );
+        assert!(
+            message
+                .contains("`qwen3-0.6b/checkpoint` (resource `qwen/qwen3/qwen3-0.6b/checkpoint`)"),
+            "{message}"
+        );
+        let found = stack.matches("checkpoint", &SEARCHABLE, LeafMatch::Exact);
+        assert!(found.len() > 1);
+        for name in found {
+            let short = stack.short_name(&name, &SEARCHABLE);
+            assert_eq!(
+                stack.find(&short, &SEARCHABLE, LeafMatch::Exact).unwrap(),
+                name,
+                "{short}"
+            );
+        }
     }
 
     /// Under `Prefix` a leaf prefix finds the one build it starts, and one

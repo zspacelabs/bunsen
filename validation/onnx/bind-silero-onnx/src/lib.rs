@@ -14,12 +14,12 @@
 //! `pretrained/silero/silero_vad/vad-16k/checkpoint/<sha256>/<file>`, which is
 //! how bunsen's `data::resources::ResourceCache` roots a resource: a cache
 //! pointed at `cache_dir()`, offline, resolves `silero/vad-16k` without knowing
-//! it was bundled. `silero-model-validation`'s `weights` feature turns on
-//! `checkpoint`.
+//! it was bundled. `vad-model-validation` (`silero_vad::silero_vad`)'s
+//! `weights` feature turns on `checkpoint`.
 //!
 //! The reference is a direct transliteration of the graph, both sample-rate
-//! branches, so `silero-model-validation` checks bunsen's hand-written Silero
-//! VAD against it.
+//! branches, so `vad-model-validation` (`silero_vad::silero_vad`) checks
+//! bunsen's hand-written Silero VAD against it.
 //!
 //! `SILERO_VAD_16K_SAFETENSORS` and `SILERO_VAD_ONNX` name local copies
 //! instead: a file that is the pinned asset is laid out where the download

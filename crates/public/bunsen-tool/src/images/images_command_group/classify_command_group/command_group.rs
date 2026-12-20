@@ -2,10 +2,13 @@
 
 use bunsen::errors::BunsenResult;
 
-use super::{
-    images_classify_fetch::ImagesClassifyFetchCommand,
-    images_classify_list::ImagesClassifyListCommand,
-    images_classify_run::ImagesClassifyRunCommand,
+use super::images_classify_run::ImagesClassifyRunCommand;
+use crate::{
+    images::ImagesClassifyTask,
+    support::{
+        ModelFetchCommand,
+        ModelListCommand,
+    },
 };
 
 /// `bunsen-tool images classify`'s commands: image files to their top classes
@@ -29,10 +32,10 @@ pub enum ImagesClassifySubCommand {
     ///
     /// Each one's origin, and each of its files' path and whether it is
     /// cached.
-    List(ImagesClassifyListCommand),
+    List(ModelListCommand<ImagesClassifyTask>),
 
     /// Brings every file of the named checkpoints into the weights cache.
-    Fetch(ImagesClassifyFetchCommand),
+    Fetch(ModelFetchCommand<ImagesClassifyTask>),
 }
 
 impl ImagesClassifyCommandGroup {

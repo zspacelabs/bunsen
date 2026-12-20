@@ -30,6 +30,8 @@ use sha2::{
     Sha256,
 };
 
+#[cfg(not(feature = "fetch"))]
+use crate::errors::FeatureMissing;
 #[cfg(feature = "fetch")]
 use crate::{
     data::cache::{
@@ -37,7 +39,10 @@ use crate::{
         FetchOutcome,
         FetchPolicy,
     },
-    errors::Multiple,
+    errors::{
+        ResultContext,
+        Violations,
+    },
 };
 use crate::{
     data::{
@@ -65,7 +70,7 @@ use crate::{
     },
 };
 
-/// Options for [`ResourceCache`], which [`ResourceCache::new`] opens a
+/// Options for [`ResourceCache`], which [`ResourceCache::try_new`] opens a
 /// cache with.
 ///
 /// The default is online, with the disk cache's default directories and
@@ -294,7 +299,7 @@ fn offline(
     dest: &Path,
     res: &Resource,
 ) -> BunsenError {
-    BunsenError::policy(format!(
+    BunsenError::refused(format!(
         "not in the cache ({}), and the cache is offline",
         dest.display()
     ))
@@ -315,7 +320,7 @@ fn fetch_prefix(
             Err(e) => last = Some(e),
         }
     }
-    Err(last.unwrap_or_else(|| BunsenError::illegal("a remote resource with no URL")))
+    Err(last.unwrap_or_else(|| BunsenError::constraint("a remote resource with no URL")))
 }
 
 /// Without the `fetch` feature there is no network: not local is
@@ -326,10 +331,8 @@ fn fetch_prefix(
     _urls: &[String],
     _len: u64,
 ) -> BunsenResult<Vec<u8>> {
-    Err(BunsenError::unsupported(format!(
-        "{}: not local, and fetching needs the `fetch` feature",
-        dest.display()
-    )))
+    Err(BunsenError::from(FeatureMissing::new("fetch"))
+        .context(format!("fetching {}, which is not local", dest.display())))
 }
 
 /// Digest-pinned resources under the disk cache's cache directory: where a
@@ -345,9 +348,8 @@ fn fetch_prefix(
 /// [`try_init`](crate::data::builds::ConstructInit::try_init), and
 /// the [`LoadedResourceSet`] it returns are what the hook builds from. A
 /// [`BuildFactory`](crate::data::builds::BuildFactory)
-/// hands the cache to its providers too, so that a hub
-/// ([`HfProvider`](crate::data::builds::HfProvider)) can keep what it asked
-/// for. [`status`](Self::status) and [`map_status`](Self::map_status) answer a
+/// hands the cache to its providers too, so that a build at a revision keeps
+/// the Hub listing that pins it. [`status`](Self::status) and [`map_status`](Self::map_status) answer a
 /// listing without touching any bytes.
 ///
 /// # Cache layout
@@ -358,9 +360,8 @@ fn fetch_prefix(
 ///
 /// `<name>` is the resource's: a catalog resource's full name, each `/` a
 /// directory (`qwen/qwen3/qwen3-0.6b/checkpoint`), so a file two builds
-/// share is cached once, under its own name; `hf/<org>/<repo>/<slot>` for an
-/// `hf:` repo's file,
-/// and `given` for a path's. `<file>` is the file's path, kept whole.
+/// share is cached once, under its own name; and `given` for a path's. `<file>`
+/// is the file's path, kept whole.
 ///
 /// A file is cached under its content's digest whether or not the resource
 /// is pinned. An unpinned resource's download lands in
@@ -420,8 +421,8 @@ fn fetch_prefix(
 /// Nothing is linked or copied into the cache: only a download, or bundled
 /// bytes, write there. Every transfer reports to the disk cache's observer
 /// stack. A resource that only a URL can supply is a
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy) error on an offline
-/// cache, and [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported)
+/// [`Refused`](crate::errors::BunsenErrorCategory::Refused) error on an offline
+/// cache, and [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported)
 /// without the `fetch` feature, which step 3 needs.
 pub struct ResourceCache {
     disk: BunsenDiskCache,
@@ -437,10 +438,10 @@ impl ResourceCache {
     /// Opens the cache.
     ///
     /// # Errors
-    /// As [`BunsenDiskCache::new`].
-    pub fn new(options: ResourceCacheOptions) -> BunsenResult<Self> {
+    /// As [`BunsenDiskCache::try_new`].
+    pub fn try_new(options: ResourceCacheOptions) -> BunsenResult<Self> {
         Ok(Self {
-            disk: BunsenDiskCache::new(options.disk)?,
+            disk: BunsenDiskCache::try_new(options.disk)?,
             offline: options.offline,
             local_dirs: options.local_dirs,
             verify_local_dirs: options.verify_local_dirs,
@@ -492,7 +493,7 @@ impl ResourceCache {
     /// Where a pinned resource's file lives in the cache, present or not:
     /// `resources/<name>/<sha256>/<file>`. A catalog resource's name is its
     /// full name (`qwen/qwen3/qwen3-0.6b/checkpoint`), each `/` a directory;
-    /// an `hf:` repo's is `hf/<org>/<repo>/<slot>`, and a path's `given`.
+    /// a path's is `given`.
     ///
     /// `None` for an unpinned resource, whose directory is the digest of
     /// whatever copy landed: [`cached_path`](Self::cached_path) finds it.
@@ -511,11 +512,11 @@ impl ResourceCache {
     /// whatever the digest.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] whose problem is
     /// [`Duplicate`](LookupProblem::Duplicate), naming every copy, when an
     /// unpinned resource has more than one; a
-    /// [`Sys`](crate::errors::BunsenErrorKind::Sys) error if its name's
+    /// [`Sys`](crate::errors::BunsenErrorCategory::Sys) error if its name's
     /// directory cannot be read.
     pub fn cached_path(
         &self,
@@ -533,7 +534,7 @@ impl ResourceCache {
                     .iter()
                     .map(|p| format!("\n  {}", p.display()))
                     .collect::<String>();
-                Err(BunsenError::lookup(LookupError::path(
+                Err(BunsenError::absent(LookupError::path(
                     copies.swap_remove(0),
                     LookupProblem::Duplicate,
                 ))
@@ -689,21 +690,21 @@ impl ResourceCache {
     ///
     /// # Errors
     /// When nothing local matches:
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) if the cache is
-    /// offline; [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported)
+    /// [`Refused`](crate::errors::BunsenErrorCategory::Refused) if the cache is
+    /// offline; [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported)
     /// if the `fetch` feature is off;
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] for the path a local source names, if the resource has
     /// no URL (a given path that is not there).
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch),
     /// with a [`DigestMismatch`], if a download's or bundled bytes' digest
     /// does not match, or a local-dir file's when the options verify them.
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError), for a bundled
     /// source without a digest, as [`Resource::validate`]. A transfer
     /// failure is sorted by the disk cache's fetch (a missing or refused URL
-    /// is a `Lookup`, an unreachable one
-    /// [`Unavailable`](crate::errors::BunsenErrorKind::Unavailable)), and a
+    /// is an `Absent`, an unreachable one
+    /// [`Transient`](crate::errors::BunsenErrorCategory::Transient)), and a
     /// file-system failure by [`sys_at`].
     pub fn resolve(
         &self,
@@ -775,12 +776,17 @@ impl ResourceCache {
     /// # Errors
     /// As [`resolve`](Self::resolve) for a resource looked for locally.
     /// Under a frame naming the resource set:
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) naming the remote
+    /// [`Refused`](crate::errors::BunsenErrorCategory::Refused) naming the remote
     /// keys when the cache is offline, and
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) when the
-    /// `fetch` feature is off; when some remote resources did not land, a
-    /// [`Multiple`](crate::errors::Multiple) of each one's error, labelled by
-    /// its key, whose kind comes from them.
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) when the
+    /// `fetch` feature is off; when some remote resources did not land, each
+    /// one's error, labelled by its key (a resource skipped after another
+    /// failed is [`Transient`](crate::errors::BunsenErrorCategory::Transient)),
+    /// by [`Multiple::collect`](crate::errors::Multiple::collect)'s collapse
+    /// rule under the summary `not every remote resource landed`: one
+    /// resource's error under frames of its key and the summary, or a
+    /// [`Multiple`](crate::errors::Multiple) of them, whose category and blame
+    /// come from theirs.
     pub fn load(
         &self,
         map: &ResourceSet,
@@ -803,7 +809,7 @@ impl ResourceCache {
         }
         if !remote.is_empty() {
             if self.offline {
-                return Err(BunsenError::policy(format!(
+                return Err(BunsenError::refused(format!(
                     "not in the cache, and the cache is offline: {}",
                     remote_keys(&remote)
                 ))
@@ -876,7 +882,7 @@ impl ResourceCache {
                 .map(|p| format!("\n  {}", p.display()))
                 .collect::<String>();
             return Err(
-                BunsenError::lookup(LookupError::path(missing, LookupProblem::Missing))
+                BunsenError::absent(LookupError::path(missing, LookupProblem::Missing))
                     .with_details(format!("no URL to fetch it from; looked in:{looked_in}"))
                     .context(&res.slot),
             );
@@ -961,10 +967,8 @@ impl ResourceCache {
         dest: PathBuf,
         _urls: &[&str],
     ) -> BunsenResult<ResolvedResource> {
-        Err(BunsenError::unsupported(format!(
-            "{}: not local, and fetching needs the `fetch` feature",
-            dest.display()
-        )))
+        Err(BunsenError::from(FeatureMissing::new("fetch"))
+            .context(format!("fetching {}, which is not local", dest.display())))
     }
 
     /// The remote parts, together, under the fetch policy.
@@ -985,18 +989,20 @@ impl ResourceCache {
             .collect();
         let report = self.disk.fetch_many(&jobs, &self.fetch);
 
-        let mut failed = Vec::new();
-        let mut skipped = Vec::new();
+        let mut violations = Violations::new("not every remote resource landed");
         for (outcome, part) in report.outcomes.into_iter().zip(remote) {
             let provenance = match outcome {
                 FetchOutcome::Cached(_) => Provenance::Cached,
                 FetchOutcome::Fetched(_) => Provenance::Downloaded,
                 FetchOutcome::Failed { error, .. } => {
-                    failed.push((part.key, error));
+                    violations.push(part.key, error);
                     continue;
                 }
                 FetchOutcome::Skipped { .. } => {
-                    skipped.push(part.key);
+                    violations.push(
+                        part.key,
+                        BunsenError::transient("skipped: an earlier failure stopped the batch"),
+                    );
                     continue;
                 }
             };
@@ -1006,28 +1012,14 @@ impl ResourceCache {
                 match self.file_under_digest(&part.res, &part.dest) {
                     Ok(path) => path,
                     Err(error) => {
-                        failed.push((part.key, error));
+                        violations.push(part.key, error);
                         continue;
                     }
                 }
             };
             parts.insert(part.key, ResolvedResource { path, provenance });
         }
-        if failed.is_empty() && skipped.is_empty() {
-            return Ok(());
-        }
-        let mut summary = format!(
-            "{} of {} resources did not land",
-            failed.len() + skipped.len(),
-            jobs.len()
-        );
-        if !skipped.is_empty() {
-            summary.push_str(&format!(
-                "; skipped after a failure: {}",
-                skipped.join(", ")
-            ));
-        }
-        Err(BunsenError::from(Multiple::new(summary, failed)).context(name))
+        violations.into_result().context(name)
     }
 
     /// Without the `fetch` feature there is no network: not local is
@@ -1039,11 +1031,12 @@ impl ResourceCache {
         remote: Vec<RemotePart>,
         _parts: &mut BTreeMap<String, ResolvedResource>,
     ) -> BunsenResult<()> {
-        Err(BunsenError::unsupported(format!(
-            "not local, and fetching needs the `fetch` feature: {}",
-            remote_keys(&remote)
-        ))
-        .context(name))
+        Err(BunsenError::from(FeatureMissing::new("fetch"))
+            .context(format!(
+                "fetching {}, which are not local",
+                remote_keys(&remote)
+            ))
+            .context(name))
     }
 }
 
@@ -1087,14 +1080,17 @@ mod tests {
                 serve_once,
             },
         },
-        errors::testing::not,
+        errors::{
+            Multiple,
+            testing::not,
+        },
     };
 
     fn cache_in(
         dir: &Path,
         offline: bool,
     ) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -1152,7 +1148,7 @@ mod tests {
         assert_eq!(cache.read_prefix(&local, 64).unwrap(), b"abcdef");
 
         let remote = res("remote", None, vec![url("http://h.invalid/remote.bin")]);
-        ErrorMatcher::policy().assert_err(&cache.read_prefix(&remote, 4));
+        ErrorMatcher::refused().assert_err(&cache.read_prefix(&remote, 4));
 
         #[cfg(feature = "fetch")]
         {
@@ -1185,7 +1181,7 @@ mod tests {
             Some(ABC_SHA256),
             vec![Source::Bundled(BundledBytes(b"abc"))],
         );
-        bundled.validate().unwrap();
+        bundled.validate();
         assert_eq!(cache.status(&bundled), CacheStatus::Bundled);
         let resolved = cache.resolve(&bundled).unwrap();
         assert_eq!(resolved.provenance, Provenance::Bundled);
@@ -1202,7 +1198,7 @@ mod tests {
             Some(ABC_SHA256),
             vec![Source::Bundled(BundledBytes(b"abd"))],
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::mismatch()
             .message_contains("not the pinned")
             .cause(predicate("a bundled mismatch", |c: &DigestMismatch| {
                 c.origin == DigestOrigin::Bundled && c.subject == "abd" && c.expected == ABC_SHA256
@@ -1213,14 +1209,14 @@ mod tests {
         // The cache checks the rule `validate` does, with the same error.
         let unpinned = res("abe", None, vec![Source::Bundled(BundledBytes(b"abe"))]);
         let unpinned_err = |e: &BunsenError| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .display(text::eq(
                     "abe: Resource.sha256: a bundled source needs a digest to be cached under",
                 ))
                 .has_cause::<ConstraintError>()
                 .assert(e);
         };
-        unpinned_err(&unpinned.validate().unwrap_err());
+        unpinned_err(&unpinned.try_validate().unwrap_err());
         unpinned_err(&cache.resolve(&unpinned).unwrap_err());
 
         // The local dir comes first when it has the file; the bundle is
@@ -1462,7 +1458,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (upstream, r) = upstream_abc(dir.path());
 
-        let verifying = ResourceCache::new(
+        let verifying = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -1474,7 +1470,7 @@ mod tests {
         )
         .unwrap();
         assert!(verifying.verify_local_dirs());
-        ErrorMatcher::invalid_resource().assert_err(&verifying.resolve(&r));
+        ErrorMatcher::mismatch().assert_err(&verifying.resolve(&r));
         fs::write(upstream.join("abc.bin"), b"abc").unwrap();
         assert_eq!(
             verifying.resolve(&r).unwrap().provenance,
@@ -1493,7 +1489,7 @@ mod tests {
         let elsewhere = dir.path().join("elsewhere");
         fs::create_dir_all(&elsewhere).unwrap();
         fs::write(elsewhere.join("abc.bin"), b"abc").unwrap();
-        let overridden = ResourceCache::new(
+        let overridden = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -1543,19 +1539,19 @@ mod tests {
             Some(ABC_SHA256),
             vec![url("https://a.example/abc.bin")],
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::refused()
             .message_contains("the cache is offline")
             .frame_contains("abc")
             .assert_err(&offline.resolve(&remote));
 
         let no_url = res("abc", Some(ABC_SHA256), vec![]);
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .details_contains("no URL")
             .assert_err(&cache_in(dir.path(), false).resolve(&no_url));
 
         let absent = dir.path().join("absent.pt");
         let given = Resource::given("checkpoint", &absent);
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .frame_contains("checkpoint")
             .cause(predicate("a missing path", move |c: &LookupError| {
                 c.problem == LookupProblem::Missing && c.key == absent.display().to_string()
@@ -1582,7 +1578,7 @@ mod tests {
 
         let wrong = serve_once("abd.bin", b"abd");
         let r = res("abd", Some(ABC_SHA256), vec![url(&wrong)]);
-        ErrorMatcher::invalid_resource().assert_err(&cache.resolve(&r));
+        ErrorMatcher::mismatch().assert_err(&cache.resolve(&r));
         assert!(!cache.resource_path(&r).unwrap().exists());
     }
 
@@ -1615,7 +1611,7 @@ mod tests {
         let loaded = cache
             .load(&ResourceSet::new("m").with_resource(abd.clone()))
             .unwrap();
-        let path = loaded.expect("abd").unwrap();
+        let path = loaded.try_path("abd").unwrap();
         assert_eq!(
             path,
             prov.join(crate::data::cache::sha256_of(&path).unwrap())
@@ -1665,7 +1661,7 @@ mod tests {
         let before = listed();
         assert_eq!(cache.status(&r), CacheStatus::Conflicting);
         let duplicate = || {
-            ErrorMatcher::lookup().cause(predicate("a duplicate copy", |c: &LookupError| {
+            ErrorMatcher::absent().cause(predicate("a duplicate copy", |c: &LookupError| {
                 c.problem == LookupProblem::Duplicate
             }))
         };
@@ -1728,20 +1724,21 @@ mod tests {
             Provenance::Downloaded
         );
         assert_eq!(
-            loaded.expect("remote").unwrap(),
+            loaded.try_path("remote").unwrap(),
             cache.resource_path(&remote).unwrap()
         );
         assert!(!cache.resource_path(&local).unwrap().exists());
         assert_eq!(cache.map_status(&map)["remote"], CacheStatus::Cached);
     }
 
-    /// One remote that cannot be had fails the load and is named by key;
-    /// the one that could be had is on disk.
+    /// One remote that cannot be had fails the load with its own error, under
+    /// frames of its key, the summary and the set; the one that could be had
+    /// is on disk. Two that cannot be had are a `Multiple` labelled by key.
     #[cfg(feature = "fetch")]
     #[test]
     fn test_load_names_the_key_that_did_not_land() {
         let dir = tempfile::tempdir().unwrap();
-        let cache = ResourceCache::new(
+        let cache = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -1756,25 +1753,40 @@ mod tests {
             Some(ABC_SHA256),
             vec![url(&serve_once("live.bin", b"abc"))],
         );
-        let dead = res(
-            "dead",
-            Some(ABC_SHA256),
-            vec![url(&refused_url("dead.bin"))],
-        );
+        let dead = |key: &str| {
+            res(
+                key,
+                Some(ABC_SHA256),
+                vec![url(&refused_url(&format!("{key}.bin")))],
+            )
+        };
         let map = ResourceSet::new("m")
             .with_resource(live.clone())
-            .with_resource(dead);
+            .with_resource(dead("dead"));
 
         let err = cache.load(&map).unwrap_err();
-        ErrorMatcher::new()
-            .display(text::eq("m: 1 of 2 resources did not land"))
-            .details_contains("dead: ")
-            .details(not(text::contains("live:")))
-            .cause(predicate("one member, dead", |c: &Multiple| {
-                c.members.len() == 1 && c.members[0].0 == "dead"
+        ErrorMatcher::transient()
+            .display(text::starts_with(
+                "m: not every remote resource landed: dead: could not fetch ",
+            ))
+            .display(not(text::contains("live")))
+            .assert(&err);
+        assert!(err.find::<Multiple>().is_none());
+        assert!(cache.resource_path(&live).unwrap().is_file());
+
+        let map = ResourceSet::new("m")
+            .with_resource(dead("a"))
+            .with_resource(dead("b"));
+        let err = cache.load(&map).unwrap_err();
+        ErrorMatcher::transient()
+            .display(text::eq("m: not every remote resource landed"))
+            .report_contains("  | a:\n  |   error[Transient/Environment]: http://")
+            .report_contains("  | b:\n  |   error[Transient/Environment]: http://")
+            .report_contains("  |     while could not fetch ")
+            .cause(predicate("members a and b", |c: &Multiple| {
+                c.members.iter().map(|(k, _)| k.as_str()).eq(["a", "b"])
             }))
             .assert(&err);
-        assert!(cache.resource_path(&live).unwrap().is_file());
     }
 
     /// Offline, a resource set with a remote resource is not found, and the
@@ -1800,7 +1812,7 @@ mod tests {
             .with_resource(cached)
             .with_resource(remote);
 
-        ErrorMatcher::policy()
+        ErrorMatcher::refused()
             .message(text::ends_with("offline: remote"))
             .frame_contains("m")
             .assert_err(&cache.load(&map));

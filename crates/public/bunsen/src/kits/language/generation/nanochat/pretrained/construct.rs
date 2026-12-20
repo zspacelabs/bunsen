@@ -3,10 +3,7 @@ use alloc::sync::Arc;
 
 use burn::tensor::Device;
 
-use super::{
-    NANOCHAT_KIT,
-    PYTORCH,
-};
+use super::NANOCHAT_KIT;
 use crate::{
     data::{
         builds::{
@@ -15,6 +12,7 @@ use crate::{
         },
         resources::{
             LoadedResourceSet,
+            PYTORCH,
             ResourceSet,
         },
     },
@@ -78,7 +76,7 @@ impl ConstructInit for NanoChatConstructConfig {
         device: &Device,
         load: crate::data::formats::LoadPolicy,
     ) -> BunsenResult<Arc<NanoChatConstruct>> {
-        let sequence_len = NanoChatMetaMirror::from_path(loaded.expect(META)?)?
+        let sequence_len = NanoChatMetaMirror::from_path(loaded.try_path(META)?)?
             .model_config
             .sequence_len;
         let (gpt, _) = load_nanochat_gpt(loaded, device, load)?;
@@ -103,7 +101,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         NanoChatConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("nanochat-students/base-d20")
                 .unwrap()
@@ -111,7 +109,7 @@ mod tests {
         )
         .unwrap();
         NanoChatConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("nitishpandey04/nanochat-d18-sft")
                 .unwrap()
@@ -119,7 +117,7 @@ mod tests {
         )
         .unwrap();
 
-        let mut safetensors = crate::data::catalog::BuiltinCatalog::get()
+        let mut safetensors = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("nanochat-students/base-d20")
             .unwrap()

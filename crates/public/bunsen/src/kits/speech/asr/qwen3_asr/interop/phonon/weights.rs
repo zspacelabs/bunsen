@@ -23,7 +23,10 @@ use crate::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
+        ResultContext,
     },
     kits::{
         speech::asr::qwen3_asr::interop::transformers::Qwen3AsrFeatureExtractorMirror,
@@ -84,8 +87,8 @@ struct Phonon1ManifestMirror {
 
 impl Phonon1ManifestMirror {
     fn parse(json: &[u8]) -> BunsenResult<Self> {
-        serde_json::from_slice(json).map_err(|e| {
-            BunsenError::invalid_resource(format!("a Phonon-1 `{PHONON_1_MANIFEST}`")).with_cause(e)
+        serde_json::from_slice(json).or_category_with(BunsenErrorCategory::Malformed, || {
+            format!("a Phonon-1 `{PHONON_1_MANIFEST}`")
         })
     }
 
@@ -146,17 +149,18 @@ pub struct Phonon1Archive {
 /// expand without approximation.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// the archive cannot be read, a member is missing, or a tensor does not fit
 /// its packing; the error carries `path`.
 pub fn read_phonon1_archive(path: &Path) -> BunsenResult<Phonon1Archive> {
     let read = || -> BunsenResult<Phonon1Archive> {
         let mut archive = PhononArchive::read(path)?;
-        let manifest = Phonon1ManifestMirror::parse(archive.expect(PHONON_1_MANIFEST)?)?;
+        let manifest = Phonon1ManifestMirror::parse(archive.try_bytes(PHONON_1_MANIFEST)?)?;
         let text = |archive: &PhononArchive, name: &str| -> BunsenResult<String> {
-            String::from_utf8(archive.expect(name)?.to_vec()).map_err(|e| {
-                BunsenError::invalid_resource(format!("`{name}` is not UTF-8")).with_cause(e)
-            })
+            String::from_utf8(archive.try_bytes(name)?.to_vec())
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("`{name}` is not UTF-8")
+                })
         };
         let vocab = ByteLevelVocabulary::from_vocab_json(
             &text(&archive, "vocab.json")?,
@@ -164,9 +168,10 @@ pub fn read_phonon1_archive(path: &Path) -> BunsenResult<Phonon1Archive> {
         )?;
         let feature_extractor = match archive.get(PREPROCESSOR_CONFIG) {
             Some(_) => Some(
-                serde_json::from_str(&text(&archive, PREPROCESSOR_CONFIG)?).map_err(|e| {
-                    BunsenError::invalid_resource(format!("`{PREPROCESSOR_CONFIG}`: {e}"))
-                })?,
+                serde_json::from_str(&text(&archive, PREPROCESSOR_CONFIG)?)
+                    .or_category_with(BunsenErrorCategory::Malformed, || {
+                        format!("`{PREPROCESSOR_CONFIG}`")
+                    })?,
             ),
             None => None,
         };
@@ -174,18 +179,12 @@ pub fn read_phonon1_archive(path: &Path) -> BunsenResult<Phonon1Archive> {
         let mut stored = Vec::new();
         for shard in &manifest.shards {
             let bytes = archive.take(&shard.name).ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
-                    "a Phonon-1 archive without `{}`",
-                    shard.name
-                ))
+                BunsenError::malformed(format!("a Phonon-1 archive without `{}`", shard.name))
             })?;
             let tensors = SafetensorsStore::from_bytes(Some(bytes))
                 .get_all_tensors()
-                .map_err(|e| {
-                    BunsenError::invalid_resource("the store refused a shard")
-                        .with_cause(e)
-                        .context(shard.name.clone())
-                })?
+                .or_category(BunsenErrorCategory::Malformed, "the store refused a shard")
+                .with_context(|| shard.name.clone())?
                 .values()
                 .cloned()
                 .map(burn::store::StoreTensor::into_pack)
@@ -214,7 +213,7 @@ fn expand_phonon1(
     let mut out = Vec::new();
     for (module, packing) in &affine {
         if packing.mode != "affine" {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "`{module}` is packed `{}`, not affine",
                 packing.mode
             )));
@@ -227,14 +226,16 @@ fn expand_phonon1(
         if let Some(width) = packing.in_features.or(packing.dims)
             && width != cols
         {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "`{module}` packs {cols} columns, not the manifest's {width}"
             )));
         }
         let words = bridge::into_data(words)
             .map_err(pack_error)?
             .try_into_vec::<u32>()
-            .map_err(|e| BunsenError::invalid_resource(format!("`{module}`'s codes: {e:?}")))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("`{module}`'s codes")
+            })?;
         let values = dequantize_mlx_affine(
             &words,
             &scales,
@@ -259,7 +260,7 @@ fn expand_phonon1(
         .collect();
     for module in quint5 {
         let cols = *in_features.get(module.as_str()).ok_or_else(|| {
-            BunsenError::invalid_resource(format!("no input width for `{module}` in the manifest"))
+            BunsenError::malformed(format!("no input width for `{module}` in the manifest"))
         })?;
         let packed = take(&mut by_name, format!("{module}.quint5_q"))?;
         let alpha = f32_values(take(&mut by_name, format!("{module}.base_alpha"))?)?;
@@ -268,7 +269,9 @@ fn expand_phonon1(
         let packed = bridge::into_data(packed)
             .map_err(pack_error)?
             .try_into_vec::<u8>()
-            .map_err(|e| BunsenError::invalid_resource(format!("`{module}`'s codes: {e:?}")))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("`{module}`'s codes")
+            })?;
         let values = decode_quint5(&packed, rows, cols, &alpha, &residual)
             .map_err(|e| e.context(module.clone()))?;
         out.push(dense(
@@ -285,13 +288,13 @@ fn expand_phonon1(
             // MLX's `[out, h, w, in]` to PyTorch's `[out, in, h, w]`.
             let shape = data.shape().to_vec();
             let [o, h, w, c] = shape[..] else {
-                return Err(BunsenError::invalid_resource(format!(
+                return Err(BunsenError::malformed(format!(
                     "`{name}` has shape {shape:?}, not [out, h, w, in]"
                 )));
             };
             let src = data
                 .try_into_vec_as::<f32>()
-                .map_err(|e| BunsenError::invalid_resource(format!("`{name}`: {e:?}")))?;
+                .or_category_with(BunsenErrorCategory::Malformed, || format!("`{name}`"))?;
             let mut dst = vec![0.0f32; src.len()];
             for oi in 0..o {
                 for hi in 0..h {
@@ -317,9 +320,9 @@ fn take(
     by_name: &mut BTreeMap<String, PackTensor>,
     name: String,
 ) -> BunsenResult<PackTensor> {
-    by_name.remove(&name).ok_or_else(|| {
-        BunsenError::invalid_resource(format!("a Phonon-1 checkpoint without `{name}`"))
-    })
+    by_name
+        .remove(&name)
+        .ok_or_else(|| BunsenError::malformed(format!("a Phonon-1 checkpoint without `{name}`")))
 }
 
 /// A Phonon-1 tensor's `transformers` name: the audio tower and text model
@@ -347,7 +350,7 @@ fn dense(
 fn dims2(t: &PackTensor) -> BunsenResult<[usize; 2]> {
     match t.shape[..] {
         [a, b] => Ok([a, b]),
-        _ => Err(BunsenError::invalid_resource(format!(
+        _ => Err(BunsenError::malformed(format!(
             "`{}` has shape {:?}, not a matrix",
             t.name, t.shape
         ))),
@@ -359,11 +362,11 @@ fn f32_values(t: PackTensor) -> BunsenResult<Vec<f32>> {
     bridge::into_data(t)
         .map_err(pack_error)?
         .try_into_vec_as::<f32>()
-        .map_err(|e| BunsenError::invalid_resource(format!("`{name}`: {e:?}")))
+        .or_category_with(BunsenErrorCategory::Malformed, || format!("`{name}`"))
 }
 
 fn pack_error(e: impl core::error::Error + Send + Sync + 'static) -> BunsenError {
-    BunsenError::invalid_resource("a tensor the store cannot read").with_cause(e)
+    BunsenError::malformed("a tensor the store cannot read").with_cause(e)
 }
 
 #[cfg(test)]
@@ -521,7 +524,7 @@ pub fn load_qwen3_asr(
         interop::transformers::build_qwen3_asr,
         pretrained::CHECKPOINT,
     };
-    let path = loaded.expect(CHECKPOINT)?;
+    let path = loaded.try_path(CHECKPOINT)?;
     let archive = read_phonon1_archive(path)?;
     let front_end = match &archive.feature_extractor {
         Some(extractor) => Some(

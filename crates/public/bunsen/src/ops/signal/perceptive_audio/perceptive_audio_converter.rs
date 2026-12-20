@@ -300,10 +300,13 @@ pub struct PerceptiveAudioConverterConfig {
     pub log_floor: f64,
 
     // ---- impl ----
-    /// How the spectrum is computed: [`DftMatmul`](SpectrumImpl::DftMatmul)
-    /// at any `n_fft` (the default, Whisper's 400), or
-    /// [`Rfft`](SpectrumImpl::Rfft) for a power-of-two `fft_len`.
-    #[config(default = "SpectrumImpl::DftMatmul")]
+    /// How the spectrum is computed: [`Auto`](SpectrumImpl::Auto) (the
+    /// default), the FFT kernels where they run the `fft_len` on the device
+    /// and [`DftMatmul`](SpectrumImpl::DftMatmul) elsewhere;
+    /// [`DftMatmul`](SpectrumImpl::DftMatmul) at any `fft_len` on any device;
+    /// [`Fft`](SpectrumImpl::Fft), the FFT kernels only (an error where they do
+    /// not run); or [`Rfft`](SpectrumImpl::Rfft) for a power-of-two `fft_len`.
+    #[config(default = "SpectrumImpl::Auto")]
     pub spectrum_impl: SpectrumImpl,
 }
 
@@ -423,7 +426,7 @@ impl PerceptiveAudioConverterConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if any triangle
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if any triangle
     /// covers no `rfft` bin — see [`MelFilterbankConfig::try_to_vec`].
     pub fn try_to_filterbank_vec(&self) -> BunsenResult<Vec<f64>> {
         self.to_mel_filterbank_config()
@@ -452,8 +455,8 @@ impl PerceptiveAudioConverterConfig {
     ///
     /// # Errors
     ///
-    /// See [`to_vec_filterbank`](Self::try_to_filterbank_vec).
-    pub fn to_vec_filterbank_t(&self) -> BunsenResult<Vec<f64>> {
+    /// See [`try_to_filterbank_vec`](Self::try_to_filterbank_vec).
+    pub fn try_to_filterbank_vec_t(&self) -> BunsenResult<Vec<f64>> {
         let bank = self.try_to_filterbank_vec()?;
         let (n_mels, n_bins) = (self.n_mels, self.n_bins());
 
@@ -501,17 +504,17 @@ impl PerceptiveAudioConverterConfig {
     /// Validates the scalar geometry.
     ///
     /// Does **not** build the filterbank, so it cannot see an empty mel
-    /// triangle; [`to_vec_filterbank`](Self::try_to_filterbank_vec) reports
+    /// triangle; [`try_to_filterbank_vec`](Self::try_to_filterbank_vec) reports
     /// that. `try_init` runs both.
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if `sample_rate`, `n_fft`, `hop`, or
     /// `n_mels` is zero, if `hop > n_fft`, if `f_min >= f_max`, or if `f_max`
     /// exceeds Nyquist.
     ///
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) if
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) if
     /// `pre_emphasis` is set or `remove_dc` is true: neither is implemented.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "PerceptiveAudioConverterConfig";
@@ -598,7 +601,7 @@ impl ModuleInit<PerceptiveAudioConverter> for PerceptiveAudioConverterConfig {
     /// # Errors
     ///
     /// See [`try_validate`](PerceptiveAudioConverterConfig::try_validate) and
-    /// [`to_vec_filterbank`](PerceptiveAudioConverterConfig::try_to_filterbank_vec).
+    /// [`try_to_filterbank_vec`](PerceptiveAudioConverterConfig::try_to_filterbank_vec).
     fn try_init(
         &self,
         device: &Device,
@@ -608,10 +611,10 @@ impl ModuleInit<PerceptiveAudioConverter> for PerceptiveAudioConverterConfig {
         let (n_bins, n_mels) = (self.n_bins(), self.n_mels);
 
         // An empty mel triangle is a configuration error, and
-        // `to_vec_filterbank_t` is where it surfaces — at init, not as a
+        // `try_to_filterbank_vec_t` is where it surfaces — at init, not as a
         // silently dead output channel at forward time.
         let mel_t = Tensor::from_data(
-            TensorData::new(self.to_vec_filterbank_t()?, [n_bins, n_mels]),
+            TensorData::new(self.try_to_filterbank_vec_t()?, [n_bins, n_mels]),
             device,
         );
 
@@ -870,27 +873,33 @@ mod tests {
             WithOkOrPanic,
             testing::ErrorMatcher,
         },
-        ops::signal::kernels::window::SamplingWindowBuilder,
+        ops::signal::{
+            fft::fft_kernels_run,
+            kernels::window::SamplingWindowBuilder,
+        },
         support::testing::{
             ROUNDING,
             assert_close_to_vec,
             assert_meta,
             assert_tensor_close_to_vec,
             assert_tensors_close,
+            cpu_device,
             guarded_performance_device,
             seeded_tensor,
             tensor_to_vec_as,
         },
     };
 
-    /// The default converter holds a 400-point window, a `[201, 80]` transposed
-    /// mel bank and `[400, 201]` DFT tables; `pad_to_pow2` widens the bins to
-    /// 257 but keeps `n_fft` table rows.
+    /// The default converter, by [`DftMatmul`](SpectrumImpl::DftMatmul), holds
+    /// a 400-point window, a `[201, 80]` transposed mel bank and `[400, 201]`
+    /// DFT tables; `pad_to_pow2` widens the bins to 257 but keeps `n_fft` table
+    /// rows.
     #[test]
     #[serial]
     fn test_converter_tensor_shapes() {
         let (device, _memory) = guarded_performance_device();
-        let opts = PerceptiveAudioConverterConfig::default();
+        let opts =
+            PerceptiveAudioConverterConfig::default().with_spectrum_impl(SpectrumImpl::DftMatmul);
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
 
         assert_eq!(conv.stft.window.dims(), [400]);
@@ -901,23 +910,48 @@ mod tests {
         // `pad_to_pow2` widens the transform, so the bin axis grows — but the
         // DFT tables keep `n_fft` rows, because the padding is zeros that
         // contribute nothing to the sum.
-        let pow2: PerceptiveAudioConverter = PerceptiveAudioConverterConfig::default()
-            .with_pad_to_pow2(true)
-            .try_init(&device)
-            .ok_or_panic();
+        let pow2: PerceptiveAudioConverter =
+            opts.with_pad_to_pow2(true).try_init(&device).ok_or_panic();
 
         assert_eq!(pow2.stft.window.dims(), [400]);
         assert_eq!(pow2.mel_t.dims(), [257, 80]);
         assert_eq!(pow2.stft.dft_cos.as_ref().unwrap().dims(), [400, 257]);
     }
 
-    /// The converter's window, transposed mel bank and DFT tables are the
-    /// host-built ones from its config.
+    /// The default converter computes its spectrum by
+    /// [`Auto`](SpectrumImpl::Auto): the FFT kernels where they run its
+    /// transform on the device, with no DFT tables, and
+    /// [`DftMatmul`](SpectrumImpl::DftMatmul) elsewhere, at Whisper's 400 and
+    /// `pad_to_pow2`'s 512 (Parakeet's and Sortformer's).
+    #[test]
+    #[serial]
+    fn test_default_converter_spectrum_is_auto() {
+        let (gpu, _memory) = guarded_performance_device();
+        for device in [cpu_device(), gpu] {
+            for pad_to_pow2 in [false, true] {
+                let opts = PerceptiveAudioConverterConfig::default().with_pad_to_pow2(pad_to_pow2);
+                assert_eq!(opts.spectrum_impl, SpectrumImpl::Auto);
+                let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
+                let kernels = fft_kernels_run(&device, opts.fft_len());
+                let want = match kernels {
+                    true => SpectrumImpl::Fft,
+                    false => SpectrumImpl::DftMatmul,
+                };
+                assert_eq!(conv.stft.spectrum_impl(), want, "{device:?}");
+                assert_eq!(conv.stft.dft_cos.is_none(), kernels);
+            }
+        }
+    }
+
+    /// The converter's window, transposed mel bank and DFT tables (by
+    /// [`DftMatmul`](SpectrumImpl::DftMatmul)) are the host-built ones from its
+    /// config.
     #[test]
     #[serial]
     fn test_converter_tensors_match_host_reference() {
         let (device, _memory) = guarded_performance_device();
-        let opts = PerceptiveAudioConverterConfig::default();
+        let opts =
+            PerceptiveAudioConverterConfig::default().with_spectrum_impl(SpectrumImpl::DftMatmul);
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
 
         // The window is the same one `StftWindowConfig` builds on the host.
@@ -930,7 +964,7 @@ mod tests {
         // `mel_t` is the Stage-2 bank, transposed.
         assert_tensor_close_to_vec(
             &conv.mel_t,
-            &opts.to_vec_filterbank_t().unwrap(),
+            &opts.try_to_filterbank_vec_t().unwrap(),
             Tolerance::absolute(1e-6),
         );
 
@@ -966,7 +1000,8 @@ mod tests {
 
         let opts = PerceptiveAudioConverterConfig::default()
             .with_n_fft(n_fft)
-            .with_hop(128);
+            .with_hop(128)
+            .with_spectrum_impl(SpectrumImpl::DftMatmul);
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
         assert_eq!(conv.stft.dft_cos.as_ref().unwrap().dims(), [n_fft, n_bins]);
 
@@ -1257,7 +1292,7 @@ mod tests {
 
         // `[rows, n_bins] @ [n_bins, n_mels]`, on the host.
         let spec_host = tensor_to_vec_as::<f64, _>(&spectrum);
-        let bank_t = opts.to_vec_filterbank_t().unwrap();
+        let bank_t = opts.try_to_filterbank_vec_t().unwrap();
         let mut expected = Vec::with_capacity(batch * frames * n_mels);
         for r in 0..batch * frames {
             for m in 0..n_mels {
@@ -1404,7 +1439,7 @@ mod tests {
         assert_eq!(opts.end_padding, PaddingMode::Reflect);
         assert_eq!(opts.log_base, LogBase::Ten);
         assert_eq!(opts.log_floor, 1e-10);
-        assert_eq!(opts.spectrum_impl, SpectrumImpl::DftMatmul);
+        assert_eq!(opts.spectrum_impl, SpectrumImpl::Auto);
 
         opts.try_validate().unwrap();
     }
@@ -1444,8 +1479,8 @@ mod tests {
     }
 
     /// `try_validate` refuses zero rates and sizes, a hop past `n_fft`, an
-    /// `f_max` past Nyquist and an `f_min` at or past `f_max`, each as an
-    /// `Illegal` with a `ConstraintError` cause.
+    /// `f_max` past Nyquist and an `f_min` at or past `f_max`, each as a
+    /// `Constraint` with a `ConstraintError` cause.
     #[test]
     fn test_validation_rejects_bad_geometry() {
         let base = PerceptiveAudioConverterConfig::default;
@@ -1463,7 +1498,7 @@ mod tests {
             base().with_f_min(8000.0),
             base().with_f_min(9000.0).with_f_max(Some(8000.0)),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .has_cause::<ConstraintError>()
                 .assert_err(&bad.try_validate());
         }
@@ -1497,7 +1532,7 @@ mod tests {
         opts.try_validate().unwrap();
 
         let bank = opts.try_to_filterbank_vec();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("covers no rfft bin")
             .frame_contains("mel filterbank")
             .assert_err(&bank);
@@ -1593,7 +1628,7 @@ mod tests {
 
         // Scalar geometry.
         let bad = PerceptiveAudioConverterConfig::default().with_hop(0);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&ModuleInit::<PerceptiveAudioConverter>::try_init(
                 &bad, &device,
@@ -1603,7 +1638,7 @@ mod tests {
         let empty_rows = PerceptiveAudioConverterConfig::default()
             .with_n_fft(256)
             .with_n_mels(128);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("covers no rfft bin")
             .assert_err(&ModuleInit::<PerceptiveAudioConverter>::try_init(
                 &empty_rows,

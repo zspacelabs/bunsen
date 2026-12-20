@@ -25,7 +25,7 @@ workspace = true
 
 [features]
 ## Nothing by default: building this crate as a workspace member fetches
-## nothing. `qwen3-model-validation/reference` turns on `onnx_gen`.
+## nothing. `generation-model-validation/qwen3-reference` turns on `onnx_gen`.
 default = []
 
 ## Fetch `onnx-community/Qwen3-0.6B-ONNX`'s fp32 export of `Qwen3-0.6B`
@@ -33,6 +33,6 @@ default = []
 ## Rust model from it, in `crate::onnx_gen`.
 ##
 ## This is the *reference implementation*: it exists so
-## `qwen3-model-validation` has something with independent provenance to
+## `generation-model-validation` (`lm_decoder::qwen3`) has something with independent provenance to
 ## disagree with.
 onnx_gen = ["dep:burn-onnx", "dep:rewrite-genai-onnx"]

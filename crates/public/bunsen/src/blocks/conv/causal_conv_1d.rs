@@ -140,7 +140,7 @@ impl CausalConv1dMeta for CausalConv1dConfig {
 /// The convolution, its weights burn's default initialization.
 impl ModuleInit<CausalConv1d> for CausalConv1dConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a stride of 0
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a stride of 0
     /// or over the receptive field.
     fn try_init(
         &self,
@@ -428,7 +428,7 @@ impl CausalConvTranspose1dMeta for CausalConvTranspose1dConfig {
 /// The convolution, its weights burn's default initialization.
 impl ModuleInit<CausalConvTranspose1d> for CausalConvTranspose1dConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a stride of 0
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a stride of 0
     /// or over the kernel.
     fn try_init(
         &self,
@@ -1009,8 +1009,8 @@ mod tests {
     fn test_illegal_strides() {
         let device = cpu_device();
         for stride in [0, 6] {
-            ErrorMatcher::illegal()
-                .constraint("CausalConv1dConfig", "stride")
+            ErrorMatcher::constraint()
+                .constraint_on("CausalConv1dConfig", "stride")
                 .message_contains("outside 1..=5")
                 .assert_err(
                     &ModuleInit::<CausalConv1d>::try_init(
@@ -1023,8 +1023,8 @@ mod tests {
                 );
         }
         for stride in [0, 5] {
-            ErrorMatcher::illegal()
-                .constraint("CausalConvTranspose1dConfig", "stride")
+            ErrorMatcher::constraint()
+                .constraint_on("CausalConvTranspose1dConfig", "stride")
                 .message_contains("outside 1..=4")
                 .assert_err(
                     &ModuleInit::<CausalConvTranspose1d>::try_init(

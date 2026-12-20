@@ -10,15 +10,18 @@ use burn::{
 };
 
 use crate::{
-    blocks::transformers::{
-        decoders::stack::{
-            DecoderStack,
-            DecoderStackMeta,
-            DecoderStackStructureConfig,
-        },
-        encoders::cross_covariance::{
-            CrossCovarianceStack,
-            CrossCovarianceStackConfig,
+    blocks::{
+        norm::BunsenNormalization,
+        transformers::{
+            decoders::stack::{
+                DecoderStack,
+                DecoderStackMeta,
+                DecoderStackStructureConfig,
+            },
+            encoders::cross_covariance::{
+                CrossCovarianceStack,
+                CrossCovarianceStackConfig,
+            },
         },
     },
     burner::module::{
@@ -26,7 +29,10 @@ use crate::{
         ModuleInit,
         Rekey,
     },
-    errors::BunsenResult,
+    errors::{
+        BunsenResult,
+        ConstraintError,
+    },
 };
 
 /// A vision encoder's transformer: the config of a [`VisionEncoderStack`].
@@ -36,7 +42,8 @@ use crate::{
 /// ## Discussion
 ///
 /// The `ViT` families' is a [`Decoder`](Self::Decoder) stack, `XCiT`'s a
-/// [`CrossCovariance`](Self::CrossCovariance) one.
+/// [`CrossCovariance`](Self::CrossCovariance) one. timm names the decoder
+/// stack's input norm `norm_pre`.
 // A decoder stack's config outweighs a cross-covariance one's; a model holds
 // one, so the size gap costs nothing worth a box.
 #[derive(Config, Debug)]
@@ -44,7 +51,7 @@ use crate::{
 pub enum VisionEncoderStackConfig {
     /// Bidirectional, unrotated decoder layers (the position embedding is
     /// absolute), an input norm when the model normalises the tokens before
-    /// the first layer (timm's `norm_pre`), and the final norm (`Identity`
+    /// the first layer, and the final norm (`Identity`
     /// when the head normalises after its pool, or a class-attention tail
     /// follows).
     Decoder(DecoderStackStructureConfig),
@@ -97,6 +104,22 @@ impl VisionEncoderStackConfig {
             Self::Decoder(stack) => Some(stack),
             Self::CrossCovariance(_) => None,
         }
+    }
+
+    /// The decoder stack, to change: what a policy that adjusts a vision
+    /// encoder's layers takes.
+    ///
+    /// # Errors
+    /// A [`ConstraintError`] when the stack is not a decoder stack.
+    pub fn try_decoder_mut(&mut self) -> BunsenResult<&mut DecoderStackStructureConfig> {
+        self.decoder_mut().ok_or_else(|| {
+            ConstraintError::custom(
+                "VisionEncoderStackConfig",
+                "stack",
+                "a decoder stack, which a cross-covariance stack is not",
+            )
+            .into()
+        })
     }
 }
 
@@ -164,6 +187,16 @@ impl VisionEncoderStack {
     pub fn decoder(&self) -> Option<&DecoderStack> {
         match self {
             Self::Decoder(stack) => Some(stack),
+            Self::CrossCovariance(_) => None,
+        }
+    }
+
+    /// The final norm [`forward`](Self::forward) ends with: a decoder
+    /// stack's (`Identity` when the head normalises after its pool); `None`
+    /// for a cross-covariance stack, which has none.
+    pub fn final_norm(&self) -> Option<&BunsenNormalization> {
+        match self {
+            Self::Decoder(stack) => Some(&stack.norm),
             Self::CrossCovariance(_) => None,
         }
     }

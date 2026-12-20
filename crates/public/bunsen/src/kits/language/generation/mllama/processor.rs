@@ -2,11 +2,13 @@
 //! cross-attention mask.
 //!
 //! An image is placed on a canvas of whole tiles: the arrangement
-//! ([`mllama_tile_arrangements`]) that scales it least, upscaling if any can,
-//! else downscaling least ([`mllama_canvas`]); resized to fit the canvas with
-//! its aspect kept ([`mllama_fit_to_canvas`]), padded at the bottom and
-//! right, and cut into tiles row by row. A text token attends to the tiles of
-//! the image whose token it follows ([`mllama_cross_attention_spans`]).
+//! ([`MllamaImageProcessorConfig::tile_arrangements`]) that scales it least,
+//! upscaling if any can, else downscaling least
+//! ([`MllamaImageProcessorConfig::canvas`]); resized to fit the canvas with
+//! its aspect kept ([`MllamaImageProcessorConfig::fit_to_canvas`]), padded at
+//! the bottom and right, and cut into tiles row by row. A text token attends to
+//! the tiles of the image whose token it follows
+//! ([`mllama_cross_attention_spans`]).
 //!
 //! The geometry and the mask are `transformers`' `MllamaImageProcessor` and
 //! `MllamaProcessor`, as they compute them; the pixels
@@ -28,97 +30,6 @@ use burn::{
         TensorData,
     },
 };
-
-/// The tile arrangements an image may take, `[rows, columns]` with `rows ·
-/// columns <= max_tiles`, in `transformers`' order: an arrangement's aspect
-/// ratio id is its index here plus one (0 is a padding image's).
-pub fn mllama_tile_arrangements(max_tiles: usize) -> Vec<[usize; 2]> {
-    let mut arrangements = Vec::new();
-    for rows in 1..=max_tiles {
-        for columns in 1..=max_tiles {
-            if rows * columns <= max_tiles {
-                arrangements.push([rows, columns]);
-            }
-        }
-    }
-    arrangements
-}
-
-/// The aspect ratio id of `arrangement` (`[rows, columns]`): its index among
-/// [`mllama_tile_arrangements`] plus one; `None` for an arrangement past
-/// `max_tiles`.
-pub fn mllama_aspect_ratio_id(
-    arrangement: [usize; 2],
-    max_tiles: usize,
-) -> Option<usize> {
-    mllama_tile_arrangements(max_tiles)
-        .iter()
-        .position(|&a| a == arrangement)
-        .map(|i| i + 1)
-}
-
-/// The canvas, `[height, width]` in pixels, an image of `size` (`[height,
-/// width]`) is placed on: of the [`mllama_tile_arrangements`] of `tile`-pixel
-/// tiles, the one whose scale (the smaller of its two axes') is the least of
-/// those at least 1, or, with none, the greatest; of several, the least
-/// area. `transformers`' `get_optimal_tiled_canvas`.
-pub fn mllama_canvas(
-    size: [usize; 2],
-    max_tiles: usize,
-    tile: usize,
-) -> [usize; 2] {
-    let [h, w] = size.map(|s| s as f64);
-    let scored: Vec<([usize; 2], f64)> = mllama_tile_arrangements(max_tiles)
-        .into_iter()
-        .map(|[rows, columns]| {
-            let canvas = [rows * tile, columns * tile];
-            let scale_h = canvas[0] as f64 / h;
-            let scale_w = canvas[1] as f64 / w;
-            (canvas, if scale_w > scale_h { scale_h } else { scale_w })
-        })
-        .collect();
-    let up = scored
-        .iter()
-        .map(|&(_, s)| s)
-        .filter(|&s| s >= 1.0)
-        .fold(None, |m: Option<f64>, s| Some(m.map_or(s, |m| m.min(s))));
-    let chosen = up.unwrap_or_else(|| {
-        scored
-            .iter()
-            .map(|&(_, s)| s)
-            .fold(f64::NEG_INFINITY, f64::max)
-    });
-    scored
-        .into_iter()
-        .filter(|&(_, s)| s == chosen)
-        .map(|(c, _)| c)
-        .min_by_key(|c| c[0] * c[1])
-        .expect("a canvas at the chosen scale")
-}
-
-/// The size, `[height, width]`, an image of `size` is resized to on
-/// `canvas`: each axis's target clipped to `[tile, canvas]`, and the image
-/// scaled by the smaller of the two targets' scales, its other axis floored
-/// (at least 1, at most its target). `transformers`'
-/// `get_image_size_fit_to_canvas`.
-pub fn mllama_fit_to_canvas(
-    size: [usize; 2],
-    canvas: [usize; 2],
-    tile: usize,
-) -> [usize; 2] {
-    let [h, w] = size;
-    let target_w = w.clamp(tile, canvas[1]);
-    let target_h = h.clamp(tile, canvas[0]);
-    let scale_h = target_h as f64 / h as f64;
-    let scale_w = target_w as f64 / w as f64;
-    if scale_w < scale_h {
-        let new_h = ((h as f64 * scale_w).floor() as usize).max(1);
-        [new_h.min(target_h), target_w]
-    } else {
-        let new_w = ((w as f64 * scale_h).floor() as usize).max(1);
-        [target_h, new_w.min(target_w)]
-    }
-}
 
 /// The text tokens each image of a prompt is attended from: for each image
 /// token, from it to the next image token, or to the end; a run of image
@@ -209,6 +120,102 @@ pub struct MllamaImageProcessorConfig {
     pub image_std: [f64; 3],
 }
 
+impl MllamaImageProcessorConfig {
+    /// The tile arrangements an image may take, `[rows, columns]` with `rows ·
+    /// columns <= max_tiles`, in `transformers`' order: an arrangement's aspect
+    /// ratio id is its index here plus one (0 is a padding image's).
+    pub fn tile_arrangements(&self) -> Vec<[usize; 2]> {
+        let max_tiles = self.max_tiles;
+        let mut arrangements = Vec::new();
+        for rows in 1..=max_tiles {
+            for columns in 1..=max_tiles {
+                if rows * columns <= max_tiles {
+                    arrangements.push([rows, columns]);
+                }
+            }
+        }
+        arrangements
+    }
+
+    /// The aspect ratio id of `arrangement` (`[rows, columns]`): its index
+    /// among [`tile_arrangements`](Self::tile_arrangements) plus one; `None`
+    /// for an arrangement past `max_tiles`.
+    pub fn aspect_ratio_id(
+        &self,
+        arrangement: [usize; 2],
+    ) -> Option<usize> {
+        self.tile_arrangements()
+            .iter()
+            .position(|&a| a == arrangement)
+            .map(|i| i + 1)
+    }
+
+    /// The canvas, `[height, width]` in pixels, an image of `size` (`[height,
+    /// width]`) is placed on: of the [`tile_arrangements`](Self::tile_arrangements)
+    /// of `tile_size`-pixel tiles, the one whose scale (the smaller of its two
+    /// axes') is the least of those at least 1, or, with none, the greatest;
+    /// of several, the least area. `transformers`' `get_optimal_tiled_canvas`.
+    pub fn canvas(
+        &self,
+        size: [usize; 2],
+    ) -> [usize; 2] {
+        let tile = self.tile_size;
+        let [h, w] = size.map(|s| s as f64);
+        let scored: Vec<([usize; 2], f64)> = self
+            .tile_arrangements()
+            .into_iter()
+            .map(|[rows, columns]| {
+                let canvas = [rows * tile, columns * tile];
+                let scale_h = canvas[0] as f64 / h;
+                let scale_w = canvas[1] as f64 / w;
+                (canvas, if scale_w > scale_h { scale_h } else { scale_w })
+            })
+            .collect();
+        let up = scored
+            .iter()
+            .map(|&(_, s)| s)
+            .filter(|&s| s >= 1.0)
+            .fold(None, |m: Option<f64>, s| Some(m.map_or(s, |m| m.min(s))));
+        let chosen = up.unwrap_or_else(|| {
+            scored
+                .iter()
+                .map(|&(_, s)| s)
+                .fold(f64::NEG_INFINITY, f64::max)
+        });
+        scored
+            .into_iter()
+            .filter(|&(_, s)| s == chosen)
+            .map(|(c, _)| c)
+            .min_by_key(|c| c[0] * c[1])
+            .expect("a canvas at the chosen scale")
+    }
+
+    /// The size, `[height, width]`, an image of `size` is resized to on
+    /// `canvas`: each axis's target clipped to `[tile_size, canvas]`, and the
+    /// image scaled by the smaller of the two targets' scales, its other axis
+    /// floored (at least 1, at most its target). `transformers`'
+    /// `get_image_size_fit_to_canvas`.
+    pub fn fit_to_canvas(
+        &self,
+        size: [usize; 2],
+        canvas: [usize; 2],
+    ) -> [usize; 2] {
+        let tile = self.tile_size;
+        let [h, w] = size;
+        let target_w = w.clamp(tile, canvas[1]);
+        let target_h = h.clamp(tile, canvas[0]);
+        let scale_h = target_h as f64 / h as f64;
+        let scale_w = target_w as f64 / w as f64;
+        if scale_w < scale_h {
+            let new_h = ((h as f64 * scale_w).floor() as usize).max(1);
+            [new_h.min(target_h), target_w]
+        } else {
+            let new_w = ((w as f64 * scale_h).floor() as usize).max(1);
+            [target_h, new_w.min(target_w)]
+        }
+    }
+}
+
 /// A batch of prompts' images, as Mllama's vision encoder takes them.
 #[derive(Debug, Clone)]
 pub struct MllamaImageInputs {
@@ -241,8 +248,9 @@ mod pixels {
     impl MllamaImageProcessorConfig {
         /// An image's tiles, `[rows · columns, 3, tile, tile]` values row by
         /// row, and its arrangement `[rows, columns]`: converted to RGB,
-        /// resized ([`mllama_fit_to_canvas`], bilinear) onto its
-        /// [`mllama_canvas`], padded with black at the bottom and right,
+        /// resized ([`fit_to_canvas`](Self::fit_to_canvas), bilinear) onto
+        /// its [`canvas`](Self::canvas), padded with black at the bottom and
+        /// right,
         /// rescaled and normalized per channel, cut into tiles.
         pub fn image_tiles(
             &self,
@@ -250,8 +258,8 @@ mod pixels {
         ) -> (Vec<f32>, [usize; 2]) {
             let rgb = image.to_rgb8();
             let size = [rgb.height() as usize, rgb.width() as usize];
-            let canvas = mllama_canvas(size, self.max_tiles, self.tile_size);
-            let fit = mllama_fit_to_canvas(size, canvas, self.tile_size);
+            let canvas = self.canvas(size);
+            let fit = self.fit_to_canvas(size, canvas);
             let rgb = if fit == size {
                 rgb
             } else {
@@ -306,7 +314,8 @@ mod pixels {
                     let n = arrangement[0] * arrangement[1];
                     let at = (row * i + slot) * tiles;
                     pixels[at * per_tile..(at + n) * per_tile].copy_from_slice(&values);
-                    ids[row * i + slot] = mllama_aspect_ratio_id(arrangement, tiles)
+                    ids[row * i + slot] = self
+                        .aspect_ratio_id(arrangement)
                         .expect("a canvas's arrangement is one of its own")
                         as i64;
                     mask[at..at + n].fill(1);
@@ -352,8 +361,9 @@ mod tests {
     /// The arrangements and their ids are `transformers`' for 4 tiles.
     #[test]
     fn test_tile_arrangements() {
+        let config = MllamaImageProcessorConfig::new().with_max_tiles(4);
         assert_eq!(
-            mllama_tile_arrangements(4),
+            config.tile_arrangements(),
             [
                 [1, 1],
                 [1, 2],
@@ -365,22 +375,25 @@ mod tests {
                 [4, 1]
             ]
         );
-        assert_eq!(mllama_aspect_ratio_id([2, 2], 4), Some(6));
-        assert_eq!(mllama_aspect_ratio_id([2, 3], 4), None);
+        assert_eq!(config.aspect_ratio_id([2, 2]), Some(6));
+        assert_eq!(config.aspect_ratio_id([2, 3]), None);
     }
 
     /// The canvas and the fitted size of every size on the fixture's grid
     /// are `transformers`', at 560-pixel tiles.
     #[test]
     fn test_canvas_and_fit_are_transformers() {
+        let config = MllamaImageProcessorConfig::new()
+            .with_max_tiles(4)
+            .with_tile_size(560);
         let cases = fixture()["canvas"].as_array().unwrap().clone();
         assert_eq!(cases.len(), 225);
         for case in cases {
             let size = pair(&case["size"]);
-            let canvas = mllama_canvas(size, 4, 560);
+            let canvas = config.canvas(size);
             assert_eq!(canvas, pair(&case["canvas"]), "{size:?}");
             assert_eq!(
-                mllama_fit_to_canvas(size, canvas, 560),
+                config.fit_to_canvas(size, canvas),
                 pair(&case["fit"]),
                 "{size:?}"
             );

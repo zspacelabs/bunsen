@@ -1,15 +1,18 @@
 //! Errors: every failure is a [`BunsenError`], and every fallible catalog
-//! function returns a [`BunsenResult`](crate::errors::BunsenResult). A catalog
-//! problem carries a [`CatalogProblem`] as its cause: the rule it breaks, and
-//! where it was found. A validation pass that finds several reports them
-//! together, each a member of a [`Multiple`]; [`CatalogErrorExt`] reads the
-//! problems back out of either.
+//! function returns a [`BunsenResult`]. A catalog problem carries a
+//! [`CatalogProblem`] as its cause: the rule it breaks, and where it was found.
+//! A validation pass reports what it finds with [`catalog_errors`]: one
+//! problem as itself, several together, each a member of a [`Multiple`];
+//! [`CatalogErrorExt`] reads the problems back out of either.
 
 use alloc::fmt;
 
 use crate::errors::{
+    BunsenBlame,
+    BunsenCause,
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
+    BunsenResult,
     Multiple,
 };
 
@@ -75,6 +78,10 @@ impl fmt::Display for CatalogRule {
 
 /// One catalog problem, with where it was found: the cause a catalog's
 /// [`BunsenError`] carries.
+///
+/// As a [`BunsenCause`], its category and blame are its rule's
+/// ([`CatalogRule::category`], [`CatalogRule::blame`]), so `?` and `.into()`
+/// build its error.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogProblem {
     /// The rule broken.
@@ -88,16 +95,22 @@ pub struct CatalogProblem {
 }
 
 impl CatalogRule {
-    /// The kind of the error a problem of this rule is: a lookup that
+    /// The category of the error a problem of this rule is: a lookup that
     /// matched nothing, or one too many, is
-    /// [`Lookup`](BunsenErrorKind::Lookup); every other rule is
-    /// [`Policy`](BunsenErrorKind::Policy), a catalog or a request read from
-    /// outside the program that breaks it.
-    pub fn error_kind(self) -> BunsenErrorKind {
+    /// [`Absent`](BunsenErrorCategory::Absent); every other rule is a
+    /// [`Constraint`](BunsenErrorCategory::Constraint): a catalog or a
+    /// request read from outside the program breaks it.
+    pub fn category(self) -> BunsenErrorCategory {
         match self {
-            Self::Lookup => BunsenErrorKind::Lookup,
-            _ => BunsenErrorKind::Policy,
+            Self::Lookup => BunsenErrorCategory::Absent,
+            _ => BunsenErrorCategory::Constraint,
         }
+    }
+
+    /// The blame of the error a problem of this rule is: the
+    /// [`User`](BunsenBlame::User), who wrote the catalog or the request.
+    pub fn blame(self) -> BunsenBlame {
+        BunsenBlame::User
     }
 }
 
@@ -113,12 +126,6 @@ impl CatalogProblem {
             layer: None,
             entry: None,
         }
-    }
-
-    /// The error that carries it.
-    #[track_caller]
-    pub fn into_error(self) -> BunsenError {
-        BunsenError::from_cause(self.rule.error_kind(), self)
     }
 }
 
@@ -139,33 +146,42 @@ impl fmt::Display for CatalogProblem {
 
 impl core::error::Error for CatalogProblem {}
 
+impl BunsenCause for CatalogProblem {
+    fn category(&self) -> BunsenErrorCategory {
+        self.rule.category()
+    }
+
+    fn blame(&self) -> BunsenBlame {
+        self.rule.blame()
+    }
+}
+
 /// The error of a [`CatalogProblem`] of `rule`.
 #[track_caller]
 pub fn catalog_error(
     rule: CatalogRule,
     message: impl Into<String>,
 ) -> BunsenError {
-    CatalogProblem::new(rule, message).into_error()
+    CatalogProblem::new(rule, message).into()
 }
 
-/// The errors a pass found, as one: the error itself when there is one,
-/// and a [`Multiple`] of them otherwise.
+/// The errors a pass found, as one, under `summary`, by
+/// [`Multiple::collect`]'s collapse rule: `Ok(())` for none, the error itself
+/// under a frame of `summary` for one, and a [`Multiple`] of them, whose
+/// message is `summary`, otherwise. Each problem names its own place, so the
+/// members are unlabelled.
 ///
-/// # Panics
-/// When `errors` is empty: there is no failure to report.
+/// # Errors
+/// The one error found, under a frame of `summary`; with more, an error with a
+/// [`Multiple`] cause whose message is `summary` and whose category and blame
+/// are [`Multiple::pair`]'s.
 #[track_caller]
-pub fn catalog_errors(errors: Vec<BunsenError>) -> BunsenError {
-    match <[BunsenError; 1]>::try_from(errors) {
-        Ok([one]) => one,
-        Err(errors) => {
-            assert!(!errors.is_empty(), "a pass with no problems is no error");
-            let summary = format!("{} catalog problems", errors.len());
-            let members = errors.into_iter().map(|e| (String::new(), e)).collect();
-            let multiple = Multiple::new(summary, members);
-            let kind = multiple.kind();
-            BunsenError::from_detailed(kind, multiple)
-        }
-    }
+pub fn catalog_errors(
+    summary: impl Into<String>,
+    errors: Vec<BunsenError>,
+) -> BunsenResult<()> {
+    let members = errors.into_iter().map(|e| (String::new(), e)).collect();
+    Multiple::collect(summary, members)
 }
 
 /// What a catalog error says: its problems, and where they are.
@@ -275,6 +291,10 @@ impl CatalogErrorExt for BunsenError {
     }
 }
 
+/// Placing an error's problems: the [`CatalogProblem`] that is its cause, or
+/// those of its [`Multiple`]'s members, edited in place, so each error keeps
+/// its category, blame, frames, blame changes and location. The report's tree
+/// reads the members as they are, so it names their places.
 trait Placed {
     fn placed(
         self,
@@ -287,19 +307,117 @@ impl Placed for BunsenError {
         self,
         place: &dyn Fn(&mut CatalogProblem),
     ) -> Self {
-        if let Some(problem) = self.find::<CatalogProblem>() {
-            let mut problem = problem.clone();
-            place(&mut problem);
-            return problem.into_error();
-        }
-        if let Some(multiple) = self.find::<Multiple>() {
-            let members = multiple
-                .members
-                .iter()
-                .map(|(_, member)| member.clone().placed(place))
-                .collect();
-            return catalog_errors(members);
-        }
-        self
+        self.map_cause(|problem: &mut CatalogProblem| place(problem))
+            .map_cause(|multiple: &mut Multiple| {
+                for (_, member) in &mut multiple.members {
+                    *member = member.clone().placed(place);
+                }
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::errors::testing::ErrorMatcher;
+
+    /// A `CatalogProblem` converts with `?` to its rule's pair, blamed on the
+    /// user: a lookup rule is `Absent`, every other rule a `Constraint`. It
+    /// has no details, and the error still carries it.
+    #[test]
+    fn test_problem_cause() {
+        let raise = |rule| -> BunsenResult<()> { Err(CatalogProblem::new(rule, "wrong"))? };
+        let e = raise(CatalogRule::Lookup).unwrap_err();
+        assert_eq!(e.category(), BunsenErrorCategory::Absent);
+        assert_eq!(e.blame(), BunsenBlame::User);
+        assert_eq!(e.details(), None);
+        assert_eq!(
+            e.find::<CatalogProblem>().unwrap().rule,
+            CatalogRule::Lookup
+        );
+
+        let e = raise(CatalogRule::Reference).unwrap_err();
+        assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+        assert_eq!(e.blame(), BunsenBlame::User);
+        assert_eq!(e.problems()[0].rule, CatalogRule::Reference);
+    }
+
+    /// Placing a problem edits it in place: its message names the place, and
+    /// the error keeps its category, blame, blame changes, frames and
+    /// location. A placed layer stays.
+    #[test]
+    fn test_placing_keeps_the_history() {
+        let e = catalog_error(CatalogRule::Reference, "names nothing")
+            .with_blame(BunsenBlame::Caller)
+            .context("resolving `a/b`");
+        let location = e.location();
+        let e = e.at("a/b").in_layer("local").in_layer("other");
+        assert_eq!(e.location(), location);
+        assert_eq!(e.blame_changes().len(), 1);
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::Caller)
+            .message_eq("[local] `a/b`: names nothing (reference)")
+            .frame_contains("resolving `a/b`")
+            .has_cause::<CatalogProblem>()
+            .assert(&e);
+        assert_eq!(e.problems()[0].layer.as_deref(), Some("local"));
+        assert_eq!(e.problems()[0].entry.as_deref(), Some("a/b"));
+    }
+
+    /// `catalog_errors` follows the collapse rule: none is `Ok`, one is the
+    /// error itself under the summary, more a `Multiple` under it.
+    #[test]
+    fn test_catalog_errors_collapse() {
+        assert!(catalog_errors("the layer is not valid", Vec::new()).is_ok());
+
+        let e = catalog_errors(
+            "the layer is not valid",
+            vec![catalog_error(CatalogRule::Name, "bad segment")],
+        )
+        .unwrap_err();
+        assert!(e.find::<Multiple>().is_none());
+        assert_eq!(e.to_string(), "the layer is not valid: bad segment (name)");
+        assert_eq!(e.rule(), Some(CatalogRule::Name));
+    }
+
+    /// Placing a `Multiple` places each member in place, each keeping its
+    /// own frames, and the aggregate keeps its frames and location; its
+    /// report's tree names the places.
+    #[test]
+    fn test_placing_a_multiple_places_its_members() {
+        let e = catalog_errors(
+            "the layer is not valid",
+            vec![
+                catalog_error(CatalogRule::Name, "bad segment").context("reading `a`"),
+                catalog_error(CatalogRule::Lookup, "no build `b`"),
+            ],
+        )
+        .unwrap_err()
+        .context("checking the layer");
+        let location = e.location();
+        let e = e.in_layer("local");
+        assert_eq!(e.location(), location);
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_eq("the layer is not valid")
+            .frame_contains("checking the layer")
+            .report_contains("  | error[Constraint/User]: [local] bad segment (name)\n")
+            .report_contains("  |   while reading `a` (")
+            .report_contains("  | error[Absent/User]: [local] no build `b` (lookup)\n")
+            .member(
+                0,
+                ErrorMatcher::constraint()
+                    .message_eq("[local] bad segment (name)")
+                    .frame_contains("reading `a`"),
+            )
+            .member(
+                1,
+                ErrorMatcher::absent().message_eq("[local] no build `b` (lookup)"),
+            )
+            .assert(&e);
+        assert_eq!(
+            e.problem_lines(),
+            "[local] bad segment (name)\n[local] no build `b` (lookup)"
+        );
     }
 }

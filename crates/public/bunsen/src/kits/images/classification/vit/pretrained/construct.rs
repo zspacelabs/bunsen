@@ -4,21 +4,25 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::vit::{
             ViTContractConfig,
             interop::timm::{
                 load_vit,
+                try_with_timm_config,
                 vit_contract_config,
             },
             pretrained::VIT_KIT,
         },
         support::{
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
             timm::interop::TimmModelConfigMirror,
         },
@@ -38,27 +42,35 @@ use crate::{
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
 /// ([`vit_contract_config`]): its architecture, classes, pool and size.
-pub type ViTConstructConfig = TimmConstructConfig<ViTContractConfig>;
+pub type ViTConstructConfig = ImageConstructConfig<ViTContractConfig>;
 
-impl TimmImageContract for ViTContractConfig {
+impl ImageKitContract for ViTContractConfig {
     type Model = VisionEncoderModel;
 
+    const CATALOG_CONTRACT: &'static str = super::VIT_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "ViTConstructConfig";
     const KIT: &'static str = VIT_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.num_classes
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.num_classes)
     }
 
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
         vit_contract_config(config)
     }
 
+    fn try_with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        try_with_timm_config(self, config)
+    }
+
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<VisionEncoderModel> {
         load_vit(loaded, config, device, policy)
     }

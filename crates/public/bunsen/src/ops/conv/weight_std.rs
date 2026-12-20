@@ -16,7 +16,7 @@ use burn::{
 /// `conv`'s forward over `input` with its weight standardized: each output
 /// channel's filter shifted to mean 0 and scaled to variance 1 (the biased
 /// variance, `eps` added under the root), as timm's `StdConv2d` does it
-/// (weight standardization, [arXiv:1903.10520](https://arxiv.org/abs/1903.10520);
+/// (weight standardization, [Qiao et al. 2019][ref:qiao2019];
 /// `BiT`'s convs, eps 1e-8). The stored weight is unchanged.
 ///
 /// # Arguments
@@ -32,6 +32,8 @@ use burn::{
 /// # Panics
 ///
 /// For a `Same`-padded conv, whose padding burn computes privately.
+///
+/// [ref:qiao2019]: https://arxiv.org/abs/1903.10520
 pub fn weight_standardized_conv2d(
     conv: &Conv2d,
     input: Tensor<4>,

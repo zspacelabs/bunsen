@@ -5,7 +5,13 @@
 //! `contract.yml` beside the loader (`{KIT}_CONTRACT`). A fragment is a map
 //! of `$contracts` entries: the kit's contract, its variants and its types
 //! ([`catalog_format`](crate::data::catalog::catalog_format)).
-//! The catalog builder gathers every kit's fragment into the base catalog's
+//! Kits whose loaders read the same slots share an abstract contract, written
+//! in the tier they share (`timm-classifier` in
+//! [`timm::interop`](crate::kits::images::support::timm::interop),
+//! `yolo-dense` in
+//! [`ultralytics::interop`](crate::kits::images::support::ultralytics::interop)),
+//! which each kit's contract extends with `$base`, keeping its own name.
+//! The catalog builder gathers every fragment into the base catalog's
 //! `$contracts` section, so the built catalog's contracts are the ones the
 //! loaders are written against, and each kit's tests hold its fragment to the
 //! resource keys and formats the kit reads.
@@ -102,9 +108,33 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                     YOLO_CLS_KIT,
                 },
             },
+            depth::{
+                depth_anything::pretrained::{
+                    DEPTH_ANYTHING_CONTRACT,
+                    DEPTH_ANYTHING_KIT,
+                },
+                yolo::pretrained::{
+                    YOLO_DEPTH_CONTRACT,
+                    YOLO_DEPTH_KIT,
+                },
+            },
             detection::yolo::pretrained::{
                 YOLO_DET_CONTRACT,
                 YOLO_DET_KIT,
+            },
+            segmentation::yolo::pretrained::{
+                YOLO_SEM_CONTRACT,
+                YOLO_SEM_KIT,
+            },
+            support::{
+                timm::interop::{
+                    TIMM_CLASSIFIER_CONTRACT,
+                    TIMM_KIT,
+                },
+                ultralytics::interop::{
+                    ULTRALYTICS_KIT,
+                    YOLO_DENSE_CONTRACT,
+                },
             },
         },
         language::{
@@ -161,6 +191,7 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
             crate::data::datasets::WEBDATASET_SHARDS_CONTRACT,
         ),
         contract(LAYA_KIT, LAYA_CONTRACT),
+        contract(TIMM_KIT, TIMM_CLASSIFIER_CONTRACT),
         contract(RESNET_KIT, RESNET_CONTRACT),
         contract(REGNET_KIT, REGNET_CONTRACT),
         contract(RESNETV2_KIT, RESNETV2_CONTRACT),
@@ -175,7 +206,11 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(SWIN_V1_KIT, SWIN_V1_CONTRACT),
         contract(SWIN_V2_KIT, SWIN_V2_CONTRACT),
         contract(YOLO_CLS_KIT, YOLO_CLS_CONTRACT),
+        contract(ULTRALYTICS_KIT, YOLO_DENSE_CONTRACT),
         contract(YOLO_DET_KIT, YOLO_DET_CONTRACT),
+        contract(YOLO_SEM_KIT, YOLO_SEM_CONTRACT),
+        contract(YOLO_DEPTH_KIT, YOLO_DEPTH_CONTRACT),
+        contract(DEPTH_ANYTHING_KIT, DEPTH_ANYTHING_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),
         contract(LLAMA_KIT, LLAMA_CONTRACT),
         contract(MLLAMA_KIT, MLLAMA_CONTRACT),
@@ -278,6 +313,7 @@ pub fn contracts_section(contracts: &[KitCatalogContract]) -> BunsenResult<Order
 #[cfg(any(test, feature = "testing"))]
 pub mod testing {
     use alloc::{
+        collections::BTreeMap,
         format,
         string::{
             String,
@@ -291,24 +327,45 @@ pub mod testing {
         BunsenCatalog,
         BunsenCatalogStack,
         document::CatalogEntry,
+        name::CatalogName,
     };
 
     /// `yaml`'s contracts as lines, one per slot, after it loads as a base
-    /// catalog: `{contract}: {slot} [{formats}]` for a resource slot,
+    /// catalog with bunsen's formats
+    /// ([`builtin_formats`](crate::data::catalog::builtin::builtin_formats)),
+    /// so each slot's formats are declared ones, and with every gathered
+    /// fragment ([`kit_catalog_contracts`]), so a `$base` it names resolves:
+    /// `{contract}: {slot} [{formats}]` for a resource slot,
     /// `{contract}: {slot}: {type}` for an argument slot, a `?` after an
     /// optional slot's name, and `{contract}: abstract` for an abstract
-    /// contract; a variant's contract is its path (`qwen3-asr/stated`).
+    /// contract; a variant's contract is its path (`qwen3-asr/stated`). A
+    /// contract that extends a base lists the base's slots with its own, as
+    /// its loader reads them; a variant lists only the slots it adds.
     pub fn contract_lines(yaml: &'static str) -> Vec<String> {
-        let section = contracts_section(&[KitCatalogContract { kit: "test", yaml }]).unwrap();
-        let catalog = BunsenCatalog::from_node(OrderedNode::Map(alloc::vec![(
-            "$contracts".to_string(),
-            section,
-        )]))
-        .unwrap();
+        let mut fragments: Vec<KitCatalogContract> = kit_catalog_contracts()
+            .into_iter()
+            .filter(|c| c.yaml != yaml)
+            .collect();
+        fragments.push(KitCatalogContract { kit: "test", yaml });
+        let section = |fragments: &[KitCatalogContract]| {
+            BunsenCatalog::from_node(OrderedNode::Map(alloc::vec![
+                (
+                    "$contracts".to_string(),
+                    contracts_section(fragments).unwrap()
+                ),
+                (
+                    "$formats".to_string(),
+                    crate::data::catalog::builtin::builtin_formats().unwrap()
+                ),
+            ]))
+            .unwrap()
+        };
         let mut stack = BunsenCatalogStack::new();
-        stack.push("contracts", None, catalog.clone()).unwrap();
+        stack.push("contracts", None, section(&fragments)).unwrap();
+        let own = section(&[KitCatalogContract { kit: "test", yaml }]);
 
         fn walk(
+            stack: &BunsenCatalogStack,
             prefix: &str,
             entries: &[CatalogEntry],
             lines: &mut Vec<String>,
@@ -325,23 +382,60 @@ pub mod testing {
                 if contract.abstract_ {
                     lines.push(format!("{path}: abstract"));
                 }
-                for (slot, spec) in &contract.resources {
+                let name = CatalogName::contracts_root().join(&CatalogName::parse(&path).unwrap());
+                let lineage = if contract.base.is_some() {
+                    stack.contract_lineage(&name)
+                } else {
+                    alloc::vec![(name, contract)]
+                };
+                let resources: BTreeMap<_, _> =
+                    lineage.iter().flat_map(|(_, c)| &c.resources).collect();
+                let args: BTreeMap<_, _> = lineage.iter().flat_map(|(_, c)| &c.args).collect();
+                for (slot, spec) in resources {
                     let optional = if spec.optional { "?" } else { "" };
                     lines.push(format!(
                         "{path}: {slot}{optional} [{}]",
                         spec.formats.join(", ")
                     ));
                 }
-                for (slot, spec) in &contract.args {
+                for (slot, spec) in args {
                     let optional = if spec.optional { "?" } else { "" };
                     lines.push(format!("{path}: {slot}{optional}: {}", spec.type_expr));
                 }
-                walk(&path, &contract.children, lines);
+                walk(stack, &path, &contract.children, lines);
             }
         }
         let mut lines = Vec::new();
-        walk("", catalog.contracts.as_deref().unwrap_or(&[]), &mut lines);
+        walk(
+            &stack,
+            "",
+            own.contracts.as_deref().unwrap_or(&[]),
+            &mut lines,
+        );
         lines
+    }
+
+    /// Asserts that the contract `name` of `yaml` (a kit's `contract.yml`)
+    /// has exactly `slots`, in order: its [`contract_lines`] without the
+    /// `{name}: ` they open with (`checkpoint [safetensors,
+    /// safetensors-index]`). The lines of the file's other contracts are
+    /// not held.
+    ///
+    /// # Panics
+    /// When the slots differ, or the file has no contract `name`.
+    #[track_caller]
+    pub fn assert_contract_slots(
+        yaml: &'static str,
+        name: &str,
+        slots: &[String],
+    ) {
+        let opening = format!("{name}: ");
+        let found: Vec<String> = contract_lines(yaml)
+            .into_iter()
+            .filter_map(|line| line.strip_prefix(&opening).map(ToString::to_string))
+            .collect();
+        assert!(!found.is_empty(), "no contract `{name}`");
+        assert_eq!(found, slots, "`{name}`'s slots");
     }
 }
 
@@ -360,6 +454,25 @@ mod tests {
         assert!(section.len() >= contracts.len());
         for contract in &contracts {
             assert!(!testing::contract_lines(contract.yaml).is_empty());
+        }
+    }
+
+    /// Every compiled kit's tag is snake case: lowercase letters and digits
+    /// in words joined by single underscores, a letter first (`qwen3_5`).
+    #[test]
+    fn test_every_kit_tag_is_snake_case() {
+        for contract in kit_catalog_contracts() {
+            let kit = contract.kit;
+            assert!(
+                kit.starts_with(|c: char| c.is_ascii_lowercase())
+                    && kit.split('_').all(|word| {
+                        !word.is_empty()
+                            && word
+                                .chars()
+                                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+                    }),
+                "`{kit}` is not snake case"
+            );
         }
     }
 

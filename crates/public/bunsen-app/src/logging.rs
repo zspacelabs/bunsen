@@ -6,8 +6,10 @@ use std::sync::{
 };
 
 use bunsen::errors::{
-    BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
+    WithOkOrPanic,
 };
 use env_logger::{
     Builder,
@@ -45,7 +47,7 @@ fn target_prefixes_lock() -> MutexGuard<'static, Vec<String>> {
 /// Adds `prefix` to the target prefixes logged at a [`LogPolicy`]'s `ours`
 /// level; adding a prefix twice keeps one copy.
 ///
-/// An app adds its own crate from `main()`, before any [`LogArgs::init`]:
+/// An app adds its own crate from `main()`, before any [`LogArgs::try_init`]:
 ///
 /// ```rust
 /// bunsen_app::logging::add_target_prefix(env!("CARGO_CRATE_NAME"));
@@ -115,12 +117,12 @@ impl LogPolicy {
 /// fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///    bunsen_app::logging::add_target_prefix(env!("CARGO_CRATE_NAME"));
 ///    let args = Args::parse();
-///    args.logging.init(LogPolicy::new(LevelFilter::Info, LevelFilter::Warn))?;
+///    args.logging.try_init(LogPolicy::new(LevelFilter::Info, LevelFilter::Warn))?;
 ///
 ///    ...
 /// }
 /// ```
-#[derive(clap::Args, Debug)]
+#[derive(clap::Args, Debug, Default)]
 pub struct LogArgs {
     /// Silence log messages.
     #[clap(short, long)]
@@ -143,9 +145,9 @@ impl LogArgs {
     /// * `policy` - the default levels, used when `RUST_LOG` is not set.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal), with the
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint), with the
     /// `log::SetLoggerError` as the cause, if a logger is already installed.
-    pub fn init(
+    pub fn try_init(
         &self,
         policy: LogPolicy,
     ) -> BunsenResult<()> {
@@ -154,9 +156,22 @@ impl LogArgs {
         if let Ok(style) = std::env::var(DEFAULT_WRITE_STYLE_ENV) {
             builder.parse_write_style(&style);
         }
-        builder
-            .try_init()
-            .map_err(|e| BunsenError::illegal("a logger is already installed").with_cause(e))
+        builder.try_init().or_category(
+            BunsenErrorCategory::Constraint,
+            "a logger is already installed",
+        )
+    }
+
+    /// [`try_init`](Self::try_init), in a process with no logger installed.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when a logger is already installed.
+    pub fn init(
+        &self,
+        policy: LogPolicy,
+    ) {
+        self.try_init(policy).ok_or_panic()
     }
 
     /// The logger builder for `policy` over `prefixes`, with `rust_log` as

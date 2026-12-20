@@ -1,8 +1,13 @@
 //! # Constructing an Mllama pretrained
-use burn::tensor::Device;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::FloatDType,
+};
 
 use super::{
     CHECKPOINT,
+    DEFAULT_MLLAMA_MODEL,
+    MLLAMA_CATALOG_CONTRACT,
     MLLAMA_KIT,
 };
 pub use crate::kits::support::construct::{
@@ -11,11 +16,8 @@ pub use crate::kits::support::construct::{
     TOKENIZER_CONFIG,
 };
 use crate::{
-    data::{
-        catalog::presets::ResolvedPresetSet,
-        formats::LoadPolicy,
-        resources::LoadedResourceSet,
-    },
+    burner::module::CanonicalKeys,
+    data::formats::NamedTensorsApplied,
     errors::BunsenResult,
     kits::{
         language::generation::mllama::{
@@ -24,17 +26,13 @@ use crate::{
                 MllamaConfig,
             },
             interop::transformers::{
-                load_mllama,
                 mllama_config,
+                mllama_rekey,
             },
         },
         support::{
             construct::LmConstruct,
-            pretrained::{
-                ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
-            },
+            pretrained::TransformersLmKit,
             transformers::interop::TransformersConfigJson,
         },
     },
@@ -61,7 +59,9 @@ impl TransformersLmKit for MllamaConstructConfig {
     type Config = MllamaConfig;
     type Model = Mllama;
 
+    const CATALOG_CONTRACT: &'static str = MLLAMA_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_MLLAMA_MODEL;
     const KIT: &'static str = MLLAMA_KIT;
     const NAME: &'static str = "Mllama";
 
@@ -69,28 +69,17 @@ impl TransformersLmKit for MllamaConstructConfig {
         mllama_config(c)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
-        config: &MllamaConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<Mllama> {
-        load_mllama(loaded, config, device, policy)
-    }
-
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one, and the chat template its `tokenizer_config.json` holds,
-    /// probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-            ],
-            &ResolvedPresetSet::default(),
-        )
+    /// Loads a checkpoint named as the Hub's
+    /// `MllamaForConditionalGeneration` into `model`, under [`mllama_rekey`]
+    /// then `model`'s canonical keys.
+    fn load_tensors(
+        _config: &MllamaConfig,
+        model: &mut Mllama,
+        tensors: Vec<PackTensor>,
+        dtype: Option<FloatDType>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        let rekey = mllama_rekey().then(model.canonical_rekey());
+        rekey.load(model, tensors, dtype)
     }
 }
 
@@ -115,7 +104,7 @@ mod tests {
     /// format (`gguf`) is `Unsupported`.
     #[test]
     fn test_the_hook_follows_the_kind() {
-        let mut row = crate::data::catalog::BuiltinCatalog::get()
+        let mut row = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("meta/llama-3.2-11b-vision-instruct")
             .unwrap()
@@ -143,7 +132,7 @@ mod tests {
                 SamplingPolicy,
             },
         };
-        let factory = default_mllama_factory().unwrap();
+        let factory = default_mllama_factory();
         let sampled = Some(SamplingPolicy {
             temperature: 0.6,
             top_k: None,

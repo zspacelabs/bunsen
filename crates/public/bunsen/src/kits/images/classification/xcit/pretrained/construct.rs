@@ -4,21 +4,25 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::xcit::{
-            XcitContractConfig,
+            XCiTContractConfig,
             interop::timm::{
                 load_xcit,
+                try_with_xcit_timm_config,
                 xcit_contract_config,
             },
             pretrained::XCIT_KIT,
         },
         support::{
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
             timm::interop::TimmModelConfigMirror,
         },
@@ -38,27 +42,35 @@ use crate::{
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
 /// ([`xcit_contract_config`]): its architecture, classes, pool and size.
-pub type XcitConstructConfig = TimmConstructConfig<XcitContractConfig>;
+pub type XCiTConstructConfig = ImageConstructConfig<XCiTContractConfig>;
 
-impl TimmImageContract for XcitContractConfig {
+impl ImageKitContract for XCiTContractConfig {
     type Model = VisionEncoderModel;
 
-    const CONSTRUCT: &'static str = "XcitConstructConfig";
+    const CATALOG_CONTRACT: &'static str = super::XCIT_CATALOG_CONTRACT;
+    const CONSTRUCT: &'static str = "XCiTConstructConfig";
     const KIT: &'static str = XCIT_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.num_classes
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.num_classes)
     }
 
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
         xcit_contract_config(config)
     }
 
+    fn try_with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        try_with_xcit_timm_config(self, config)
+    }
+
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<VisionEncoderModel> {
         load_xcit(loaded, config, device, policy)
     }

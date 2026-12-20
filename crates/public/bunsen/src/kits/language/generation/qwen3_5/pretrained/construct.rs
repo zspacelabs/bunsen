@@ -1,39 +1,27 @@
 //! # Constructing a Qwen3.5 pretrained
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::Device,
-};
-
 use super::{
     CHECKPOINT,
+    DEFAULT_QWEN3_5_MODEL,
+    QWEN3_5_CATALOG_CONTRACT,
     QWEN3_5_KIT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
-    data::{
-        catalog::presets::ResolvedPresetSet,
-        formats::{
-            LoadPolicy,
-            NamedTensorsApplied,
-        },
-        resources::LoadedResourceSet,
-    },
+    burner::module::Rekey,
     errors::BunsenResult,
     kits::{
         language::generation::qwen3_5::{
             Qwen3_5ContractConfig,
             interop::transformers::{
-                check_qwen3_5_tensors,
-                load_qwen3_5,
                 qwen3_5_config,
+                qwen3_5_rekey,
             },
         },
         support::{
             construct::LmConstruct,
             pretrained::{
                 ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
+                TransformersLmDecoderKit,
             },
             transformers::interop::TransformersConfigJson,
         },
@@ -46,24 +34,26 @@ pub const END_OF_TEXT: &str = "<|endoftext|>";
 
 /// How a Qwen3.5 pretrained is built: its safetensors checkpoint (one file or
 /// shards) read into the geometry its `config.json` gives
-/// ([`qwen3_5_config`]), or else the prefab its row names,
+/// ([`qwen3_5_config`]),
 /// in the dtype the load policy resolves; bundled with the positions the
 /// `config.json` says it was trained on, and every file of the checkpoint by
 /// its key.
 ///
 /// The Qwen3.5 kit's construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
-/// [`TransformersLmKit`].
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`].
 /// [`default_qwen3_5_factory`](super::default_qwen3_5_factory) attaches it; a
 /// caller never builds one.
 #[derive(Clone, Debug, Default)]
 pub struct Qwen3_5ConstructConfig;
 
-impl TransformersLmKit for Qwen3_5ConstructConfig {
+impl TransformersLmDecoderKit for Qwen3_5ConstructConfig {
     type Config = Qwen3_5ContractConfig;
-    type Model = LmDecoderModel;
 
+    const CATALOG_CONTRACT: &'static str = QWEN3_5_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_QWEN3_5_MODEL;
     const KIT: &'static str = QWEN3_5_KIT;
     const NAME: &'static str = "Qwen3.5";
 
@@ -71,42 +61,26 @@ impl TransformersLmKit for Qwen3_5ConstructConfig {
         qwen3_5_config(c)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
+    /// [`qwen3_5_rekey`] of `config`.
+    fn rekey(
         config: &Qwen3_5ContractConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<LmDecoderModel> {
-        load_qwen3_5(loaded, config, device, policy)
+        _model: &LmDecoderModel,
+    ) -> Rekey {
+        qwen3_5_rekey(config)
     }
 
-    /// `tensors`, a checkpoint's header, held to `model`
-    /// ([`check_qwen3_5_tensors`]).
-    fn check_tensors(
-        config: &Qwen3_5ContractConfig,
-        model: &LmDecoderModel,
-        tensors: Vec<PackTensor>,
-    ) -> BunsenResult<NamedTensorsApplied> {
-        check_qwen3_5_tensors(model, config, tensors)
-    }
-
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one; its `tokenizer_config.json`'s `eos_token` and
-    /// [`END_OF_TEXT`] (the stop tokens, joined) and chat template; and its
-    /// `chat_template.jinja`, when it has one; probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG),
-                ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG).with_token(END_OF_TEXT),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-                ProbeSpec::into_base("chat_template", CHAT_TEMPLATE),
-            ],
-            &ResolvedPresetSet::default(),
-        )
+    /// Its `generation_config.json`, when it has one; its
+    /// `tokenizer_config.json`'s `eos_token` and [`END_OF_TEXT`] (the stop
+    /// tokens, joined) and chat template; and its `chat_template.jinja`, when
+    /// it has one; probed into the base.
+    fn probes() -> Vec<ProbeSpec> {
+        vec![
+            ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
+            ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG),
+            ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG).with_token(END_OF_TEXT),
+            ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
+            ProbeSpec::into_base("chat_template", CHAT_TEMPLATE),
+        ]
     }
 }
 
@@ -127,7 +101,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         Qwen3_5ConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("qwen/qwen3.5-0.8b")
                 .unwrap()
@@ -135,14 +109,14 @@ mod tests {
         )
         .unwrap();
         Qwen3_5ConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("qwen/qwen3.5-9b")
                 .unwrap()
                 .resource_set(),
         )
         .unwrap();
-        let mut gguf = crate::data::catalog::BuiltinCatalog::get()
+        let mut gguf = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("qwen/qwen3.5-0.8b")
             .unwrap()
@@ -161,7 +135,7 @@ mod tests {
     /// `thinking-mode` axis switches either.
     #[test]
     fn test_the_generation_presets() {
-        let factory = default_qwen3_5_factory().unwrap();
+        let factory = default_qwen3_5_factory();
         let resolve = |spec: &str| {
             factory
                 .resolve_presets(spec, &LmPolicy::default())

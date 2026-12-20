@@ -1,0 +1,7 @@
+# `BunsenError::other` is the bail-out for code that cannot classify a foreign
+# error: kept for downstream crates, refused inside bunsen, where every error
+# has a category (`bunsen_errors` crate docs, "Choosing the category"). The
+# path is the method's definition, in `bunsen-errors`.
+disallowed-methods = [
+    { path = "bunsen_errors::BunsenError::other", reason = "give the error its category: `from_cause(category, e)`, or a constructor" },
+]

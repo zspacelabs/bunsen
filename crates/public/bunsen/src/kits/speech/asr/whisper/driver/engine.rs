@@ -71,12 +71,12 @@ use crate::{
 /// Set the language, task, timestamps, search and fallback ladder here, then
 /// build the engine over a loaded [`WhisperConstruct`](crate::kits::speech::asr::whisper::WhisperConstruct) with
 /// [`try_init`](Self::try_init), and the driver over the engine and an
-/// [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy) with [`AsrStreamDriver::new`](crate::kits::speech::asr::driver::AsrStreamDriver::new), as for every ASR engine.
+/// [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy) with [`AsrStreamDriver::try_new`](crate::kits::speech::asr::driver::AsrStreamDriver::try_new), as for every ASR engine.
 /// A bare model is a construct through [`WhisperConstruct::from_model`](crate::kits::speech::asr::whisper::WhisperConstruct::from_model), or
 /// [`WhisperConstruct::new`](crate::kits::speech::asr::whisper::WhisperConstruct::new) with an explicit token layout. The engine keeps
 /// a copy of this config; the driver opens a
 /// [`WhisperStreamContext`](super::WhisperStreamContext) per stream with
-/// [`new_context`](super::WhisperStreamDriver::new_context).
+/// [`try_new_context`](super::WhisperStreamDriver::try_new_context).
 #[derive(Config, Debug)]
 pub struct WhisperEngineConfig {
     /// The language of the speech, as a
@@ -174,15 +174,15 @@ impl WhisperEngineConfig {
     /// either. Several engines over one construct are `Arc::clone`s of it.
     ///
     /// # Errors
-    /// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the layout
+    /// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the layout
     ///   does not fit the model or its vocabulary (see
     ///   [`WhisperConstruct::try_validate`](crate::kits::speech::asr::whisper::WhisperConstruct::try_validate)), if a language or task is given
     ///   for an English-only layout, or if the configuration breaks a rule: a
     ///   zero `search.beam_size` or `fallback.ladder.best_of`, no fallback
     ///   temperature, or a `search.patience` that collects no candidates. A
     ///   broken field rule carries a [`ConstraintError`].
-    /// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup) if the language is
-    ///   not one the layout has (see [`WhisperTokenLayout::sot_sequence`]).
+    /// - [`Absent`](crate::errors::BunsenErrorCategory::Absent) if the language
+    ///   is not one the layout has (see [`WhisperTokenLayout::sot_sequence`]).
     /// - As [`LogMelFrontEndConfig::try_init_audio_converter`] for the model's
     ///   front end.
     pub fn try_init(
@@ -680,7 +680,7 @@ impl AsrEngine for WhisperEngine {
         1
     }
 
-    fn new_features(&self) -> BunsenResult<LogMelFeatures> {
+    fn try_new_features(&self) -> BunsenResult<LogMelFeatures> {
         Ok(LogMelFeatures::new(
             self.audio_converter.clone(),
             self.devices()[0].clone(),

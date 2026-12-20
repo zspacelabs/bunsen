@@ -2,7 +2,9 @@
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::tokens::Detokenizer,
 };
@@ -35,22 +37,23 @@ impl ParakeetVocabulary {
     /// Reads the `labels` of a `NeMo` model config (`config.json`).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when `json` does not parse, or has no `labels` array of strings.
     pub fn from_nemo_config(json: &str) -> BunsenResult<Self> {
-        let value: serde_json::Value = serde_json::from_str(json).map_err(|e| {
-            BunsenError::invalid_resource("a NeMo config that is not JSON").with_cause(e)
-        })?;
+        let value: serde_json::Value = serde_json::from_str(json).or_category(
+            BunsenErrorCategory::Malformed,
+            "a NeMo config that is not JSON",
+        )?;
         let labels = value
             .get("labels")
             .and_then(|l| l.as_array())
-            .ok_or_else(|| BunsenError::invalid_resource("a NeMo config without `labels`"))?;
+            .ok_or_else(|| BunsenError::malformed("a NeMo config without `labels`"))?;
         let pieces = labels
             .iter()
             .map(|p| {
-                p.as_str().map(str::to_string).ok_or_else(|| {
-                    BunsenError::invalid_resource("a NeMo label that is not a string")
-                })
+                p.as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| BunsenError::malformed("a NeMo label that is not a string"))
             })
             .collect::<BunsenResult<Vec<_>>>()?;
         Ok(Self::new(pieces))
@@ -60,20 +63,19 @@ impl ParakeetVocabulary {
     /// `model.vocab`, a `{ piece: id }` map over contiguous ids.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when `json` does not parse, has no `model.vocab` map, or its ids are
     /// not `0..len`.
     pub fn from_tokenizer_json(json: &str) -> BunsenResult<Self> {
-        let value: serde_json::Value = serde_json::from_str(json).map_err(|e| {
-            BunsenError::invalid_resource("a tokenizer.json that is not JSON").with_cause(e)
-        })?;
+        let value: serde_json::Value = serde_json::from_str(json).or_category(
+            BunsenErrorCategory::Malformed,
+            "a tokenizer.json that is not JSON",
+        )?;
         let vocab = value
             .get("model")
             .and_then(|m| m.get("vocab"))
             .and_then(|v| v.as_object())
-            .ok_or_else(|| {
-                BunsenError::invalid_resource("a tokenizer.json without `model.vocab`")
-            })?;
+            .ok_or_else(|| BunsenError::malformed("a tokenizer.json without `model.vocab`"))?;
         let mut pieces = vec![None; vocab.len()];
         for (piece, id) in vocab {
             let id = id
@@ -81,7 +83,7 @@ impl ParakeetVocabulary {
                 .map(|id| id as usize)
                 .filter(|&id| id < pieces.len())
                 .ok_or_else(|| {
-                    BunsenError::invalid_resource(format!(
+                    BunsenError::malformed(format!(
                         "tokenizer.json: `{piece}` has id {id}, outside 0..{}",
                         pieces.len()
                     ))
@@ -91,7 +93,7 @@ impl ParakeetVocabulary {
         let pieces = pieces
             .into_iter()
             .collect::<Option<Vec<_>>>()
-            .ok_or_else(|| BunsenError::invalid_resource("tokenizer.json: the ids have a gap"))?;
+            .ok_or_else(|| BunsenError::malformed("tokenizer.json: the ids have a gap"))?;
         Ok(Self::new(pieces))
     }
 
@@ -130,7 +132,7 @@ impl ParakeetVocabulary {
         let mut text = String::new();
         for id in ids {
             let piece = self.piece(id).ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
+                BunsenError::malformed(format!(
                     "token id {id} is outside the {}-piece vocabulary",
                     self.len()
                 ))
@@ -148,7 +150,7 @@ impl ParakeetVocabulary {
     /// spaces, and the leading space of the first word trimmed.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// if an id is outside the vocabulary.
     pub fn transcript(
         &self,
@@ -167,8 +169,8 @@ impl Detokenizer for ParakeetVocabulary {
         let ids = ids
             .iter()
             .map(|&id| {
-                usize::try_from(id).map_err(|_| {
-                    BunsenError::invalid_resource(format!("token id {id} is negative"))
+                usize::try_from(id).or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("token id {id} is negative")
                 })
             })
             .collect::<BunsenResult<Vec<_>>>()?;
@@ -199,7 +201,7 @@ mod tests {
 
     /// `transcript` drops special pieces and trims the leading space, while
     /// `detokenize` renders every piece, specials included; an id outside the
-    /// vocabulary, or a negative one, is `InvalidResource`.
+    /// vocabulary, or a negative one, is `Malformed`.
     #[test]
     fn test_transcript_and_detokenize() {
         let vocab = toy();
@@ -208,13 +210,13 @@ mod tests {
         assert!(!vocab.is_special(6), "a lone `<` is a piece, not a special");
         assert_eq!(vocab.transcript(&[1, 2, 3, 4, 5, 0]).unwrap(), "the moon.");
         assert_eq!(vocab.detokenize(&[2, 1, 6]).unwrap(), " the<|endoftext|><");
-        ErrorMatcher::invalid_resource().assert_err(&vocab.transcript(&[7]));
-        ErrorMatcher::invalid_resource().assert_err(&vocab.detokenize(&[-1]));
+        ErrorMatcher::malformed().assert_err(&vocab.transcript(&[7]));
+        ErrorMatcher::malformed().assert_err(&vocab.detokenize(&[-1]));
     }
 
     /// The NeMo config and the `tokenizer.json` readers build the same
     /// vocabulary; a config without labels, or a vocabulary with an id gap, is
-    /// `InvalidResource`.
+    /// `Malformed`.
     #[test]
     fn test_readers_agree() {
         let nemo = r#"{"labels": ["<unk>", "▁a", "b"], "other": 1}"#;
@@ -224,8 +226,8 @@ mod tests {
         assert_eq!(a, b);
         assert_eq!(a.transcript(&[1, 2]).unwrap(), "ab");
 
-        ErrorMatcher::invalid_resource().assert_err(&ParakeetVocabulary::from_nemo_config("{}"));
+        ErrorMatcher::malformed().assert_err(&ParakeetVocabulary::from_nemo_config("{}"));
         let gap = r#"{"model": {"vocab": {"a": 0, "b": 2}}}"#;
-        ErrorMatcher::invalid_resource().assert_err(&ParakeetVocabulary::from_tokenizer_json(gap));
+        ErrorMatcher::malformed().assert_err(&ParakeetVocabulary::from_tokenizer_json(gap));
     }
 }

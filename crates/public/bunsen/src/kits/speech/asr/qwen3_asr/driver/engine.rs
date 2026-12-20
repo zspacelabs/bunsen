@@ -54,7 +54,7 @@ pub type Qwen3AsrStreamContext = AsrStreamContext<Qwen3AsrEngine>;
 ///   under the window's [`MaxLevel`], scaled, and padded with silence to the
 ///   front end's chunk. A window is at most the construct's
 ///   [`max_window`](Qwen3AsrConstruct::max_window) of frames by default, and
-///   never more ([`with_window_seconds`](Self::with_window_seconds)).
+///   never more ([`try_with_window_seconds`](Self::try_with_window_seconds)).
 /// - **Decode:**
 ///   [`transcribe_features`](Qwen3AsrConstruct::transcribe_features), one
 ///   window at a time: the greedy decoder takes one prompt. A reply's
@@ -96,9 +96,9 @@ impl Qwen3AsrEngine {
     /// one cut at a quiet point.
     ///
     /// # Errors
-    /// As [`with_window_seconds`](Self::with_window_seconds), for the
+    /// As [`try_with_window_seconds`](Self::try_with_window_seconds), for the
     /// policy's window.
-    pub fn new(construct: Arc<Qwen3AsrConstruct>) -> BunsenResult<Self> {
+    pub fn try_new(construct: Arc<Qwen3AsrConstruct>) -> BunsenResult<Self> {
         let device = construct.model.devices()[0].clone();
         let seconds = construct.policy.window_seconds;
         let window_frames = Self::window_frames_for(&construct, seconds)?;
@@ -136,12 +136,12 @@ impl Qwen3AsrEngine {
     /// frames.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError) cause, if that is
     /// under one frame, or over
     /// [`max_window`](Qwen3AsrConstruct::max_window), the most the model was
     /// trained on.
-    pub fn with_window_seconds(
+    pub fn try_with_window_seconds(
         mut self,
         seconds: f64,
     ) -> BunsenResult<Self> {
@@ -153,14 +153,14 @@ impl Qwen3AsrEngine {
     /// frames.
     ///
     /// # Errors
-    /// As [`with_window_seconds`](Self::with_window_seconds).
+    /// As [`try_with_window_seconds`](Self::try_with_window_seconds).
     fn window_frames_for(
         construct: &Qwen3AsrConstruct,
         seconds: f64,
     ) -> BunsenResult<usize> {
         let front_end = &construct.front_end;
         window_frames_in(
-            "Qwen3AsrEngine::with_window_seconds",
+            "Qwen3AsrEngine::try_with_window_seconds",
             seconds,
             front_end.sample_rate(),
             front_end.hop(),
@@ -280,7 +280,7 @@ impl AsrEngine for Qwen3AsrEngine {
         1
     }
 
-    fn new_features(&self) -> BunsenResult<LogMelFeatures> {
+    fn try_new_features(&self) -> BunsenResult<LogMelFeatures> {
         Ok(LogMelFeatures::new(
             self.construct.front_end.converter.clone(),
             self.device.clone(),
@@ -375,7 +375,7 @@ mod tests {
                         StreamClock,
                         TimedTokens,
                         TranscriptEvent,
-                        testing::check_streams_through_the_core,
+                        testing::assert_streams_through_the_core,
                     },
                     qwen3_asr::{
                         Qwen3AsrGreedyDecoderConfig,
@@ -441,12 +441,12 @@ mod tests {
     #[serial]
     fn test_window_seconds() {
         let (device, _memory) = guarded_performance_device();
-        let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
+        let engine = Qwen3AsrEngine::try_new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
         assert_eq!(engine.window_frames(), 3000);
         let frames = |seconds| {
             engine
                 .clone()
-                .with_window_seconds(seconds)
+                .try_with_window_seconds(seconds)
                 .unwrap()
                 .window_frames()
         };
@@ -460,15 +460,15 @@ mod tests {
     #[serial]
     fn test_window_out_of_range_is_illegal() {
         let (device, _memory) = guarded_performance_device();
-        let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
+        let engine = Qwen3AsrEngine::try_new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
         for seconds in [30.5, 0.001, -1.0, f64::NAN, f64::INFINITY] {
-            let error = engine.clone().with_window_seconds(seconds).unwrap_err();
+            let error = engine.clone().try_with_window_seconds(seconds).unwrap_err();
             // {seconds}
-            ErrorMatcher::illegal().assert(&error);
+            ErrorMatcher::constraint().assert(&error);
             assert!(
                 error
                     .to_string()
-                    .contains("Qwen3AsrEngine::with_window_seconds.seconds"),
+                    .contains("Qwen3AsrEngine::try_with_window_seconds.seconds"),
                 "{error}"
             );
         }
@@ -482,7 +482,7 @@ mod tests {
     #[serial]
     fn test_packaging_matches_the_one_shot_front_end() {
         let (device, _memory) = guarded_performance_device();
-        let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
+        let engine = Qwen3AsrEngine::try_new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
         assert_eq!(engine.window_frames(), 3000);
         let samples = ToneConfig::Duration {
             seconds: 2.0,
@@ -497,7 +497,7 @@ mod tests {
             .unwrap();
         assert_eq!(one_shot.dims(), [16, 3000]);
 
-        let mut features = engine.new_features().unwrap();
+        let mut features = engine.try_new_features().unwrap();
         let mut frames: Vec<Tensor<3>> = features.push(&samples).unwrap().into_iter().collect();
         frames.extend(features.finish().unwrap());
         let frames = Tensor::cat(frames, 1);
@@ -536,7 +536,7 @@ mod tests {
 
     /// The toy engine, its text token 4 and its end token 5.
     fn lay_out_engine(device: &Device) -> Qwen3AsrEngine {
-        Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], device))).unwrap()
+        Qwen3AsrEngine::try_new(Arc::new(toy_construct(4, vec![5], device))).unwrap()
     }
 
     /// A reply's transcript is one segment over the window, and a reply
@@ -592,7 +592,7 @@ mod tests {
     }
 
     /// `text` spells token ids through the vocabulary, and refuses a
-    /// negative id as `InvalidResource`.
+    /// negative id as `Malformed`.
     #[test]
     #[serial]
     fn test_text() {
@@ -600,7 +600,7 @@ mod tests {
         let engine = lay_out_engine(&device);
 
         assert_eq!(engine.text(&[12, 13]).unwrap().as_deref(), Some("t12t13"));
-        ErrorMatcher::invalid_resource().assert_err(&engine.text(&[-1]));
+        ErrorMatcher::malformed().assert_err(&engine.text(&[-1]));
     }
 
     /// Streamed in pieces under the offline policy, a clip shorter than a
@@ -612,14 +612,14 @@ mod tests {
         // No end token, and a text token the model cannot produce: every
         // reply is three tokens of transcript.
         let engine =
-            Qwen3AsrEngine::new(Arc::new(toy_construct(VOCAB, Vec::new(), &device))).unwrap();
-        let driver = Qwen3AsrStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
+            Qwen3AsrEngine::try_new(Arc::new(toy_construct(VOCAB, Vec::new(), &device))).unwrap();
+        let driver = Qwen3AsrStreamDriver::try_new(engine, EmissionPolicy::offline()).unwrap();
         let samples = ToneConfig::Duration {
             seconds: 2.5,
             sample_rate: 16_000.0,
         }
         .build();
-        let (events, stream) = check_streams_through_the_core(&driver, &samples, 1_000);
+        let (events, stream) = assert_streams_through_the_core(&driver, &samples, 1_000);
 
         expect_variant!(let [TranscriptEvent::Committed(segment)] = events.as_slice());
         assert_eq!(segment.tokens.len(), 3);
@@ -643,9 +643,9 @@ mod tests {
         .build();
         samples[12_800..14_400].fill(0.0);
         let commits = |engine: Qwen3AsrEngine| {
-            let driver = Qwen3AsrStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
+            let driver = Qwen3AsrStreamDriver::try_new(engine, EmissionPolicy::offline()).unwrap();
             let mut stream = driver
-                .new_context(StreamClock::uniform(16_000), LevelPolicy::PerWindow)
+                .try_new_context(StreamClock::uniform(16_000), LevelPolicy::PerWindow)
                 .unwrap();
             let mut events = Vec::new();
             for piece in samples.chunks(1_000) {
@@ -660,8 +660,8 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
         };
-        let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(VOCAB, Vec::new(), &device)))
-            .and_then(|e| e.with_window_seconds(1.0))
+        let engine = Qwen3AsrEngine::try_new(Arc::new(toy_construct(VOCAB, Vec::new(), &device)))
+            .and_then(|e| e.try_with_window_seconds(1.0))
             .unwrap();
 
         let cut = commits(engine.clone());
@@ -701,12 +701,12 @@ mod tests {
             script: vec![(0, Some(0)), (24_000, Some(1))],
         });
         let commits = |engine: Qwen3AsrEngine| {
-            let driver = Qwen3AsrStreamDriver::new(engine, EmissionPolicy::offline())
+            let driver = Qwen3AsrStreamDriver::try_new(engine, EmissionPolicy::offline())
                 .unwrap()
-                .with_speakers(diarizer.clone(), Arc::new(MeanActivity::default()))
+                .try_with_speakers(diarizer.clone(), Arc::new(MeanActivity::default()))
                 .unwrap();
             let mut stream = driver
-                .new_context(StreamClock::uniform(16_000), LevelPolicy::PerWindow)
+                .try_new_context(StreamClock::uniform(16_000), LevelPolicy::PerWindow)
                 .unwrap();
             let mut events = Vec::new();
             for piece in samples.chunks(1_000) {
@@ -722,7 +722,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let engine =
-            Qwen3AsrEngine::new(Arc::new(toy_construct(VOCAB, Vec::new(), &device))).unwrap();
+            Qwen3AsrEngine::try_new(Arc::new(toy_construct(VOCAB, Vec::new(), &device))).unwrap();
 
         let cut = commits(
             engine
@@ -756,12 +756,12 @@ mod tests {
         use crate::kits::speech::diarization::SpeakerActivity;
 
         let (device, _memory) = guarded_performance_device();
-        let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(VOCAB, Vec::new(), &device)))
+        let engine = Qwen3AsrEngine::try_new(Arc::new(toy_construct(VOCAB, Vec::new(), &device)))
             .unwrap()
             .with_speaker_cut(Some(SpeakerCutConfig::new().with_min_window_seconds(1.0)));
         let state = Qwen3AsrStreamState::default();
         let features = |samples: &[f32], frames: usize| {
-            let mut front_end = engine.new_features().unwrap();
+            let mut front_end = engine.try_new_features().unwrap();
             let mut out: Vec<_> = front_end.push(samples).unwrap().into_iter().collect();
             out.extend(front_end.finish().unwrap());
             Tensor::cat(out, 1).slice_dim(1, 0..frames)
@@ -789,7 +789,7 @@ mod tests {
         }
         .build();
         samples[12_800..14_400].fill(0.0);
-        let quiet = engine.clone().with_window_seconds(1.0).unwrap();
+        let quiet = engine.clone().try_with_window_seconds(1.0).unwrap();
         let window = features(&samples, 100);
         let (commit, draft) = advances(&quiet, &window, None);
         assert!((80..=90).contains(&commit), "{commit}");

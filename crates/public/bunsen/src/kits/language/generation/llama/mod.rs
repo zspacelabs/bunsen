@@ -15,8 +15,8 @@
 //! [`RotaryEmbedding`](crate::blocks::transformers::embedding::RotaryEmbedding),
 //! which decodes through a [`KVCache`](crate::ops::transformers::attention::KVCache).
 //!
-//! - [`LlamaContractConfig`]: the policy the model is built from; its prefabs
-//!   are [`pretrained`]'s.
+//! - [`LlamaContractConfig`]: the policy the model is built from;
+//!   [`pretrained`]'s builds read it from their `config.json`.
 //! - Decoding: the model is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's

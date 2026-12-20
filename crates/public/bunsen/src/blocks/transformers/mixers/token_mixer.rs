@@ -15,6 +15,7 @@ use crate::{
             cross_attention::{
                 CrossAttention,
                 CrossAttentionConfig,
+                CrossAttentionMeta,
             },
             csa::{
                 CausalSelfAttention,

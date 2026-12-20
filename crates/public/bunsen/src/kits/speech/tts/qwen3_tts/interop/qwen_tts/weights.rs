@@ -22,7 +22,10 @@ use super::{
 use crate::{
     blocks::transformers::decoders::depth::DepthDecoder,
     burner::module::Rekey,
-    data::formats::NamedTensorsApplied,
+    data::formats::{
+        NamedTensorsApplied,
+        TensorKeySetError,
+    },
     errors::{
         BunsenError,
         BunsenResult,
@@ -41,9 +44,9 @@ use crate::{
 /// `None`, in the dtype `model` was built in.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
-/// [`Rekey::load`]; and naming any talker tensor the model has no parameter
-/// for.
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
+/// [`Rekey::load`]; and, with a [`TensorKeySetError`], naming any talker
+/// tensor the model has no parameter for.
 pub fn load_talker_tensors(
     model: &mut Qwen3TtsTalker,
     tensors: impl IntoIterator<Item = PackTensor>,
@@ -61,10 +64,10 @@ pub fn load_talker_tensors(
         .then(Rekey::keep_rest().mount_canonical("lm.", &model.lm));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
-            "Qwen3-TTS talker tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading the Qwen3-TTS talker"),
+        );
     }
     Ok(applied)
 }
@@ -75,9 +78,9 @@ pub fn load_talker_tensors(
 /// or, when `None`, in the dtype `model` was built in.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
-/// [`Rekey::load`]; and naming any predictor tensor the model has no
-/// parameter for.
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
+/// [`Rekey::load`]; and, with a [`TensorKeySetError`], naming any predictor
+/// tensor the model has no parameter for.
 pub fn load_code_predictor_tensors(
     model: &mut DepthDecoder,
     tensors: impl IntoIterator<Item = PackTensor>,
@@ -92,10 +95,10 @@ pub fn load_code_predictor_tensors(
         .then(Rekey::keep_rest().mount_canonical("", model));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
-            "Qwen3-TTS code predictor tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading the Qwen3-TTS code predictor"),
+        );
     }
     Ok(applied)
 }
@@ -112,9 +115,9 @@ fn is_encode_side(name: &str) -> bool {
 /// `None`, in the dtype `model` was built in.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
-/// [`Rekey::load`]; and naming any `decoder.*` tensor the model has no
-/// parameter for.
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
+/// [`Rekey::load`]; and, with a [`TensorKeySetError`], naming any
+/// `decoder.*` tensor the model has no parameter for.
 pub fn load_codec_decoder_tensors(
     model: &mut Qwen3TtsCodecDecoder,
     config: &Qwen3TtsCodecDecoderContractConfig,
@@ -135,10 +138,10 @@ pub fn load_codec_decoder_tensors(
         .then(Rekey::keep_rest().mount_canonical("", model));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
-            "Qwen3-TTS codec decoder tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading the Qwen3-TTS codec decoder"),
+        );
     }
     Ok(applied)
 }
@@ -199,7 +202,7 @@ pub fn load_model(
         burner::module::ModuleInit,
         kits::speech::tts::qwen3_tts::pretrained::CHECKPOINT,
     };
-    let tensors = crate::data::formats::SafetensorsCheckpoint::single(loaded.expect(CHECKPOINT)?)
+    let tensors = crate::data::formats::SafetensorsCheckpoint::single(loaded.try_path(CHECKPOINT)?)
         .tensors()?;
     let dtype = stored_dtype(&tensors, device, policy)?;
     let mut model: Qwen3TtsModel = config.try_init(device)?;
@@ -225,7 +228,7 @@ pub fn load_codec_decoder(
         kits::speech::tts::qwen3_tts::pretrained::CODEC,
     };
     let tensors =
-        crate::data::formats::SafetensorsCheckpoint::single(loaded.expect(CODEC)?).tensors()?;
+        crate::data::formats::SafetensorsCheckpoint::single(loaded.try_path(CODEC)?).tensors()?;
     let dtype = stored_dtype(&tensors, device, policy)?;
     let mut codec: Qwen3TtsCodecDecoder = config.try_init(device)?;
     load_codec_decoder_tensors(&mut codec, config, tensors, Some(dtype))?;

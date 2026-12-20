@@ -61,7 +61,7 @@ impl SpeakerActivityModel for ScriptedDiarizer {
         self.n_speakers
     }
 
-    fn new_stream(&self) -> BunsenResult<Box<dyn SpeakerActivityStream>> {
+    fn try_new_stream(&self) -> BunsenResult<Box<dyn SpeakerActivityStream>> {
         Ok(Box::new(ScriptedStream {
             diarizer: self.clone(),
             seen: 0,
@@ -131,7 +131,7 @@ mod tests {
         assert_eq!(d.speaker_at(30), None);
         assert_eq!(d.speaker_at(77), Some(1));
 
-        let mut stream = d.new_stream().unwrap();
+        let mut stream = d.try_new_stream().unwrap();
         let mut a = stream.push(&[0.0; 45]).unwrap();
         assert_eq!(a.frames(), 3);
         a.append(stream.push(&[0.0; 30]).unwrap()).unwrap();

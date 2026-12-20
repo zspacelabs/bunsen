@@ -1,6 +1,9 @@
 //! The state-dict names.
 
-use crate::burner::module::Rekey;
+use crate::{
+    burner::module::Rekey,
+    kits::images::classification::vit::interop::timm::vit_block_rekey,
+};
 
 /// timm's `Beit` names, after the vit kit's
 /// [`vit_row_splits`](crate::kits::images::classification::vit::interop::timm::vit_row_splits),
@@ -22,8 +25,10 @@ use crate::burner::module::Rekey;
 /// | `norm` | `stack.norm` |
 /// | `fc_norm`, `head` | `head.fc_norm`, `head.fc` |
 ///
-/// A block's `attn.relative_position_index`, a constant the model computes,
-/// is dropped. Anything else is kept as it is, for the load to report.
+/// A block's map is the vit kit's [`vit_block_rekey`], with `BEiT`'s bias,
+/// table and layer-scale names. A block's `attn.relative_position_index`, a
+/// constant the model computes, is dropped. Anything else is kept as it is, for
+/// the load to report.
 ///
 /// ```rust
 /// use bunsen::kits::images::classification::beit::interop::timm::beit_rekey;
@@ -34,24 +39,16 @@ use crate::burner::module::Rekey;
 /// );
 /// ```
 pub fn beit_rekey() -> Rekey {
-    let block = Rekey::keep_rest()
+    let block = vit_block_rekey()
         .drop_suffix("attn.relative_position_index")
-        .rename("norm1.", "attn_norm.")
-        .rename("norm2.", "mlp_norm.")
         .exact("attn.q_bias", "attn.c_q.bias")
         .exact("attn.v_bias", "attn.c_v.bias")
         .exact(
             "attn.relative_position_bias_table",
             "attn.position_bias.bias.table",
         )
-        .rename("attn.q.", "attn.c_q.")
-        .rename("attn.k.", "attn.c_k.")
-        .rename("attn.v.", "attn.c_v.")
-        .rename("attn.proj.", "attn.c_proj.")
         .exact("gamma_1", "attn_layer_scale")
-        .exact("gamma_2", "mlp_layer_scale")
-        .rename("mlp.fc1.", "mlp.linear1.")
-        .rename("mlp.fc2.", "mlp.linear2.");
+        .exact("gamma_2", "mlp_layer_scale");
     Rekey::keep_rest()
         .rename("patch_embed.proj.", "patch_embed.projection.")
         .exact("cls_token", "tokens.cls_token")

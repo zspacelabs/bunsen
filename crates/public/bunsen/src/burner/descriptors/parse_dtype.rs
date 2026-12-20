@@ -6,7 +6,7 @@ use burn::tensor::{
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     ParseError,
 };
@@ -19,13 +19,14 @@ use crate::errors::{
 /// [`QuantScheme`]; a `QFloat(..)` with a scheme does not parse.
 ///
 /// # Errors
-/// - [`Illegal`](BunsenErrorKind::Illegal), with a [`ParseError`] cause, for
-///   text that is not a dtype name;
-/// - [`Unsupported`](BunsenErrorKind::Unsupported) for a `QFloat(..)` with a
-///   scheme.
+/// - [`Constraint`](BunsenErrorCategory::Constraint), with a [`ParseError`]
+///   cause, for text that is not a dtype name;
+/// - [`Unsupported`](BunsenErrorCategory::Unsupported) for a `QFloat(..)` with
+///   a scheme.
 ///
-/// A caller that parses text from outside the program re-marks the
-/// `Illegal` error [`as_policy`](crate::errors::ResultContext::as_policy).
+/// A caller that parses text from outside the program passes the
+/// `Constraint` error's blame on
+/// ([`blame_passed`](crate::errors::ResultContext::blame_passed)).
 pub fn dtype_from_str(dtype: &str) -> BunsenResult<DType> {
     let dtype = dtype.trim();
     let lower = dtype.to_ascii_lowercase();
@@ -67,7 +68,7 @@ pub fn dtype_from_str(dtype: &str) -> BunsenResult<DType> {
     }
 
     Err(BunsenError::from_cause(
-        BunsenErrorKind::Illegal,
+        BunsenErrorCategory::Constraint,
         ParseError::new("dtype").input(dtype),
     ))
 }
@@ -85,8 +86,8 @@ mod tests {
 
     /// `dtype_from_str` reads back each dtype's `Debug` form, `Bool` as native
     /// and `QFloat` as the default scheme; it refuses a `QFloat` with a scheme
-    /// as `Unsupported`, and an unknown name as `Illegal` with a `ParseError`
-    /// cause.
+    /// as `Unsupported`, and an unknown name as `Constraint` with a
+    /// `ParseError` cause.
     #[test]
     fn test_dtype_from_str() -> BunsenResult<()> {
         for dtype in [
@@ -126,7 +127,7 @@ mod tests {
                 format!("{:?}", DType::QFloat(QuantScheme::default())).as_str(),
             ));
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("cannot parse dtype \"f99\"")
             .has_cause::<ParseError>()
             .assert_err(&dtype_from_str(" f99 "));

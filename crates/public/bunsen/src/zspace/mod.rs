@@ -28,16 +28,19 @@
 //!   the [errors convention](crate::errors#convention-try_x-and-x).
 //! - **Slices.** [`check_slices_bounds`] checks a list of burn
 //!   [`Slice`](burn::tensor::Slice)s against a shape before slicing, and says
-//!   what is wrong with a [`SlicingError`](crate::errors::SlicingError).
-//!   [`DynTensor`](crate::burner::tensor::dynamic::DynTensor)'s slicing calls
-//!   it.
+//!   what is wrong with a [`SlicingError`], a `Constraint` cause (also at
+//!   `bunsen::errors::SlicingError`).
+//!   [`DynTensor`](crate::burner::tensor::dynamic::DynTensor)'s slicing
+//!   (`try_slice` and its kin) calls it.
 //! - **Raveling.** [`ravel_dims`] and [`ravel_shape`] turn a coordinate tuple
 //!   into a row-major offset.
 
 mod bounds;
 mod check_slices_bounds;
 mod ravel_utils;
+mod slicing_error;
 
 pub use bounds::*;
 pub use check_slices_bounds::*;
 pub use ravel_utils::*;
+pub use slicing_error::*;

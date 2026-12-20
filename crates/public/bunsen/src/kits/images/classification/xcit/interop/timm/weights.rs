@@ -1,67 +1,69 @@
 //! Loading a timm `XCiT` checkpoint.
 
-use alloc::vec::Vec;
-
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::xcit_rekey;
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    burner::module::CanonicalKeys,
-    data::formats::{
-        NamedTensorsApplied,
-        split_rows,
+    data::{
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
+        resources::LoadedResourceSet,
     },
     errors::BunsenResult,
-    kits::images::classification::vit::interop::timm::vit_row_splits,
+    kits::{
+        images::classification::{
+            vit::interop::timm::load_vit_kin_tensors,
+            xcit::{
+                XCiTContractConfig,
+                pretrained::CHECKPOINT,
+            },
+        },
+        support::interop::load_checkpoint_placed,
+    },
 };
 
-/// Loads tensors named as timm's `Xcit` state dict into `model`: the layers'
-/// fused `qkv` projections split by rows ([`vit_row_splits`]), then
-/// [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to) under
-/// [`xcit_rekey`] and the model's canonical map.
+/// Loads tensors named as timm's `Xcit` state dict into `model`: the vit
+/// kit's [`load_vit_kin_tensors`] under [`xcit_rekey`].
 ///
 /// # Errors
-/// As [`split_rows`], and as
-/// [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to) when the
-/// checkpoint does not load into the model.
+/// As [`load_vit_kin_tensors`]: splitting the fused projections, or the
+/// checkpoint not loading into the model.
 pub fn load_xcit_tensors(
     model: &mut VisionEncoderModel,
     tensors: impl IntoIterator<Item = PackTensor>,
 ) -> BunsenResult<NamedTensorsApplied> {
-    let tensors: Vec<PackTensor> = tensors.into_iter().collect();
-    let tensors = split_rows(tensors, &vit_row_splits())?;
-    xcit_rekey()
-        .then(model.canonical_rekey())
-        .apply_to(model, tensors)
+    load_vit_kin_tensors(model, tensors, xcit_rekey())
 }
 
 /// The model of `loaded`'s timm checkpoint (its `checkpoint`), built from
-/// `config`: the file's precision, or wider as `policy` asks.
+/// `config`: the file's precision, or wider as `policy` asks; the generic
+/// [`load_checkpoint_placed`](crate::kits::support::interop::load_checkpoint_placed)
+/// over [`load_xcit_tensors`].
 ///
 /// # Errors
-/// As [`ModuleInit::try_init`](crate::burner::module::ModuleInit::try_init)
-/// of `config`; as
-/// [`checkpoint_tensors`](crate::kits::support::interop::checkpoint_tensors)
-/// reading the file; as [`load_xcit_tensors`], under a frame naming the
-/// file; and as [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
+/// As
+/// [`load_checkpoint_placed`](crate::kits::support::interop::load_checkpoint_placed):
+/// reading the file, building `config`'s model, [`load_xcit_tensors`] under a
+/// frame naming the file, and the policy's placement.
 #[cfg(feature = "cache")]
 pub fn load_xcit(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::xcit::XcitContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    loaded: &LoadedResourceSet,
+    config: &XCiTContractConfig,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {
-    use crate::{
-        burner::module::ModuleInit,
-        errors::ResultContext,
-        kits::{
-            images::classification::xcit::pretrained::CHECKPOINT,
-            support::interop::checkpoint_tensors,
-        },
-    };
-    let mut model: VisionEncoderModel = config.try_init(device)?;
-    load_xcit_tensors(&mut model, checkpoint_tensors(loaded, CHECKPOINT)?)
-        .with_context(|| format!("loading {}'s {CHECKPOINT}", loaded.map.name))?;
-    policy.place(model, device, |_| true)
+    load_checkpoint_placed(
+        loaded,
+        CHECKPOINT,
+        config,
+        device,
+        policy,
+        load_xcit_tensors,
+    )
 }

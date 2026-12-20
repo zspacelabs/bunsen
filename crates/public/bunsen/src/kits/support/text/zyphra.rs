@@ -14,6 +14,8 @@ use super::{
     BunsenLanguageTag,
     TextNormalizer,
 };
+#[cfg(not(feature = "zyphra-textnorm"))]
+use crate::errors::FeatureMissing;
 use crate::errors::{
     BunsenError,
     BunsenResult,
@@ -39,10 +41,10 @@ impl ZyphraNormalizationConfig {
     /// The normalizer.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) in a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) in a
     /// build without the feature `zyphra-textnorm`.
     pub fn try_init(&self) -> BunsenResult<ZyphraTextNormalizer> {
-        ZyphraTextNormalizer::new(self)
+        ZyphraTextNormalizer::try_new(self)
     }
 }
 
@@ -78,7 +80,7 @@ impl ZyphraTextNormalizer {
     /// # Errors
     /// As [`ZyphraNormalizationConfig::try_init`].
     #[cfg(feature = "zyphra-textnorm")]
-    pub fn new(config: &ZyphraNormalizationConfig) -> BunsenResult<Self> {
+    pub fn try_new(config: &ZyphraNormalizationConfig) -> BunsenResult<Self> {
         Ok(Self {
             normalizer: zyphra_textnorm::Normalizer::with_markup_tags(&config.markup_tags)
                 .with_prepass(config.prepass),
@@ -91,10 +93,9 @@ impl ZyphraTextNormalizer {
     /// # Errors
     /// As [`ZyphraNormalizationConfig::try_init`].
     #[cfg(not(feature = "zyphra-textnorm"))]
-    pub fn new(_config: &ZyphraNormalizationConfig) -> BunsenResult<Self> {
-        Err(BunsenError::unsupported(
-            "Zyphra text normalization needs bunsen's feature `zyphra-textnorm`",
-        ))
+    pub fn try_new(_config: &ZyphraNormalizationConfig) -> BunsenResult<Self> {
+        Err(BunsenError::from(FeatureMissing::new("zyphra-textnorm"))
+            .context("building Zyphra text normalization"))
     }
 
     /// Its config.
@@ -108,7 +109,7 @@ impl ZyphraTextNormalizer {
         language: Option<&'l BunsenLanguageTag>,
     ) -> BunsenResult<&'l str> {
         let language = language.ok_or_else(|| {
-            BunsenError::illegal("Zyphra text normalization needs the text's language")
+            BunsenError::constraint("Zyphra text normalization needs the text's language")
         })?;
         let grammar = language.language();
         if !Self::has_grammar(grammar) {
@@ -173,11 +174,11 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::errors::BunsenErrorKind;
+    use crate::errors::BunsenErrorCategory;
 
     /// Zyphra's normalizer speaks money by the text's language and is named for
-    /// its options; no language is `Illegal`, and a language without a grammar
-    /// is `Unsupported`, naming it.
+    /// its options; no language is `Constraint`, and a language without a
+    /// grammar is `Unsupported`, naming it.
     #[cfg(feature = "zyphra-textnorm")]
     #[test]
     #[serial]
@@ -192,11 +193,11 @@ mod tests {
         zyphra.check_language(Some(&en_us)).unwrap();
 
         let error = zyphra.normalize("x", None).unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Illegal);
+        assert_eq!(error.category(), BunsenErrorCategory::Constraint);
 
         let klingon = BunsenLanguageTag::parse("tlh").unwrap();
         let error = zyphra.check_language(Some(&klingon)).unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Unsupported);
+        assert_eq!(error.category(), BunsenErrorCategory::Unsupported);
         assert!(error.to_string().contains("tlh"));
 
         let tagged = ZyphraNormalizationConfig::new()
@@ -214,7 +215,10 @@ mod tests {
     #[serial]
     fn test_zyphra_needs_the_feature() {
         let error = ZyphraNormalizationConfig::new().try_init().unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Unsupported);
-        assert!(error.to_string().contains("zyphra-textnorm"));
+        assert_eq!(error.category(), BunsenErrorCategory::Unsupported);
+        assert_eq!(
+            error.find::<FeatureMissing>(),
+            Some(&FeatureMissing::new("zyphra-textnorm"))
+        );
     }
 }

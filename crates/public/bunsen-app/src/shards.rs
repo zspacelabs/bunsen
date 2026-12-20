@@ -16,6 +16,7 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenResult,
         ResultContext,
     },
@@ -39,7 +40,7 @@ use burn::tensor::Slice;
 ///    let cache = BunsenDiskCache::default();
 ///    let paths = args.shards.fetch_paths(
 ///        &cache,
-///        ShardSetDescriptor::from_builtin(FINEWEB_EDU_100B_SHUFFLE)?,
+///        ShardSetDescriptor::try_from_builtin(FINEWEB_EDU_100B_SHUFFLE)?,
 ///    )?;
 ///    ...
 /// }
@@ -96,15 +97,15 @@ impl ShardArgs {
     /// The ids `--shards` names within `desc`.
     ///
     /// # Errors
-    /// As [`ShardSetDescriptor::select`], with an
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) error re-marked
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy): `--shards` is a
-    /// request.
+    /// As [`ShardSetDescriptor::select`], with a
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) error's
+    /// blame passed to the [`User`](bunsen::errors::BunsenBlame::User):
+    /// `--shards` is a request.
     pub fn select(
         &self,
         desc: &ShardSetDescriptor,
     ) -> BunsenResult<Vec<ShardId>> {
-        desc.select(&self.shards).as_policy()
+        desc.select(&self.shards).blame_passed(BunsenBlame::User)
     }
 
     /// Selects the shards, brings them in under the policy, logs the report,

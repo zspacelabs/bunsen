@@ -59,6 +59,11 @@ required-features = ["speech"]
 name = "moe_dispatch"
 harness = false
 
+[[bench]]
+name = "fft"
+harness = false
+required-features = ["speech"]
+
 
 [features]
 # The defaults are what most consumers want; test support (`testing`) and
@@ -107,10 +112,12 @@ sims = [
 ## (`dashmap`, `time`, `serde-saphyr`, which reads and writes the build
 ## catalogs, and `bunsen-catalog`, the built-in one).
 std = [
+    "bunsen-errors/std",
     "burn/std",
     "serde/std",
     "serde_json/std",
     "num-traits/std",
+    "num-rational/std",
     "strum/std",
     "thiserror/std",
     "dep:dashmap",
@@ -200,14 +207,37 @@ audio = [
     "dep:symphonia",
 ]
 
+## A catalog layer built from its source
+## (`kits::support::pretrained::catalog_build`): each build's Hub repo listed
+## and its files pinned, its checkpoints' dtypes read, and the kits' probes
+## run. The catalog builder builds the built-in catalog this way, and a tool
+## probes a remote with it. Canonicalizes language tags with ICU's locale data.
+catalog-build = [
+    "fetch",
+    "kits",
+    "dep:icu_locale",
+]
+
 ## Image files, `support::images`: decoding them (`image`: JPEG, PNG and GIF),
 ## resizing them with one of `image`'s filters, their pixels as a tensor. With
 ## `kits`, also an image model's eval transform from a file to its input
-## (`kits::images::support::eval`); the transform's settings and its tensor
+## (`kits::images::support::eval`) and a video's frame sources
+## (`kits::images::support::frames`); the transform's settings and its tensor
 ## half (`kits::images::support::transform`, `ops::images`) need no feature.
 images = [
     "std",
     "dep:image",
+]
+
+## A video file's frames, and a camera's, decoded by an `ffmpeg` binary
+## (`kits::images::support::frames::FfmpegFrames`): `ffmpeg` runs as a child
+## process and writes each frame to a pipe as 8-bit RGB. Nothing links
+## against ffmpeg's libraries; the binary is found on the `PATH` at run time,
+## and never downloaded (`ffmpeg-sidecar`, without its `download_ffmpeg`).
+ffmpeg = [
+    "kits",
+    "images",
+    "dep:ffmpeg-sidecar",
 ]
 
 ## Every tokenizer dependency, for the kits' tokenizers
@@ -220,8 +250,9 @@ images = [
 ##   bars, no C++ suffix array), with `onig`, the regex engine the
 ##   checkpoints' split patterns need (their lookaheads and possessive
 ##   quantifiers). `onig` builds a C library.
-## - `serde-pickle`, for `BunsenTokenizer` from a pickled `tiktoken` `Encoding`
-##   (nanochat's `tokenizer.pkl`).
+## - `uast-pickle`, for `BunsenTokenizer` from a pickled `tiktoken` `Encoding`
+##   (nanochat's `tokenizer.pkl`): the pickle reader `store` reads a
+##   checkpoint's pickle with.
 ##
 ## Ids never need this: a kit's token layout (`kits::speech::asr::whisper::WhisperTokenLayout`
 ## and every special id) is derived arithmetically and always available.
@@ -229,7 +260,8 @@ tokenizer = [
     "std",
     "dep:wordchipper",
     "dep:tokenizers",
-    "dep:serde-pickle",
+    "dep:uast-core",
+    "dep:uast-pickle",
 ]
 
 ## Zyphra's text normalizer, `zyphra-textnorm`: `kits::support::text`'s
@@ -240,30 +272,46 @@ zyphra-textnorm = [
     "dep:zyphra-textnorm",
 ]
 
-## Enable the cuda backend in the bunsen build.
+## Enable the cuda backend in the bunsen build, with bunsen's cube kernels
+## (`cube-kernels`).
 ## This will impact the bunsen::support::testing::performance_device() choice.
 ## Dependents which enable backends for burn without enabling them for bunsen
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
-cuda = ["burn/cuda"]
-## Enable the metal backend in the bunsen build.
+cuda = [
+    "burn/cuda",
+    "cube-kernels",
+]
+## Enable the metal backend in the bunsen build, with bunsen's cube kernels
+## (`cube-kernels`).
 ## This will impact the bunsen::support::testing::performance_device() choice.
 ## Dependents which enable backends for burn without enabling them for bunsen
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
-metal = ["burn/metal"]
-## Enable the vulkan backend in the bunsen build.
+metal = [
+    "burn/metal",
+    "cube-kernels",
+]
+## Enable the vulkan backend in the bunsen build, with bunsen's cube kernels
+## (`cube-kernels`).
 ## This will impact the bunsen::support::testing::performance_device() choice.
 ## Dependents which enable backends for burn without enabling them for bunsen
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
-vulkan = ["burn/vulkan"]
-## Enable the wgpu backend in the bunsen build.
+vulkan = [
+    "burn/vulkan",
+    "cube-kernels",
+]
+## Enable the wgpu backend in the bunsen build, with bunsen's cube kernels
+## (`cube-kernels`).
 ## This will impact the bunsen::support::testing::performance_device() choice.
 ## Dependents which enable backends for burn without enabling them for bunsen
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
-wgpu = ["burn/wgpu"]
+wgpu = [
+    "burn/wgpu",
+    "cube-kernels",
+]
 ## Enable the flex backend in the bunsen build.
 ## This is bunsen::support::testing::cpu_device(), and the
 ## performance_device() fallback when no accelerator feature is on.
@@ -271,22 +319,58 @@ wgpu = ["burn/wgpu"]
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
 flex = ["burn/flex"]
+## Turn burn's `fusion` on, and register `cube-kernels` with it. A dependent
+## that wants burn's fusion turns it on through this feature. Turning on
+## burn's `fusion` directly beside one of bunsen's accelerator features fails
+## to build: the kernels' extension has no implementation for burn's fused
+## backend, and bunsen can't see burn's features to supply one. Does nothing
+## more without `cube-kernels`.
+fusion = ["burn/fusion"]
+## bunsen's own `CubeCL` kernels for burn's cube backends: the FFTs of
+## `ops::signal::fft`, and their kernels, public in `ops::signal::fft::kernel`.
+## Each accelerator feature above (`cuda`, `metal`, `vulkan`, `wgpu`) turns it
+## on; it is not a default.
+##
+## It needs a cube backend in the build: one of the accelerator features
+## above, or a burn backend a dependent enables. Without one it does not build
+## (`cubecl` makes its devices burn devices only with a runtime), which keeps
+## it out of the defaults and out of a `no_std` build. On any device but a
+## cube one, the FFTs fall back to a DFT by matmul.
+##
+## It turns on `std`, which burn's cube backends need, and burn's `autodiff`:
+## burn's `Dispatch` carries an autodiff variant whenever anything in the build
+## turns autodiff on, and bunsen can't see burn's features, so the extension
+## implements every variant that might exist.
+cube-kernels = [
+    "std",
+    "burn/autodiff",
+    "burn/extension",
+    "dep:burn-cubecl",
+    "dep:cubecl",
+]
 
 
 ## Test support: `support::testing` (test devices, seeded
-## tensors, device memory, assertion helpers), with the `audio`, `images`,
-## `tokenizer` and `flex` features it needs, and `bunsen-fetch`'s test support when the
-## cache is on. Not a default; bunsen's own tests turn it on through a
-## dev-dependency on bunsen itself.
+## tensors, device memory, assertion helpers, matchers), with the `audio`,
+## `images`, `tokenizer` and `flex` features it needs, and `bunsen-fetch`'s test
+## support when the cache is on. Not a default; bunsen's own tests turn it on
+## through a dev-dependency on bunsen itself.
+##
+## googletest is part of this API: bunsen's matchers (`ErrorMatcher`,
+## `TensorMatcher`, the speech kits') implement googletest's `Matcher`, and
+## their clauses take googletest matchers. It is pinned exactly (`=0.14.4`),
+## and a googletest minor bump is a breaking change of `testing`.
 testing = [
     "audio",
     "images",
     "tokenizer",
     "flex",
+    "bunsen-errors/testing",
     "bunsen-fetch?/testing",
     "dep:rand",
     "dep:tracing",
     "dep:tracing-subscriber",
+    "dep:googletest",
 ]
 
 ## Enables the `audit` module: audit probes, stream recording and
@@ -300,6 +384,9 @@ audit = [
 [dependencies]
 log = { workspace = true }
 bunsen-contracts-macros = { version = "0.47.0", path = "../bunsen-contracts-macros" }
+# The error model, `errors`, re-exported whole. `std` and the test support
+# through bunsen's own `std` and `testing`.
+bunsen-errors = { version = "0.47.0", path = "../bunsen-errors", default-features = false }
 bunsen-catalog = { version = "0.47.0", path = "../bunsen-catalog", optional = true }
 
 bunsen-fetch = { version = "0.47.0", path = "../bunsen-fetch", optional = true }
@@ -317,6 +404,8 @@ burn = { workspace = true, features = ["linalg", "signal"] }
 # these are the versions burn uses, so cargo unifies them.
 burn-backend = { workspace = true }
 burn-dispatch = { workspace = true }
+burn-cubecl = { workspace = true, optional = true }
+cubecl = { workspace = true, optional = true }
 
 # burner-locked public deps:
 hashbrown = { workspace = true }
@@ -349,6 +438,7 @@ tempfile = { workspace = true, optional = true }
 time = { workspace = true, features = ["formatting", "macros", "local-offset"], optional = true }
 
 num-traits = { version = "0.2.19", default-features = false, features = ["libm"] }
+num-rational = { version = "0.4.2", default-features = false }
 strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 thiserror = { workspace = true }
 dyn-clone = { workspace = true, optional = true }
@@ -362,6 +452,9 @@ xee-xpath = { workspace = true, optional = true }
 hound = { workspace = true, optional = true }
 symphonia = { workspace = true, optional = true }
 image = { workspace = true, optional = true, features = ["jpeg", "png", "gif"] }
+# `ffmpeg`'s frame sources: an `ffmpeg` child process, its frames over a pipe.
+# Without its defaults (the workspace's entry): it never downloads a binary.
+ffmpeg-sidecar = { workspace = true, optional = true }
 
 # Decode-only. `default-features = false` is the point: the default set pulls
 # a downloader, TLS and rayon, none of which turning ids into text needs.
@@ -371,7 +464,6 @@ wordchipper = { workspace = true, default-features = false, optional = true }
 # need.
 tokenizers = { workspace = true, features = ["onig"], optional = true }
 # nanochat's `tokenizer.pkl`, a pickled `tiktoken` `Encoding`, read as data.
-serde-pickle = { workspace = true, optional = true }
 # A checkpoint pickle's non-tensor attributes (an Ultralytics model's class
 # names), which burn's reader drops: the pickle read as an object graph,
 # nothing run (issue #1315 wants burn's reader to give them instead).
@@ -379,10 +471,14 @@ uast-core = { workspace = true, optional = true }
 uast-pickle = { workspace = true, optional = true }
 # The checkpoint's zip archive, around its pickle.
 zip = { workspace = true, optional = true }
+# The matcher library of the test support (`testing`): bunsen's matchers are
+# googletest matchers. std only; never in a `no_std` build.
+googletest = { workspace = true, optional = true }
 # Zyphra's text normalizer, the one ZONOS3's release normalizes with.
 zyphra-textnorm = { workspace = true, optional = true }
 # `BunsenLanguageTag`'s parser (`kits::support::text`).
 icu_locale_core = { workspace = true, optional = true }
+icu_locale = { workspace = true, optional = true }
 
 
 [dev-dependencies]
@@ -404,6 +500,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 pretty_assertions = { workspace = true }
+googletest = { workspace = true }
 serial_test = { workspace = true }
 indoc = { workspace = true }
 criterion = { workspace = true }

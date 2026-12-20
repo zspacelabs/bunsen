@@ -423,7 +423,7 @@ mod tests {
     /// A `d_model` mismatch is still rejected.
     #[test]
     #[serial]
-    #[should_panic(expected = "Shape Error")]
+    #[should_panic(expected = "shape does not match its contract")]
     fn test_cross_attn_rejects_a_d_model_mismatch() {
         let device = cpu_device();
         let (batch, d_model, n_heads) = (1, 16, 2);

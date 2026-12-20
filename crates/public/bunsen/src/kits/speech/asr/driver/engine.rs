@@ -10,9 +10,10 @@ use num_traits::{
 
 use crate::{
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
         ConstraintError,
+        ForeignResultExt,
     },
     kits::speech::{
         asr::driver::{
@@ -86,7 +87,7 @@ pub trait AsrEngine: Clone + Debug + Send + Sync {
     ///
     /// # Errors
     /// As the front end's construction.
-    fn new_features(&self) -> BunsenResult<Self::Features>;
+    fn try_new_features(&self) -> BunsenResult<Self::Features>;
 
     /// A new stream's carry.
     fn new_stream_state(&self) -> Self::StreamState;
@@ -99,7 +100,7 @@ pub trait AsrEngine: Clone + Debug + Send + Sync {
     /// # Errors
     /// As the decode. Returning other than one decode per request is an
     /// error the core reports in turn:
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause.
     fn decode(
         &self,
@@ -148,7 +149,7 @@ pub trait AsrEngine: Clone + Debug + Send + Sync {
 /// * `model` - the model the ids are from, for the error.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// an id that is no index: a negative one.
 pub fn token_ids(
     tokens: impl IntoIterator<Item = i64>,
@@ -157,15 +158,15 @@ pub fn token_ids(
     tokens
         .into_iter()
         .map(|t| {
-            usize::try_from(t).map_err(|_| {
-                BunsenError::invalid_resource(alloc::format!("{t} is not a {model} token id"))
+            usize::try_from(t).or_category_with(BunsenErrorCategory::Malformed, || {
+                alloc::format!("{t} is not a {model} token id")
             })
         })
         .collect()
 }
 
 /// The frames in a window of `seconds`, rounded down to whole multiples of
-/// `grid`: what an engine's `with_window_seconds` keeps.
+/// `grid`: what an engine's `try_with_window_seconds` keeps.
 ///
 /// # Arguments
 /// * `owner` - the function the window was given to, for the error.
@@ -176,7 +177,7 @@ pub fn token_ids(
 /// * `most` - the most frames a window may hold, if any.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
 /// [`ConstraintError`] cause, when `seconds` is not finite, holds no whole
 /// `grid`, or holds more than `most` frames.
 pub(crate) fn window_frames_in(

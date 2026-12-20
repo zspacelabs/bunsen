@@ -21,10 +21,15 @@ use super::{
     BunsenLanguageTag,
     TextNormalizer,
 };
-use crate::errors::{
-    BunsenError,
-    BunsenResult,
-    sys_at,
+use crate::{
+    errors::{
+        BunsenError,
+        BunsenErrorCategory,
+        BunsenResult,
+        ForeignResultExt,
+        sys_at,
+    },
+    kits::support::tokens::TokenizersError,
 };
 
 /// A normalizer of the `tokenizers` crate (feature `tokenizer`), run on its
@@ -47,13 +52,13 @@ impl TokenizersTextNormalizer {
     /// The normalizer of `spec`, in `tokenizer.json`'s syntax.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a spec that
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a spec that
     /// is not a normalizer.
     pub fn from_spec(spec: &Value) -> BunsenResult<Self> {
-        let normalizer =
-            serde_json::from_value::<NormalizerWrapper>(spec.clone()).map_err(|error| {
-                BunsenError::illegal("not a tokenizers normalizer").with_cause(error)
-            })?;
+        let normalizer = serde_json::from_value::<NormalizerWrapper>(spec.clone()).or_category(
+            BunsenErrorCategory::Constraint,
+            "not a tokenizers normalizer",
+        )?;
         Ok(Self {
             normalizer,
             name: format!("tokenizers({})", spec_name(spec)),
@@ -63,20 +68,20 @@ impl TokenizersTextNormalizer {
     /// The `normalizer` of the `tokenizer.json` at `path`.
     ///
     /// # Errors
-    /// [`sys_at`]'s for a file that cannot be read (a missing one is a
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup));
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`sys_at`]'s for a file that cannot be read (a missing one is an
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent));
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for one that is not JSON, or has no normalizer; and
     /// [`from_spec`](Self::from_spec)'s.
     pub fn from_tokenizer_json(path: &std::path::Path) -> BunsenResult<Self> {
         let text = std::fs::read_to_string(path).map_err(sys_at("read", path))?;
-        let json: Value = serde_json::from_str(&text).map_err(|error| {
-            BunsenError::invalid_resource(format!("{} is not JSON", path.display()))
-                .with_cause(error)
-        })?;
+        let json: Value = serde_json::from_str(&text)
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("{} is not JSON", path.display())
+            })?;
         match json.get("normalizer") {
             Some(spec) if !spec.is_null() => Self::from_spec(spec),
-            _ => Err(BunsenError::invalid_resource(format!(
+            _ => Err(BunsenError::malformed(format!(
                 "{} has no normalizer",
                 path.display()
             ))),
@@ -114,7 +119,10 @@ impl TextNormalizer for TokenizersTextNormalizer {
         let mut normalized = NormalizedString::from(text);
         self.normalizer
             .normalize(&mut normalized)
-            .map_err(|error| BunsenError::illegal(format!("{}: {error}", self.name)))?;
+            .map_err(TokenizersError::from)
+            .or_category_with(BunsenErrorCategory::Constraint, || {
+                format!("{} cannot normalize the text", self.name)
+            })?;
         Ok(Cow::Owned(normalized.get().to_string()))
     }
 }
@@ -125,10 +133,11 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::errors::BunsenErrorKind;
+    use crate::errors::BunsenErrorCategory;
 
     /// A `tokenizers` normalizer spec builds that normalizer, named by its
-    /// stages, and runs it as `tokenizers` does; an unknown type is `Illegal`.
+    /// stages, and runs it as `tokenizers` does; an unknown type is
+    /// `Constraint`.
     #[test]
     fn test_from_spec() {
         let normalizer = TokenizersTextNormalizer::from_spec(&json!({
@@ -148,11 +157,11 @@ mod tests {
         );
 
         let error = TokenizersTextNormalizer::from_spec(&json!({"type": "Nope"})).unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Illegal);
+        assert_eq!(error.category(), BunsenErrorCategory::Constraint);
     }
 
     /// A `tokenizer.json` spec builds the file's `normalizer`; a file without
-    /// one is an `InvalidResource`, and a missing file is a `Lookup` refusal.
+    /// one is a `Malformed`, and a missing file is an `Absent` refusal.
     #[test]
     #[serial]
     fn test_from_tokenizer_json() {
@@ -172,10 +181,10 @@ mod tests {
         let without = dir.path().join("without.json");
         std::fs::write(&without, json!({"normalizer": null}).to_string()).unwrap();
         let error = TokenizersTextNormalizer::from_tokenizer_json(&without).unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::InvalidResource);
+        assert_eq!(error.category(), BunsenErrorCategory::Malformed);
 
         let error = TokenizersTextNormalizer::from_tokenizer_json(&dir.path().join("missing.json"))
             .unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Lookup);
+        assert_eq!(error.category(), BunsenErrorCategory::Absent);
     }
 }

@@ -58,7 +58,7 @@ pub struct DecodeTriggers {
 
     /// Decode when the voice-activity gate closes a region. Needs a
     /// voice-activity model on the driver
-    /// ([`with_vad`](crate::kits::speech::asr::whisper::driver::WhisperStreamDriver::with_vad)).
+    /// ([`try_with_vad`](crate::kits::speech::asr::whisper::driver::WhisperStreamDriver::try_with_vad)).
     #[config(default = false)]
     pub endpoint: bool,
 
@@ -68,9 +68,9 @@ pub struct DecodeTriggers {
     /// Whether speech is in progress is the voice-activity gate's to say,
     /// and the gate runs only under `endpoint`, so this trigger needs it:
     /// without it no draft could ever be made, and building a driver
-    /// ([`AsrStreamDriver::new`](crate::kits::speech::asr::driver::AsrStreamDriver::new))
+    /// ([`AsrStreamDriver::try_new`](crate::kits::speech::asr::driver::AsrStreamDriver::try_new))
     /// fails with
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal).
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint).
     #[config(default = "None")]
     pub interval: Option<Duration>,
 }
@@ -99,9 +99,9 @@ pub enum CommitRule {
     /// rule under which a provisional decode becomes load-bearing.
     ///
     /// Not implemented: building a driver under it
-    /// ([`AsrStreamDriver::new`](crate::kits::speech::asr::driver::AsrStreamDriver::new))
+    /// ([`AsrStreamDriver::try_new`](crate::kits::speech::asr::driver::AsrStreamDriver::try_new))
     /// fails with
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     Agreement {
         /// Consecutive decodes that must agree.
         runs: usize,

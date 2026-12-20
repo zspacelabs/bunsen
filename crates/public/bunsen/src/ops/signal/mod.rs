@@ -30,13 +30,18 @@
 //! - **STFT.** [`SlidingStftConfig`] -> [`SlidingStft`], with
 //!   [`SlidingStftMeta`] on both, and a [`SlidingStftStreamContext`] per
 //!   stream; any FFT length, by [`SpectrumImpl`] (burn's `rfft` for a power of
-//!   two, a DFT by matmul for any). The log-mel converter frames and transforms
-//!   by one. Spectra are `numpy.fft.rfft`-compatible; see [`SlidingStft`]'s
-//!   *Spectrum convention*.
+//!   two, a DFT by matmul or [`fft`]'s kernels for any, or `Auto`: the kernels
+//!   where they run, the matmul elsewhere). The log-mel converter frames and
+//!   transforms by one, by `Auto` unless told otherwise. Spectra are
+//!   `numpy.fft.rfft`-compatible; see [`SlidingStft`]'s *Spectrum convention*.
 //! - **Inverse STFT.** [`InverseStftConfig`] -> [`InverseStft`]: spectra back
-//!   to a waveform, as `torch.istft` computes it, at any FFT size; also as a
-//!   stream of frames, through an [`InverseStftStreamContext`], each sample
-//!   returned once no later frame reaches it.
+//!   to a waveform, as `torch.istft` computes it, at any FFT size, by
+//!   [`InverseSpectrumImpl`] (a DFT by matmul against [`InverseDftBases`],
+//!   [`fft`]'s kernels, or `Auto`, the default: the kernels where they run);
+//!   also as a stream of frames, through an [`InverseStftStreamContext`], each
+//!   sample returned once no later frame reaches it.
+//! - **FFT.** [`fft`]: real FFTs of any length, by mixed-radix kernels on
+//!   burn's cube backends and by DFT matmuls elsewhere.
 //! - **Kernels.** [`kernels`]: the coefficient math the operators apply, one
 //!   family to a module, each built on the host and on a device and the two
 //!   cross-tested there. [`kernels::window`]: the analysis windows (Hann,
@@ -63,6 +68,7 @@
 //! [`PerceptiveAudioConverter`]: perceptive_audio::PerceptiveAudioConverter
 //! [`PerceptiveAudioConverterStreamContext`]: perceptive_audio::PerceptiveAudioConverterStreamContext
 
+pub mod fft;
 pub mod kernels;
 pub mod perceptive_audio;
 pub mod resample;

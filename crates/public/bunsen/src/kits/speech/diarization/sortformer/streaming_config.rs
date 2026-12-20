@@ -99,7 +99,7 @@ impl SortformerStreamingConfig {
     /// Checks the geometry against a model of `n_speakers`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for an empty chunk or update period, or a
     /// cache too small to hold each speaker a frame and its silence slots:
     /// `spkcache_len >= (1 + silence_frames_per_speaker) * n_speakers`.
@@ -155,7 +155,7 @@ impl SortformerFamily {
     pub fn template_class(self) -> &'static str {
         match self {
             Self::Nemotron => "nvidia/sortformer/nemotron",
-            Self::SortformerV2 => "nvidia/sortformer/sortformer-v2",
+            Self::SortformerV2 => "nvidia/sortformer/sortformer-v2-streaming",
         }
     }
 }
@@ -187,10 +187,10 @@ mod tests {
         );
         assert_eq!(
             SortformerFamily::SortformerV2.template_class(),
-            "nvidia/sortformer/sortformer-v2"
+            "nvidia/sortformer/sortformer-v2-streaming"
         );
         for family in [SortformerFamily::Nemotron, SortformerFamily::SortformerV2] {
-            crate::data::catalog::BuiltinCatalog::get()
+            crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .template_presets(family.template_class())
                 .unwrap();
@@ -198,22 +198,22 @@ mod tests {
     }
 
     /// `check` accepts a cache that holds each speaker a frame and its silence
-    /// slots, and refuses as `Illegal` too many speakers, an empty chunk or a
-    /// zero update period.
+    /// slots, and refuses as `Constraint` too many speakers, an empty chunk or
+    /// a zero update period.
     #[test]
     fn test_check() {
         let c = SortformerStreamingConfig::new(3, 1, 6, 12, 4);
         c.check(3).unwrap();
-        ErrorMatcher::illegal().assert_err(&c.check(7));
+        ErrorMatcher::constraint().assert_err(&c.check(7));
         let empty_chunk = SortformerStreamingConfig {
             chunk_len: 0,
             ..c.clone()
         };
-        ErrorMatcher::illegal().assert_err(&empty_chunk.check(3));
+        ErrorMatcher::constraint().assert_err(&empty_chunk.check(3));
         let no_period = SortformerStreamingConfig {
             update_period: 0,
             ..c
         };
-        ErrorMatcher::illegal().assert_err(&no_period.check(3));
+        ErrorMatcher::constraint().assert_err(&no_period.check(3));
     }
 }

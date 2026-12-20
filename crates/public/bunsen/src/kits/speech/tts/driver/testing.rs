@@ -1,4 +1,4 @@
-//! Testing support for TTS drivers: [`check_stream_is_synthesis`], the check
+//! Testing support for TTS drivers: [`assert_stream_is_synthesis`], the check
 //! every engine's driver passes, that streaming a request is synthesizing it;
 //! and [`AudioMatcher`], a clip's samples clause by clause.
 
@@ -8,9 +8,15 @@ use alloc::{
     string::String,
     vec::Vec,
 };
-use core::{
-    fmt::Write,
-    ops::Range,
+use core::ops::Range;
+
+use googletest::{
+    description::Description,
+    matcher::{
+        Matcher,
+        MatcherBase,
+        MatcherResult,
+    },
 };
 
 use crate::{
@@ -21,10 +27,7 @@ use crate::{
         TtsRequest,
         TtsSpeech,
     },
-    support::testing::matching::{
-        Description,
-        Matcher,
-    },
+    support::testing::matching::assert_summarized,
 };
 
 /// Streams `request` through `driver`, in chunks as large as the driver
@@ -35,7 +38,7 @@ use crate::{
 /// # Panics
 /// When a call fails, or a stream differs from the synthesis.
 #[track_caller]
-pub fn check_stream_is_synthesis<E: TtsEngine>(
+pub fn assert_stream_is_synthesis<E: TtsEngine>(
     driver: &TtsDriver<E>,
     request: &TtsRequest,
     abs: f32,
@@ -59,6 +62,11 @@ type AudioClause = Box<dyn Fn(&[f32]) -> Option<String> + Send + Sync>;
 /// A matcher on a clip's samples, built fluently: how many, finite, its peak,
 /// close to another clip, silent over a range. A check reports every clause
 /// that missed.
+///
+/// It is a googletest [`Matcher`] on `&[f32]`, so it composes with
+/// googletest's matchers. Check a clip with [`assert`](Self::assert) rather
+/// than `assert_that!`: a failure then summarizes the clip, where
+/// `assert_that!` prints its every sample.
 ///
 /// ```
 /// use bunsen::kits::speech::tts::driver::testing::AudioMatcher;
@@ -197,46 +205,77 @@ impl AudioMatcher {
     /// Asserts the samples match.
     ///
     /// # Panics
-    /// When any clause misses; the message lists every miss.
+    /// When any clause misses. The message names the clip
+    /// ([`named`](Self::named)), lists the clauses, summarizes the clip (how
+    /// many samples, its peak) and lists every miss.
     #[track_caller]
     pub fn assert(
         &self,
         samples: &[f32],
     ) {
-        let misses = self.misses(samples);
-        if !misses.is_empty() {
-            panic!(
-                "{}: {}",
-                self.what.as_deref().unwrap_or("the clip"),
-                misses.join("; ")
-            );
-        }
+        assert_summarized(
+            self.what.as_deref().unwrap_or("the clip"),
+            samples,
+            &summary(samples),
+            self,
+        );
     }
 }
 
-impl Matcher<[f32]> for AudioMatcher {
+impl MatcherBase for AudioMatcher {}
+
+impl<'a> Matcher<&'a [f32]> for AudioMatcher {
     fn matches(
         &self,
-        actual: &[f32],
-    ) -> bool {
-        self.misses(actual).is_empty()
+        actual: &'a [f32],
+    ) -> MatcherResult {
+        self.misses(actual).is_empty().into()
     }
 
     fn describe(
         &self,
-        d: &mut Description,
-    ) {
-        let parts: Vec<&str> = self.clauses.iter().map(|(what, _)| what.as_str()).collect();
-        let _ = write!(d, "a clip of {}", parts.join(", "));
+        matcher_result: MatcherResult,
+    ) -> Description {
+        let head = match matcher_result {
+            MatcherResult::Match => "is a clip with",
+            MatcherResult::NoMatch => "is not a clip with",
+        };
+        Description::new().text(head).nested(
+            self.clauses
+                .iter()
+                .map(|(what, _)| what.clone())
+                .collect::<Description>()
+                .bullet_list(),
+        )
     }
 
-    fn describe_mismatch(
+    fn explain_match(
         &self,
-        actual: &[f32],
-        d: &mut Description,
-    ) {
-        let _ = write!(d, "{}", self.misses(actual).join("; "));
+        actual: &'a [f32],
+    ) -> Description {
+        let misses = self.misses(actual);
+        if misses.is_empty() {
+            return "which matches every clause".into();
+        }
+        Description::new()
+            .text("which misses")
+            .nested(misses.into_iter().collect::<Description>().bullet_list())
     }
+}
+
+/// A clip by what a failure needs to read: how many samples, its peak, and
+/// how many are not finite.
+fn summary(samples: &[f32]) -> String {
+    let peak = samples
+        .iter()
+        .filter(|x| x.is_finite())
+        .fold(0.0f32, |peak, x| peak.max(x.abs()));
+    let bad = samples.iter().filter(|x| !x.is_finite()).count();
+    let mut text = format!("{} samples, peak {peak}", samples.len());
+    if bad > 0 {
+        text.push_str(&format!(", {bad} not finite"));
+    }
+    text
 }
 
 #[cfg(test)]
@@ -252,5 +291,16 @@ mod tests {
             .silent(0..1)
             .misses(&[0.25, 0.75]);
         assert_eq!(misses.len(), 3, "{misses:?}");
+    }
+
+    /// A failure summarizes the clip and lists each miss, not its samples.
+    #[test]
+    #[should_panic(
+        expected = "Value of: the clip\nExpected: is a clip with\n  * 3 samples\n\
+                               Actual: 2 samples, peak 0.75,\n  which misses\n    \
+                               * 2 samples, not 3"
+    )]
+    fn test_audio_matcher_failure_summarizes_the_clip() {
+        AudioMatcher::new().samples(3).assert(&[0.25, 0.75]);
     }
 }

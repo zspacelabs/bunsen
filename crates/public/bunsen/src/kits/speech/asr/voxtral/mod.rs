@@ -37,8 +37,8 @@
 //!   it, under any
 //!   [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy).
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoint,
-//!   `mistralai/voxtral-mini-4b-realtime-2602` the default, `hf:` repos, and
-//!   the factory that loads one into a construct.
+//!   `mistralai/voxtral-mini-4b-realtime-2602` the default, and the factory
+//!   that loads one into a construct.
 //! - [`interop`]: its checkpoint's ecosystems: [`interop::transformers`], the
 //!   published `config.json` and `model.safetensors`' names;
 //!   [`interop::mistral_common`], the stream's layout from `tekken.json`.

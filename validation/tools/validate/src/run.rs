@@ -11,16 +11,25 @@ use std::{
     },
 };
 
+use bunsen::support::testing::TOLERANCE_REPORT_ENV;
 use indexmap::IndexMap;
 use validate::{
-    profile::Check,
-    schedule::segment,
+    profile::{
+        Check,
+        Selection,
+    },
+    schedule::{
+        CrateSpec,
+        Dtype,
+        under,
+    },
 };
 
 /// One test target of a crate, built: its tests, by name.
 #[derive(Debug)]
 pub struct Target {
-    /// The target's name (`cuda_bf16`, or the crate's for its lib).
+    /// The target's name (`cuda_bf16`, `cuda_f16`, or the crate's for its
+    /// lib).
     pub name: String,
 
     /// How `cargo test` names it: `--lib`, or `--test {name}`.
@@ -127,69 +136,86 @@ fn list_tests(executable: &Path) -> Result<Vec<String>, String> {
 
 /// What a run keeps of a crate's tests.
 pub struct Choice<'a> {
+    /// The crate: which models a test is of ([`CrateSpec::models_of_test`]).
+    pub spec: &'a CrateSpec,
+
     /// The crate's models: each chosen or not.
     pub models: &'a IndexMap<String, bool>,
 
     /// The kinds of check it runs.
     pub checks: &'a [Check],
 
-    /// Whether it runs the float32 checks: a model's tests outside the
-    /// `cuda_bf16` targets.
-    pub f32: bool,
-
-    /// Whether it runs the `cuda_bf16` targets.
-    pub bf16: bool,
+    /// The dtypes it runs: `f32` runs a model's tests outside the
+    /// half-precision targets, a half precision its target
+    /// ([`Dtype::half_target`]).
+    pub dtypes: &'a [Dtype],
 
     /// Whether it runs the crate's tests of no model (its fixture checks):
     /// a crate built twice, for models pinned to another backend, runs them
     /// once.
     pub fixtures: bool,
-}
 
-/// The test target of a crate's bf16 checks, built on cuda alone.
-pub const BF16_TARGET: &str = "cuda_bf16";
+    /// The test paths it keeps, by their prefixes (a family's path, or a
+    /// group's: [`Selection::test_prefix`]); none keeps every test.
+    pub prefixes: &'a [String],
+
+    /// The crate's families with no model it chooses: their tests of no
+    /// model (their fixture checks) do not run, as a crate of none of them
+    /// would not be built.
+    pub idle_families: &'a [String],
+}
 
 impl Choice<'_> {
     /// Whether the run keeps `test`, of target `target`: not a test of a model
     /// it does not choose, of a kind of check it does not run ([`Check::of`]
-    /// its segments), a bf16 check without bf16, or a model's float32 check
-    /// without f32. A test of no model (a fixture check) is kept when the
-    /// choice runs fixtures, unless its segments name a kind not run.
+    /// its segments), a test of a half-precision target without that half
+    /// precision ([`Dtype::of_target`]: `--dtypes bf16` runs no `cuda_f16`
+    /// test), a model's float32 check without f32, or a test under none of
+    /// its [`prefixes`](Self::prefixes). A test of no model (a fixture
+    /// check) is kept when the choice runs fixtures, unless its segments name
+    /// a kind not run or it is under an [idle
+    /// family's](Self::idle_families) path.
     pub fn keeps(
         &self,
         target: &str,
         test: &str,
     ) -> bool {
         let segments: Vec<&str> = test.split("::").collect();
-        let has = |model: &str| segments.contains(&segment(model).as_str());
-        let of_model = self.models.keys().any(|m| has(m));
-        let dropped = self.models.iter().any(|(m, keep)| !keep && has(m));
+        let of = self.spec.models_of_test(test);
+        let of_model = !of.is_empty();
+        let dropped = of
+            .iter()
+            .any(|m| !self.models.get(*m).copied().unwrap_or(false));
         let kind_kept = match Check::of(&segments) {
             Check::Model => !of_model || self.checks.contains(&Check::Model),
             kind => self.checks.contains(&kind),
         };
         !dropped
             && kind_kept
-            && (of_model || self.fixtures)
-            && if target == BF16_TARGET {
-                self.bf16
-            } else {
-                self.f32 || !of_model
+            && Selection::keeps_test(self.prefixes, test)
+            && (of_model || (self.fixtures && !self.idle_families.iter().any(|f| under(test, f))))
+            && match Dtype::of_target(target) {
+                Dtype::F32 => self.dtypes.contains(&Dtype::F32) || !of_model,
+                half => self.dtypes.contains(&half),
             }
     }
 }
 
-/// Runs `tests` of `target`, one at a time, through `cargo test`.
+/// Runs `tests` of `target`, one at a time, through `cargo test`, their
+/// tolerance report appended to `report`
+/// ([`TOLERANCE_REPORT_ENV`](bunsen::support::testing::TOLERANCE_REPORT_ENV)).
 pub fn run_tests(
     validation: &Path,
     package: &str,
     features: &[String],
     target: &Target,
-    tests: &[&str],
+    tests: &[String],
     extra: &[String],
+    report: &Path,
 ) -> Result<bool, String> {
     let mut command = cargo_test(validation, package, features);
     command
+        .env(TOLERANCE_REPORT_ENV, report)
         .args(&target.select)
         .args(["--", "--exact", "--test-threads", "1"])
         .args(extra)
@@ -227,7 +253,23 @@ fn quote(word: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use validate::schedule::ValidationSchedule;
+
     use super::*;
+
+    /// A crate of one family, `lm_decoder::qwen3`, of `qwen3-0.6b` and
+    /// `qwen3-4b`.
+    fn spec() -> CrateSpec {
+        ValidationSchedule::parse(
+            "crates:\n  g:\n    package: g-model-validation\n    families:\n      \
+             lm_decoder::qwen3:\n        models:\n          \
+             qwen3-0.6b: {size: small, gb: 1, core: true, dtypes: [f32, bf16], varies: a}\n          \
+             qwen3-4b: {size: small, gb: 1, core: false, dtypes: [f32], varies: b}\n",
+        )
+        .unwrap()
+        .crates["g"]
+            .clone()
+    }
 
     fn models() -> IndexMap<String, bool> {
         [("qwen3-0.6b", true), ("qwen3-4b", false)]
@@ -240,79 +282,134 @@ mod tests {
     #[test]
     fn test_keeps() {
         let models = models();
+        let spec = spec();
         let both = Choice {
+            spec: &spec,
             models: &models,
             checks: &[Check::Model, Check::Driver],
-            f32: true,
-            bf16: false,
+            dtypes: &[Dtype::F32],
             fixtures: true,
+            prefixes: &[],
+            idle_families: &[],
         };
-        assert!(both.keeps("lib", "greedy::qwen3_0_6b"));
-        assert!(!both.keeps("lib", "greedy::qwen3_4b"));
-        assert!(!both.keeps("lib", "cross::qwen3_4b::tracks_the_reference"));
-        assert!(both.keeps("lib", "tests::test_fixture_integrity"));
-        assert!(both.keeps("lib", "speech::driver::qwen3_0_6b"));
-        assert!(!both.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
-        // A segment is whole: `qwen3_0_6b_x` is not `qwen3_0_6b`'s.
-        assert!(both.keeps("lib", "greedy::qwen3_4b_x"));
+        assert!(both.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_0_6b"));
+        assert!(!both.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_4b"));
+        assert!(!both.keeps(
+            "lib",
+            "lm_decoder::qwen3::cross::qwen3_4b::tracks_the_reference"
+        ));
+        assert!(both.keeps("lib", "lm_decoder::qwen3::tests::test_fixture_integrity"));
+        assert!(both.keeps("lib", "lm_decoder::qwen3::speech::driver::qwen3_0_6b"));
+        assert!(!both.keeps("cuda_bf16", "lm_decoder::qwen3::bf16::qwen3_0_6b"));
+        assert!(!both.keeps("cuda_f16", "lm_decoder::qwen3::f16::qwen3_0_6b"));
+        // A segment is whole: `qwen3_0_6b_x` is not `qwen3_0_6b`'s; and a
+        // model's segment counts below its family's path alone.
+        assert!(both.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_4b_x"));
+        assert!(both.keeps("lib", "other::family::greedy::qwen3_4b"));
 
         let drivers = Choice {
             checks: &[Check::Driver],
             ..both
         };
-        assert!(!drivers.keeps("lib", "greedy::qwen3_0_6b"));
-        assert!(drivers.keeps("lib", "speech::driver::qwen3_0_6b"));
-        assert!(!drivers.keeps("lib", "speech::driver::qwen3_4b"));
-        assert!(drivers.keeps("lib", "tests::test_fixture_integrity"));
+        assert!(!drivers.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_0_6b"));
+        assert!(drivers.keeps("lib", "lm_decoder::qwen3::speech::driver::qwen3_0_6b"));
+        assert!(!drivers.keeps("lib", "lm_decoder::qwen3::speech::driver::qwen3_4b"));
+        assert!(drivers.keeps("lib", "lm_decoder::qwen3::tests::test_fixture_integrity"));
 
         let model_checks = Choice {
             checks: &[Check::Model],
-            bf16: true,
+            dtypes: &[Dtype::F32, Dtype::Bf16],
             ..drivers
         };
-        assert!(model_checks.keeps("lib", "greedy::qwen3_0_6b"));
-        assert!(!model_checks.keeps("lib", "speech::driver::qwen3_0_6b"));
-        assert!(model_checks.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
+        assert!(model_checks.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_0_6b"));
+        assert!(!model_checks.keeps("lib", "lm_decoder::qwen3::speech::driver::qwen3_0_6b"));
+        assert!(model_checks.keeps("cuda_bf16", "lm_decoder::qwen3::bf16::qwen3_0_6b"));
+        assert!(!model_checks.keeps("cuda_f16", "lm_decoder::qwen3::f16::qwen3_0_6b"));
 
-        // bf16 alone: a model's float32 checks are dropped, its fixtures kept.
+        // bf16 alone: a model's float32 checks are dropped, its fixtures
+        // kept, and no f16 check runs.
         let bf16_alone = Choice {
-            f32: false,
+            dtypes: &[Dtype::Bf16],
             ..model_checks
         };
-        assert!(!bf16_alone.keeps("lib", "greedy::qwen3_0_6b"));
-        assert!(bf16_alone.keeps("lib", "tests::test_fixture_integrity"));
-        assert!(bf16_alone.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
+        assert!(!bf16_alone.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_0_6b"));
+        assert!(bf16_alone.keeps("lib", "lm_decoder::qwen3::tests::test_fixture_integrity"));
+        assert!(bf16_alone.keeps("cuda_bf16", "lm_decoder::qwen3::bf16::qwen3_0_6b"));
+        assert!(!bf16_alone.keeps("cuda_f16", "lm_decoder::qwen3::f16::qwen3_0_6b"));
+
+        // f16 alone: the f16 checks, and no bf16 one.
+        let f16_alone = Choice {
+            dtypes: &[Dtype::F16],
+            ..model_checks
+        };
+        assert!(f16_alone.keeps("cuda_f16", "lm_decoder::qwen3::f16::qwen3_0_6b"));
+        assert!(!f16_alone.keeps("cuda_bf16", "lm_decoder::qwen3::bf16::qwen3_0_6b"));
+        assert!(!f16_alone.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_0_6b"));
 
         // `load` and `smoke` tests are their kinds, not model checks.
         let large = Choice {
             checks: &[Check::Load, Check::Smoke],
             ..both
         };
-        assert!(large.keeps("lib", "load::qwen3_0_6b"));
-        assert!(large.keeps("lib", "smoke::qwen3_0_6b::decodes"));
-        assert!(!large.keeps("lib", "greedy::qwen3_0_6b"));
-        assert!(!large.keeps("lib", "speech::driver::qwen3_0_6b"));
-        assert!(!both.keeps("lib", "load::qwen3_0_6b"));
-        assert!(!both.keeps("lib", "smoke::qwen3_0_6b"));
-        assert!(large.keeps("lib", "tests::test_fixture_integrity"));
+        assert!(large.keeps("lib", "lm_decoder::qwen3::load::qwen3_0_6b"));
+        assert!(large.keeps("lib", "lm_decoder::qwen3::smoke::qwen3_0_6b::decodes"));
+        assert!(!large.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_0_6b"));
+        assert!(!large.keeps("lib", "lm_decoder::qwen3::speech::driver::qwen3_0_6b"));
+        assert!(!both.keeps("lib", "lm_decoder::qwen3::load::qwen3_0_6b"));
+        assert!(!both.keeps("lib", "lm_decoder::qwen3::smoke::qwen3_0_6b"));
+        assert!(large.keeps("lib", "lm_decoder::qwen3::tests::test_fixture_integrity"));
 
         // So are `header` tests.
         let header = Choice {
             checks: &[Check::Header],
             ..both
         };
-        assert!(header.keeps("lib", "header::qwen3_235b_a22b"));
-        assert!(!header.keeps("lib", "load::qwen3_0_6b"));
-        assert!(!large.keeps("lib", "header::qwen3_235b_a22b"));
-        assert!(!both.keeps("lib", "header::qwen3_235b_a22b"));
+        assert!(header.keeps("lib", "lm_decoder::qwen3::header::qwen3_235b_a22b"));
+        assert!(!header.keeps("lib", "lm_decoder::qwen3::load::qwen3_0_6b"));
+        assert!(!large.keeps("lib", "lm_decoder::qwen3::header::qwen3_235b_a22b"));
+        assert!(!both.keeps("lib", "lm_decoder::qwen3::header::qwen3_235b_a22b"));
 
         // A second build of the crate runs no fixture check.
         let second = Choice {
             fixtures: false,
             ..both
         };
-        assert!(second.keeps("lib", "greedy::qwen3_0_6b"));
-        assert!(!second.keeps("lib", "tests::test_fixture_integrity"));
+        assert!(second.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_0_6b"));
+        assert!(!second.keeps("lib", "lm_decoder::qwen3::tests::test_fixture_integrity"));
+
+        // A selection's prefixes keep the tests under them alone, fixtures
+        // too; a prefix is whole segments.
+        let prefixes = ["lm_decoder::qwen3".to_string()];
+        let family = Choice {
+            prefixes: &prefixes,
+            ..both
+        };
+        assert!(family.keeps("lib", "lm_decoder::qwen3::greedy::qwen3_0_6b"));
+        assert!(family.keeps(
+            "lib",
+            "lm_decoder::qwen3::support::tests::test_fixture_integrity"
+        ));
+        assert!(!family.keeps(
+            "lib",
+            "lm_decoder::gemma::support::tests::test_fixture_integrity"
+        ));
+        assert!(!family.keeps("lib", "lm_decoder::qwen3_5::support::tests::test_rows"));
+
+        // An idle family's fixture checks do not run; a crate's own do.
+        let idle = ["lm_decoder::gemma".to_string()];
+        let busy = Choice {
+            idle_families: &idle,
+            ..both
+        };
+        assert!(!busy.keeps(
+            "lib",
+            "lm_decoder::gemma::support::tests::test_fixture_integrity"
+        ));
+        assert!(busy.keeps(
+            "lib",
+            "lm_decoder::qwen3::support::tests::test_fixture_integrity"
+        ));
+        assert!(busy.keeps("lib", "tests::test_fixture_integrity"));
     }
 
     #[test]

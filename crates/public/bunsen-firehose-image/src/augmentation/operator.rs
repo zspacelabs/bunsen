@@ -7,7 +7,7 @@ use std::{
 
 use bunsen::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
 };
 use bunsen_firehose::core::{
@@ -115,7 +115,7 @@ impl FirehoseOperatorFactory for AugmentImageOperatorFactory {
     ) -> BunsenResult<Box<dyn FirehoseOperator>> {
         let config = &context.build_plan().config;
         let cfg: AugmentImageConfig = serde_json::from_value(config.clone()).map_err(|e| {
-            BunsenError::from_cause(BunsenErrorKind::Illegal, e).context_details(
+            BunsenError::from_cause(BunsenErrorCategory::Constraint, e).context_details(
                 format!(
                     "deserializing the operator config for {}",
                     self.signature.operator_id.as_deref().unwrap_or("unknown"),

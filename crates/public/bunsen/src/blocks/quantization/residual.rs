@@ -89,7 +89,7 @@ impl ResidualVectorQuantizerMeta for ResidualVectorQuantizerConfig {
 /// The quantizer; its codebooks as [`EuclideanCodebookConfig`] builds them.
 impl ModuleInit<ResidualVectorQuantizer> for ResidualVectorQuantizerConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no codebooks.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no codebooks.
     fn try_init(
         &self,
         device: &Device,
@@ -253,7 +253,7 @@ impl SplitResidualVectorQuantizerMeta for SplitResidualVectorQuantizerConfig {
 
 impl ModuleInit<SplitResidualVectorQuantizer> for SplitResidualVectorQuantizerConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) unless
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) unless
     /// `1 ≤ first_codebooks < codebooks`.
     fn try_init(
         &self,
@@ -519,8 +519,8 @@ mod tests {
     #[test]
     fn test_illegal_codebooks() {
         let device = cpu_device();
-        ErrorMatcher::illegal()
-            .constraint("ResidualVectorQuantizerConfig", "codebooks")
+        ErrorMatcher::constraint()
+            .constraint_on("ResidualVectorQuantizerConfig", "codebooks")
             .assert_err(
                 &ModuleInit::<ResidualVectorQuantizer>::try_init(
                     &ResidualVectorQuantizerConfig::new(0, 4, 2),
@@ -529,8 +529,8 @@ mod tests {
                 .map(|_| ()),
             );
         for first in [0, 3] {
-            ErrorMatcher::illegal()
-                .constraint("SplitResidualVectorQuantizerConfig", "first_codebooks")
+            ErrorMatcher::constraint()
+                .constraint_on("SplitResidualVectorQuantizerConfig", "first_codebooks")
                 .assert_err(
                     &ModuleInit::<SplitResidualVectorQuantizer>::try_init(
                         &SplitResidualVectorQuantizerConfig::new(3, 4, 2, 3)

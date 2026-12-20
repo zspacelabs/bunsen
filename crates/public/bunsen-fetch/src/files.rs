@@ -1,59 +1,17 @@
 //! Files: naming and placing fetched files.
 use std::{
-    fmt,
     fs,
-    io,
     path::{
         Path,
         PathBuf,
     },
 };
 
-/// A local-disk failure: the operation, the path it was on, and the
-/// `io::Error`.
-///
-/// The disk side of a transfer, kept apart from the network side so a caller
-/// can sort it by its `io::Error` and name the path.
-#[derive(Debug)]
-pub struct IoAt {
-    /// What was being done: `"create directory"`, `"write"`, `"rename"`.
-    pub op: &'static str,
-
-    /// The path it was done to.
-    pub path: PathBuf,
-
-    /// The error.
-    pub source: io::Error,
-}
-
-impl IoAt {
-    /// A closure for `map_err` that attaches `op` and `path`.
-    pub fn at<'a>(
-        op: &'static str,
-        path: &'a Path,
-    ) -> impl FnOnce(io::Error) -> Self + 'a {
-        move |source| Self {
-            op,
-            path: path.to_path_buf(),
-            source,
-        }
-    }
-}
-
-impl fmt::Display for IoAt {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(f, "{} {}: {}", self.op, self.path.display(), self.source)
-    }
-}
-
-impl std::error::Error for IoAt {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.source)
-    }
-}
+use bunsen_errors::{
+    BunsenError,
+    BunsenResult,
+    sys_at,
+};
 
 /// `<dest>.partial`, keeping every dot of the name (`tiny.en.pt.partial`).
 ///
@@ -82,20 +40,24 @@ pub fn file_name_from_url(url: &str) -> Option<&str> {
 /// `dest`'s directory is made on the way.
 ///
 /// # Errors
-/// When `dest`'s directory cannot be made (`"create directory"`), or none of
-/// the three could be made (`"copy"`, on `src`). A `dest` without a parent
-/// directory is an `InvalidInput` error on `dest`.
+/// [`Constraint`](bunsen_errors::BunsenErrorCategory::Constraint) if `dest`
+/// has no parent directory. If `dest`'s directory cannot be made (`"create
+/// directory"`), or none of the three could be made (`"copy"`, on `src`),
+/// the `io::Error` sorted with its path (see [`sys_at`]):
+/// [`Absent`](bunsen_errors::BunsenErrorCategory::Absent) for a missing
+/// `src`, usually [`Sys`](bunsen_errors::BunsenErrorCategory::Sys)
+/// otherwise.
 pub fn link_or_copy(
     src: &Path,
     dest: &Path,
-) -> Result<(), IoAt> {
+) -> BunsenResult<()> {
     let Some(parent) = dest.parent() else {
-        return Err(IoAt::at("place", dest)(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "not a file path",
+        return Err(BunsenError::constraint(format!(
+            "{}: not a file path",
+            dest.display()
         )));
     };
-    fs::create_dir_all(parent).map_err(IoAt::at("create directory", parent))?;
+    fs::create_dir_all(parent).map_err(sys_at("create directory", parent))?;
 
     #[cfg(unix)]
     if std::os::unix::fs::symlink(src, dest).is_ok() {
@@ -104,9 +66,7 @@ pub fn link_or_copy(
     if fs::hard_link(src, dest).is_ok() {
         return Ok(());
     }
-    fs::copy(src, dest)
-        .map(|_| ())
-        .map_err(IoAt::at("copy", src))
+    fs::copy(src, dest).map(|_| ()).map_err(sys_at("copy", src))
 }
 
 /// Makes `dest` a real file with `src`'s contents: a hard link where the two
@@ -118,24 +78,24 @@ pub fn link_or_copy(
 ///
 /// # Errors
 /// When `src` cannot be resolved, `dest`'s directory made, or the file
-/// placed.
+/// placed: the `io::Error` sorted with its path (see [`sys_at`]).
 pub fn place_file(
     src: &Path,
     dest: &Path,
-) -> Result<(), IoAt> {
+) -> BunsenResult<()> {
     if src == dest && !dest.is_symlink() {
         return Ok(());
     }
-    let src = fs::canonicalize(src).map_err(IoAt::at("resolve", src))?;
+    let src = fs::canonicalize(src).map_err(sys_at("resolve", src))?;
     if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).map_err(IoAt::at("create directory", parent))?;
+        fs::create_dir_all(parent).map_err(sys_at("create directory", parent))?;
     }
     let tmp = dest.with_extension("placing");
     let _ = fs::remove_file(&tmp);
     if fs::hard_link(&src, &tmp).is_err() {
-        fs::copy(&src, &tmp).map_err(IoAt::at("copy", &src))?;
+        fs::copy(&src, &tmp).map_err(sys_at("copy", &src))?;
     }
-    fs::rename(&tmp, dest).map_err(IoAt::at("rename", &tmp))
+    fs::rename(&tmp, dest).map_err(sys_at("rename", &tmp))
 }
 
 /// Replaces whatever is at `dest` with `src`: a symlink where the platform
@@ -143,28 +103,28 @@ pub fn place_file(
 ///
 /// # Errors
 /// When `dest`'s directory cannot be made, what is there removed, or the
-/// file placed.
+/// file placed: the `io::Error` sorted with its path (see [`sys_at`]).
 pub fn replace_with_link(
     src: &Path,
     dest: &Path,
-) -> Result<(), IoAt> {
+) -> BunsenResult<()> {
     if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).map_err(IoAt::at("create directory", parent))?;
+        fs::create_dir_all(parent).map_err(sys_at("create directory", parent))?;
     }
     if dest.symlink_metadata().is_ok() {
-        fs::remove_file(dest).map_err(IoAt::at("remove", dest))?;
+        fs::remove_file(dest).map_err(sys_at("remove", dest))?;
     }
     #[cfg(unix)]
     if std::os::unix::fs::symlink(src, dest).is_ok() {
         return Ok(());
     }
-    fs::copy(src, dest)
-        .map(|_| ())
-        .map_err(IoAt::at("copy", src))
+    fs::copy(src, dest).map(|_| ()).map_err(sys_at("copy", src))
 }
 
 #[cfg(test)]
 mod tests {
+    use bunsen_errors::testing::ErrorMatcher;
+
     use super::*;
 
     #[test]
@@ -213,7 +173,11 @@ mod tests {
         #[cfg(unix)]
         assert!(real.is_symlink());
 
-        let err = link_or_copy(&src, Path::new("/")).unwrap_err();
-        assert_eq!(err.source.kind(), io::ErrorKind::InvalidInput);
+        ErrorMatcher::constraint()
+            .message_eq("/: not a file path")
+            .assert_err(&link_or_copy(&src, Path::new("/")));
+        ErrorMatcher::absent()
+            .message_eq(&format!("{}: not found", dir.path().join("none").display()))
+            .assert_err(&place_file(&dir.path().join("none"), &real));
     }
 }

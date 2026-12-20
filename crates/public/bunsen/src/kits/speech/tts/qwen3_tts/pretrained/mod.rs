@@ -10,8 +10,8 @@
 //! `config.json`.
 //!
 //! [`Qwen3TtsConstructConfig`] reads them into a
-//! [`Qwen3TtsConstruct`](super::Qwen3TtsConstruct). The kit has no prefab map:
-//! the geometry is the `config.json`s'.
+//! [`Qwen3TtsConstruct`](super::Qwen3TtsConstruct). The geometry is the
+//! `config.json`s'.
 //!
 //! The whole module needs the `store` and `cache` features, both default.
 

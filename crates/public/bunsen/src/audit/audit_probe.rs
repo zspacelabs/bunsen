@@ -105,8 +105,8 @@ impl<'a, const R: usize, K: Basic> DataArg<'a> for &'a Tensor<R, K> {
 ///
 /// Code under test (an [`AuditBody`], or any function) takes a
 /// `&mut AuditProbe` and calls checkpoint methods such as
-/// [`assert_eq_as`](Self::assert_eq_as) and
-/// [`assert_approx_eq_as`](Self::assert_approx_eq_as). Each builds an
+/// [`check_eq_as`](Self::check_eq_as) and
+/// [`check_approx_eq_as`](Self::check_approx_eq_as). Each builds an
 /// [`AuditProbeEventStub`] and passes it to every [`AuditProbeEventHandler`] in
 /// order, stopping at the first error: typically a recorder
 /// ([`AuditStreamRecorder`]) on the reference run, and a verifier
@@ -152,7 +152,7 @@ impl<'a> AuditProbe<'a> {
     /// # Panics and/or Err Returns
     /// If `policy` is out of range, or if the data do not match under
     /// verification.
-    fn dispatch_assert_eq(
+    fn dispatch_check_eq(
         &mut self,
         header: AuditProbeEventHeader,
         data: &TensorData,
@@ -183,7 +183,7 @@ impl<'a> AuditProbe<'a> {
     /// # Panics and/or Err Returns
     /// If `policy` is out of range, or if the data do not match under
     /// verification.
-    fn dispatch_assert_approx_eq(
+    fn dispatch_check_approx_eq(
         &mut self,
         header: AuditProbeEventHeader,
         data: &TensorData,
@@ -211,7 +211,7 @@ impl<'a> AuditProbe<'a> {
     /// This *may* return an error if the data or data types do not match under
     /// verification.
     #[track_caller]
-    pub fn assert_eq_as<'b, E: Element>(
+    pub fn check_eq_as<'b, E: Element>(
         &mut self,
         label: &str,
         data: impl DataArg<'b>,
@@ -223,7 +223,7 @@ impl<'a> AuditProbe<'a> {
         );
         let data_cr = data.into_data_ref_as::<E>();
 
-        self.dispatch_assert_eq(header, data_cr.as_ref())
+        self.dispatch_check_eq(header, data_cr.as_ref())
     }
 
     /// [`Tensor`] / [`TensorData`] equality.
@@ -237,7 +237,7 @@ impl<'a> AuditProbe<'a> {
     /// This *may* return an error if the data or data types do not match under
     /// verification.
     #[track_caller]
-    pub fn assert_eq_cast<'b>(
+    pub fn check_eq_cast<'b>(
         &mut self,
         label: &str,
         data: impl DataArg<'b>,
@@ -250,7 +250,7 @@ impl<'a> AuditProbe<'a> {
         );
         let data_cr = data.into_data_ref_cast(dtype);
 
-        self.dispatch_assert_eq(header, data_cr.as_ref())
+        self.dispatch_check_eq(header, data_cr.as_ref())
     }
 
     /// [`Tensor`] / [`TensorData`] approximate equality.
@@ -270,7 +270,7 @@ impl<'a> AuditProbe<'a> {
     /// If `policy` is out of range, or if the data do not match under
     /// verification.
     #[track_caller]
-    pub fn assert_approx_eq_as<'b, F: Float + Element>(
+    pub fn check_approx_eq_as<'b, F: Float + Element>(
         &mut self,
         label: &str,
         data: impl DataArg<'b>,
@@ -283,9 +283,9 @@ impl<'a> AuditProbe<'a> {
         );
         let data_cr = data.into_data_ref_as::<F>();
 
-        let tolerance = ToleranceDesc::of::<F>(tolerance)?;
+        let tolerance = ToleranceDesc::try_of::<F>(tolerance)?;
 
-        self.dispatch_assert_approx_eq(header, data_cr.as_ref(), tolerance)
+        self.dispatch_check_approx_eq(header, data_cr.as_ref(), tolerance)
     }
 
     /// [`Tensor`] / [`TensorData`] approximate equality.
@@ -300,7 +300,7 @@ impl<'a> AuditProbe<'a> {
     /// # Panics and/or Err Returns
     /// If the data or data types do not match under verification.
     #[track_caller]
-    pub fn assert_approx_eq_cast<'b>(
+    pub fn check_approx_eq_cast<'b>(
         &mut self,
         label: &str,
         data: impl DataArg<'b>,
@@ -315,27 +315,27 @@ impl<'a> AuditProbe<'a> {
         let (data_cr, tolerance) = match dtype {
             FloatDType::F64 => (
                 data.into_data_ref_as::<f64>(),
-                ToleranceDesc::of::<f64>(tolerance)?,
+                ToleranceDesc::try_of::<f64>(tolerance)?,
             ),
             FloatDType::F32 => (
                 data.into_data_ref_as::<f32>(),
-                ToleranceDesc::of::<f32>(tolerance)?,
+                ToleranceDesc::try_of::<f32>(tolerance)?,
             ),
             FloatDType::Flex32 => (
                 data.into_data_ref_as::<f32>(),
-                ToleranceDesc::of::<f32>(tolerance)?,
+                ToleranceDesc::try_of::<f32>(tolerance)?,
             ),
             FloatDType::F16 => (
                 data.into_data_ref_as::<f16>(),
-                ToleranceDesc::of::<f16>(tolerance)?,
+                ToleranceDesc::try_of::<f16>(tolerance)?,
             ),
             FloatDType::BF16 => (
                 data.into_data_ref_as::<f16>(),
-                ToleranceDesc::of::<f16>(tolerance)?,
+                ToleranceDesc::try_of::<f16>(tolerance)?,
             ),
         };
 
-        self.dispatch_assert_approx_eq(header, data_cr.as_ref(), tolerance)
+        self.dispatch_check_approx_eq(header, data_cr.as_ref(), tolerance)
     }
 }
 
@@ -351,10 +351,10 @@ impl<'a> AuditProbe<'a> {
 #[derive(Debug, Clone, PartialEq, strum::Display, strum::EnumDiscriminants)]
 #[strum_discriminants(derive(strum::AsRefStr))]
 pub enum AuditProbeEventParams {
-    /// `assert_eq` event.
+    /// A `check_eq_*` event.
     AssertTensorEq,
 
-    /// `assert_approx_eq` event.
+    /// A `check_approx_eq_*` event.
     AssertTensorApproxEx {
         /// Tolerance.
         tolerance: ToleranceDesc,
@@ -375,7 +375,7 @@ impl AuditProbeEventParams {
 /// Applies per-type event equality.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if the params, the data map's shape signatures, or
 /// the data differ. The error carries a frame naming the event, whose details
 /// hold the event's variant, label, timestamp, source location and params.
@@ -501,7 +501,7 @@ mod tests {
             let (device, _memory) = guarded_performance_device();
 
             let iota: Tensor<1> = Tensor::arange(0..10, &device).float();
-            probe.assert_eq_as::<f64>("iota", &iota).ok_or_panic();
+            probe.check_eq_as::<f64>("iota", &iota).ok_or_panic();
         }
 
         let mut verifier = recorder.into_verifier();
@@ -510,11 +510,11 @@ mod tests {
             let device = cpu_device();
 
             let iota: Tensor<1> = Tensor::arange(5..15, &device).float();
-            probe.assert_eq_as::<f64>("iota", &iota).ok_or_panic();
+            probe.check_eq_as::<f64>("iota", &iota).ok_or_panic();
         }
     }
 
-    /// Events whose params differ are a `Policy` mismatch whose details show
+    /// Events whose params differ are a `Mismatch` whose details show
     /// both sides; the frame names the event index when there is one.
     #[test]
     fn test_params_mismatch_names_both_sides() {
@@ -526,10 +526,10 @@ mod tests {
         };
         let actual = event(AuditProbeEventParams::AssertTensorEq);
         let expected = event(AuditProbeEventParams::AssertTensorApproxEx {
-            tolerance: ToleranceDesc::of::<f32>(TolerancePolicy::Balanced).unwrap(),
+            tolerance: ToleranceDesc::of::<f32>(TolerancePolicy::Balanced),
         });
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .message_eq("event params differ from the expected event's")
             .details_contains("actual: AssertTensorEq\nexpected: AssertTensorApproxEx")
             .has_cause::<ValueMismatch>()
@@ -537,13 +537,13 @@ mod tests {
             .frame_details_contains("event: AuditEvent::AssertTensorEq \"x\"")
             .assert_err(&match_events_at(Some(4), &actual, &expected));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame(text::eq("audit mismatch (\"x\")"))
             .assert_err(&try_match_events(&actual, &expected));
     }
 
     /// A stream recorded on the performance device verifies on the CPU, across
-    /// exact, cast, and approximate assertions.
+    /// exact, cast, and approximate checks.
     #[test]
     #[serial]
     fn test_stream() -> BunsenResult<()> {
@@ -555,16 +555,16 @@ mod tests {
             let device = device.clone();
 
             let iota: Tensor<1> = Tensor::arange(0..10, &device).float();
-            probe.assert_eq_as::<f64>("iota", &iota)?;
-            probe.assert_eq_cast("iota", &iota, DType::F16)?;
+            probe.check_eq_as::<f64>("iota", &iota)?;
+            probe.check_eq_cast("iota", &iota, DType::F16)?;
 
-            probe.assert_approx_eq_as::<f32>(
+            probe.check_approx_eq_as::<f32>(
                 "iota.exp",
                 &iota.clone().exp(),
                 TolerancePolicy::Balanced,
             )?;
 
-            probe.assert_approx_eq_cast(
+            probe.check_approx_eq_cast(
                 "iota.sin",
                 &iota.clone().sin(),
                 TolerancePolicy::Balanced,

@@ -7,7 +7,7 @@
 //! a `cache` subcommand:
 //! `cache path`, `cache list [NAME]`,
 //! `cache clear [NAME] [--partial] [--age AGE] [--yes]`, `NAME` selecting the
-//! files cached under a name (`qwen`, `openai/whisper/base`, `hf/openai`), and
+//! files cached under a name (`qwen`, `openai/whisper/base`, `given`), and
 //! `cache gc [--max-age AGE] [--max-cache SIZE] [--keep-shadowed]
 //! [--keep-stale-converted] [--yes]`, collecting what no load needs
 //! ([`ResourceCache::gc_plan`]).
@@ -34,8 +34,10 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenResult,
         ResultContext,
+        WithOkOrPanic,
         sys_at,
     },
 };
@@ -110,10 +112,19 @@ impl WeightsCacheArgs {
     /// Opens the cache.
     ///
     /// # Errors
-    /// As [`ResourceCache::new`], as policy: the options come from the
-    /// command line.
-    pub fn init(&self) -> BunsenResult<ResourceCache> {
-        ResourceCache::new(self.options()).as_policy()
+    /// As [`ResourceCache::try_new`], with the blame passed to the
+    /// [`User`](BunsenBlame::User): the options come from the command line.
+    pub fn try_init(&self) -> BunsenResult<ResourceCache> {
+        ResourceCache::try_new(self.options()).blame_passed(BunsenBlame::User)
+    }
+
+    /// [`try_init`](Self::try_init), for flags known to open a cache.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when they do not.
+    pub fn init(&self) -> ResourceCache {
+        self.try_init().ok_or_panic()
     }
 }
 
@@ -159,15 +170,14 @@ pub enum CacheAction {
 
     /// List the cached weights, file by file, then the total.
     ///
-    /// Each file's name (its resource's full name: an `hf:` repo's under
-    /// `hf/<org>/<repo>/<slot>`, a path's `given`), size, when it was fetched
-    /// and last loaded (UTC), and its pin. Listing loads nothing, so it changes
-    /// no file's last use.
+    /// Each file's name (its resource's full name, a path's `given`), size,
+    /// when it was fetched and last loaded (UTC), and its pin. Listing loads
+    /// nothing, so it changes no file's last use.
     List {
         /// The files cached under this name; every file when omitted.
         ///
-        /// A catalog name (`qwen`, `openai/whisper/base`), or `hf`
-        /// (`hf/openai`) or `given` for the files no catalog names.
+        /// A catalog name (`qwen`, `openai/whisper/base`), or `given` for the
+        /// files no catalog names.
         selector: Option<CacheSelector>,
     },
 
@@ -175,8 +185,8 @@ pub enum CacheAction {
     Clear {
         /// The files cached under this name; every file when omitted.
         ///
-        /// A catalog name (`qwen`, `openai/whisper/base`), or `hf`
-        /// (`hf/openai`) or `given` for the files no catalog names.
+        /// A catalog name (`qwen`, `openai/whisper/base`), or `given` for the
+        /// files no catalog names.
         selector: Option<CacheSelector>,
 
         /// Only unfinished downloads.
@@ -248,8 +258,8 @@ impl CacheCommand {
     /// Runs the command, writing to stdout.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
+            .try_init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        let cache = self.cache.try_init()?;
         self.action.run(&cache, &mut std::io::stdout().lock())
     }
 }
@@ -260,7 +270,7 @@ impl CacheAction {
     /// # Errors
     /// As [`ResourceCache::cached_files`] and
     /// [`ResourceCache::remove_cached`]; a
-    /// [`Sys`](bunsen::errors::BunsenErrorKind::Sys) error if `out` cannot be
+    /// [`Sys`](bunsen::errors::BunsenErrorCategory::Sys) error if `out` cannot be
     /// written.
     pub fn run(
         &self,
@@ -513,19 +523,7 @@ fn write_rows(
     Ok(())
 }
 
-/// A size in decimal units: `512 B`, `72.1 kB`, `151.1 MB`, `6.17 GB`.
-pub fn human_bytes(bytes: u64) -> String {
-    let b = bytes as f64;
-    if bytes >= 1_000_000_000 {
-        format!("{:.2} GB", b / 1e9)
-    } else if bytes >= 1_000_000 {
-        format!("{:.1} MB", b / 1e6)
-    } else if bytes >= 1_000 {
-        format!("{:.1} kB", b / 1e3)
-    } else {
-        format!("{bytes} B")
-    }
-}
+pub use bunsen::data::resources::human_bytes;
 
 #[cfg(test)]
 mod tests {
@@ -553,7 +551,6 @@ mod tests {
             converted_weights: ConvertedWeightsArg::Off,
         }
         .init()
-        .unwrap()
     }
 
     #[derive(Parser, Debug)]

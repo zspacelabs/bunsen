@@ -76,7 +76,7 @@ pub trait ConvBlock1dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if there is no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if there is no
     /// legal output length (the kernel does not fit the padded input).
     /// The message names the input length and the convolution geometry.
     fn try_output_length(
@@ -185,15 +185,15 @@ impl ConvBlock1dConfig {
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a last-axis norm
-/// ([`try_check_channels_first`](crate::blocks::norm::BunsenNormalizationConfig::try_check_channels_first)).
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a last-axis norm
+/// ([`check_channels_first`](crate::blocks::norm::BunsenNormalizationConfig::check_channels_first)).
 impl ModuleInit<ConvBlock1d> for ConvBlock1dConfig {
     fn try_init(
         &self,
         device: &Device,
     ) -> BunsenResult<ConvBlock1d> {
         if let Some(norm) = &self.norm {
-            norm.try_check_channels_first("ConvBlock1dConfig", "norm")?;
+            norm.check_channels_first("ConvBlock1dConfig", "norm")?;
         }
         let out_channels = self.out_channels();
         Ok(ConvBlock1d {
@@ -452,8 +452,8 @@ mod tests {
 
         // No legal output when the kernel cannot fit.
         let too_big = block(Conv1dConfig::new(2, 4, 5).with_padding(PaddingConfig1d::Valid));
-        ErrorMatcher::illegal()
-            .constraint("ConvBlock1d", "in_length")
+        ErrorMatcher::constraint()
+            .constraint_on("ConvBlock1d", "in_length")
             .message_contains("3 has no legal output length")
             .assert_err(&too_big.try_output_length(3));
     }

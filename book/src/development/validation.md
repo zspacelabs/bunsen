@@ -4,9 +4,9 @@ A kit that ports a published model makes a claim: it computes what the
 original computes. This page describes how bunsen tests that claim. The two
 validation crates are the worked examples, and their own docs carry the
 details and the commands:
-[`whisper-model-validation`](https://github.com/zspacelabs/bunsen/blob/main/validation/models/whisper-model-validation/README.md)
+[`asr-model-validation` (`whisper::whisper`)](https://github.com/zspacelabs/bunsen/blob/main/validation/models/asr-model-validation/src/whisper/whisper/README.md)
 and
-[`silero-model-validation`](https://github.com/zspacelabs/bunsen/blob/main/validation/models/silero-model-validation/src/lib.rs).
+[`vad-model-validation` (`silero_vad::silero_vad`)](https://github.com/zspacelabs/bunsen/blob/main/validation/models/vad-model-validation/src/silero_vad/silero_vad/mod.rs).
 
 ## Why unit tests are not enough
 
@@ -60,7 +60,7 @@ reduced-precision matmul drifts an order of magnitude further than wgpu. So
 a tolerance is measured on each backend and set with headroom over the
 worst. It is still far tighter than the error a real defect causes: a
 scrambled weight or a wrong activation is off by 100% or more
-([Tolerance](https://github.com/zspacelabs/bunsen/blob/main/validation/models/whisper-model-validation/README.md#tolerance)).
+([Tolerance](https://github.com/zspacelabs/bunsen/blob/main/validation/models/asr-model-validation/src/whisper/whisper/README.md#tolerance)).
 
 ## Fixtures generated once
 
@@ -81,13 +81,14 @@ records where each clip came from and under what licence; a fixture that is a
 model's output on a clip stays in the `testdata/` of that model's validation
 crate.
 
-Images come in two tiers. Basic tests read open images, CC0 photos collected
-in `bunsen-test-images`. The image validation reads `ImageNet`'s own
+Images come in two tiers. Basic tests read open images, CC0 photos (and a
+CC0 video clip, its frames extracted to the local cache when a check needs
+them) collected in `bunsen-test-images`. The image validation reads `ImageNet`'s own
 validation images, which may not be redistributed: they are pulled at run
 time from a gated Hub mirror with the user's token, and only the reference's
 outputs on them, and a digest of its preprocessed input, are committed. The
 preprocessed inputs stay in the local cache, so a fresh checkout runs the
-fixture plan and script before those checks (`timm-model-validation`'s docs).
+fixture plan and script before those checks (`classification-model-validation`'s docs).
 
 Data is pinned the way models are: `cargo catalog` reads a dataset's listing
 at a pinned revision and lists the digests a [shard set](../systems/data/datasets.md)
@@ -131,7 +132,7 @@ only when asked: from the Actions tab, or for a pull request with the
 `cargo make validate-<model>` (`silero`, `whisper`, `parakeet`, `qwen3-asr`,
 `qwen3`, `sortformer`, `voxtral`, `nanochat`, `zonos3`, `qwen3-tts`, or `all`) runs a model's whole suite, optimized, with debug assertions (the `validate` cargo profile), on
 `VALIDATION_BACKEND` (default `wgpu`). The
-[README](https://github.com/zspacelabs/bunsen/blob/main/validation/models/whisper-model-validation/README.md#running-it)
+[README](https://github.com/zspacelabs/bunsen/blob/main/validation/models/asr-model-validation/src/whisper/whisper/README.md#running-it)
 has the command. Without a backend feature the suite still passes, having
 measured the CPU ([Testing and backends](./testing.md#the-silent-cpu-fallback)).
 

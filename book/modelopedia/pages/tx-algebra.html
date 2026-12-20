@@ -113,7 +113,7 @@ instead of tokens, at a cost linear in the tokens (<a href="t-xca.html">XCA</a>)
 <section>
 <h2 id="lowering">From a family's vocabulary to slots</h2>
 <p>This half pushes the conv half's lowering further. ViT, the CLIP towers, SigLIP, DINOv2, AIMv2, BEiT3, C-RADIO and
-the hybrids are all prefabs of <b>one</b> policy, bunsen's <code>ViTContractConfig</code>, which mirrors timm's
+the hybrids are all architecture classes of <b>one</b> policy, bunsen's <code>ViTContractConfig</code>, which mirrors timm's
 <code>VisionTransformer</code> knobs{{cite:timm}}. DeiT's policy wraps it and adds distillation. BEiT's wraps it and
 changes the attention, and CaiT's wraps it and adds talking heads and the class-attention tail. XCiT has a policy of
 its own, because its stem, positions and blocks are all different parts. All of them lower to the vision encoder's

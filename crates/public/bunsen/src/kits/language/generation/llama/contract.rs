@@ -19,10 +19,9 @@ use crate::{
                 RopeScaling,
                 RotaryDirection,
                 RotaryEmbeddingConfig,
-                TokenEmbeddingConfig,
             },
-            head::LmHeadConfig,
             models::language_decoder::{
+                LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
             },
@@ -39,20 +38,14 @@ use crate::{
     },
 };
 
-/// The cache a Llama of this geometry decodes with, before it is built: its
-/// KV heads, head width and layer count,
+/// The cache a Llama of this config decodes with, before it is built: the
+/// built model's, its structure's
+/// ([`LmDecoderVariantConfig`]'s): its KV heads, head width and layer count,
 /// [`kv_cache_pre_size`](LlamaContractConfig::kv_cache_pre_size) positions up
-/// front, uncapped; the built model's
-/// ([`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel)'s)
-/// is the same.
+/// front, uncapped.
 impl KVCacheModel for LlamaContractConfig {
     fn kv_cache_config(&self) -> KVCacheConfig {
-        KVCacheConfig::for_decode(
-            self.n_kv_heads(),
-            self.kv_cache_pre_size,
-            self.head_dim(),
-            self.n_layers(),
-        )
+        self.to_structure().kv_cache_config()
     }
 }
 
@@ -62,7 +55,7 @@ impl KVCacheModel for LlamaContractConfig {
 /// Its defaults are `LlamaConfig`'s: an RMS epsilon of 1e-6, a rotary base of
 /// 1e4 unscaled, and a head of its own.
 ///
-/// Implements [`LmDecoderMeta`].
+/// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
 pub struct LlamaContractConfig {
     /// The token count.
@@ -144,14 +137,6 @@ impl LlamaContractConfig {
             .with_direction(self.rotary_direction)
     }
 
-    /// The output head: tied to the embedding or a projection of its own
-    /// (`tied_head`), with no bias, its logits in `logits_dtype`.
-    pub fn head(&self) -> LmHeadConfig {
-        LmHeadConfig::new(self.d_model, self.n_vocab)
-            .with_tied(self.tied_head)
-            .with_logits_dtype(self.logits_dtype)
-    }
-
     /// A decoder layer: RMS norms, multi-head or grouped-query attention with
     /// no QK-norm and no biases, and a `SwiGLU`.
     pub fn layer(&self) -> CausalDecoderBlockConfig {
@@ -176,15 +161,10 @@ impl LlamaContractConfig {
     fn norm(&self) -> BunsenNormalizationConfig {
         BunsenNormalizationConfig::Rms(RmsNormConfig::new(0).with_epsilon(self.rms_eps))
     }
-
-    /// The token embedding: a plain table, unscaled and unnormalized.
-    pub fn embedding(&self) -> TokenEmbeddingConfig {
-        TokenEmbeddingConfig::new(self.n_vocab, self.d_model)
-    }
 }
 
-/// The language model: [`embedding`](LlamaContractConfig::embedding),
-/// [`head`](LlamaContractConfig::head) and
+/// The language model: a [plain embedding](LmContractMeta::plain_embedding),
+/// the [head](LmContractMeta::lm_head) and
 /// [`stack`](LlamaContractConfig::stack), its KV cache
 /// [`kv_cache_pre_size`](LlamaContractConfig::kv_cache_pre_size) positions
 /// up front.
@@ -196,8 +176,12 @@ impl ToStructureConfig for LlamaContractConfig {
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
         Ok(
-            LmDecoderVariantConfig::new(self.embedding(), self.head(), self.stack().into())
-                .with_kv_cache_pre_size(self.kv_cache_pre_size),
+            LmDecoderVariantConfig::new(
+                self.plain_embedding(),
+                self.lm_head(),
+                self.stack().into(),
+            )
+            .with_kv_cache_pre_size(self.kv_cache_pre_size),
         )
     }
 }
@@ -221,6 +205,28 @@ impl LmDecoderMeta for LlamaContractConfig {
 
     fn head_dim(&self) -> usize {
         self.head_dim
+    }
+}
+
+impl LmContractMeta for LlamaContractConfig {
+    fn tied_head(&self) -> bool {
+        self.tied_head
+    }
+
+    fn logits_dtype(&self) -> Option<FloatDType> {
+        self.logits_dtype
+    }
+
+    fn kv_cache_pre_size(&self) -> usize {
+        self.kv_cache_pre_size
+    }
+
+    fn truncate_layers(
+        mut self,
+        n: usize,
+    ) -> Self {
+        self.n_layers = n;
+        self
     }
 }
 
@@ -307,6 +313,7 @@ mod tests {
         let config = LlamaContractConfig::new(40, 12, 2, 3, 1, 6, 20);
         let model: LmDecoderModel = config.init(&cpu_device());
         assert_meta!([config, model] agree => n_vocab, d_model, n_layers, n_kv_heads, head_dim);
+        assert_eq!(config.kv_cache_config(), model.kv_cache_config());
         assert_eq!(
             model.decoder.stack.layers[0]
                 .attn

@@ -1,7 +1,16 @@
 //! Testing support for the language decoder: [`LmToy`], a toy
 //! [`LmDecoderModel`] and its reference answers, checked through
-//! [`check_decoder_toy`](crate::ops::transformers::attention::testing::check_decoder_toy)
+//! [`assert_decoder_toy`](crate::ops::transformers::attention::testing::assert_decoder_toy)
 //! and [`LmToy::bf16_logits`].
+//!
+//! ## Discussion
+//!
+//! A `transformers` language-model kit's toy loads through [`LmToy::load`],
+//! and the checks every such toy shares are
+//! [`assert_lm_toys`](crate::kits::support::pretrained::testing::assert_lm_toys),
+//! both in
+//! [`kits::support::pretrained::testing`](crate::kits::support::pretrained::testing),
+//! beside the kit trait they read the toy through.
 
 use alloc::string::String;
 use core::ops::Range;

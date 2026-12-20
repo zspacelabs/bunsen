@@ -52,6 +52,11 @@ use crate::{
 };
 
 /// An [`BunsenActivation`]'s config: its kind, and that kind's config.
+///
+/// ## Discussion
+///
+/// [`GeluApproximate`](Self::GeluApproximate) is `transformers`'
+/// `gelu_pytorch_tanh`.
 #[derive(Config, Debug)]
 pub enum BunsenActivationConfig {
     /// No activation: the input as it is.
@@ -63,8 +68,7 @@ pub enum BunsenActivationConfig {
     /// burn's exact [`Gelu`].
     Gelu,
 
-    /// burn's [`Gelu`] in its tanh approximation (`transformers`'
-    /// `gelu_pytorch_tanh`).
+    /// burn's [`Gelu`] in its tanh approximation.
     GeluApproximate,
 
     /// burn's [`Sigmoid`].

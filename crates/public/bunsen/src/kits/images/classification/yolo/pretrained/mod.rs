@@ -1,18 +1,18 @@
 //! # Pretrained YOLO classifiers
 //!
 //! From a model's name to a loaded model, through the data layer's
-//! pretrained machinery ([`data::pretrained`](crate::data::pretrained)).
-//! The prefab map is always here: a geometry needs no features. The
-//! providers, the hook and the factory need the `store` and `cache`
+//! build machinery ([`data::builds`](crate::data::builds)).
+//! The providers, the hook and the factory need the `store` and `cache`
 //! features, both default. Fetching a checkpoint needs `fetch`.
 //!
-//! The geometries are [`YoloClassifierContractConfig`]'s prefabs, by the
-//! release files' names (`yolov8n-cls` to `yolov8x-cls`), each with 1000
-//! classes. The checkpoints are the built-in catalog's builds of
-//! [`YOLO_CLS_CATALOG_CONTRACT`] in its `ultralytics` namespace: the
-//! `ultralytics/assets` release `v8.4.0` files, fetched from the release,
-//! each pinned by its digest and stating its geometry, binding `ImageNet`-1k's
-//! labels. Their license is AGPL-3.0, and the rows say so.
+//! The geometries are [`YoloClassifierContractConfig`]s each build states, by
+//! the release files' names (`yolov8n-cls` to `yolo26x-cls`: the `YOLOv8`,
+//! `YOLO11` and `YOLO26` generations), each with 1000 classes. The checkpoints
+//! are the built-in catalog's builds of [`YOLO_CLS_CATALOG_CONTRACT`] in its
+//! `ultralytics` namespace: the `ultralytics/assets` release `v8.4.0` files,
+//! fetched from the release, each pinned by its digest and stating its
+//! geometry, binding `ImageNet`-1k's labels. Their license is AGPL-3.0, and the
+//! rows say so.
 //!
 //! [`default_yolo_cls_factory`] is the index, and
 //! [`YoloClassifierConstructConfig`] its hook: it builds the model, reads the
@@ -29,7 +29,6 @@
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

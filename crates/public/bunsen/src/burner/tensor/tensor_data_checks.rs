@@ -34,7 +34,7 @@ const MAX_LISTED_DIFFS: usize = 5;
 /// Non-panicking tensor data checks.
 ///
 /// # Errors
-/// Each check fails with a [`Policy`](crate::errors::BunsenErrorKind::Policy)
+/// Each check fails with a [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch)
 /// error whose cause is a [`ValueMismatch`]: `DType`, `Quantization`, `Shape`,
 /// or `Values`, which lists the first differing values in the error's
 /// details.
@@ -53,7 +53,7 @@ pub trait TensorDataCheckExt {
     /// `Ok(())` if the data is equal; `Err(BunsenError)` otherwise.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+    /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
     /// [`ValueMismatch`] cause, if the data differs.
     fn try_assert_eq(
         &self,
@@ -67,7 +67,7 @@ pub trait TensorDataCheckExt {
     /// `check_eq_elem`), with a [`Result`].
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+    /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
     /// [`ValueMismatch`] cause, if the shapes or any elements differ.
     #[track_caller]
     fn try_assert_eq_elem<E: Element>(
@@ -84,7 +84,7 @@ pub trait TensorDataCheckExt {
     /// * `strict` - Whether to strictly compare data types.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+    /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
     /// [`ValueMismatch`] cause, if the data is not approximately equal.
     #[track_caller]
     fn try_assert_approx_eq<F: Float + Element>(
@@ -275,20 +275,19 @@ fn values_result(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::{
-        BunsenErrorKind,
-        testing::{
-            ErrorMatcher,
-            predicate,
-        },
+    use crate::errors::testing::{
+        ErrorMatcher,
+        predicate,
     };
 
+    /// `try_assert_eq` ignores a dtype difference unless strict, then refuses
+    /// it as a `Mismatch` error naming both dtypes.
     #[test]
     fn test_try_assert_eq_dtype() {
         let a = TensorData::from([1.0f32]);
         let b = TensorData::from([1.0f64]);
         a.try_assert_eq(&b, false).unwrap();
-        ErrorMatcher::kind(BunsenErrorKind::Policy)
+        ErrorMatcher::mismatch()
             .message_eq("data types differ: F32 != F64")
             .assert_err(&a.try_assert_eq(&b, true));
     }
@@ -297,7 +296,7 @@ mod tests {
     fn test_try_assert_eq_shape() {
         let a = TensorData::from([1.0f32, 2.0]);
         let b = TensorData::from([[1.0f32, 2.0]]);
-        ErrorMatcher::kind(BunsenErrorKind::Policy)
+        ErrorMatcher::mismatch()
             .message_eq("shapes differ: [2] != [1, 2]")
             .assert_err(&a.try_assert_eq(&b, true));
     }
@@ -308,7 +307,7 @@ mod tests {
         let b = TensorData::from([1.0f32; 7]);
         let five = TensorData::from([1.0f32, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0]);
 
-        ErrorMatcher::kind(BunsenErrorKind::Policy)
+        ErrorMatcher::mismatch()
             .message_eq("7 of 7 values differ")
             .details_contains("position 4: 0 != 1\n... and 2 more")
             .cause(predicate("five listed", |m: &ValueMismatch| {
@@ -325,7 +324,7 @@ mod tests {
     fn test_try_assert_approx_eq() {
         let a = TensorData::from([1.0f32, 2.0]);
         let b = TensorData::from([1.0f32, 2.5]);
-        ErrorMatcher::kind(BunsenErrorKind::Policy)
+        ErrorMatcher::mismatch()
             .message_eq("1 of 2 values differ")
             .details_contains("position 1: 2 != 2.5")
             .assert_err(&a.try_assert_approx_eq(&b, Tolerance::<f32>::balanced(), true));

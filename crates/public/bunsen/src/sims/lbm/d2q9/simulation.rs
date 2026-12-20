@@ -77,7 +77,7 @@ impl LBMD2Q9Config {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the grid is under 3 cells on a side,
     /// which leaves no fluid inside the outer ring, or if the relaxation is
     /// out of range ([`RelaxationParam::try_validate`]).
@@ -533,7 +533,7 @@ mod tests {
 
         for (height, width) in [(0, 8), (1, 8), (2, 8), (8, 2), (2, 2)] {
             let result = LBMD2Q9Config::new(GridShape2D { width, height }).try_init(&device, RHO);
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .has_cause::<ConstraintError>()
                 .details_contains("at least 3 cells on a side")
                 .assert_err(&result);
@@ -542,7 +542,7 @@ mod tests {
         let result = LBMD2Q9Config::new(GridShape2D::square(8))
             .with_relaxation(RelaxationParam::Tau(0.49))
             .try_init(&device, RHO);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("RelaxationParam.tau")
             .assert_err(&result);
 

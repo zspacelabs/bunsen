@@ -5,16 +5,15 @@ use super::{
     WhisperApiConfig,
 };
 
-/// The geometry a prefab fixes: the numbers a checkpoint scanner reads
+/// The geometry a build states: the numbers a checkpoint scanner reads
 /// back from a checkpoint, plus the head width it declares, and nothing
 /// else a checkpoint cannot report.
 ///
 /// A [`WhisperApiConfig`] carries more (the front end, the token layout)
 /// and is not `PartialEq`; this is the comparable core of one, which is
 /// what lets a checkpoint be checked against the shape its name promised.
-/// [`WhisperApiConfig`](crate::kits::speech::asr::whisper::WhisperApiConfig)'s
-/// prefabs holds the geometry of every checkpoint
-/// `openai-whisper` ships, and
+/// The built-in catalog's Whisper builds state the geometry of every
+/// checkpoint `openai-whisper` ships, and
 /// [`WhisperConstructConfig`](crate::kits::speech::asr::whisper::pretrained::WhisperConstructConfig)
 /// checks each checkpoint it loads against its name's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

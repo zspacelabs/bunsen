@@ -8,4 +8,4 @@
 - `meta/`: the `meta_<step>.json` of each catalog row, byte for byte as its Hugging Face repository serves it at
   the row's pinned revision (the row's digest pins it): `base-d20`, `mid-d20`, `rl-d20`
   (`nanochat-students`, Apache-2.0), `nanochat-d18-base`, `nanochat-d18-sft` (`nitishpandey04`, MIT). The rows'
-  test checks each against its prefab.
+  test checks each is the pinned one.

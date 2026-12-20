@@ -60,6 +60,11 @@ dependencies = ["ensure-ryl"]
 command = "ryl"
 args = ["format", "."]
 
+[tasks.doc-links]
+description = "Rewrite what follows the modelopedia's bibliography and concept registry (`book/modelopedia/*.toml`)"
+command = "cargo"
+args = ["run", "-q", "-p", "source-checks", "--", "doc-links", "--write"]
+
 [tasks.clippy]
 description = "Lint (treat warnings as errors)"
 command = "cargo"
@@ -97,7 +102,8 @@ cargo test --manifest-path validation/Cargo.toml
 # `validate-cpu` is Silero's and Whisper's checks on the checkpoints alone (~150
 # MB), on the CPU. `validate-ci` is what `validation.yml` runs when asked: the
 # stream drivers on the smallest models, on the CPU (the `ci` profile, ~0.6
-# GB). `validate-<model>` is a model's whole suite, ONNX reference included
+# GB). `validate-<model>` is a model's family's whole suite (`--select` its
+# test path), ONNX reference included
 # (GBs on a cold cache), on `VALIDATION_BACKEND` (default `wgpu`; or `vulkan`,
 # `cuda`, `metal`).
 #
@@ -124,8 +130,8 @@ description = "Silero's and Whisper's checks on the checkpoints alone, on the CP
 workspace = false
 env = { BURN_DEVICE = "flex" }
 script = '''
-cargo test --manifest-path validation/Cargo.toml -p silero-model-validation --features checkpoints
-cargo test --manifest-path validation/Cargo.toml -p whisper-model-validation --features checkpoints
+cargo test --manifest-path validation/Cargo.toml -p vad-model-validation --features checkpoints -- silero_vad::silero_vad::
+cargo test --manifest-path validation/Cargo.toml -p asr-model-validation --features checkpoints -- whisper::whisper::
 '''
 
 [tasks.validate-ci]
@@ -137,52 +143,52 @@ script = "cd validation && cargo validate run --profile ci --backend flex"
 [tasks.validate-silero]
 description = "Silero VAD's whole validation suite (fetches ~4 MB)"
 workspace = false
-script = "cd validation && cargo validate run --crate silero --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
+script = "cd validation && cargo validate run --select vad::silero_vad::silero_vad --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
 
 [tasks.validate-whisper]
 description = "Whisper's whole validation suite (fetches ~725 MB)"
 workspace = false
-script = "cd validation && cargo validate run --crate whisper --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
+script = "cd validation && cargo validate run --select asr::whisper::whisper --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
 
 [tasks.validate-parakeet]
 description = "Parakeet's whole validation suite, every model (fetches ~5 GB, the checkpoints into the weights cache)"
 workspace = false
-script = "cd validation && cargo validate run --crate parakeet --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
+script = "cd validation && cargo validate run --select asr::parakeet::parakeet --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
 
 [tasks.validate-qwen3-asr]
 description = "Qwen3-ASR's whole validation suite, every model (fetches ~6.7 GB, the checkpoints into the weights cache)"
 workspace = false
-script = "cd validation && cargo validate run --crate qwen3-asr --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
+script = "cd validation && cargo validate run --select asr::qwen3_asr::qwen3_asr --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
 
 [tasks.validate-qwen3]
 description = "Qwen3's whole validation suite, every model (fetches ~24 GB into the weights cache)"
 workspace = false
-script = "cd validation && cargo validate run --crate qwen3 --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
+script = "cd validation && cargo validate run --select generation::lm_decoder::qwen3 --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
 
 [tasks.validate-sortformer]
 description = "Sortformer's whole validation suite (fetches ~3 GB, and the ASR checkpoints it scores with)"
 workspace = false
-script = "cd validation && cargo validate run --crate sortformer --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
+script = "cd validation && cargo validate run --select diarization::sortformer::sortformer --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
 
 [tasks.validate-voxtral]
 description = "Voxtral Realtime's whole validation suite (fetches ~28 GB)"
 workspace = false
-script = "cd validation && cargo validate run --crate voxtral --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
+script = "cd validation && cargo validate run --select asr::voxtral::voxtral --profile large-all --backend ${VALIDATION_BACKEND:-wgpu}"
 
 [tasks.validate-nanochat]
 description = "nanochat's whole validation suite, every model, on VALIDATION_BACKEND in f32 and, on cuda, in bf16 too (fetches ~10 GB into the weights cache)"
 workspace = false
-script = "cd validation && cargo validate run --crate nanochat --profile large-all --backend ${VALIDATION_BACKEND:-wgpu} --dtypes f32,bf16"
+script = "cd validation && cargo validate run --select generation::nanochat::nanochat --profile large-all --backend ${VALIDATION_BACKEND:-wgpu} --dtypes f32,bf16"
 
 [tasks.validate-zonos3]
 description = "ZONOS3-Mini's whole validation suite, on VALIDATION_BACKEND in f32 and, on cuda, in bf16 too (fetches ~2.4 GB into the weights cache)"
 workspace = false
-script = "cd validation && cargo validate run --crate zonos3 --profile large-all --backend ${VALIDATION_BACKEND:-wgpu} --dtypes f32,bf16"
+script = "cd validation && cargo validate run --select tts::zonos3::zonos3 --profile large-all --backend ${VALIDATION_BACKEND:-wgpu} --dtypes f32,bf16"
 
 [tasks.validate-qwen3-tts]
 description = "Qwen3-TTS-12Hz-0.6B-CustomVoice's whole validation suite, on VALIDATION_BACKEND in f32 and, on cuda, in bf16 too (fetches ~2.5 GB into the weights cache)"
 workspace = false
-script = "cd validation && cargo validate run --crate qwen3-tts --profile large-all --backend ${VALIDATION_BACKEND:-wgpu} --dtypes f32,bf16"
+script = "cd validation && cargo validate run --select tts::qwen3_tts::qwen3_tts --profile large-all --backend ${VALIDATION_BACKEND:-wgpu} --dtypes f32,bf16"
 
 [tasks.validate-all]
 description = "Every model's whole validation suite (fetches ~75 GB on a cold cache)"

@@ -103,38 +103,41 @@ fn moves(
         .any(|s| matches!(s, ResourceSource::Hub { repo: r, .. } if r == repo))
 }
 
-/// The problems of a build's revision table, against the resources the build
-/// binds: a revision name or commit that is not one, a repo none of them is
-/// had from.
-pub fn check_table(
-    table: &RevisionTable,
-    resources: &BTreeMap<String, ResolvedResource>,
-) -> Vec<BunsenError> {
-    let mut errors = Vec::new();
-    if !resources.values().any(|r| moves(&r.entry, &table.repo)) {
-        errors.push(catalog_error(
-            CatalogRule::Dependency,
-            format!(
-                "`$revisions` moves `{}`, and no resource the build binds is had from that repo",
-                table.repo
-            ),
-        ));
-    }
-    for (name, commit) in &table.at {
-        if !is_revision_name(name) {
+impl RevisionTable {
+    /// The table's problems, against the resources its build binds: a
+    /// revision name or commit that is not one, a repo none of them is had
+    /// from.
+    pub fn check(
+        &self,
+        resources: &BTreeMap<String, ResolvedResource>,
+    ) -> Vec<BunsenError> {
+        let mut errors = Vec::new();
+        if !resources.values().any(|r| moves(&r.entry, &self.repo)) {
             errors.push(catalog_error(
-                CatalogRule::Name,
-                format!("`{name}` is not a revision name"),
+                CatalogRule::Dependency,
+                format!(
+                    "`$revisions` moves `{}`, and no resource the build binds is had from that \
+                     repo",
+                    self.repo
+                ),
             ));
         }
-        if !is_commit(commit) {
-            errors.push(catalog_error(
-                CatalogRule::Structure,
-                format!("the revision `{name}`: `{commit}` is not a commit"),
-            ));
+        for (name, commit) in &self.at {
+            if !is_revision_name(name) {
+                errors.push(catalog_error(
+                    CatalogRule::Name,
+                    format!("`{name}` is not a revision name"),
+                ));
+            }
+            if !is_commit(commit) {
+                errors.push(catalog_error(
+                    CatalogRule::Structure,
+                    format!("the revision `{name}`: `{commit}` is not a commit"),
+                ));
+            }
         }
+        errors
     }
-    errors
 }
 
 impl ResolvedBuild {
@@ -149,7 +152,7 @@ impl ResolvedBuild {
     /// Its revision table, and the commit of its revision `revision`.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a build with
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a build with
     /// no such revision, naming how many it has and the first and last.
     pub fn revision_commit(
         &self,
@@ -187,7 +190,7 @@ impl ResolvedBuild {
     ///
     /// # Errors
     /// As [`revision_commit`](Self::revision_commit); and
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a sharded resource whose shards a `listing` does not pin: a shard
     /// the commit does not have.
     pub fn at_revision(
@@ -232,7 +235,7 @@ impl ResolvedBuild {
                 shard.sources.clear();
                 let pin = pin_of(&shard.file);
                 if listing.is_some() && pin.is_none() {
-                    return Err(BunsenError::invalid_resource(format!(
+                    return Err(BunsenError::malformed(format!(
                         "{}@{revision}: the Hub's listing at {commit} does not pin the shard {} \
                          of `{slot}`",
                         self.name, shard.file
@@ -314,6 +317,10 @@ mod tests {
     const SHA_SHARED: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
 
     const PRELUDE: &str = r#"
+$formats:
+  safetensors: { $description: "A safetensors file.", $files: ["*.safetensors"] }
+  safetensors-index: { $description: "A safetensors index.", $files: ["*.safetensors.index.json"] }
+  json: { $description: "A JSON document.", $files: ["*.json"] }
 $contracts:
   demo-lm:
     $kind: contract

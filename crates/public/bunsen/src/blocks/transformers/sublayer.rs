@@ -59,7 +59,9 @@ use crate::{
 ///
 /// The [`layer_scale`](Self::layer_scale) is `CaiT`'s `LayerScale`; the
 /// [`tanh_gate`](Self::tanh_gate) is Flamingo's gated residual, Mllama's
-/// cross-attention layers' and its vision encoder's global layers'.
+/// cross-attention layers' and its vision encoder's global layers'. timm
+/// names the layer scale `LayerScale` and the [`drop_path`](Self::drop_path)
+/// `DropPath`.
 #[derive(Config, Debug)]
 pub struct ResidualSublayerConfig {
     /// On the stream, before the fork.
@@ -78,8 +80,8 @@ pub struct ResidualSublayerConfig {
     #[config(default = "None")]
     pub out: Option<BunsenNormalizationConfig>,
 
-    /// Whether the residual is scaled per channel by a learned `γ` (timm's
-    /// `LayerScale`), after `post`; initialized to ones. `false`, no scale.
+    /// Whether the residual is scaled per channel by a learned `γ`, after
+    /// `post`; initialized to ones. `false`, no scale.
     #[config(default = false)]
     pub layer_scale: bool,
 
@@ -90,7 +92,7 @@ pub struct ResidualSublayerConfig {
     pub tanh_gate: Option<f64>,
 
     /// The probability of dropping the residual for a whole sample in
-    /// training (stochastic depth, timm's `DropPath`), after the layer
+    /// training (stochastic depth), after the layer
     /// scale; 0, none.
     #[config(default = 0.0)]
     pub drop_path: f64,
@@ -102,15 +104,15 @@ pub struct ResidualSublayerConfig {
 /// ## Discussion
 ///
 /// - [`Pre`](Self::Pre) is Whisper's and Qwen3-ASR's.
-/// - [`Post`](Self::Post) is the original Transformer's, and Sortformer v2's.
+/// - [`Post`](Self::Post) is the original Transformer's, and Sortformer v2's;
+///   `NeMo`'s `TransformerEncoder` without `pre_ln`.
 /// - [`ResPost`](Self::ResPost) is Swin V2's res-post-norm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum NormPlacement {
     /// Before the sublayer, inside its residual: `x + f(norm(x))`.
     Pre,
 
-    /// After the residual sum: `norm(x + f(x))`; `NeMo`'s
-    /// `TransformerEncoder` without `pre_ln`.
+    /// After the residual sum: `norm(x + f(x))`.
     Post,
 
     /// After the branch, inside the residual: `x + norm(f(x))`, the
@@ -146,7 +148,7 @@ impl ResidualSublayerConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), as a norm's or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), as a norm's or
     /// the drop path's `try_init`: a norm that can't be `width` wide, a drop
     /// probability outside `[0, 1]`.
     pub fn try_init<M: Module>(
@@ -405,13 +407,14 @@ mod tests {
         },
         tensor::Tolerance,
     };
+    use googletest::prelude::*;
     use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
         IDENTICAL,
-        assert_tensors_close,
         cpu_device,
+        matching::TensorMatcher,
         seeded_tensor,
     };
 
@@ -430,13 +433,14 @@ mod tests {
         let dropped = ResidualSublayerConfig::pre_norm(rms())
             .with_drop_path(0.5)
             .init(branch, 3, &device);
-        assert!(dropped.drop_path.is_some() && plain.drop_path.is_none());
+        assert_that!(dropped.drop_path, some(anything()));
+        assert_that!(plain.drop_path, none());
         let x = Tensor::<2>::from_floats([[1.0, -2.0, 0.5], [0.25, 3.0, -1.0]], &device);
-        assert_tensors_close(
-            &dropped.residual_update_with(x.clone(), |b, z| b.forward(z)),
-            &plain.residual_update_with(x, |b, z| b.forward(z)),
+        TensorMatcher::close_to(
+            &plain.residual_update_with(x.clone(), |b, z| b.forward(z)),
             IDENTICAL,
-        );
+        )
+        .assert(&dropped.residual_update_with(x, |b, z| b.forward(z)));
     }
 
     /// A sublayer over a `Linear`, every slot's norm with a gain of its own.
@@ -477,11 +481,8 @@ mod tests {
         let f = |l: &Linear, z: Tensor<2>| l.forward(z);
 
         let s = sublayer(ResidualSublayerConfig::new());
-        assert_tensors_close(
-            &s.residual_update_with(x.clone(), f),
-            &(x.clone() + s.branch.forward(x.clone())),
-            tol,
-        );
+        TensorMatcher::close_to(&(x.clone() + s.branch.forward(x.clone())), tol)
+            .assert(&s.residual_update_with(x.clone(), f));
         #[cfg(feature = "store")]
         {
             use burn::store::ModuleSnapshot;
@@ -490,22 +491,19 @@ mod tests {
                 .into_iter()
                 .map(|t| t.name)
                 .collect();
-            assert_eq!(names, ["branch.weight", "branch.bias"]);
+            assert_that!(names, elements_are![eq("branch.weight"), eq("branch.bias")]);
         }
 
         let s = sublayer(ResidualSublayerConfig::pre_norm(rms()).with_post(rms()));
-        assert_tensors_close(
-            &s.residual_update_with(x.clone(), f),
+        TensorMatcher::close_to(
             &(x.clone() + n(&s.post, s.branch.forward(n(&s.pre, x.clone())))),
             tol,
-        );
+        )
+        .assert(&s.residual_update_with(x.clone(), f));
 
         let s = sublayer(ResidualSublayerConfig::post_norm(rms()));
-        assert_tensors_close(
-            &s.residual_update_with(x.clone(), f),
-            &n(&s.out, x.clone() + s.branch.forward(x.clone())),
-            tol,
-        );
+        TensorMatcher::close_to(&n(&s.out, x.clone() + s.branch.forward(x.clone())), tol)
+            .assert(&s.residual_update_with(x.clone(), f));
 
         let s = sublayer(
             ResidualSublayerConfig::new()
@@ -515,14 +513,14 @@ mod tests {
                 .with_out(rms()),
         );
         let xi = n(&s.input, x.clone());
-        assert_tensors_close(
-            &s.residual_update_with(x.clone(), f),
+        TensorMatcher::close_to(
             &n(
                 &s.out,
                 xi.clone() + n(&s.post, s.branch.forward(n(&s.pre, xi.clone()))),
             ),
             tol,
-        );
+        )
+        .assert(&s.residual_update_with(x.clone(), f));
     }
 
     /// A layer scale multiplies the residual per channel, after `post`, in
@@ -549,22 +547,20 @@ mod tests {
             seeded_tensor(4, [width], burn::tensor::Distribution::Default, &x.device());
         s.scale = Some(Param::from_tensor(gamma.clone()));
         let residual = n(&s.post, s.branch.forward(x.clone())) * gamma.unsqueeze::<2>();
-        assert_tensors_close(&s.residual(x.clone(), f), &residual, tol);
-        assert_tensors_close(
-            &s.residual_update_with(x.clone(), f),
-            &(x.clone() + residual),
-            tol,
-        );
+        TensorMatcher::close_to(&residual, tol).assert(&s.residual(x.clone(), f));
+        TensorMatcher::close_to(&(x.clone() + residual), tol)
+            .assert(&s.residual_update_with(x.clone(), f));
         #[cfg(feature = "store")]
         {
             use burn::store::ModuleSnapshot;
-            assert!(
-                s.collect(None, None, false)
-                    .into_iter()
-                    .any(|t| t.name == "scale")
-            );
+            let names: Vec<String> = s
+                .collect(None, None, false)
+                .into_iter()
+                .map(|t| t.name)
+                .collect();
+            assert_that!(names, contains(eq("scale")));
         }
-        assert!(sublayer(ResidualSublayerConfig::new()).scale.is_none());
+        assert_that!(sublayer(ResidualSublayerConfig::new()).scale, none());
     }
 
     /// A gate scales the residual by `tanh(g)`, after the layer scale, in
@@ -583,7 +579,7 @@ mod tests {
                 .with_tanh_gate(Some(0.75)),
         );
         let gate = s.gate.as_ref().expect("a gate");
-        assert_eq!(gate.dims(), [1]);
+        assert_that!(gate.dims(), elements_are![eq(1)]);
         gate.val().into_data().assert_eq(
             &Tensor::<1>::from_floats([0.75], &x.device()).into_data(),
             false,
@@ -595,22 +591,20 @@ mod tests {
         s.gate = Some(Param::from_tensor(Tensor::from_floats([-0.5], &x.device())));
         let residual =
             n(&s.post, s.branch.forward(x.clone())) * gamma.unsqueeze::<2>() * (-0.5f64).tanh();
-        assert_tensors_close(&s.residual(x.clone(), f), &residual, tol);
-        assert_tensors_close(
-            &s.residual_update_with(x.clone(), f),
-            &(x.clone() + residual),
-            tol,
-        );
+        TensorMatcher::close_to(&residual, tol).assert(&s.residual(x.clone(), f));
+        TensorMatcher::close_to(&(x.clone() + residual), tol)
+            .assert(&s.residual_update_with(x.clone(), f));
         #[cfg(feature = "store")]
         {
             use burn::store::ModuleSnapshot;
-            assert!(
-                s.collect(None, None, false)
-                    .into_iter()
-                    .any(|t| t.name == "gate")
-            );
+            let names: Vec<String> = s
+                .collect(None, None, false)
+                .into_iter()
+                .map(|t| t.name)
+                .collect();
+            assert_that!(names, contains(eq("gate")));
         }
-        assert!(sublayer(ResidualSublayerConfig::new()).gate.is_none());
+        assert_that!(sublayer(ResidualSublayerConfig::new()).gate, none());
     }
 
     /// A branch output with a side output: the stream, and what rides along.
@@ -650,7 +644,7 @@ mod tests {
             residual: l.forward(z),
             aux: 7.0,
         });
-        assert_tensors_close(&stream, &plain, tol);
-        assert_eq!(aux, 7.0);
+        TensorMatcher::close_to(&plain, tol).assert(&stream);
+        assert_that!(aux, near(7.0, 0.0));
     }
 }

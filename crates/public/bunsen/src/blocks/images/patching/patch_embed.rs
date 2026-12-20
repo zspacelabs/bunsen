@@ -78,9 +78,11 @@ pub trait PatchEmbedMeta {
 ///
 /// - `norm`: a Swin's patch norm is a `LayerNorm`; a `ViT`'s patch embedding
 ///   has none.
-/// - `bias`: CLIP's `ViT` is pre-norm, and its projection has no bias.
-/// - `allow_remainder`: a `ViT` built by timm allows a remainder; a Swin
-///   refuses one.
+/// - `bias`: timm's `PatchEmbed` has one; CLIP's `ViT` is pre-norm, and its
+///   projection has no bias.
+/// - `allow_remainder`: a `ViT` built by timm allows a remainder, the conv
+///   dropping the pixels past the last whole patch as timm's `PatchEmbed` does;
+///   a Swin refuses one.
 #[derive(Config, Debug)]
 pub struct PatchEmbedConfig {
     /// Input resolution (height, width).
@@ -100,15 +102,15 @@ pub struct PatchEmbedConfig {
     #[config(default = "None")]
     norm: Option<BunsenNormalizationConfig>,
 
-    /// Whether the projection has a bias. timm's `PatchEmbed` has one,
-    /// except under a pre-norm vision transformer, which normalises the
-    /// tokens before the first block.
+    /// Whether the projection has a bias: as a rule it has one, except under
+    /// a pre-norm vision transformer, which normalises the tokens before the
+    /// first block.
     #[config(default = true)]
     bias: bool,
 
     /// Whether a side may be other than a whole number of patches, the conv
-    /// dropping the pixels past the last whole patch (timm's `PatchEmbed`);
-    /// `false`, such a geometry is refused.
+    /// dropping the pixels past the last whole patch; `false`, such a
+    /// geometry is refused.
     #[config(default = false)]
     allow_remainder: bool,
 }
@@ -143,7 +145,7 @@ impl PatchEmbedConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when it doesn't.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when it doesn't.
     pub fn try_validate(&self) -> BunsenResult<()> {
         let [h, w] = self.input_resolution;
         let p = self.patch_size;
@@ -207,14 +209,14 @@ impl ModuleInit<PatchEmbed> for PatchEmbedConfig {
 
 /// A patch embedding: a strided `patch_size` conv that cuts an image into
 /// square patches and projects each to a token, then flattens the grid to a
-/// row-major sequence, and optionally normalises each token: timm's
-/// `PatchEmbed`. The conv runs as one matmul ([`patch_conv2d`]).
+/// row-major sequence, and optionally normalises each token. The conv runs
+/// as one matmul ([`patch_conv2d`]).
 ///
 /// Built by [`PatchEmbedConfig`].
 ///
 /// ## Discussion
 ///
-/// This is a `ViT`'s stem, and a Swin's, with the norm.
+/// This is a `ViT`'s stem, and a Swin's, with the norm: timm's `PatchEmbed`.
 #[derive(Module, Debug)]
 pub struct PatchEmbed {
     /// Input resolution (height, width).
@@ -329,6 +331,49 @@ impl PatchEmbed {
 
         x
     }
+
+    /// As [`forward`](Self::forward), at any size whose sides are whole
+    /// numbers of patches: the grid is the input's.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - `[B, C, H, W]`, `H` and `W` positive multiples of the patch
+    ///   size.
+    ///
+    /// # Returns
+    ///
+    /// * `[B, H/patch_size * W/patch_size, d_output]`, the patches row by row.
+    ///
+    /// # Panics
+    ///
+    /// When a side is not a positive multiple of the patch size.
+    #[must_use]
+    pub fn forward_any_size(
+        &self,
+        x: Tensor<4>,
+    ) -> Tensor<3> {
+        let [_, _, h, w] = crate::contracts::unpack_shape_contract!(
+            ["batch", "d_input", "height", "width"],
+            &x.dims(),
+            &["batch", "d_input", "height", "width"],
+            &[("d_input", self.d_input())]
+        );
+        let p = self.patch_size;
+        assert!(
+            h > 0 && w > 0 && h.is_multiple_of(p) && w.is_multiple_of(p),
+            "a {h}x{w} input is not a whole number of {p}x{p} patches"
+        );
+        let x = patch_conv2d(
+            x,
+            self.projection.weight.val(),
+            self.projection.bias.as_ref().map(|b| b.val()),
+        )
+        .flatten(1, 2);
+        match self.norm {
+            None => x,
+            Some(ref norm) => norm.forward(x),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -387,7 +432,7 @@ mod tests {
 
     /// A resolution that is not a multiple of the patch size, a zero patch
     /// size, or (under `allow_remainder`) an image smaller than one patch is
-    /// `Illegal`, and the message says which.
+    /// `Constraint`, and the message says which.
     #[test]
     fn test_patch_embed_invalid_resolution() {
         let device = cpu_device();
@@ -405,7 +450,7 @@ mod tests {
                 "PatchEmbedConfig.input_resolution: 224x12 images don't hold a 16x16 patch",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&ModuleInit::<PatchEmbed>::try_init(&config, &device));
         }
@@ -460,6 +505,56 @@ mod tests {
 
         let output = patch_embed.forward(input);
         assert_eq!(output.dims(), [1, 196, 768]);
+    }
+
+    /// At any size, the grid is the input's: at its own size the tokens are
+    /// [`forward`](PatchEmbed::forward)'s, and a wider input's right column
+    /// of patches is that column's tokens, row by row.
+    #[test]
+    #[serial]
+    fn test_patch_embed_any_size() {
+        use burn::tensor::{
+            Distribution,
+            s,
+        };
+
+        use crate::support::testing::{
+            ROUNDING,
+            assert_tensors_close,
+            seeded_tensor,
+        };
+
+        let device = cpu_device();
+        let embed: PatchEmbed = PatchEmbedConfig::new([8, 8], 4, 3, 6)
+            .with_norm(Some(layer_norm()))
+            .init(&device);
+        let images: Tensor<4> = seeded_tensor(5, [2, 3, 8, 12], Distribution::Default, &device);
+        let own = images.clone().slice(s![.., .., .., 0..8]);
+        assert_tensors_close(
+            &embed.forward_any_size(own.clone()),
+            &embed.forward(own),
+            ROUNDING,
+        );
+        let wide = embed.forward_any_size(images.clone());
+        assert_eq!(wide.dims(), [2, 2 * 3, 6]);
+        // The right column of patches: tokens 2 and 5.
+        let right = embed.forward(images.slice(s![.., .., .., 4..12]));
+        for (row, token) in [(0, 2), (1, 5)] {
+            assert_tensors_close(
+                &wide.clone().slice(s![.., token..token + 1]),
+                &right.clone().slice(s![.., 2 * row + 1..2 * row + 2]),
+                ROUNDING,
+            );
+        }
+    }
+
+    /// A side that is not a whole number of patches panics.
+    #[test]
+    #[should_panic(expected = "is not a whole number of 4x4 patches")]
+    fn test_patch_embed_any_size_refuses_a_remainder() {
+        let device = cpu_device();
+        let embed: PatchEmbed = PatchEmbedConfig::new([8, 8], 4, 3, 6).init(&device);
+        let _ = embed.forward_any_size(Tensor::zeros([1, 3, 8, 10], &device));
     }
 
     /// A pre-norm `ViT`'s patch embedding has no conv bias.

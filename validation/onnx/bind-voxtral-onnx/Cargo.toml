@@ -25,7 +25,7 @@ workspace = true
 
 [features]
 ## Nothing by default: building this crate as a workspace member fetches
-## nothing. `voxtral-model-validation/reference` turns on `onnx_gen`.
+## nothing. `asr-model-validation/voxtral-reference` turns on `onnx_gen`.
 default = []
 
 ## Fetch `onnx-community/Voxtral-Mini-4B-Realtime-2602-ONNX`'s fp32 export
@@ -34,6 +34,6 @@ default = []
 ## models from it, in `crate::onnx_gen`.
 ##
 ## This is the *reference implementation*: it exists so
-## `voxtral-model-validation` has something with independent provenance to
+## `asr-model-validation` (`voxtral::voxtral`) has something with independent provenance to
 ## disagree with.
 onnx_gen = ["dep:burn-onnx", "dep:rewrite-genai-onnx"]

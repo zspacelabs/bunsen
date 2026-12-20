@@ -177,9 +177,9 @@ impl<E: TtsEngine> TtsDriver<E> {
     ///
     /// # Errors
     /// The normalizer's, building it;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for takes of no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for takes of no
     /// characters, or a gap that is negative or not finite.
-    pub fn new(
+    pub fn try_new(
         engine: E,
         config: TtsDriverConfig,
     ) -> BunsenResult<Self> {
@@ -279,7 +279,7 @@ impl<E: TtsEngine> TtsDriver<E> {
     /// # Errors
     /// The engine's, resolving the voice or the language, generating or
     /// rendering; a stage's; and
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no text to
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no text to
     /// speak, or an instruction to an engine that takes none, naming the
     /// opt-in.
     pub fn synthesize(
@@ -345,14 +345,14 @@ impl<E: TtsEngine> TtsDriver<E> {
             notes.extend(said);
         }
         if request.instruction.is_some() && !self.engine.capabilities().instruction {
-            return Err(BunsenError::illegal(
+            return Err(BunsenError::constraint(
                 "this model takes no instruction: drop it, or have the driver strip it \
                  (`strip_instruction`)",
             ));
         }
         let texts = self.takes(&request.text);
         if texts.is_empty() {
-            return Err(BunsenError::illegal("no text to speak"));
+            return Err(BunsenError::constraint("no text to speak"));
         }
         Ok(TtsPrepared {
             voice,

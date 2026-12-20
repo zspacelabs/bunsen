@@ -57,7 +57,7 @@ impl ParakeetReader {
     /// The reader for a checkpoint of `kind`.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// kind there is no reader for.
     pub fn for_kind(kind: Option<&str>) -> BunsenResult<Self> {
         match kind {
@@ -144,7 +144,7 @@ impl ConstructInit for ParakeetConstructConfig {
             &ResolvedPresetSet::default(),
         )?;
         Ok(Arc::new(
-            ParakeetConstruct::new(asr, vocab, device)?
+            ParakeetConstruct::try_new(asr, vocab, device)?
                 .with_policy(policy.config.clone(), policy.applied()),
         ))
     }
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         let nvidia = ParakeetConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("nvidia/parakeet-tdt-0.6b-v3")
                 .unwrap()
@@ -172,14 +172,14 @@ mod tests {
         assert_eq!(nvidia.reader, ParakeetReader::Safetensors);
 
         let phonon = ParakeetConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("fermion/phonon-2")
                 .unwrap()
                 .resource_set(),
         );
         assert_eq!(phonon.unwrap().reader, ParakeetReader::PhononArchive);
-        ErrorMatcher::unsupported().assert_err(&ParakeetReader::for_kind(Some("pytorch fp16")));
+        ErrorMatcher::unsupported().assert_err(&ParakeetReader::for_kind(Some("pytorch")));
         ErrorMatcher::unsupported().assert_err(&ParakeetReader::for_kind(None));
     }
 
@@ -192,7 +192,7 @@ mod tests {
             pretrained::default_parakeet_factory,
         };
 
-        let factory = default_parakeet_factory().unwrap();
+        let factory = default_parakeet_factory();
         let row = factory.ids()[0].clone();
         let policy = |spec: &str| factory.resolve_presets(spec, &ParakeetPolicy::default());
         let default = policy(&row).unwrap();
@@ -206,7 +206,7 @@ mod tests {
                 .window_seconds,
             20.0
         );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no preset")
             .assert_err(&policy(&format!("{row}[fast]")));
     }

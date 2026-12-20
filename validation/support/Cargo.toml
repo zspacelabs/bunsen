@@ -1,6 +1,6 @@
 [package]
 name = "validation-support"
-description = "What the validation crates share: the weights cache their checkpoints load through."
+description = "What the validation crates share: the weights cache their checkpoints load through, a crate's fixtures read, its checkpoints loaded and a row's files fetched, a row's test-path segment, the row lists and row tests written from one list, the top index of a model's scores, the LM crates' greedy decode, header and chat checks, and the image crates' photo fixtures."
 publish = false
 
 authors.workspace = true
@@ -13,9 +13,60 @@ license.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = []
+
+## The LM crates' greedy decode and header checks, `lm`: the greedy and
+## encode records, the near-tie margins and the bf16 tolerance, a decode
+## held to its record, bunsen's decodes through a model's decode state or a
+## flat KV cache, and a row's checkpoint held to its kit's model from its
+## shards' headers.
+##
+## **Off by default**, so the crates that decode no LM do not take
+## bunsen's `testing`.
+lm = ["bunsen/testing"]
+
+## The LM crates' chat checks, `chat`: a chat fixture's conversations,
+## renders and sessions, and `bunsen_tool::language::chat`'s sessions held
+## to the reference's greedy chat replies. Takes `lm`.
+##
+## **Off by default**, so the crates that hold no chat take neither
+## `bunsen-tool` nor its chat driver.
+chat = ["lm", "dep:bunsen-tool"]
+
+## The image crates' photo fixtures, `photos`: the safetensors reader, the
+## committed photos and what a fixture states of each, the reference's
+## inputs, the fixture plan, bunsen's own preprocessing of a photo, and a
+## check's values compared under a named tolerance.
+##
+## **Off by default**, so the crates that read no photo fixtures take
+## neither `safetensors` nor the photos.
+photos = [
+    "bunsen/images",
+    "bunsen/testing",
+    "dep:bunsen-test-images",
+    "dep:safetensors",
+]
+
 [dependencies]
 # The full default stack, as every validation crate takes it.
 bunsen = { path = "../../crates/public/bunsen" }
-serde = { workspace = true }
+# A config key's digest; a fixture input's.
+bunsen-fetch = { path = "../../crates/public/bunsen-fetch" }
+# The chat driver the sessions run through, without the binary's audio
+# capture and publish targets.
+bunsen-tool = { path = "../../crates/public/bunsen-tool", default-features = false, optional = true }
+# The committed photos.
+bunsen-test-images = { path = "../../crates/dev/bunsen-test-images", optional = true }
+burn = { workspace = true }
+safetensors = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
+
+[dev-dependencies]
+# `cpu_device`, and the host read the crates take from `testing`.
+bunsen = { path = "../../crates/public/bunsen", features = ["testing"] }
+# `row_tests!`'s own tests.
+serial_test = { workspace = true }
+# A cache root for the photo layout's tests.
+tempfile = { workspace = true }

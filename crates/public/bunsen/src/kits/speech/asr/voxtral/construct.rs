@@ -45,7 +45,7 @@ pub struct VoxtralPolicy {
 
     /// How far behind the audio the model writes, in milliseconds; the
     /// model's own default (480 ms) when `None`
-    /// ([`VoxtralConstruct::with_delay_ms`]).
+    /// ([`VoxtralConstruct::try_with_delay_ms`]).
     pub delay_ms: Option<usize>,
 }
 
@@ -93,7 +93,7 @@ impl VoxtralConstruct {
     ///
     /// # Errors
     /// As [`VoxtralFrontEndConfig`]'s `try_init`.
-    pub fn new(
+    pub fn try_new(
         model: VoxtralRealtime,
         vocab: TekkenVocabulary,
         layout: VoxtralTokenLayout,
@@ -114,18 +114,18 @@ impl VoxtralConstruct {
     }
 
     /// Takes on `policy`, and the presets that resolved it: its delay, when
-    /// it names one ([`with_delay_ms`](Self::with_delay_ms)), and its window
+    /// it names one ([`try_with_delay_ms`](Self::try_with_delay_ms)), and its window
     /// for an engine.
     ///
     /// # Errors
-    /// As [`with_delay_ms`](Self::with_delay_ms).
-    pub fn with_policy(
+    /// As [`try_with_delay_ms`](Self::try_with_delay_ms).
+    pub fn try_with_policy(
         self,
         policy: VoxtralPolicy,
         presets: PresetSelection,
     ) -> BunsenResult<Self> {
         let mut construct = match policy.delay_ms {
-            Some(ms) => self.with_delay_ms(ms)?,
+            Some(ms) => self.try_with_delay_ms(ms)?,
             None => self,
         };
         construct.policy = policy;
@@ -139,7 +139,7 @@ impl VoxtralConstruct {
     /// # Errors
     /// As [`VoxtralTokenLayoutConfig::try_validate`]: a delay the model does
     /// not take.
-    pub fn with_delay_ms(
+    pub fn try_with_delay_ms(
         mut self,
         delay_ms: usize,
     ) -> BunsenResult<Self> {

@@ -49,7 +49,7 @@ const UPSTREAM_CONTROL_ROWS: usize = 1024;
 /// # Errors
 /// As [`talker_config`] and
 /// [`code_predictor_config`];
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) when the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) when the
 /// talker's codec table past the code predictor's codes is not the 1024
 /// control rows upstream's `generate` suppresses.
 pub fn model_config(json: &TransformersConfigJson) -> BunsenResult<Qwen3TtsModelConfig> {
@@ -103,7 +103,7 @@ impl Qwen3TtsModelTypeMirror {
     /// The kind `tts_model_type` names.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the value, for a kind this kit does not know.
     pub fn model_kind(&self) -> BunsenResult<Qwen3TtsModelKind> {
         match self.tts_model_type.as_str() {
@@ -152,7 +152,7 @@ impl Qwen3TtsPromptMirror {
     /// The [`Qwen3TtsPromptConfig`] of these ids.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a speaker whose dialect is neither `false` nor a language the
     /// config lists.
     pub fn prompt_config(&self) -> BunsenResult<Qwen3TtsPromptConfig> {
@@ -165,7 +165,7 @@ impl Qwen3TtsPromptMirror {
                     speaker_languages.insert(speaker.clone(), key.clone());
                 }
                 other => {
-                    return Err(BunsenError::invalid_resource(format!(
+                    return Err(BunsenError::malformed(format!(
                         "config.self: `talker_config.spk_is_dialect.{speaker}` is {other}, \
                          neither false nor a language of `codec_language_id`"
                     )));
@@ -286,7 +286,7 @@ mod tests {
     use super::*;
     use crate::{
         errors::{
-            BunsenErrorKind,
+            BunsenErrorCategory,
             testing::ErrorMatcher,
         },
         support::testing::testdata,
@@ -343,7 +343,7 @@ mod tests {
     }
 
     /// `prompt_config` refuses a speaker dialect that is not a known one as
-    /// `InvalidResource`.
+    /// `Malformed`.
     #[test]
     fn test_bad_dialect_refused() {
         let mut json: Qwen3TtsPromptMirror = serde_json::from_str(
@@ -358,8 +358,8 @@ mod tests {
             .spk_is_dialect
             .insert("eric".into(), serde_json::Value::String("martian".into()));
         assert_eq!(
-            json.prompt_config().unwrap_err().kind(),
-            BunsenErrorKind::InvalidResource
+            json.prompt_config().unwrap_err().category(),
+            BunsenErrorCategory::Malformed
         );
     }
 
@@ -390,8 +390,8 @@ mod tests {
             Qwen3TtsModelKind::Base
         );
         assert_eq!(
-            mirror("cloned", None).model_kind().unwrap_err().kind(),
-            BunsenErrorKind::Unsupported
+            mirror("cloned", None).model_kind().unwrap_err().category(),
+            BunsenErrorCategory::Unsupported
         );
     }
 }

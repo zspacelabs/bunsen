@@ -18,7 +18,7 @@ pub struct TranscriptSegment {
     pub text: Option<String>,
 
     /// Who spoke it, when the driver has a diarizer
-    /// ([`with_speakers`](crate::kits::speech::asr::driver::AsrStreamDriver::with_speakers)).
+    /// ([`try_with_speakers`](crate::kits::speech::asr::driver::AsrStreamDriver::try_with_speakers)).
     pub speaker: Option<SpeakerLabel>,
 }
 

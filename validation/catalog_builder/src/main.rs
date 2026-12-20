@@ -13,7 +13,8 @@
 //! feature each needs, and one keyed catalog layer per line, the prelude
 //! first. A source writes what a person decides: the namespaces, builds,
 //! template classes, presets and resources. The builder adds what is read
-//! ([`layer`]): every kit's contract, into the prelude's `$contracts`
+//! ([`catalog_build`](bunsen::kits::support::pretrained::catalog_build)):
+//! every kit's contract, into the prelude's `$contracts`
 //! ([`catalog_contracts`](bunsen::kits::support::pretrained::catalog_contracts)); each
 //! file's digest and size, from the Hub's listing or the file; a
 //! checkpoint's dtype, from its `config.json`; and the presets the probes
@@ -35,7 +36,7 @@
 //! fetches every file built and checks it hashes to its pin.
 //!
 //! `timm-rows` writes a kit's timm hub builds into its source, from the
-//! Hub ([`timm_rows`]): the repos of its prefabs' names that it can load,
+//! Hub ([`timm_rows`]): the repos of its architectures' names that it can load,
 //! each pinned to a revision. `cargo catalog update --kit K` then builds them.
 //!
 //! `revisions` writes each build's revision table into its source, from the
@@ -47,6 +48,10 @@
 
 use std::process::ExitCode;
 
+use bunsen::kits::support::pretrained::catalog_build::{
+    CatalogRemote,
+    HttpRemote,
+};
 use clap::{
     Args,
     Parser,
@@ -54,11 +59,8 @@ use clap::{
 };
 
 pub mod catalog;
-pub mod layer;
-pub mod remote;
 pub mod revisions;
 pub mod timm_rows;
-pub mod tree;
 
 /// Builds bunsen's built-in catalog from its probe contracts.
 #[derive(Debug, Parser)]
@@ -81,8 +83,8 @@ enum Command {
 
     /// Write a kit's timm hub builds into its source, from the Hub.
     ///
-    /// The repos of the kit's prefab names it can load, each pinned to its
-    /// revision and card license; a row the source has keeps its pins.
+    /// The repos of the kit's architecture names it can load, each pinned to
+    /// its revision and card license; a row the source has keeps its pins.
     TimmRows(TimmRowsArgs),
 
     /// Write the builds' revision tables into their sources, from the Hub.
@@ -138,24 +140,18 @@ impl BuildArgs {
 
 /// Writes the timm rows of the kits `args` names into their sources.
 fn timm_rows(
-    remote: &dyn remote::Remote,
+    remote: &dyn CatalogRemote,
     paths: &catalog::Paths,
     args: &TimmRowsArgs,
 ) -> Result<bool, String> {
     let kits = timm_rows::timm_kits();
-    for name in &args.kits {
-        if !kits.iter().any(|k| k.name == name) {
-            let names: Vec<_> = kits.iter().map(|k| k.name).collect();
-            return Err(format!(
-                "no kit `{name}` has timm rows; those that do are {}",
-                names.join(", ")
-            ));
-        }
-    }
-    for kit in kits
-        .iter()
-        .filter(|k| args.kits.is_empty() || args.kits.iter().any(|n| n == k.name))
-    {
+    let selected = catalog::select_named(
+        &kits,
+        &args.kits,
+        |k| k.name,
+        |name, known| format!("no kit `{name}` has timm rows; those that do are {known}"),
+    )?;
+    for kit in selected {
         let path = paths.sources.join(kit.source_file());
         let text =
             std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
@@ -179,29 +175,12 @@ fn timm_rows(
 /// Writes the revision tables of the layers `args` names into their
 /// sources.
 fn revisions(
-    remote: &dyn remote::Remote,
+    remote: &dyn CatalogRemote,
     paths: &catalog::Paths,
     args: &RevisionsArgs,
 ) -> Result<bool, String> {
-    let manifest_path = paths.sources.join(catalog::MANIFEST);
-    let manifest = catalog::parse_manifest(
-        &std::fs::read_to_string(&manifest_path)
-            .map_err(|e| format!("read {}: {e}", manifest_path.display()))?,
-    )
-    .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
-    for name in &args.kits {
-        if !manifest.iter().any(|e| e.name() == name) {
-            let names: Vec<_> = manifest.iter().map(catalog::ManifestEntry::name).collect();
-            return Err(format!(
-                "no layer `{name}`; the layers are {}",
-                names.join(", ")
-            ));
-        }
-    }
-    for entry in manifest
-        .iter()
-        .filter(|e| args.kits.is_empty() || args.kits.iter().any(|n| n == e.name()))
-    {
+    let manifest = catalog::read_manifest(paths)?;
+    for entry in catalog::select_layers(&manifest, &args.kits)? {
         let path = paths.sources.join(&entry.file);
         let text =
             std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
@@ -229,7 +208,7 @@ fn revisions(
 
 fn run(cli: Cli) -> Result<bool, String> {
     let paths = catalog::Paths::of_checkout();
-    let remote = remote::Http::new();
+    let remote = HttpRemote;
     let (args, after) = match &cli.command {
         Command::Build(args) => (args, None),
         Command::Check(args) => (args, Some(false)),

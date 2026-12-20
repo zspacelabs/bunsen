@@ -21,8 +21,7 @@
 //!
 //! The [`ResourceCache`] keeps a pinned file at
 //! `<cache>/resources/<name>/<sha256>/<file>`, `<name>` a catalog
-//! resource's full name (`hf/<org>/<repo>/<slot>` for a Hub repo's, `given`
-//! for a path's). The digest in
+//! resource's full name (`given` for a path's). The digest in
 //! the path is the pin: a file there was verified when it was written, and
 //! is trusted without re-hashing (the
 //! [trust model](ResourceCache#trust-model)). The cache looks there
@@ -39,15 +38,15 @@
 //! - Files fetched at build time are a populated cache directory.
 //!   `bind-whisper-onnx` lays its `OUT_DIR` out in this layout, so a
 //!   [`ResourceCache`] rooted there finds the files without knowing they were
-//!   bundled. (`whisper-model-validation` also imports a catalog layer that
-//!   adds the same files to `openai/whisper/base` as local-dir sources, served
-//!   in place.)
+//!   bundled. (`asr-model-validation` (`whisper::whisper`) also imports a
+//!   catalog layer that adds the same files to `openai/whisper/base` as
+//!   local-dir sources, served in place.)
 //!
 //! The second form is the general one: bundling a fetched asset means
 //! populating a cache directory, not adding a kind of source. A deployment
 //! that has to run offline does the same thing at install time: it fills
-//! the cache directory ahead of time (`bunsen-tool asr family <family> fetch`)
-//! and points the cache at it.
+//! the cache directory ahead of time (`bunsen-tool speech transcribe fetch
+//! --family <family>`) and points the cache at it.
 
 #[cfg(feature = "cache")]
 mod cache;

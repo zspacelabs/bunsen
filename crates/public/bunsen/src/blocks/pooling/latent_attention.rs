@@ -47,6 +47,10 @@ use crate::{
 };
 
 /// The config of a [`LatentAttentionPool`].
+///
+/// ## Discussion
+///
+/// [`try_init`](ModuleInit::try_init) draws the latent query as timm does.
 #[derive(Config, Debug)]
 pub struct LatentAttentionPoolConfig {
     /// The width of the tokens, the query and the pooled vector.
@@ -64,11 +68,11 @@ pub struct LatentAttentionPoolConfig {
 
 impl ModuleInit<LatentAttentionPool> for LatentAttentionPoolConfig {
     /// The pool, its latent query drawn from a normal of standard deviation
-    /// `d_model^-0.5` (timm's init).
+    /// `d_model^-0.5`.
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a width the
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a width the
     /// heads don't divide, or an MLP that doesn't map `d_model` to
     /// `d_model`; as the norm's and the MLP's `try_init`.
     fn try_init(
@@ -127,17 +131,18 @@ impl ModuleInit<LatentAttentionPool> for LatentAttentionPoolConfig {
 /// A learned query's attention over a sequence: the query attends over the
 /// tokens, its biased `query`, `key`, `value` and `output` projections
 /// those of a [`MultiHeadAttention`], then `x + mlp(norm(x))`, the query's
-/// one output token the pooled vector. timm's `AttentionPoolLatent` with one
-/// latent (`global_pool='map'`).
+/// one output token the pooled vector.
 ///
 /// Built by [`LatentAttentionPoolConfig`].
 ///
 /// ## Discussion
 ///
-/// This is `SigLIP`'s multi-head attention pooling.
+/// This is `SigLIP`'s multi-head attention pooling: timm's
+/// `AttentionPoolLatent` with one latent (`global_pool='map'`), its query
+/// timm's `latent`.
 #[derive(Module, Debug)]
 pub struct LatentAttentionPool {
-    /// The query, `[1, 1, d_model]` (timm's `latent`).
+    /// The query, `[1, 1, d_model]`.
     pub latent: Param<Tensor<3>>,
 
     /// The attention of the query over the tokens.
@@ -236,13 +241,13 @@ mod tests {
         );
     }
 
-    /// A pool is `Illegal` when its heads do not divide `d_model`, or its MLP's
-    /// output is not `d_model` wide.
+    /// A pool is `Constraint` when its heads do not divide `d_model`, or its
+    /// MLP's output is not `d_model` wide.
     #[test]
     fn test_illegal_pools() {
         let device = cpu_device();
         let illegal = |config: LatentAttentionPoolConfig, message: &str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&ModuleInit::<LatentAttentionPool>::try_init(
                     &config, &device,

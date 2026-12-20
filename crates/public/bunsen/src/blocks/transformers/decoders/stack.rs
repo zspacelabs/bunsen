@@ -71,6 +71,7 @@ use crate::{
             },
             mixers::{
                 GatedDeltaNetMeta,
+                HybridMixerKind,
                 MixerSlotKind,
                 TokenMixer,
                 TokenMixerConfig,
@@ -294,7 +295,7 @@ impl ModuleInit<DecoderStack> for DecoderStackStructureConfig {
     /// stack that only attends), and the final norm at the stack's width.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a stack of no layers or of layers of
     /// different widths; as each block's own `try_init`.
     fn try_init(
@@ -478,11 +479,59 @@ pub struct PatternedStackConfig {
     pub input_norm: Option<BunsenNormalizationConfig>,
 }
 
+impl PatternedStackConfig {
+    /// A hybrid stack: two kinds of layer, `full` (kind 0) and `linear` (kind
+    /// 1), each layer's by `kinds`, sharing `rotary` (a linear layer takes
+    /// none); `norm` over its output.
+    ///
+    /// `owner` is the config `kinds` comes from, which its error names, with
+    /// its `layer_kinds` field.
+    ///
+    /// # Errors
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`] cause on `owner`'s `layer_kinds`, when `kinds` is
+    /// not `n_layers` long.
+    pub fn try_hybrid(
+        owner: &'static str,
+        kinds: &[HybridMixerKind],
+        n_layers: usize,
+        full: CausalDecoderBlockConfig,
+        linear: CausalDecoderBlockConfig,
+        norm: BunsenNormalizationConfig,
+        rotary: RotaryEmbeddingConfig,
+    ) -> BunsenResult<Self> {
+        if kinds.len() != n_layers {
+            return Err(ConstraintError::new(
+                owner,
+                "layer_kinds",
+                Rule::Relation {
+                    lhs: ("layer_kinds.len".into(), kinds.len().to_string()),
+                    op: "==",
+                    rhs: ("n_layers".into(), n_layers.to_string()),
+                },
+            )
+            .into());
+        }
+        Ok(Self::new(
+            vec![full, linear],
+            kinds
+                .iter()
+                .map(|kind| match kind {
+                    HybridMixerKind::Full => 0,
+                    HybridMixerKind::Linear => 1,
+                })
+                .collect(),
+            norm,
+            rotary,
+        ))
+    }
+}
+
 impl ToStructureConfig for PatternedStackConfig {
     type Structure = DecoderStackStructureConfig;
 
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the layer, for a layer whose kind is
     /// not one of [`kinds`](Self::kinds).
     fn try_to_structure(&self) -> BunsenResult<DecoderStackStructureConfig> {
@@ -677,7 +726,9 @@ pub struct DecoderStackResidualMix {
 ///
 /// ## Discussion
 ///
-/// Voxtral's delay is a [`cond`](Self::cond).
+/// Voxtral's delay is a [`cond`](Self::cond). Mllama's vision encoder masks
+/// its own items through [`visible`](Self::visible), hiding padding from
+/// padding alone.
 #[derive(Debug, Default)]
 pub struct DecoderStackSides {
     /// The condition every layer with an
@@ -698,8 +749,7 @@ pub struct DecoderStackSides {
     pub key_valid: Option<Tensor<2, Bool>>,
 
     /// `[B, T, T]`, true at the keys each query sees, which every attention
-    /// layer's queries keep to: an encoder's own per-item masking (Mllama's
-    /// vision encoder's, which hides padding from padding alone).
+    /// layer's queries keep to: an encoder's own per-item masking.
     pub visible: Option<Tensor<3, Bool>>,
 
     /// The cross-attention layers' source and visibility, which each of them
@@ -1337,6 +1387,7 @@ mod tests {
         nn::norm::RmsNormConfig,
         tensor::{
             Distribution,
+            TensorData,
             Tolerance,
         },
     };
@@ -1346,9 +1397,15 @@ mod tests {
     use crate::{
         blocks::{
             mlp::BunsenGatedMlpConfig,
-            transformers::attention::csa::{
-                AttentionMask,
-                CausalSelfAttentionConfig,
+            transformers::attention::{
+                cross_attention::{
+                    BlindQuery,
+                    CrossAttentionConfig,
+                },
+                csa::{
+                    AttentionMask,
+                    CausalSelfAttentionConfig,
+                },
             },
         },
         errors::testing::ErrorMatcher,
@@ -1483,7 +1540,7 @@ mod tests {
         ));
         let mut config = config;
         config.layers[1].norm_placement = NormPlacement::Post;
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("routes take pre-norm layers")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(
                 &config,
@@ -1529,7 +1586,7 @@ mod tests {
             .collect();
         assert_eq!(windows, [Some(4), Some(4), None, Some(4)]);
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layer_kinds[1]")
             .assert_err(
                 &PatternedStackConfig {
@@ -1538,6 +1595,37 @@ mod tests {
                 }
                 .try_to_structure(),
             );
+    }
+
+    /// A hybrid stack's full layers are kind 0 and its linear layers kind 1,
+    /// each layer's by its mixer kind; kinds for another number of layers
+    /// are refused, naming the owner's `layer_kinds`.
+    #[test]
+    fn test_try_hybrid() {
+        use HybridMixerKind::{
+            Full,
+            Linear,
+        };
+        let hybrid = |kinds: &[HybridMixerKind], n_layers| {
+            PatternedStackConfig::try_hybrid(
+                "Owner",
+                kinds,
+                n_layers,
+                layer(None),
+                layer(Some(4)),
+                BunsenNormalizationConfig::Rms(RmsNormConfig::new(0)),
+                RotaryEmbeddingConfig::new(0, 8),
+            )
+        };
+        let policy = hybrid(&[Linear, Full, Linear], 3).unwrap();
+        assert_eq!(policy.layer_kinds, [1, 0, 1]);
+        assert_eq!(policy.kinds[0].attn.attention().sliding_window, None);
+        assert_eq!(policy.kinds[1].attn.attention().sliding_window, Some(4));
+
+        ErrorMatcher::constraint()
+            .constraint_on("Owner", "layer_kinds")
+            .message_contains("layer_kinds.len (2) must be == n_layers (3)")
+            .assert_err(&hybrid(&[Linear, Full], 3));
     }
 
     /// Each variant lowers as its config does, and builds the same stack;
@@ -1570,7 +1658,7 @@ mod tests {
             assert_eq!(a.layer_windows(), b.layer_windows());
         }
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layer_kinds[1]")
             .assert_err(
                 &DecoderStackVariantConfig::from(PatternedStackConfig {
@@ -1688,13 +1776,13 @@ mod tests {
     fn test_layer_rotary_refusals() {
         let device = cpu_device();
         let short = uniform(2).to_structure().with_layer_rotary(vec![None]);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layer_rotary.len")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(&short, &device));
         let missing = uniform(2)
             .to_structure()
             .with_layer_rotary(vec![None, Some(0)]);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layer_rotary[1]")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(&missing, &device));
     }
@@ -1705,7 +1793,7 @@ mod tests {
     fn test_structure_refusals() {
         let device = cpu_device();
         let empty = uniform(0).to_structure();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layers")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(&empty, &device));
         let mut mixed = uniform(2).to_structure();
@@ -1715,7 +1803,7 @@ mod tests {
                 .into(),
             BunsenGatedMlpConfig::new(24, 32).into(),
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layers[1].d_model")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(&mixed, &device));
     }
@@ -1892,30 +1980,79 @@ mod tests {
 
     /// A gated cross-attention layer, Mllama's shape: queries that see no
     /// source token attend to all of it.
-    fn cross_layer() -> CausalDecoderBlockConfig {
+    /// A cross-attention layer: a blind query attends to every source
+    /// token, and takes the feed-forward update with `blind_feed_forward`.
+    fn cross_layer(blind_feed_forward: bool) -> CausalDecoderBlockConfig {
         CausalDecoderBlockConfig::new(
-            crate::blocks::transformers::attention::cross_attention::CrossAttentionConfig::new(
-                4, 2, 16,
-            )
-            .with_head_dim(Some(8))
-            .with_blind_query(
-                crate::blocks::transformers::attention::cross_attention::BlindQuery::AllKeys,
-            )
-            .into(),
+            CrossAttentionConfig::new(4, 2, 16)
+                .with_head_dim(Some(8))
+                .with_blind_query(BlindQuery::AllKeys)
+                .with_blind_feed_forward(blind_feed_forward)
+                .into(),
             BunsenGatedMlpConfig::new(16, 32).into(),
         )
         .with_tanh_gate(Some(0.5))
     }
 
-    /// Self, cross, self, cross, self.
+    /// Self, cross, self, cross, self; a blind query takes no feed-forward
+    /// update.
     fn crossed() -> DecoderStackStructureConfig {
+        crossed_with(false)
+    }
+
+    /// Self, cross, self, cross, self; a blind query takes the
+    /// feed-forward update with `blind_feed_forward`.
+    fn crossed_with(blind_feed_forward: bool) -> DecoderStackStructureConfig {
         PatternedStackConfig::new(
-            vec![layer(None), cross_layer()],
+            vec![layer(None), cross_layer(blind_feed_forward)],
             vec![0, 1, 0, 1, 0],
             BunsenNormalizationConfig::Rms(RmsNormConfig::new(0)),
             RotaryEmbeddingConfig::new(0, 8),
         )
         .to_structure()
+    }
+
+    /// A query that sees no source token attends to every one
+    /// ([`BlindQuery::AllKeys`]); with `blind_feed_forward` it takes its
+    /// cross layers' feed-forward update too, and leaves the stack as a query
+    /// that sees every source token does; without it, it does not.
+    #[test]
+    #[serial]
+    fn test_blind_feed_forward() {
+        let device = cpu_device();
+        let x: Tensor<3> = seeded_tensor(21, [1, 1, 16], Distribution::Default, &device);
+        let source: Tensor<3> = seeded_tensor(22, [1, 5, 16], Distribution::Default, &device);
+        let blind =
+            Tensor::<3, Bool>::from_data(TensorData::new(vec![false; 5], [1, 1, 5]), &device);
+        for blind_feed_forward in [true, false] {
+            let stack: DecoderStack = crossed_with(blind_feed_forward).init(&device);
+            let r_emb = stack.rotary(1, &device);
+            let run = |visible: Option<Tensor<3, Bool>>| {
+                stack.forward_with_caches(
+                    x.clone(),
+                    &r_emb,
+                    None,
+                    None,
+                    DecoderStackSides {
+                        cross: CrossSides {
+                            states: Some(source.clone()),
+                            visible,
+                        },
+                        ..Default::default()
+                    },
+                )
+            };
+            let (unseen, seen) = (run(Some(blind.clone())), run(None));
+            let gap = (unseen.clone() - seen.clone())
+                .abs()
+                .max()
+                .into_scalar::<f32>();
+            if blind_feed_forward {
+                assert_tensors_close(&unseen, &seen, Tolerance::default());
+            } else {
+                assert!(gap > 1e-3, "the feed-forward update dropped: {gap}");
+            }
+        }
     }
 
     /// The cross-attention layers take the cross slots in order, and no KV

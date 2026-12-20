@@ -7,15 +7,11 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The nanochat kit's name: its rows' `kit` tag.
 pub const NANOCHAT_KIT: &str = "nanochat";
-
-/// The `kind` of a `PyTorch` state dict (`torch.save`), as upstream writes
-/// `model_<step>.pt` and `token_bytes.pt`.
-pub const PYTORCH: &str = "pytorch";
 
 /// The `kind` of a nanochat checkpoint's `meta_<step>.json`.
 pub const META_JSON: &str = "nanochat-meta.json";
@@ -39,7 +35,7 @@ pub const DEFAULT_NANOCHAT_MODEL: &str = "nanochat-students/rl-d20";
 /// nanochat's compiled-in providers: the catalog provider.
 pub fn default_nanochat_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(NANOCHAT_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(NANOCHAT_CATALOG_CONTRACT),
     )]
 }
 
@@ -50,11 +46,13 @@ pub fn default_nanochat_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`NanoChatConstruct`](crate::kits::language::generation::nanochat::NanoChatConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_nanochat_factory() -> BunsenResult<BuildFactory<NanoChatConstructConfig>> {
-    BuildFactory::new().with_providers(default_nanochat_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_nanochat_factory() -> BuildFactory<NanoChatConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_nanochat_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -62,20 +60,15 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::{
-        data::pretrained::Prefabs,
-        kits::language::generation::nanochat::{
-            CHECKPOINT,
-            META,
-            NanoChatGptContractConfig,
-            TOKEN_BYTES,
-            TOKENIZER,
-            interop::nanochat::{
-                NanoChatGeneration,
-                NanoChatMetaMirror,
-            },
+    use crate::kits::language::generation::nanochat::{
+        CHECKPOINT,
+        META,
+        TOKEN_BYTES,
+        TOKENIZER,
+        interop::nanochat::{
+            NanoChatGeneration,
+            NanoChatMetaMirror,
         },
-        support::testing::config_eq,
     };
 
     /// The kit's rows, `(group, name, alias)`: the builds of the built-in
@@ -93,7 +86,7 @@ mod tests {
     /// of every row is pinned to one URL; the default model is the RL run.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_nanochat_factory().unwrap();
+        let factory = default_nanochat_factory();
         assert_eq!(factory.kit(), NANOCHAT_KIT);
         assert_eq!(
             factory.ids(),
@@ -108,7 +101,7 @@ mod tests {
                 assert_eq!(factory.lookup(alias).unwrap().1.name, row.name, "{alias}");
             }
             let map = &row.resource_set();
-            map.validate().unwrap();
+            map.validate();
             for resource in map.resources.values() {
                 assert!(resource.is_pinned(), "{name}: {}", resource.slot);
                 assert_eq!(resource.urls().len(), 1, "{name}: {}", resource.slot);
@@ -124,10 +117,10 @@ mod tests {
     }
 
     /// Each row's meta, committed under `testdata/nanochat/meta/` at the
-    /// row's digest, is the geometry of a prefab.
+    /// row's digest, is the pinned one and reads as the kit's config.
     #[test]
-    fn test_rows_match_their_prefabs() {
-        let factory = default_nanochat_factory().unwrap();
+    fn test_the_committed_configs_are_the_pinned_ones() {
+        let factory = default_nanochat_factory();
         for (_, name, _) in ROWS {
             let (_, row) = factory.lookup(name).unwrap();
             let map = &row.resource_set();
@@ -143,13 +136,7 @@ mod tests {
                 Some(_) => NanoChatGeneration::Upstream2026,
                 None => NanoChatGeneration::Upstream2025,
             };
-            let config = meta.gpt_config(generation);
-            assert!(
-                NanoChatGptContractConfig::PREFABS
-                    .iter()
-                    .any(|(_, prefab)| config_eq(&prefab(), &config)),
-                "{name}: its meta is no prefab's geometry"
-            );
+            meta.gpt_config(generation);
         }
     }
 
@@ -157,14 +144,17 @@ mod tests {
     /// the resource keys the loader reads, of the kinds it reads them as.
     #[test]
     fn test_the_contract_is_the_loaders() {
-        use crate::kits::{
-            language::generation::nanochat::{
-                CHECKPOINT,
-                META,
-                TOKEN_BYTES,
-                TOKENIZER,
+        use crate::{
+            data::resources::PYTORCH,
+            kits::{
+                language::generation::nanochat::{
+                    CHECKPOINT,
+                    META,
+                    TOKEN_BYTES,
+                    TOKENIZER,
+                },
+                support::pretrained::catalog_contracts::testing::contract_lines,
             },
-            support::pretrained::catalog_contracts::testing::contract_lines,
         };
         assert_eq!(
             contract_lines(NANOCHAT_CONTRACT),

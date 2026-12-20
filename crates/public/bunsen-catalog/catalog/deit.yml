@@ -6,11 +6,9 @@ timm:
   deit_tiny_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit_tiny_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit_tiny_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit_tiny_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -39,11 +37,9 @@ timm:
   deit_small_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit_small_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit_small_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit_small_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -72,11 +68,9 @@ timm:
   deit_base_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit_base_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit_base_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit_base_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -105,11 +99,9 @@ timm:
   deit_base_patch16_384.fb_in1k:
     $kind: build
     $description: timm's `deit_base_patch16_384`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit_base_patch16_384
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit_base_patch16_384.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -138,11 +130,9 @@ timm:
   deit_tiny_distilled_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit_tiny_distilled_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit_tiny_distilled_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit_tiny_distilled_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -171,11 +161,9 @@ timm:
   deit_small_distilled_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit_small_distilled_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit_small_distilled_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit_small_distilled_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -204,11 +192,9 @@ timm:
   deit_base_distilled_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit_base_distilled_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit_base_distilled_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit_base_distilled_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -237,11 +223,9 @@ timm:
   deit_base_distilled_patch16_384.fb_in1k:
     $kind: build
     $description: timm's `deit_base_distilled_patch16_384`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit_base_distilled_patch16_384
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit_base_distilled_patch16_384.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -270,11 +254,9 @@ timm:
   deit3_small_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit3_small_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_small_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_small_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -303,11 +285,9 @@ timm:
   deit3_small_patch16_224.fb_in22k_ft_in1k:
     $kind: build
     $description: timm's `deit3_small_patch16_224`, its `fb_in22k_ft_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_small_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_small_patch16_224.fb_in22k_ft_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -336,11 +316,9 @@ timm:
   deit3_small_patch16_384.fb_in1k:
     $kind: build
     $description: timm's `deit3_small_patch16_384`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_small_patch16_384
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_small_patch16_384.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -369,11 +347,9 @@ timm:
   deit3_small_patch16_384.fb_in22k_ft_in1k:
     $kind: build
     $description: timm's `deit3_small_patch16_384`, its `fb_in22k_ft_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_small_patch16_384
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_small_patch16_384.fb_in22k_ft_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -402,11 +378,9 @@ timm:
   deit3_medium_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit3_medium_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_medium_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_medium_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -435,11 +409,9 @@ timm:
   deit3_medium_patch16_224.fb_in22k_ft_in1k:
     $kind: build
     $description: timm's `deit3_medium_patch16_224`, its `fb_in22k_ft_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_medium_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_medium_patch16_224.fb_in22k_ft_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -468,11 +440,9 @@ timm:
   deit3_base_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit3_base_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_base_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_base_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -501,11 +471,9 @@ timm:
   deit3_base_patch16_224.fb_in22k_ft_in1k:
     $kind: build
     $description: timm's `deit3_base_patch16_224`, its `fb_in22k_ft_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_base_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_base_patch16_224.fb_in22k_ft_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -534,11 +502,9 @@ timm:
   deit3_base_patch16_384.fb_in1k:
     $kind: build
     $description: timm's `deit3_base_patch16_384`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_base_patch16_384
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_base_patch16_384.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -567,11 +533,9 @@ timm:
   deit3_base_patch16_384.fb_in22k_ft_in1k:
     $kind: build
     $description: timm's `deit3_base_patch16_384`, its `fb_in22k_ft_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_base_patch16_384
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_base_patch16_384.fb_in22k_ft_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -600,11 +564,9 @@ timm:
   deit3_large_patch16_224.fb_in1k:
     $kind: build
     $description: timm's `deit3_large_patch16_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_large_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_large_patch16_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -633,11 +595,9 @@ timm:
   deit3_large_patch16_224.fb_in22k_ft_in1k:
     $kind: build
     $description: timm's `deit3_large_patch16_224`, its `fb_in22k_ft_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_large_patch16_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_large_patch16_224.fb_in22k_ft_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -666,11 +626,9 @@ timm:
   deit3_large_patch16_384.fb_in1k:
     $kind: build
     $description: timm's `deit3_large_patch16_384`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_large_patch16_384
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_large_patch16_384.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -699,11 +657,9 @@ timm:
   deit3_large_patch16_384.fb_in22k_ft_in1k:
     $kind: build
     $description: timm's `deit3_large_patch16_384`, its `fb_in22k_ft_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_large_patch16_384
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_large_patch16_384.fb_in22k_ft_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -732,11 +688,9 @@ timm:
   deit3_huge_patch14_224.fb_in1k:
     $kind: build
     $description: timm's `deit3_huge_patch14_224`, its `fb_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_huge_patch14_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_huge_patch14_224.fb_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -765,11 +719,9 @@ timm:
   deit3_huge_patch14_224.fb_in22k_ft_in1k:
     $kind: build
     $description: timm's `deit3_huge_patch14_224`, its `fb_in22k_ft_in1k` weights.
-    $join:
-      - deit
+    $template_class: /deit/deit3_huge_patch14_224
     $license: apache-2.0
     $origin: https://huggingface.co/timm/deit3_huge_patch14_224.fb_in22k_ft_in1k
-    $contract: deit-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -799,3 +751,675 @@ deit:
   $kind: namespace
   $description: DeiT and DeiT III ImageNet-1k classifiers.
   $facet: family
+  deit3_base_patch16_224:
+    $kind: template_class
+    $description: timm's `deit3_base_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: true
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 12
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit3_base_patch16_224
+  deit3_base_patch16_384:
+    $kind: template_class
+    $description: timm's `deit3_base_patch16_384`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: true
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 12
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit3_base_patch16_384
+  deit3_huge_patch14_224:
+    $kind: template_class
+    $description: timm's `deit3_huge_patch14_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 32
+          drop_rate: 0.0
+          embed_dim: 1280
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: true
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 16
+          patch_size: 14
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit3_huge_patch14_224
+  deit3_large_patch16_224:
+    $kind: template_class
+    $description: timm's `deit3_large_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 1024
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: true
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 16
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit3_large_patch16_224
+  deit3_large_patch16_384:
+    $kind: template_class
+    $description: timm's `deit3_large_patch16_384`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 1024
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: true
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 16
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit3_large_patch16_384
+  deit3_medium_patch16_224:
+    $kind: template_class
+    $description: timm's `deit3_medium_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 512
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: true
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 8
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit3_medium_patch16_224
+  deit3_small_patch16_224:
+    $kind: template_class
+    $description: timm's `deit3_small_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 384
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: true
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 6
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit3_small_patch16_224
+  deit3_small_patch16_384:
+    $kind: template_class
+    $description: timm's `deit3_small_patch16_384`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 384
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: true
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 6
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit3_small_patch16_384
+  deit_base_distilled_patch16_224:
+    $kind: template_class
+    $description: timm's `deit_base_distilled_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: false
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 12
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit_base_distilled_patch16_224
+  deit_base_distilled_patch16_384:
+    $kind: template_class
+    $description: timm's `deit_base_distilled_patch16_384`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: false
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 12
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit_base_distilled_patch16_384
+  deit_base_patch16_224:
+    $kind: template_class
+    $description: timm's `deit_base_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: false
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 12
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit_base_patch16_224
+  deit_base_patch16_384:
+    $kind: template_class
+    $description: timm's `deit_base_patch16_384`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: false
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 12
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit_base_patch16_384
+  deit_small_distilled_patch16_224:
+    $kind: template_class
+    $description: timm's `deit_small_distilled_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 384
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: false
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 6
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit_small_distilled_patch16_224
+  deit_small_patch16_224:
+    $kind: template_class
+    $description: timm's `deit_small_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 384
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: false
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 6
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit_small_patch16_224
+  deit_tiny_distilled_patch16_224:
+    $kind: template_class
+    $description: timm's `deit_tiny_distilled_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 192
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: false
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 3
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit_tiny_distilled_patch16_224
+  deit_tiny_patch16_224:
+    $kind: template_class
+    $description: timm's `deit_tiny_patch16_224`.
+    $join:
+      - /deit
+    $contract: deit-classifier
+    $args:
+      geometry:
+        distilled: false
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 192
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: false
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-6
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 3
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+    architecture: deit_tiny_patch16_224

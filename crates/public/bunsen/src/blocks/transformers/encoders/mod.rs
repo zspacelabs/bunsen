@@ -8,7 +8,7 @@
 //!   masked as keys: a pre-norm encoder with rotary attention; pre-norm
 //!   layers without rotary positions; post-norm layers
 //!   ([`NormPlacement`](super::sublayer::NormPlacement)).
-//! - [`conformer`]: the `FastConformer` encoder,
+//! - [`conformer`]: the Conformer encoder,
 //!   [`ConformerEncoderConfig`](conformer::ConformerEncoderConfig), a policy
 //!   for a [`SubsampledEncoder`]: depthwise-striding subsampling, then
 //!   [`ConformerBlock`](conformer::ConformerBlock)s, each two half-step
@@ -28,7 +28,7 @@
 //! [`SubsampledEncoder`] is a speech encoder's shape: a front end that
 //! changes the frame rate
 //! ([`EncoderSubsampling`](crate::blocks::signals::EncoderSubsampling): feature
-//! stacking, or the `FastConformer`'s depthwise striding), then an
+//! stacking, or depthwise striding), then an
 //! `EncoderTransformer`,
 //! with an [`BoundaryPermutes`](crate::blocks::layout::BoundaryPermutes)
 //! bridging the caller's layout to the front end's.

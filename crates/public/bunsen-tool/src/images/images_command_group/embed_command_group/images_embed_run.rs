@@ -4,71 +4,62 @@ use std::path::PathBuf;
 
 use bunsen::{
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
-        sys_at,
+        ForeignResultExt,
     },
     kits::images::support::eval::try_load_eval_batch,
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
-    },
-    precision::MinPrecisionArgs,
+    choose::run_model_help,
+    run::ModelRun,
 };
-use log::LevelFilter;
 
-use crate::images::{
-    DEFAULT_IMAGE_MODEL,
-    load_image_model,
+use crate::{
+    images::{
+        ImagesEmbedTask,
+        load_image_model,
+        output::{
+            ImagesRun,
+            ImagesRunArgs,
+            write_f32_safetensors,
+        },
+    },
+    support::ModelTask,
 };
 
 /// Embeds image files.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<ImagesEmbedTask as ModelTask>::EXAMPLES))]
 pub struct ImagesEmbedRunCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
-
-    /// The checkpoint: a name `images classify list` shows, or
-    /// `hf:timm/<repo>`.
-    #[arg(long, default_value = DEFAULT_IMAGE_MODEL)]
-    model: String,
+    run: ImagesRunArgs<ImagesEmbedTask>,
 
     /// The safetensors file to write.
     ///
     /// Its `features` are `[images, d]` float32; its metadata names the image
     /// files, in order, as JSON.
-    #[arg(long, short)]
-    output: PathBuf,
-
-    /// The image files (JPEG, PNG or GIF).
-    #[arg(required = true)]
-    images: Vec<PathBuf>,
+    #[arg(long, short, value_name = "FILE")]
+    out: PathBuf,
 }
 
 impl ImagesEmbedRunCommand {
     /// Embeds the images and writes their features.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
-        let loaded = load_image_model(&self.model, &cache, &device, self.precision.load_policy())?;
-        let batch = try_load_eval_batch(&loaded.card.transform, &self.images, &device)?;
+        let Some(ImagesRun {
+            run:
+                ModelRun {
+                    cache,
+                    device,
+                    policy,
+                },
+            model,
+        }) = self.run.start()?
+        else {
+            return Ok(());
+        };
+        let loaded = load_image_model(&model, &cache, &device, policy)?;
+        let batch = try_load_eval_batch(&loaded.card.transform, &self.run.images, &device)?;
         let features = loaded
             .model
             .forward_pooled(batch)
@@ -78,27 +69,27 @@ impl ImagesEmbedRunCommand {
             .into_data()
             .convert::<f32>()
             .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::internal(format!("the features: {e:?}")))?;
-        let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
-        let view =
-            safetensors::tensor::TensorView::new(safetensors::Dtype::F32, vec![n, d], &bytes)
-                .map_err(|e| BunsenError::internal(format!("the features: {e}")))?;
+            .or_category(BunsenErrorCategory::Invariant, "the features")?;
         let images: Vec<String> = self
+            .run
             .images
             .iter()
             .map(|p| p.display().to_string())
             .collect();
-        let metadata = std::collections::HashMap::from([
-            (
-                "images".to_string(),
-                serde_json::to_string(&images).expect("paths serialize"),
-            ),
-            ("model".to_string(), self.model.clone()),
-        ]);
-        let file = safetensors::serialize([("features", view)], Some(metadata))
-            .map_err(|e| BunsenError::internal(format!("the features: {e}")))?;
-        std::fs::write(&self.output, file).map_err(sys_at("write", &self.output))?;
-        println!("{n} x {d} features: {}", self.output.display());
+        write_f32_safetensors(
+            &self.out,
+            "features",
+            vec![n, d],
+            &values,
+            &[
+                (
+                    "images",
+                    serde_json::to_string(&images).expect("paths serialize"),
+                ),
+                ("model", model.clone()),
+            ],
+        )?;
+        println!("{n} x {d} features: {}", self.out.display());
         Ok(())
     }
 }

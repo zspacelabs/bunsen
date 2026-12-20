@@ -73,7 +73,7 @@ pub trait CachedStep {
 /// # Panics
 /// If the prompts differ in length, or their count is not `first_logits`'
 /// rows.
-pub fn decode_cached<M: CachedStep>(
+pub fn decode_cached<M: CachedStep + ?Sized>(
     model: &M,
     state: &mut M::State,
     prompts: Vec<Vec<i64>>,
@@ -102,7 +102,7 @@ pub fn decode_cached<M: CachedStep>(
 /// A caller streams a one-row decode's text this way, and stops it on a
 /// stop string.
 #[allow(clippy::too_many_arguments)]
-pub fn decode_cached_observed<M: CachedStep>(
+pub fn decode_cached_observed<M: CachedStep + ?Sized>(
     model: &M,
     state: &mut M::State,
     prompts: Vec<Vec<i64>>,

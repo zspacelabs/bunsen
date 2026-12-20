@@ -39,8 +39,9 @@ use std::{
 use burn::tensor::Device;
 
 use crate::errors::{
+    BunsenBlame,
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     ParseError,
     ResultContext,
@@ -144,7 +145,7 @@ impl ReportsOptions {
     /// not contain `..`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `name` escapes
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `name` escapes
     /// the backend directory.
     pub fn report_path(
         &self,
@@ -153,7 +154,7 @@ impl ReportsOptions {
     ) -> BunsenResult<PathBuf> {
         let rel = Path::new(name);
         if name.is_empty() || !rel.components().all(|c| matches!(c, Component::Normal(_))) {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "report name {name:?} must be a relative path without `..`"
             )));
         }
@@ -202,7 +203,7 @@ impl BaselineMode {
     /// Parses `auto`, `record`, or `verify` (case-insensitive).
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+    /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
     /// [`ParseError`] cause, on any other value.
     pub fn parse(value: &str) -> BunsenResult<Self> {
         match value.to_ascii_lowercase().as_str() {
@@ -210,11 +211,12 @@ impl BaselineMode {
             "record" => Ok(Self::Record),
             "verify" => Ok(Self::Verify),
             _ => Err(BunsenError::from_cause(
-                BunsenErrorKind::Policy,
+                BunsenErrorCategory::Constraint,
                 ParseError::new("baseline mode")
                     .input(value)
                     .because("expected auto, record, or verify"),
-            )),
+            )
+            .with_blame(BunsenBlame::User)),
         }
     }
 }
@@ -299,10 +301,10 @@ impl SeriesReport {
     /// Parses CSV text written by [`to_csv`](Self::to_csv).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// with a [`ParseError`] cause, on a malformed header, row, or value.
     pub fn from_csv(text: &str) -> BunsenResult<Self> {
-        let invalid = |e: ParseError| BunsenError::from_cause(BunsenErrorKind::InvalidResource, e);
+        let invalid = |e: ParseError| BunsenError::from_cause(BunsenErrorCategory::Malformed, e);
         let mut lines = text.lines();
         let header = lines
             .next()
@@ -348,8 +350,8 @@ impl SeriesReport {
     ///
     /// # Errors
     /// An I/O failure, sorted by [`sys_at`]: usually
-    /// [`Sys`](crate::errors::BunsenErrorKind::Sys), or
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a forbidden path.
+    /// [`Sys`](crate::errors::BunsenErrorCategory::Sys), or
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a forbidden path.
     pub fn write(
         &self,
         path: &Path,
@@ -382,7 +384,7 @@ impl SeriesReport {
     /// Reads a report written by [`write`](Self::write).
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) if `path` does not
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) if `path` does not
     /// exist or cannot be read; another I/O failure, sorted by [`sys_at`]; as
     /// [`from_csv`](Self::from_csv), with a frame naming `path`.
     pub fn read(path: &Path) -> BunsenResult<Self> {
@@ -418,7 +420,7 @@ mod tests {
     }
 
     /// A report path is `<root>/<backend>/<name>`; an empty, absolute, or `..`
-    /// name is refused as `Illegal`.
+    /// name is refused as `Constraint`.
     #[test]
     fn test_report_path_rejects_escapes() {
         let options = ReportsOptions::new("r");
@@ -427,7 +429,7 @@ mod tests {
             Path::new("r").join("flex").join("a/b.cbor")
         );
         for name in ["", "../x", "/abs"] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains("must be a relative path without `..`")
                 .assert_err(&options.report_path("flex", name));
         }
@@ -456,13 +458,14 @@ mod tests {
     }
 
     /// A baseline mode parses case-insensitively, empty as `Auto`; an unknown
-    /// mode is a `Policy` refusal listing the modes.
+    /// mode is a `Constraint` refusal, blamed on the user, listing the modes.
     #[test]
     fn test_baseline_mode_parse() {
         assert_eq!(BaselineMode::parse("").unwrap(), BaselineMode::Auto);
         assert_eq!(BaselineMode::parse("Record").unwrap(), BaselineMode::Record);
         assert_eq!(BaselineMode::parse("verify").unwrap(), BaselineMode::Verify);
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_eq("cannot parse baseline mode \"replay\": expected auto, record, or verify")
             .has_cause::<ParseError>()
             .assert_err(&BaselineMode::parse("replay"));
@@ -482,8 +485,8 @@ mod tests {
     }
 
     /// A series report round-trips exactly through CSV, a file, and
-    /// `write_report`; a malformed CSV is an `InvalidResource` naming the row,
-    /// and a missing file is a `Lookup`.
+    /// `write_report`; a malformed CSV is a `Malformed` naming the row,
+    /// and a missing file is an `Absent`.
     #[test]
     fn test_series_report_round_trip() {
         let report = SeriesReport::new()
@@ -511,7 +514,7 @@ mod tests {
         assert_eq!(report.get("error").unwrap()[1], -2.5e-300);
 
         let bad_csv = |at: Option<&str>| {
-            let m = ErrorMatcher::invalid_resource();
+            let m = ErrorMatcher::malformed();
             let at = at.map(str::to_string);
             m.cause(predicate(
                 "a series CSV parse error",
@@ -527,7 +530,7 @@ mod tests {
         bad_csv(Some("row 0"))
             .frame_contains("reading ")
             .assert_err(&SeriesReport::read(&path));
-        ErrorMatcher::lookup().assert_err(&SeriesReport::read(&dir.path().join("absent.csv")));
+        ErrorMatcher::absent().assert_err(&SeriesReport::read(&dir.path().join("absent.csv")));
     }
 
     /// A column of a different length from the earlier ones panics, naming both

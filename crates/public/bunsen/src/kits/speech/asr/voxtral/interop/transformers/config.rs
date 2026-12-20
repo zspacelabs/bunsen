@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use crate::{
+    blocks::transformers::embedding::RopeScaling,
     errors::BunsenResult,
     kits::{
         speech::asr::voxtral::blocks::{
@@ -25,26 +26,33 @@ use crate::{
 /// The audio encoder's and the text model's sizes, their windows, norm
 /// epsilons and rotary bases, and the downsampling come from the file. What
 /// bunsen's model fixes is checked: a GELU stem and a `SiLU` feed-forward in
-/// both stacks, an audio encoder with as many key/value heads as query
-/// heads, a projector with a GELU, and a head tied to the embedding.
+/// both stacks, the default rotary embedding in both, an audio encoder with
+/// as many key/value heads as query heads, a projector with a GELU, and a
+/// head tied to the embedding.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Voxtral Realtime is not.
 pub fn voxtral_realtime_config(c: &TransformersConfigJson) -> BunsenResult<VoxtralRealtimeConfig> {
-    c.expect_str("model_type", "voxtral_realtime")?;
-    c.expect_str("projector_hidden_act", "gelu")?;
+    c.check_str("model_type", "voxtral_realtime")?;
+    c.check_str("projector_hidden_act", "gelu")?;
 
     let a = c.section("audio_config")?;
-    a.expect_str("activation_function", "gelu")?;
+    a.check_str("activation_function", "gelu")?;
     let ad = TransformersDecoderSection::read(&a)?;
-    a.expect_eq("hidden_act", ad.hidden_act.as_str(), "silu")?;
-    a.expect_eq(
+    a.check_eq("hidden_act", ad.hidden_act.as_str(), "silu")?;
+    a.check_eq(
         "num_key_value_heads",
         ad.num_key_value_heads,
         ad.num_attention_heads,
+    )?;
+    let (audio_rope_theta, audio_rope_scaling) = a.rope(None, None)?;
+    a.check_eq(
+        "rope_parameters.rope_type",
+        audio_rope_scaling,
+        RopeScaling::None,
     )?;
     let audio = VoxtralAudioEncoderConfig::new(
         a.usize("num_mel_bins")?,
@@ -54,14 +62,20 @@ pub fn voxtral_realtime_config(c: &TransformersConfigJson) -> BunsenResult<Voxtr
         ad.intermediate_size,
         ad.num_hidden_layers,
     )
-    .with_rms_eps(ad.rms_norm_eps)
-    .with_rope_theta(ad.rope_theta)
+    .with_rms_eps(ad.required_rms_norm_eps(&a)?)
+    .with_rope_theta(audio_rope_theta)
     .with_sliding_window(ad.sliding_window);
 
     let t = c.section("text_config")?;
     let td = TransformersDecoderSection::read(&t)?;
-    t.expect_eq("hidden_act", td.hidden_act.as_str(), "silu")?;
-    t.expect_eq(
+    t.check_eq("hidden_act", td.hidden_act.as_str(), "silu")?;
+    let (text_rope_theta, text_rope_scaling) = t.rope(None, None)?;
+    t.check_eq(
+        "rope_parameters.rope_type",
+        text_rope_scaling,
+        RopeScaling::None,
+    )?;
+    t.check_eq(
         "tie_word_embeddings",
         t.bool_or(
             "tie_word_embeddings",
@@ -78,8 +92,8 @@ pub fn voxtral_realtime_config(c: &TransformersConfigJson) -> BunsenResult<Voxtr
         td.head_dim,
         td.intermediate_size,
     )
-    .with_rms_eps(td.rms_norm_eps)
-    .with_rope_theta(td.rope_theta)
+    .with_rms_eps(td.required_rms_norm_eps(&t)?)
+    .with_rope_theta(text_rope_theta)
     .with_sliding_window(td.sliding_window);
 
     Ok(VoxtralRealtimeConfig::new(audio, text).with_downsample(c.usize("downsample_factor")?))

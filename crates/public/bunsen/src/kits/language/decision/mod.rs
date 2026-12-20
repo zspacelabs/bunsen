@@ -6,5 +6,9 @@
 //!
 //! - [`laya`]: Laya (`convaiinnovations/laya`), a `ModernBERT` encoder and a
 //!   decision head.
+//! - [`pretrained`]: the decision kits' table,
+//!   [`decision_kit_factories`](pretrained::decision_kit_factories) (feature
+//!   `store`).
 
 pub mod laya;
+pub mod pretrained;

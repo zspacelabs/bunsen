@@ -37,10 +37,9 @@ use crate::{
         SelectedLr,
     },
     errors::{
-        BunsenError,
-        BunsenErrorKind,
+        BunsenCause,
+        BunsenErrorCategory,
         BunsenResult,
-        Detailed,
         WithOkOrPanic,
     },
 };
@@ -199,8 +198,11 @@ impl OptimizerGroup {
 /// The cause of the error [`GroupOptimizerPlan::try_new`] returns: the groups
 /// are not a partition of the module's float parameters.
 ///
-/// It converts to a [`BunsenError`] of kind
-/// [`Illegal`](BunsenErrorKind::Illegal).
+/// As a [`BunsenCause`], its category is
+/// [`Constraint`](BunsenErrorCategory::Constraint), blamed on the
+/// [`Caller`](crate::errors::BunsenBlame::Caller), who built the groups; the
+/// unassigned parameters, when that is the failure, are its
+/// [details](BunsenCause::details).
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum GroupOptimizerError {
     /// A `ParamId` is in more than one optimizer group.
@@ -259,7 +261,11 @@ pub enum GroupOptimizerError {
     },
 }
 
-impl Detailed for GroupOptimizerError {
+impl BunsenCause for GroupOptimizerError {
+    fn category(&self) -> BunsenErrorCategory {
+        BunsenErrorCategory::Constraint
+    }
+
     fn details(&self) -> Option<Cow<'_, str>> {
         match self {
             Self::UnassignedParamIds { params } => Some(Cow::Owned(
@@ -271,13 +277,6 @@ impl Detailed for GroupOptimizerError {
             )),
             _ => None,
         }
-    }
-}
-
-impl From<GroupOptimizerError> for BunsenError {
-    #[track_caller]
-    fn from(error: GroupOptimizerError) -> Self {
-        BunsenError::from_detailed(BunsenErrorKind::Illegal, error)
     }
 }
 
@@ -414,7 +413,7 @@ impl GroupOptimizerPlan {
     /// [`try_x` / `x` convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// `Illegal`, with a [`GroupOptimizerError`] cause:
+    /// `Constraint`, with a [`GroupOptimizerError`] cause:
     /// [`DuplicateParamId`](GroupOptimizerError::DuplicateParamId) when two
     /// groups claim a `ParamId`,
     /// [`UnassignedParamIds`](GroupOptimizerError::UnassignedParamIds) when a
@@ -464,7 +463,7 @@ impl GroupOptimizerPlan {
     /// convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// `Illegal`, with a [`GroupOptimizerError`] cause:
+    /// `Constraint`, with a [`GroupOptimizerError`] cause:
     /// [`DuplicateParamId`](GroupOptimizerError::DuplicateParamId) when two
     /// groups claim a `ParamId`,
     /// [`UnassignedParamIds`](GroupOptimizerError::UnassignedParamIds) when a
@@ -656,9 +655,13 @@ mod tests {
 
     use super::*;
     use crate::{
-        errors::testing::{
-            ErrorMatcher,
-            predicate,
+        errors::{
+            BunsenBlame,
+            BunsenError,
+            testing::{
+                ErrorMatcher,
+                predicate,
+            },
         },
         support::testing::cpu_device,
     };
@@ -761,7 +764,7 @@ mod tests {
             ],
         );
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .cause(predicate(
                 "w1 in groups 0 and 2",
                 move |e: &GroupOptimizerError| {
@@ -794,7 +797,7 @@ mod tests {
             (bias(&net.body), "body.bias".to_string()),
             (bias(&net.head), "head.bias".to_string()),
         ];
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("2 float parameter(s)")
             .details_contains("head.bias")
             .cause(predicate(
@@ -807,6 +810,34 @@ mod tests {
                 },
             ))
             .assert_err(&result);
+    }
+
+    /// A `GroupOptimizerError` converts to a `Constraint` blamed on the
+    /// caller, that still carries it; the unassigned parameters, one
+    /// `path (id)` per line, are its details, and the other variants have
+    /// none.
+    #[test]
+    fn test_error_cause() {
+        let id = ParamId::new();
+        let error = GroupOptimizerError::UnassignedParamIds {
+            params: vec![(id, "head.bias".to_string())],
+        };
+        let e = BunsenError::from(error);
+        assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+        assert_eq!(e.blame(), BunsenBlame::Caller);
+        assert_eq!(e.details(), Some(format!("head.bias ({id})").as_str()));
+        assert!(matches!(
+            e.find::<GroupOptimizerError>(),
+            Some(GroupOptimizerError::UnassignedParamIds { .. })
+        ));
+
+        let e = BunsenError::from(GroupOptimizerError::SharedPath {
+            path: "head.bias".to_string(),
+            first: 0,
+            second: 1,
+        });
+        assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+        assert_eq!(e.details(), None);
     }
 
     /// `new` panics on float params in no group.

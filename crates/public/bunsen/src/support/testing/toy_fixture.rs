@@ -19,7 +19,10 @@ use burn::{
         bridge,
         burn_pack::Tensor as PackTensor,
     },
-    tensor::Tolerance,
+    tensor::{
+        DType,
+        Tolerance,
+    },
 };
 
 /// A toy model's fixture, read from a safetensors file: the reference's
@@ -139,6 +142,26 @@ impl ToyFixture {
         Tensor::from_data(
             bridge::to_data(tensor).expect("read an io tensor"),
             &self.device,
+        )
+    }
+
+    /// The io tensor `key`, on the fixture's device, in `dtype`: a float64
+    /// io tensor read at its full precision for a float64 check.
+    ///
+    /// # Panics
+    /// As [`io`](Self::io).
+    pub fn io_as<const D: usize>(
+        &self,
+        key: &str,
+        dtype: DType,
+    ) -> Tensor<D> {
+        let tensor = self
+            .io
+            .get(key)
+            .unwrap_or_else(|| panic!("the toy fixture has no io tensor {key:?}"));
+        Tensor::from_data(
+            bridge::to_data(tensor).expect("read an io tensor"),
+            (&self.device, dtype),
         )
     }
 
@@ -337,7 +360,7 @@ pub fn assert_io_close_within<const D: usize>(
     tolerance: impl super::DeviceTolerance,
 ) -> f32 {
     let device = actual.device();
-    let tolerance = tolerance.on(&device);
+    let named = tolerance.named();
     assert_eq!(actual.dims(), expected.dims(), "{what}: shape");
     let (actual, expected) = (actual.to_data_as::<f32>(), expected.to_data_as::<f32>());
     let gap = actual
@@ -346,8 +369,8 @@ pub fn assert_io_close_within<const D: usize>(
         .map(|(a, e)| (a - e).abs())
         .fold(0.0, f32::max);
     eprintln!("{what}: off by at most {gap:.2e}");
-    super::common_assertions::report(&device, &actual, &expected, tolerance);
-    actual.assert_approx_eq::<f32>(&expected, tolerance);
+    super::common_assertions::report(&device, &actual, &expected, named);
+    actual.assert_approx_eq::<f32>(&expected, tolerance.on(&device));
     gap
 }
 

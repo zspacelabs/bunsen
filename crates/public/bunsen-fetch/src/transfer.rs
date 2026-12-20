@@ -217,6 +217,45 @@ pub mod testing {
             serve_with(name, body, body.len(), 0, n, 200, true)
         }
 
+        /// Serves `pages` in order, one connection each, every page but the
+        /// last linking the next (`Link: <…>; rel="next"`), and returns the
+        /// first page's URL, for `name`: a paged listing.
+        pub fn serve_pages(
+            name: &str,
+            pages: &'static [&'static [u8]],
+        ) -> String {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let base = format!("http://{}/{name}", listener.local_addr().unwrap());
+            let url = base.clone();
+            thread::spawn(move || {
+                for (i, page) in pages.iter().enumerate() {
+                    let (mut stream, _) = listener.accept().unwrap();
+                    let mut head = Vec::new();
+                    let mut buf = [0u8; 4096];
+                    while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                        let read = stream.read(&mut buf).unwrap();
+                        if read == 0 {
+                            break;
+                        }
+                        head.extend_from_slice(&buf[..read]);
+                    }
+                    let link = if i + 1 < pages.len() {
+                        format!("Link: <{base}?page={}>; rel=\"next\"\r\n", i + 1)
+                    } else {
+                        String::new()
+                    };
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n{link}Connection: close\r\n\r\n",
+                        page.len()
+                    );
+                    stream.write_all(response.as_bytes()).unwrap();
+                    let _ = stream.write_all(page);
+                    let _ = stream.flush();
+                }
+            });
+            url
+        }
+
         /// A URL for `name` on a loopback port nothing listens on.
         pub fn refused_url(name: &str) -> String {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();

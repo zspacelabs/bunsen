@@ -24,7 +24,7 @@ clock; passed as a template argument, the fixed one is used instead), as bunsen'
 under `ChatTemplate::with_now`. Llama Guard 3 1B's template reads each message's content as
 a list of typed parts (`CONTENT_PARTS`), as bunsen's row names it.
 
-Outputs, under `validation/models/llama-model-validation/testdata/`:
+Outputs, under `validation/models/generation-model-validation/testdata/lm_decoder/llama/`:
 
 `transformers.json`
     For each of `ROWS`: the row's tokenizer encoding `PROMPT` to `prompt_ids`,
@@ -66,12 +66,19 @@ import numpy as np
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/llama-model-validation/testdata"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from lm_fixture import (  # noqa: E402
+    NEW_TOKENS,
+    PROMPT,
+    decode,
+    greedy_reply,
+    prefill_logits,
+    row_dirs,
+)
 
-N_RECORDED = 2048
-PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
-NEW_TOKENS = 32
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+OUT = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/llama"
+
 ROWS = ["llama-3.2-1b", "llama-3.2-1b-instruct", "llama-3.2-3b-instruct", "llama-guard-3-1b",
         "llama-2-7b-chat"]
 SMOKE_ROWS = ["llama-2-13b-chat"]
@@ -129,18 +136,6 @@ CONVERSATIONS = {
 }
 
 
-def record(x) -> dict:
-    flat = np.asarray(x, dtype=np.float64).reshape(-1)
-    stride = max(1, flat.size // N_RECORDED)
-    return {
-        "shape": list(np.shape(x)),
-        "sum": float(flat.sum()),
-        "abs_sum": float(np.abs(flat).sum()),
-        "stride": stride,
-        "samples": [float(v) for v in flat[::stride]],
-    }
-
-
 def load(hf_dir: pathlib.Path, dtype=torch.float32):
     return AutoModelForCausalLM.from_pretrained(
         hf_dir, dtype=dtype, attn_implementation="eager").eval()
@@ -162,30 +157,8 @@ def prompt_ids(tok) -> list[int]:
     return ids if ids[0] == tok.bos_token_id else [tok.bos_token_id] + ids
 
 
-def decode(model, tok, prompt_ids: list[int], new_tokens: int) -> tuple[dict, np.ndarray]:
-    """A greedy decode of `new_tokens` from `prompt_ids` through `model`'s own KV cache, and
-    the prefill's whole last-position logits, as float32."""
-    ids, margins = [], []
-    with torch.no_grad():
-        out = model(input_ids=torch.tensor([prompt_ids]), use_cache=True)
-        last = out.logits[0, -1].float()
-        last_logits = last.numpy()[None]
-        past = out.past_key_values
-        for _ in range(new_tokens):
-            top = torch.topk(last, 2)
-            ids.append(int(top.indices[0]))
-            margins.append(float(top.values[0] - top.values[1]))
-            out = model(input_ids=torch.tensor([[ids[-1]]]), past_key_values=past,
-                        use_cache=True)
-            last, past = out.logits[0, -1].float(), out.past_key_values
-    return {"ids": ids, "text": tok.decode(ids), "margins": margins,
-            "last_logits": record(last_logits)}, last_logits
-
-
 def main() -> None:
-    dirs = {row: pathlib.Path(d) for row, d in (arg.split("=", 1) for arg in sys.argv[1:])}
-    unknown = set(dirs) - set(ROWS + BF16_ROWS + SMOKE_ROWS + CHAT_ROWS + SESSION_ROWS)
-    assert not unknown, f"not a fixture row: {sorted(unknown)}"
+    dirs = row_dirs(sys.argv[1:], ROWS + BF16_ROWS + SMOKE_ROWS + CHAT_ROWS + SESSION_ROWS)
     OUT.mkdir(parents=True, exist_ok=True)
     if all(row in dirs for row in ROWS):
         write_f32(dirs)
@@ -234,10 +207,7 @@ def write_bf16(dirs: dict) -> None:
         model = load(dirs[row], torch.bfloat16)
         entry, b16 = decode(model, tok, ids, NEW_TOKENS)
         del model
-        model = load(dirs[row])
-        with torch.no_grad():
-            f32 = model(input_ids=torch.tensor([ids])).logits[0, -1].float().numpy()
-        del model
+        f32 = prefill_logits(load(dirs[row]), ids)
         entry["f32_last_logits_max_abs"] = float(np.abs(f32 - b16[0]).max())
         bf16[row] = {"prompt": PROMPT, "prompt_ids": ids, **entry}
         print(row, "bf16:", entry["text"][:80].replace("\n", " "), "| min margin",
@@ -276,24 +246,6 @@ def stop_ids(hf_dir: pathlib.Path) -> list[int]:
     """The row's stop tokens: its `generation_config.json`'s end of text."""
     eos = json.loads((hf_dir / "generation_config.json").read_text())["eos_token_id"]
     return eos if isinstance(eos, list) else [eos]
-
-
-def greedy_reply(model, tok, prompt_ids: list[int], stops: list[int], budget: int) -> dict:
-    ids, margins = [], []
-    with torch.no_grad():
-        out = model(input_ids=torch.tensor([prompt_ids]), use_cache=True)
-        last, past = out.logits[0, -1].float(), out.past_key_values
-        for _ in range(budget):
-            top = torch.topk(last, 2)
-            ids.append(int(top.indices[0]))
-            margins.append(float(top.values[0] - top.values[1]))
-            if ids[-1] in stops:
-                break
-            out = model(input_ids=torch.tensor([[ids[-1]]]), past_key_values=past,
-                        use_cache=True)
-            last, past = out.logits[0, -1].float(), out.past_key_values
-    body = ids[:-1] if ids and ids[-1] in stops else ids
-    return {"ids": ids, "text": tok.decode(body), "margins": margins}
 
 
 def write_sessions(dirs: dict) -> None:

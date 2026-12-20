@@ -22,7 +22,7 @@ use crate::{
             read_nemo_weights,
         },
     },
-    errors::BunsenErrorKind,
+    errors::BunsenErrorCategory,
     support::testing::{
         cpu_device,
         expect_variant,
@@ -182,11 +182,11 @@ fn test_unsupported_settings() {
                 .err(),
         }
         .unwrap_or_else(|| panic!("{field} accepted"));
-        assert_eq!(err.kind(), BunsenErrorKind::Unsupported);
+        assert_eq!(err.category(), BunsenErrorCategory::Unsupported);
         assert!(err.to_string().contains(field), "{err}");
     }
     let err = parse_nemo_yaml::<ToyConfig>("encoder: [").unwrap_err();
-    assert_eq!(err.kind(), BunsenErrorKind::InvalidResource);
+    assert_eq!(err.category(), BunsenErrorCategory::Malformed);
 }
 
 /// The state dict reads through the burn-store's reader: every entry, with
@@ -225,7 +225,7 @@ fn test_weights_match_the_manifest() {
     }
 }
 
-/// `with_weights` hands `f` the state dict `extract_weights` and
+/// `try_with_weights` hands `f` the state dict `extract_weights` and
 /// `read_nemo_weights` give, every value readable inside `f`, and returns
 /// what `f` does, its error too.
 #[test]
@@ -236,7 +236,7 @@ fn test_with_weights() {
         .map(|t| (t.name.clone(), to_data(t).unwrap()))
         .collect();
     let got = toy()
-        .with_weights(|tensors| {
+        .try_with_weights(|tensors| {
             Ok(tensors
                 .iter()
                 .map(|t| (t.name.clone(), to_data(t).unwrap()))
@@ -246,9 +246,9 @@ fn test_with_weights() {
     assert_eq!(got, want);
 
     let err = toy()
-        .with_weights(|_| Err::<(), _>(crate::errors::BunsenError::illegal("no")))
+        .try_with_weights(|_| Err::<(), _>(crate::errors::BunsenError::constraint("no")))
         .unwrap_err();
-    assert_eq!(err.kind(), BunsenErrorKind::Illegal);
+    assert_eq!(err.category(), BunsenErrorCategory::Constraint);
 }
 
 /// The encoder's entries load into the bunsen `SubsampledEncoder` built from
@@ -436,8 +436,8 @@ fn test_not_an_archive() {
     let junk = dir.path().join("junk.nemo");
     std::fs::write(&junk, vec![7u8; 2048]).unwrap();
     assert_eq!(
-        NemoArchive::open(&junk).unwrap_err().kind(),
-        BunsenErrorKind::InvalidResource
+        NemoArchive::open(&junk).unwrap_err().category(),
+        BunsenErrorCategory::Malformed
     );
 
     let partial = dir.path().join("config_only.nemo");
@@ -457,7 +457,7 @@ fn test_not_an_archive() {
 
     let missing = dir.path().join("missing.nemo");
     assert_eq!(
-        NemoArchive::open(&missing).unwrap_err().kind(),
-        BunsenErrorKind::Lookup
+        NemoArchive::open(&missing).unwrap_err().category(),
+        BunsenErrorCategory::Absent
     );
 }

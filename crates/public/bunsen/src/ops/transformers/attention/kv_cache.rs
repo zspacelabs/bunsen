@@ -19,7 +19,13 @@ use burn::{
 };
 
 use crate::{
-    burner::module::ModuleInit,
+    burner::{
+        device::{
+            BackendSet,
+            BackendStack,
+        },
+        module::ModuleInit,
+    },
     contracts::unpack_shape_contract,
     errors::{
         BunsenResult,
@@ -140,7 +146,7 @@ impl KVCacheStorage {
     /// | Fusion | Runtime | Storage |
     /// |---|---|---|
     /// | off | any | [`PerLayer`](Self::PerLayer): 13% to 1.9x faster than concatenation, with up to half the memory |
-    /// | on | wgpu (Vulkan, Metal, WebGPU) | [`Concat`](Self::Concat): fusion makes in-place writes 24-29% slower on Vulkan |
+    /// | on | wgpu ([`BackendSet::WGPU`]) | [`Concat`](Self::Concat): fusion makes in-place writes 24-29% slower on Vulkan |
     /// | on | CUDA | [`PerLayer`](Self::PerLayer) |
     ///
     /// Metal and WebGPU are cubecl's wgpu runtime too, so they take Vulkan's
@@ -150,60 +156,14 @@ impl KVCacheStorage {
     ///
     /// Both facts come from the device, not from bunsen's build: whether
     /// fusion is on is burn's feature, which any crate in the build may
-    /// enable, so it is read, with the runtime, from the device's backend
-    /// name, which spells out the stack
-    /// (`dispatch<fusion<cubecl<wgpu<msl>>>>`).
+    /// enable, so it is read, with the runtime, from the device's
+    /// [`BackendStack`].
     pub fn auto_for(device: &Device) -> Self {
         let stack = BackendStack::of(device);
-        match (stack.fused, stack.runtime) {
-            (true, Runtime::Wgpu) => Self::Concat,
-            _ => Self::PerLayer,
-        }
-    }
-}
-
-/// What a device runs on, read from its dispatch backend's name, which
-/// spells out the backend stack: `dispatch<fusion<cubecl<wgpu<msl>>>>`,
-/// `dispatch<cubecl<cuda...>>`, `dispatch<flex>`.
-///
-/// burn has no query for whether fusion is on: it is a compile-time feature
-/// of burn's, unified across the build, which bunsen's own features can't
-/// see. The name is the one runtime account of it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct BackendStack {
-    /// burn's fusion wraps the backend.
-    fused: bool,
-    runtime: Runtime,
-}
-
-/// The runtime under a [`BackendStack`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Runtime {
-    /// cubecl's wgpu runtime: Vulkan, Metal, WebGPU.
-    Wgpu,
-    /// cubecl's CUDA runtime.
-    Cuda,
-    /// Anything else: another cubecl runtime, the CPU.
-    Other,
-}
-
-impl BackendStack {
-    fn of(device: &Device) -> Self {
-        use burn_backend::Backend;
-        Self::parse(&burn_dispatch::Dispatch::name(device.as_dispatch()))
-    }
-
-    fn parse(name: &str) -> Self {
-        let runtime = if name.contains("cubecl<wgpu") {
-            Runtime::Wgpu
-        } else if name.contains("cubecl<cuda") {
-            Runtime::Cuda
+        if stack.fused && BackendSet::WGPU.contains(stack.runtime) {
+            Self::Concat
         } else {
-            Runtime::Other
-        };
-        Self {
-            fused: name.contains("fusion<"),
-            runtime,
+            Self::PerLayer
         }
     }
 }
@@ -215,7 +175,7 @@ impl BackendStack {
 /// past them, up to `max_seq_len` when the cache is capped; and its
 /// [`storage`](Self::storage) policy. Implements [`KVCacheMeta`]. A model
 /// hands out its own, through [`KVCacheModel`].
-#[derive(Config, Debug)]
+#[derive(Config, Debug, PartialEq)]
 pub struct KVCacheConfig {
     /// Configured batch size.
     pub batch_size: usize,
@@ -329,7 +289,7 @@ impl KVCacheMeta for KVCacheConfig {
 /// first write, in that write's dtype.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when `chunk_size`
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when `chunk_size`
 /// is 0, `seq_len` exceeds `max_seq_len`, `layer_windows` is neither empty
 /// nor one entry per layer, or a window is 0.
 impl ModuleInit<KVCache> for KVCacheConfig {
@@ -1570,7 +1530,7 @@ mod tests {
     fn test_config_refuses_disagreeing_fields() {
         let device = cpu_device();
         let illegal = |config: KVCacheConfig, message: &str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .display(text::eq(message))
                 .assert_err(&config.try_init(&device));
         };
@@ -1873,64 +1833,6 @@ mod tests {
     fn test_reorder_takes_one_source_per_row() {
         let mut cache = KVCacheConfig::new(3, 2, 4, 4, 1).init(&cpu_device());
         cache.reorder(&[0, 1]);
-    }
-
-    /// The backend names burn 0.22's dispatch reports, as seen on the CPU,
-    /// Metal, Vulkan and CUDA, with and without fusion.
-    #[test]
-    fn test_backend_stack_parses_backend_names() {
-        let parse = BackendStack::parse;
-        let stack = |fused, runtime| BackendStack { fused, runtime };
-        assert_eq!(parse("dispatch<flex>"), stack(false, Runtime::Other));
-        assert_eq!(
-            parse("dispatch<cubecl<wgpu<spirv>>>"),
-            stack(false, Runtime::Wgpu)
-        );
-        assert_eq!(
-            parse("dispatch<fusion<cubecl<wgpu<spirv>>>>"),
-            stack(true, Runtime::Wgpu)
-        );
-        assert_eq!(parse("dispatch<cubecl<cuda>>"), stack(false, Runtime::Cuda));
-        assert_eq!(
-            parse("dispatch<cubecl<wgpu<msl>>>"),
-            stack(false, Runtime::Wgpu)
-        );
-        assert_eq!(
-            parse("dispatch<fusion<cubecl<wgpu<msl>>>>"),
-            stack(true, Runtime::Wgpu)
-        );
-        assert_eq!(
-            parse("dispatch<fusion<cubecl<cuda>>>"),
-            stack(true, Runtime::Cuda)
-        );
-        assert_eq!(
-            parse("dispatch<autodiff<fusion<cubecl<wgpu<spirv>>>>>"),
-            stack(true, Runtime::Wgpu)
-        );
-    }
-
-    /// The device this test runs on reports a backend name the parser
-    /// understands: a cubecl device's names its runtime.
-    #[test]
-    #[serial]
-    fn test_backend_stack_reads_the_device() {
-        use burn_backend::Backend;
-        let (device, _memory) = guarded_performance_device();
-        let name = burn_dispatch::Dispatch::name(device.as_dispatch());
-        let stack = BackendStack::of(&device);
-        println!(
-            "backend {name}: {stack:?}, Auto is {:?}",
-            KVCacheStorage::auto_for(&device)
-        );
-        assert_eq!(stack.fused, name.contains("fusion<"), "{name}");
-        if name.contains("cubecl<") {
-            assert!(
-                name.contains("cubecl<wgpu")
-                    || name.contains("cubecl<cuda")
-                    || stack.runtime == Runtime::Other,
-                "{name}"
-            );
-        }
     }
 
     /// `Auto` resolves when the cache is built, for its device: on the CPU,

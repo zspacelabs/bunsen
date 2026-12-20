@@ -1,52 +1,36 @@
 //! `images classify run`.
 
-use std::path::PathBuf;
-
 use bunsen::{
     errors::BunsenResult,
     kits::images::classification::driver::classify_files,
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
-    },
-    precision::MinPrecisionArgs,
+    choose::run_model_help,
+    run::ModelRun,
 };
-use log::LevelFilter;
 use serde::Serialize;
 
 use crate::{
     images::{
-        DEFAULT_IMAGE_MODEL,
+        ImagesClassifyTask,
         load_image_model,
+        output::{
+            ImagesRun,
+            ImagesRunArgs,
+        },
     },
-    support::Format,
+    support::{
+        Format,
+        ModelTask,
+    },
 };
 
 /// Classifies image files.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<ImagesClassifyTask as ModelTask>::EXAMPLES))]
 pub struct ImagesClassifyRunCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
-
-    /// The checkpoint: a name `images classify list` shows, or
-    /// `hf:timm/<repo>`.
-    #[arg(long, default_value = DEFAULT_IMAGE_MODEL)]
-    model: String,
+    run: ImagesRunArgs<ImagesClassifyTask>,
 
     /// How many classes to print per image.
     #[arg(short, long, default_value_t = 5)]
@@ -55,10 +39,6 @@ pub struct ImagesClassifyRunCommand {
     /// The results' format: YAML, or JSON on one line.
     #[arg(long, value_enum, default_value_t = Format::Yml)]
     format: Format,
-
-    /// The image files (JPEG, PNG or GIF).
-    #[arg(required = true)]
-    images: Vec<PathBuf>,
 }
 
 /// One image's top classes, as `images classify run` prints them.
@@ -92,26 +72,35 @@ pub struct ClassScore {
 impl ImagesClassifyRunCommand {
     /// Classifies the images and prints their classes.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
-        let loaded = load_image_model(&self.model, &cache, &device, self.precision.load_policy())?;
+        let Some(ImagesRun {
+            run:
+                ModelRun {
+                    cache,
+                    device,
+                    policy,
+                },
+            model,
+        }) = self.run.start()?
+        else {
+            return Ok(());
+        };
+        let loaded = load_image_model(&model, &cache, &device, policy)?;
         if loaded.model.n_classes() == 0 {
             return Err(bunsen::errors::BunsenError::unsupported(format!(
                 "{}: a headless image tower has no classes; `bunsen-tool images embed` writes its \
                  features",
-                self.model
+                model
             )));
         }
         let top = classify_files(
             loaded.model.as_ref(),
             &loaded.card,
-            &self.images,
+            &self.run.images,
             self.k,
             &device,
         )?;
         let results: Vec<ImageClasses> = self
+            .run
             .images
             .iter()
             .zip(top)

@@ -2,7 +2,14 @@
 
 use alloc::sync::Arc;
 
-use crate::data::builds::BuildProvider;
+use crate::{
+    data::builds::{
+        BuildFactory,
+        BuildProvider,
+    },
+    errors::WithOkOrPanic,
+    kits::images::support::pretrained::timm_providers,
+};
 
 /// The `ResNetV2` kit's name: its rows' `kit` tag.
 pub const RESNETV2_KIT: &str = "resnetv2";
@@ -19,35 +26,36 @@ pub const RESNETV2_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const RESNETV2_CATALOG_CONTRACT: &str = "resnetv2-classifier";
 
-/// `ResNetV2`'s compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a timm hub repo of a `ResNetV2` the kit builds
-/// (`hf:timm/resnetv2_50x1_bit.goog_in21k_ft_in1k`): its
-/// `model.safetensors` and its `config.json`, whose architecture names the
-/// geometry.
+/// `ResNetV2`'s compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_resnetv2_providers() -> Vec<Arc<dyn BuildProvider>> {
-    crate::kits::images::support::pretrained::timm_providers(RESNETV2_CATALOG_CONTRACT)
+    timm_providers(RESNETV2_CATALOG_CONTRACT)
 }
 
 /// `ResNetV2`'s factory: [`default_resnetv2_providers`] behind
 /// [`ResNetV2ConstructConfig`](super::ResNetV2ConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_resnetv2_factory()
--> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::ResNetV2ConstructConfig>> {
-    crate::data::builds::BuildFactory::new().with_providers(default_resnetv2_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_resnetv2_factory() -> BuildFactory<super::ResNetV2ConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_resnetv2_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
 mod tests {
 
     use super::*;
-    use crate::kits::images::classification::resnetv2::ResNetV2ContractConfig;
+    use crate::kits::images::{
+        classification::resnetv2::ResNetV2ContractConfig,
+        support::pretrained::testing::assert_timm_defaults_register,
+    };
 
-    /// Every row is a timm hub repo of a prefab's architecture, pinned: its
-    /// checkpoint, its `config.json`, and its labels: `ImageNet`-1k's, or
-    /// Google's 21k for the `BiT` `goog_in21k` heads.
+    /// Every row is a timm hub repo of an architecture the kit has a class of,
+    /// pinned: its checkpoint, its `config.json`, and its labels:
+    /// `ImageNet`-1k's, or Google's 21k for the `BiT` `goog_in21k` heads.
     #[test]
     fn test_every_row_is_a_pinned_timm_repo() {
         use crate::kits::images::support::pretrained::testing::{
@@ -58,7 +66,7 @@ mod tests {
         // `bunsen-catalog/catalog/resnetv2.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit resnetv2`.
         assert_timm_rows::<ResNetV2ContractConfig>(
-            &super::super::default_resnetv2_factory().unwrap(),
+            &super::super::default_resnetv2_factory(),
             24,
             LabelRule::Counts(&[
                 ("imagenet/synsets-1k", 18),
@@ -67,12 +75,9 @@ mod tests {
         );
     }
 
-    /// The default factory is the catalog provider, then `hf:`, serving the
-    /// kit.
+    /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        crate::kits::images::support::pretrained::testing::assert_timm_defaults_register(
-            &default_resnetv2_factory().unwrap(),
-        );
+        assert_timm_defaults_register(&default_resnetv2_factory());
     }
 }

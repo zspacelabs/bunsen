@@ -1,40 +1,32 @@
 //! # Constructing a Gemma pretrained
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::Device,
-};
-
 use super::{
     CHECKPOINT,
+    DEFAULT_GEMMA_MODEL,
+    GEMMA_CATALOG_CONTRACT,
     GEMMA_KIT,
     GEMMA_TEMPLATE_CLASS,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
-    data::{
-        catalog::presets::ResolvedPresetSet,
-        formats::{
-            LoadPolicy,
-            NamedTensorsApplied,
-        },
-        resources::LoadedResourceSet,
+    burner::module::Rekey,
+    data::catalog::{
+        ProcessCatalog,
+        presets::ResolvedPresetSet,
     },
     errors::BunsenResult,
     kits::{
         language::generation::gemma::{
             GemmaContractConfig,
             interop::transformers::{
-                check_gemma_tensors,
                 gemma_config,
-                load_gemma,
+                gemma_rekey,
             },
         },
         support::{
             construct::LmConstruct,
             pretrained::{
                 ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
+                TransformersLmDecoderKit,
             },
             transformers::interop::TransformersConfigJson,
         },
@@ -43,24 +35,26 @@ use crate::{
 
 /// How a Gemma pretrained is built: its safetensors checkpoint (one file or
 /// shards) read into the geometry its `config.json` gives
-/// ([`gemma_config`]), or else the prefab its row names, in
+/// ([`gemma_config`]), in
 /// the dtype the load policy resolves; bundled with the positions the
 /// `config.json` says it was trained on, and every file of the checkpoint by
 /// its key.
 ///
 /// The Gemma kit's construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
-/// [`TransformersLmKit`].
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`].
 /// [`default_gemma_factory`](super::default_gemma_factory) attaches it; a
 /// caller never builds one.
 #[derive(Clone, Debug, Default)]
 pub struct GemmaConstructConfig;
 
-impl TransformersLmKit for GemmaConstructConfig {
+impl TransformersLmDecoderKit for GemmaConstructConfig {
     type Config = GemmaContractConfig;
-    type Model = LmDecoderModel;
 
+    const CATALOG_CONTRACT: &'static str = GEMMA_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_GEMMA_MODEL;
     const KIT: &'static str = GEMMA_KIT;
     const NAME: &'static str = "Gemma";
 
@@ -68,43 +62,33 @@ impl TransformersLmKit for GemmaConstructConfig {
         gemma_config(c)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
-        config: &GemmaContractConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<LmDecoderModel> {
-        load_gemma(loaded, config, device, policy)
-    }
-
-    /// `tensors`, a checkpoint's header, held to `model`
-    /// ([`check_gemma_tensors`]).
-    fn check_tensors(
+    /// [`gemma_rekey`] for `model`'s generation: with post norms (Gemma 2
+    /// on) or without (Gemma 1).
+    fn rekey(
         _config: &GemmaContractConfig,
         model: &LmDecoderModel,
-        tensors: Vec<PackTensor>,
-    ) -> BunsenResult<NamedTensorsApplied> {
-        check_gemma_tensors(model, tensors)
+    ) -> Rekey {
+        gemma_rekey(model.decoder.stack.layers[0].attn.post.is_some())
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's, over the [`GEMMA_TEMPLATE_CLASS`]'s: its
-    /// `generation_config.json`, when it has one (the stop tokens and
+    /// Its `generation_config.json`, when it has one (the stop tokens and
     /// sampling); its `tokenizer_config.json`'s [`END_OF_TURN`] (a turn's
     /// end, which joins the stop tokens) and chat template, when it has one;
-    /// and its `chat_template.jinja`, when it has one; probed into the base.
-    /// Without a template of its own, it renders with the family's.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG).with_token(END_OF_TURN),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-                ProbeSpec::into_base("chat_template", CHAT_TEMPLATE),
-            ],
-            &crate::data::catalog::BuiltinCatalog::get()?.template_presets(GEMMA_TEMPLATE_CLASS)?,
-        )
+    /// and its `chat_template.jinja`, when it has one; probed into the base,
+    /// over the [`probe_family`](Self::probe_family). Without a template of
+    /// its own, it renders with the family's.
+    fn probes() -> Vec<ProbeSpec> {
+        vec![
+            ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
+            ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG).with_token(END_OF_TURN),
+            ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
+            ProbeSpec::into_base("chat_template", CHAT_TEMPLATE),
+        ]
+    }
+
+    /// The [`GEMMA_TEMPLATE_CLASS`]'s presets.
+    fn probe_family() -> BunsenResult<ResolvedPresetSet> {
+        ProcessCatalog::get()?.template_presets(GEMMA_TEMPLATE_CLASS)
     }
 }
 
@@ -125,7 +109,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         GemmaConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("gemma/gemma-3-270m")
                 .unwrap()
@@ -133,7 +117,7 @@ mod tests {
         )
         .unwrap();
         GemmaConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("gemma/gemma-2-9b-it")
                 .unwrap()
@@ -141,7 +125,7 @@ mod tests {
         )
         .unwrap();
 
-        let mut gguf = crate::data::catalog::BuiltinCatalog::get()
+        let mut gguf = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("gemma/gemma-3-270m")
             .unwrap()
@@ -159,7 +143,7 @@ mod tests {
     /// patch is an explicit layer over them, which replaces.
     #[test]
     fn test_the_generation_presets() {
-        let factory = default_gemma_factory().unwrap();
+        let factory = default_gemma_factory();
         let stops = |spec: &str| {
             factory
                 .resolve_presets(spec, &LmPolicy::default())
@@ -193,7 +177,7 @@ mod tests {
     fn test_the_chat_templates() {
         use crate::kits::support::model_config::ChatTemplateSource;
 
-        let factory = default_gemma_factory().unwrap();
+        let factory = default_gemma_factory();
         let template = |spec: &str| {
             factory
                 .resolve_presets(spec, &LmPolicy::default())
@@ -209,7 +193,7 @@ mod tests {
         };
         assert_eq!(template("gemma/gemma-3-1b-it"), file("chat_template"));
         assert_eq!(template("gemma/gemma-2-9b-it"), file("tokenizer_config"));
-        let family = crate::data::catalog::BuiltinCatalog::get()
+        let family = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .template_presets(GEMMA_TEMPLATE_CLASS)
             .unwrap()

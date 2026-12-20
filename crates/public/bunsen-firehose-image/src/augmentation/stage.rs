@@ -4,7 +4,7 @@ use std::fmt::Debug;
 
 use bunsen::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
 };
 use serde::{
@@ -83,11 +83,11 @@ impl AugmentationStageConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](BunsenErrorKind::Illegal), with the `serde_json::Error` as
+    /// [`Constraint`](BunsenErrorCategory::Constraint), with the `serde_json::Error` as
     /// the cause, if the body is not a `T`.
     pub fn parse_body<T: DeserializeOwned>(&self) -> BunsenResult<T> {
         serde_json::from_value(self.body.clone()).map_err(|e| {
-            BunsenError::from_cause(BunsenErrorKind::Illegal, e)
+            BunsenError::from_cause(BunsenErrorCategory::Constraint, e)
                 .context(format!("parsing the {:?} stage config", self.name))
         })
     }

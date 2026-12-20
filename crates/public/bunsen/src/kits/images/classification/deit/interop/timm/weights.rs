@@ -1,29 +1,43 @@
 //! Loading a timm `DeiT` checkpoint.
 
+use burn::tensor::Device;
+
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
+    kits::{
+        images::classification::{
+            deit::{
+                DeiTContractConfig,
+                pretrained::CHECKPOINT,
+            },
+            vit::interop::timm::load_vit_tensors,
+        },
+        support::interop::load_checkpoint_placed,
+    },
 };
 
 /// The model of `loaded`'s timm checkpoint (its `checkpoint`), built from
-/// `config`: the vit kit's
-/// [`load_vit`](crate::kits::images::classification::vit::interop::timm::load_vit)
-/// of the `DeiT`'s model, the file's precision, or wider as `policy` asks.
+/// `config`: the file's precision, or wider as `policy` asks; the generic
+/// [`load_checkpoint_placed`](crate::kits::support::interop::load_checkpoint_placed)
+/// over the vit kit's
+/// [`load_vit_tensors`](crate::kits::images::classification::vit::interop::timm::load_vit_tensors).
 ///
 /// # Errors
-/// As [`ModuleInit::try_init`](crate::burner::module::ModuleInit::try_init)
-/// of `config`, and as `load_vit`'s reading and loading.
+/// As
+/// [`load_checkpoint_placed`](crate::kits::support::interop::load_checkpoint_placed):
+/// reading the file, building `config`'s model, `load_vit_tensors` under a
+/// frame naming the file, and the policy's placement.
 #[cfg(feature = "cache")]
 pub fn load_deit(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::deit::DeiTContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    loaded: &LoadedResourceSet,
+    config: &DeiTContractConfig,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {
-    use crate::{
-        burner::module::ModuleInit,
-        kits::images::classification::vit::interop::timm::load_vit_into,
-    };
-    let model: VisionEncoderModel = config.try_init(device)?;
-    load_vit_into(loaded, model, device, policy)
+    load_checkpoint_placed(loaded, CHECKPOINT, config, device, policy, load_vit_tensors)
 }

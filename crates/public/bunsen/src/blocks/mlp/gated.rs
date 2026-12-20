@@ -100,19 +100,18 @@ impl ModuleInit<BunsenGatedMlp> for BunsenGatedMlpConfig {
     }
 }
 
-/// The gated MLP (Shazeer 2020): `down(act(gate(x)) * up(x))` over the last
-/// axis of a tensor of any rank. With `silu`, a `SwiGLU`; with
-/// tanh-approximated GELU, a `GeGLU`. The general form of burn's `SwiGlu`.
-///
-/// The fields carry the names `transformers` gives them.
+/// The gated MLP: `down(act(gate(x)) * up(x))` over the last axis of a tensor
+/// of any rank. With `silu`, a `SwiGLU`; with tanh-approximated GELU, a
+/// `GeGLU`. The general form of burn's `SwiGlu`.
 ///
 /// Built by [`BunsenGatedMlpConfig`].
 /// Implements [`BunsenGatedMlpMeta`].
 ///
 /// ## Discussion
 ///
-/// The `SwiGLU` is the MLP of Llama, Qwen and their kin; the `GeGLU` is
-/// Gemma's.
+/// The gated MLP is Shazeer's (2020). The `SwiGLU` is the MLP of Llama, Qwen
+/// and their kin; the `GeGLU` is Gemma's. The fields carry the names
+/// `transformers` gives them.
 #[derive(Module, Debug)]
 pub struct BunsenGatedMlp {
     /// `d_model -> d_ff`, the gate.

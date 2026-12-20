@@ -10,38 +10,42 @@ use alloc::collections::{
 use serde_json::Value;
 
 use crate::{
-    data::catalog::{
-        document::{
-            ArgSlot,
-            CatalogEntry,
-            EntryKind,
-            Membership,
-            ResourceEntry,
-            ResourceSlot,
-            RevisionTable,
+    data::{
+        catalog::{
+            document::{
+                ArgSlot,
+                CatalogEntry,
+                EntryKind,
+                Membership,
+                ProbeSpec,
+                ResourceBinding,
+                ResourceEntry,
+                ResourceSlot,
+                RevisionTable,
+            },
+            error::{
+                CatalogErrorExt,
+                CatalogRule,
+                catalog_error,
+                catalog_errors,
+            },
+            name::{
+                CatalogName,
+                CatalogRef,
+                check_segment,
+            },
+            presets::{
+                PresetLink,
+                ResolvedPresetSet,
+            },
+            release_time::ReleaseTime,
+            stack::BunsenCatalogStack,
+            tags::{
+                axis_tag_value,
+                check_value,
+            },
         },
-        error::{
-            CatalogErrorExt,
-            CatalogRule,
-            catalog_error,
-            catalog_errors,
-        },
-        name::{
-            CatalogName,
-            CatalogRef,
-            check_segment,
-        },
-        presets::{
-            PresetLink,
-            ResolvedPresetSet,
-        },
-        release_time::ReleaseTime,
-        revisions::check_table,
-        stack::BunsenCatalogStack,
-        tags::{
-            axis_tag_value,
-            check_value,
-        },
+        resources::short_dtype,
     },
     errors::{
         BunsenError,
@@ -90,10 +94,34 @@ pub struct ResolvedResource {
 /// One bound argument slot.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedArg {
-    /// The value.
+    /// The value: each binding down the chain merged over the ones above it,
+    /// a map key by key and anything else whole.
     pub value: Value,
-    /// Who bound the slot: the lowest template class or build that does.
+    /// Who bound the slot: the lowest template class or build that writes
+    /// any of its value.
     pub set_by: CatalogName,
+}
+
+/// Merges an argument's binding `over` onto the value `base` the chain above
+/// it binds: a map into a map key by key, recursively; anything else, a
+/// list or a scalar (`null` among them), whole.
+fn merge_arg(
+    base: &mut Value,
+    over: &Value,
+) {
+    match (base, over) {
+        (Value::Object(base), Value::Object(over)) => {
+            for (key, value) in over {
+                match base.get_mut(key) {
+                    Some(slot) => merge_arg(slot, value),
+                    None => {
+                        base.insert(key.clone(), value.clone());
+                    }
+                }
+            }
+        }
+        (base, over) => *base = over.clone(),
+    }
 }
 
 /// A build's release membership.
@@ -148,10 +176,43 @@ pub struct ResolvedBuild {
     pub revision: Option<String>,
 }
 
+/// What a listing says of a build beside its name and description: its
+/// size, dtypes, aliases and license ([`ResolvedBuild::facts`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BuildFacts<'a> {
+    /// Its files' bytes, when every one is known.
+    pub size: Option<u64>,
+
+    /// Its files' distinct dtypes, by their short names
+    /// ([`short_dtype`]).
+    pub dtypes: Vec<String>,
+
+    /// Its aliases, by their leaves.
+    pub aliases: Vec<&'a str>,
+
+    /// Its license, where the catalog states one.
+    pub license: Option<&'a str>,
+}
+
 impl ResolvedBuild {
+    /// Its [`BuildFacts`]: what a listing says of it.
+    pub fn facts(&self) -> BuildFacts<'_> {
+        let resources = self.resource_set();
+        BuildFacts {
+            size: resources.size(),
+            dtypes: resources
+                .dtypes()
+                .into_iter()
+                .map(|d| short_dtype(d).to_string())
+                .collect(),
+            aliases: self.aliases.iter().map(|a| a.leaf()).collect(),
+            license: self.license.as_deref(),
+        }
+    }
+
     /// A build no catalog declares, named `name`: what a provider that
-    /// makes its builds itself answers with (an `hf:` repo's), its
-    /// resources and the rest filled in after. It has no aliases, chain,
+    /// makes its builds itself answers with, its resources and the rest
+    /// filled in after. It has no aliases, chain,
     /// memberships, contract, release, tags, presets, resources or
     /// arguments.
     pub fn new(
@@ -243,6 +304,8 @@ pub struct ResolvedTemplateClass {
     pub tags: BTreeMap<CatalogName, ResolvedTag>,
     /// Its presets, folded along the chain.
     pub presets: ResolvedPresetSet,
+    /// The probes of its builds: the nearest in its chain that states any.
+    pub probes: Vec<ProbeSpec>,
 }
 
 impl BunsenCatalogStack {
@@ -258,7 +321,7 @@ impl BunsenCatalogStack {
     ) -> BunsenResult<ResolvedBuild> {
         let mut errors: Vec<BunsenError> = Vec::new();
         let decl = self
-            .expect(name, "build", &[EntryKind::Build])
+            .try_declaration_as(name, "build", &[EntryKind::Build])
             .map_err(|e| e.at(name))?;
         let CatalogEntry::Build(build) = decl.body() else {
             unreachable!("expected a build");
@@ -291,7 +354,7 @@ impl BunsenCatalogStack {
                     }
                 }
                 Membership::Release(r) => {
-                    let group = match self.expect_ref(
+                    let group = match self.try_resolve_ref_as(
                         name,
                         &r.group,
                         "release group",
@@ -340,7 +403,7 @@ impl BunsenCatalogStack {
                 ));
                 None
             }
-            Some((_, reference)) => match self.expect_contract(reference) {
+            Some((_, reference)) => match self.try_contract(reference) {
                 Ok(decl) => {
                     let contract = decl.name().clone();
                     if let CatalogEntry::Contract(c) = decl.body()
@@ -395,7 +458,7 @@ impl BunsenCatalogStack {
             .chain([(name, &build.required_facets)]);
         for (owner, refs) in wanted {
             for facet in refs {
-                match self.expect_ref(owner, facet, "facet", &[EntryKind::Facet]) {
+                match self.try_resolve_ref_as(owner, facet, "facet", &[EntryKind::Facet]) {
                     Ok(d) => {
                         required.insert(d.name().clone());
                     }
@@ -536,23 +599,57 @@ impl BunsenCatalogStack {
             .flat_map(|(n, c)| c.args.iter().map(move |(k, slot)| (k, (n, slot))))
             .collect();
 
-        // Bindings: the chain's, root first, then the build's.
-        let mut bound: BTreeMap<String, (&CatalogName, &CatalogRef)> = BTreeMap::new();
-        let mut given: BTreeMap<String, (&CatalogName, &Value)> = BTreeMap::new();
-        let binders = chain
-            .iter()
-            .map(|l| (l.name, &l.class.resources, &l.class.args))
-            .chain([(name, &build.resources, &build.args)]);
-        for (owner, resources, args) in binders {
-            for (slot, resource) in resources {
-                bound.insert(slot.clone(), (owner, resource));
+        // Its class's probes read slots of its contract: a probe of a slot the
+        // build leaves unbound is skipped, so a misnamed one must not pass.
+        if contract.is_some()
+            && let Some(probes) = chain
+                .iter()
+                .rev()
+                .map(|l| &l.class.probes)
+                .find(|p| !p.is_empty())
+        {
+            for spec in probes {
+                if !resource_slots.contains_key(&spec.slot) {
+                    report(catalog_error(
+                        CatalogRule::Dependency,
+                        format!(
+                            "its class's `{}` probe reads the slot `{}`, which is not one of its \
+                             contract `{contract_path}`'s",
+                            spec.probe, spec.slot
+                        ),
+                    ));
+                }
             }
+        }
+
+        // Bindings: the chain's, root first, then the build's. A resource
+        // slot's lowest binding takes it; an argument's merges over the
+        // ones above it.
+        let mut bound: BTreeMap<String, (&CatalogName, ResourceBinding)> = BTreeMap::new();
+        for link in &chain {
+            for (slot, binding) in &link.class.resources {
+                bound.insert(slot.clone(), (link.name, binding.clone()));
+            }
+        }
+        for (slot, resource) in &build.resources {
+            bound.insert(slot.clone(), (name, resource.clone().into()));
+        }
+        let mut given: BTreeMap<String, (&CatalogName, Value)> = BTreeMap::new();
+        let arg_binders = chain
+            .iter()
+            .map(|l| (l.name, &l.class.args))
+            .chain([(name, &build.args)]);
+        for (owner, args) in arg_binders {
             for (slot, value) in args {
-                given.insert(slot.clone(), (owner, value));
+                let entry = given
+                    .entry(slot.clone())
+                    .or_insert_with(|| (owner, Value::Null));
+                entry.0 = owner;
+                merge_arg(&mut entry.1, value);
             }
         }
         let mut resources = BTreeMap::new();
-        for (slot, (owner, reference)) in &bound {
+        for (slot, (owner, binding)) in &bound {
             if let Err(e) = check_segment(slot) {
                 report(e);
                 continue;
@@ -566,7 +663,24 @@ impl BunsenCatalogStack {
                     ),
                 ));
             }
-            let resource = match self.check_dependency_target(owner, reference) {
+            let resource = match binding {
+                ResourceBinding::Resource(reference) => {
+                    self.check_dependency_target(owner, reference)
+                }
+                ResourceBinding::Own => match self.own_resource(name, slot) {
+                    Some(own) => Ok(own),
+                    // The build doesn't ship that file.
+                    None if spec.is_some_and(|s| s.optional) => continue,
+                    None => Err(catalog_error(
+                        CatalogRule::Dependency,
+                        format!(
+                            "its class `{owner}` binds the slot `{slot}` to its own resource, \
+                             and it has no resource `{slot}`"
+                        ),
+                    )),
+                },
+            };
+            let resource = match resource {
                 Ok(resource) => resource,
                 Err(e) => {
                     report(e);
@@ -625,7 +739,7 @@ impl BunsenCatalogStack {
                     args.insert(
                         slot.clone(),
                         ResolvedArg {
-                            value: (*value).clone(),
+                            value: value.clone(),
                             set_by: (*owner).clone(),
                         },
                     );
@@ -657,20 +771,24 @@ impl BunsenCatalogStack {
         }
 
         if let Some(table) = &build.revisions {
-            for e in check_table(table, &resources) {
+            for e in table.check(&resources) {
                 report(e);
             }
         }
 
-        if !errors.is_empty() {
-            return Err(catalog_errors(errors));
-        }
+        catalog_errors(format!("the build `{name}` does not resolve"), errors)?;
         Ok(ResolvedBuild {
             name: name.clone(),
             aliases: self.aliases_of(name),
             description: build.description.clone(),
-            license: build.license.clone(),
-            origin: build.origin.clone(),
+            license: build
+                .license
+                .clone()
+                .or_else(|| chain.iter().rev().find_map(|l| l.class.license.clone())),
+            origin: build
+                .origin
+                .clone()
+                .or_else(|| chain.iter().rev().find_map(|l| l.class.origin.clone())),
             template_chain: chain.into_iter().map(|l| l.name.clone()).collect(),
             memberships,
             facets,
@@ -699,7 +817,7 @@ impl BunsenCatalogStack {
         name: &CatalogName,
     ) -> BunsenResult<ResolvedTemplateClass> {
         let decl = self
-            .expect(name, "template class", &[EntryKind::TemplateClass])
+            .try_declaration_as(name, "template class", &[EntryKind::TemplateClass])
             .map_err(|e| e.at(name))?;
         let CatalogEntry::TemplateClass(class) = decl.body() else {
             unreachable!("expected a template class");
@@ -717,7 +835,7 @@ impl BunsenCatalogStack {
                 }
             }
         }
-        let memberships = self.group_closure(joined);
+        let memberships = self.membership_closure(Vec::new(), joined);
         let links: Vec<PresetLink<'_>> = chain
             .iter()
             .map(|l| PresetLink {
@@ -725,8 +843,15 @@ impl BunsenCatalogStack {
                 set: &l.class.presets,
             })
             .collect();
-        let presets = ResolvedPresetSet::fold(&links, &|l, a| self.axis_info(l.owner, a))
-            .map_err(|found| catalog_errors(found.into_iter().map(|e| e.at(name)).collect()))?;
+        let presets = ResolvedPresetSet::fold(&links, &|l, a| self.axis_info(l.owner, a)).map_err(
+            |found| {
+                catalog_errors(
+                    format!("the presets of `{name}` do not fold"),
+                    found.into_iter().map(|e| e.at(name)).collect(),
+                )
+                .expect_err("a fold that fails finds a problem")
+            },
+        )?;
         let mut tags: BTreeMap<CatalogName, ResolvedTag> = BTreeMap::new();
         for link in &chain {
             for (tag, value) in &link.class.tags {
@@ -754,11 +879,19 @@ impl BunsenCatalogStack {
             .iter()
             .rev()
             .find_map(|l| l.class.contract.as_ref())
-            .and_then(|r| self.expect_contract(r).ok())
+            .and_then(|r| self.try_contract(r).ok())
             .map(|d| d.name().clone());
+        let probes = chain
+            .iter()
+            .rev()
+            .map(|l| &l.class.probes)
+            .find(|p| !p.is_empty())
+            .cloned()
+            .unwrap_or_default();
         Ok(ResolvedTemplateClass {
             name: name.clone(),
             description: class.description.clone(),
+            probes,
             chain: chain.into_iter().map(|l| l.name.clone()).collect(),
             memberships,
             contract,
@@ -791,6 +924,18 @@ impl BunsenCatalogStack {
                 ),
             ))
         }
+    }
+
+    /// The build `build`'s own resource of the slot `slot`'s name, which
+    /// [`OWN_RESOURCE`](crate::data::catalog::document::OWN_RESOURCE) binds
+    /// the slot to: its child, when it has one.
+    fn own_resource(
+        &self,
+        build: &CatalogName,
+        slot: &str,
+    ) -> Option<CatalogName> {
+        let own = build.child(slot).ok()?;
+        self.resource(&own).map(|_| own)
     }
 }
 
@@ -1142,6 +1287,11 @@ qwen:
 
     /// A base catalog of variant contracts, typed arguments and a family.
     const VARIANTS: &str = r#"
+$formats:
+  safetensors: { $description: "A safetensors file.", $files: ["*.safetensors"] }
+  archive: { $description: "An archive.", $files: ["*.bin"] }
+  tokenizer.json: { $description: "A tokenizer.", $files: [tokenizer.json] }
+  json: { $description: "A JSON document.", $files: ["*.json"] }
 $contracts:
   asr:
     $kind: contract
@@ -1247,6 +1397,118 @@ lab:
         );
     }
 
+    /// The `variants` catalog with `contracts` (YAML at the indent of
+    /// `$contracts`' entries) among its contracts.
+    fn with_contracts(contracts: &str) -> BunsenResult<BunsenCatalogStack> {
+        let mut stack = BunsenCatalogStack::new();
+        stack.push_yaml(
+            "base",
+            &VARIANTS.replace("$contracts:\n", &format!("$contracts:\n{contracts}")),
+        )?;
+        Ok(stack)
+    }
+
+    /// A contract that extends an abstract one with `$base` has its slots
+    /// under its own name: a build of it binds both, and is among the
+    /// base's builds.
+    #[test]
+    fn test_a_contract_extends_its_base() {
+        let base = with_contracts(
+            r#"  shared:
+    $kind: contract
+    $abstract: true
+    $description: "Shared."
+    $resources: { config: { $format: [json] } }
+  kit:
+    $kind: contract
+    $base: shared
+    $description: "A kit's."
+    $resources: { checkpoint: { $format: [safetensors, archive] } }
+"#,
+        )
+        .unwrap();
+        assert_eq!(
+            base.contract_lineage(&n("$contracts/kit"))
+                .into_iter()
+                .map(|(name, _)| name)
+                .collect::<Vec<_>>(),
+            [n("$contracts/shared"), n("$contracts/kit")]
+        );
+        assert_eq!(
+            base.contract_variants(&n("$contracts/shared")),
+            [n("$contracts/kit")]
+        );
+        let stack = build_in(
+            &base,
+            "x: { $kind: build, $description: \"X.\", $contract: kit, $resources: { checkpoint: w, config: c } }",
+        )
+        .unwrap();
+        let x = stack.resolve_build(&n("lab/x")).unwrap();
+        assert_eq!(x.contract, Some(n("$contracts/kit")));
+        assert_eq!(x.tag("contract"), Some(&json!("kit")));
+        assert_eq!(x.resources["config"].resource, n("lab/c"));
+        assert_eq!(
+            stack.builds_of_contract(&n("$contracts/shared")),
+            [n("lab/x")]
+        );
+        let missing = build_in(
+            &base,
+            "z: { $kind: build, $description: \"Z.\", $contract: kit, $resources: { checkpoint: w } }",
+        )
+        .unwrap_err();
+        assert!(missing.mentions("`config`"), "{missing}");
+    }
+
+    /// A `$base` is an abstract top-level contract's, it doesn't loop, and
+    /// the contract extending it only adds slots.
+    #[test]
+    fn test_a_base_is_checked() {
+        let refused = |contracts: &str, says: &str| {
+            let err = with_contracts(contracts).unwrap_err();
+            assert!(err.mentions(says), "{err}");
+        };
+        refused(
+            r#"  plain: { $kind: contract, $description: "Plain." }
+  kit: { $kind: contract, $base: plain, $description: "A kit's." }
+"#,
+            "its base `plain` is not abstract",
+        );
+        refused(
+            r#"  shared:
+    $kind: contract
+    $abstract: true
+    $description: "Shared."
+    $resources: { config: { $format: [json] } }
+  kit:
+    $kind: contract
+    $base: shared
+    $description: "A kit's."
+    $resources: { config: { $format: [json] } }
+"#,
+            "the slot `config` is already its contract `shared`'s",
+        );
+        refused(
+            r#"  shared: { $kind: contract, $abstract: true, $description: "Shared." }
+  kit:
+    $kind: contract
+    $description: "A kit's."
+    inner: { $kind: contract, $base: shared, $description: "Inner." }
+"#,
+            "only a top-level contract states a `$base`",
+        );
+        refused(
+            r#"  a: { $kind: contract, $abstract: true, $base: b, $description: "A." }
+  b: { $kind: contract, $abstract: true, $base: a, $description: "B." }
+"#,
+            "the `$base` chain loops",
+        );
+        refused(
+            r#"  kit: { $kind: contract, $base: absent, $description: "A kit's." }
+"#,
+            "`$contracts` has no contract `absent`",
+        );
+    }
+
     /// An argument is checked against its type; one the variant lacks is
     /// refused, and so is one it requires and the build leaves out.
     #[test]
@@ -1277,6 +1539,116 @@ lab:
         );
     }
 
+    /// A class's probes are its chain's nearest; each reads a slot of its
+    /// builds' contract.
+    #[test]
+    fn test_class_probes_read_contract_slots() {
+        let with = |slot: &str| {
+            build_in(
+                &variants(),
+                &format!(
+                    "k: {{ $kind: template_class, $description: \"K.\", $probes: [{{ $probe: chat_template, $resource: {slot}, $into: [$common] }}] }}\n  j: {{ $kind: template_class, $description: \"J.\", $base: k }}\n  x: {{ $kind: build, $description: \"X.\", $template_class: j, $contract: asr/stated, $resources: {{ checkpoint: w, vocabulary: t }}, $args: {{ geometry: {{ layers: 18 }} }} }}"
+                ),
+            )
+        };
+        let stack = with("vocabulary").unwrap();
+        let class = stack.resolve_template_class(&n("lab/j")).unwrap();
+        assert_eq!(class.probes.len(), 1);
+        assert_eq!(class.probes[0].slot, "vocabulary");
+
+        let err = with("nope").unwrap_err();
+        assert!(
+            err.mentions("its class's `chat_template` probe reads the slot `nope`"),
+            "{err}"
+        );
+    }
+
+    /// A class states what its builds share: a build takes the nearest
+    /// class's `$license` and `$origin` unless it states its own, and its
+    /// arguments merge down the chain, a map key by key and a list whole.
+    #[test]
+    fn test_a_class_states_what_its_builds_share() {
+        let stack = build_in(
+            &variants(),
+            "k: { $kind: template_class, $description: \"K.\", $license: mit, $origin: \"https://k\", $contract: asr/stated, $resources: { vocabulary: t }, $args: { geometry: { layers: 2, width: 8, sizes: [1, 2] } } }\n  j: { $kind: template_class, $description: \"J.\", $base: k, $origin: \"https://j\", $args: { geometry: { layers: 4 } } }\n  x: { $kind: build, $description: \"X.\", $template_class: j, $resources: { checkpoint: w }, $args: { geometry: { width: 16, sizes: [3] } } }\n  z: { $kind: build, $description: \"Z.\", $template_class: j, $license: apache-2.0, $resources: { checkpoint: w } }",
+        )
+        .unwrap();
+        let x = stack.resolve_build(&n("lab/x")).unwrap();
+        assert_eq!(x.license.as_deref(), Some("mit"));
+        assert_eq!(x.origin.as_deref(), Some("https://j"));
+        assert_eq!(
+            x.args["geometry"].value,
+            json!({"layers": 4, "width": 16, "sizes": [3]})
+        );
+        assert_eq!(x.args["geometry"].set_by, n("lab/x"));
+        assert_eq!(x.resources["vocabulary"].set_by, n("lab/k"));
+
+        let z = stack.resolve_build(&n("lab/z")).unwrap();
+        assert_eq!(z.license.as_deref(), Some("apache-2.0"));
+        assert_eq!(
+            z.args["geometry"].value,
+            json!({"layers": 4, "width": 8, "sizes": [1, 2]})
+        );
+        assert_eq!(z.args["geometry"].set_by, n("lab/j"));
+    }
+
+    /// A class binds a slot to each build's own resource of the slot's name
+    /// with `$own`: a build's own binding overrides it, a build with no such
+    /// resource leaves an optional slot unbound, and a required one is
+    /// refused.
+    #[test]
+    fn test_a_class_binds_each_builds_own_resource() {
+        let base = with_contracts(
+            r#"  kit:
+    $kind: contract
+    $description: "A kit's."
+    $resources:
+      checkpoint: { $format: [archive] }
+      config: { $format: [json], $optional: true }
+"#,
+        )
+        .unwrap();
+        let class = "k: { $kind: template_class, $description: \"K.\", $contract: kit, $resources: { checkpoint: $own, config: $own } }";
+        let checkpoint = |file: &str| {
+            format!(
+                "    checkpoint: {{ $kind: resource, $file: {file}.bin, $format: archive, $sources: [{{ $url: \"https://x/{file}\" }}] }}\n"
+            )
+        };
+        let stack = build_in(
+            &base,
+            &format!(
+                "{class}\n  x:\n    $kind: build\n    $description: \"X.\"\n    $template_class: k\n{}    config: {{ $kind: resource, $file: config.json, $format: json, $sources: [{{ $url: \"https://x/xc\" }}] }}\n  v:\n    $kind: build\n    $description: \"V.\"\n    $template_class: k\n{}  u:\n    $kind: build\n    $description: \"U.\"\n    $template_class: k\n    $resources: {{ config: c }}\n{}",
+                checkpoint("x"),
+                checkpoint("v"),
+                checkpoint("u"),
+            ),
+        )
+        .unwrap();
+        let x = stack.resolve_build(&n("lab/x")).unwrap();
+        assert_eq!(x.resources["checkpoint"].resource, n("lab/x/checkpoint"));
+        assert_eq!(x.resources["checkpoint"].set_by, n("lab/k"));
+        assert_eq!(x.resources["config"].resource, n("lab/x/config"));
+        let v = stack.resolve_build(&n("lab/v")).unwrap();
+        assert_eq!(v.resources["checkpoint"].resource, n("lab/v/checkpoint"));
+        assert!(!v.resources.contains_key("config"));
+        let u = stack.resolve_build(&n("lab/u")).unwrap();
+        assert_eq!(u.resources["config"].resource, n("lab/c"));
+        assert_eq!(u.resources["config"].set_by, n("lab/u"));
+
+        let err = build_in(
+            &base,
+            &format!("{class}\n  z: {{ $kind: build, $description: \"Z.\", $template_class: k }}"),
+        )
+        .unwrap_err();
+        assert!(
+            err.mentions(
+                "its class `lab/k` binds the slot `checkpoint` to its own resource, and it has \
+                 no resource `checkpoint`"
+            ),
+            "{err}"
+        );
+    }
+
     /// A resource bound to a slot must have one of the slot's formats.
     #[test]
     fn test_a_slot_takes_one_of_its_formats() {
@@ -1299,15 +1671,17 @@ lab:
         let base = |contracts: &str| {
             let mut stack = BunsenCatalogStack::new();
             stack
-                .push_yaml("base", &format!("$contracts:\n{contracts}"))
+                .push_yaml("base", &format!("$formats: {{}}\n$contracts:\n{contracts}"))
                 .unwrap_err()
         };
         let restated = base(
             "  a:\n    $kind: contract\n    $description: \"A.\"\n    $resources: { w: {} }\n    b: { $kind: contract, $description: \"B.\", $resources: { w: {} } }\n",
         );
         assert!(
-            restated
-                .mentions("the slot `w` is already its contract `a`'s: a variant only adds slots"),
+            restated.mentions(
+                "the slot `w` is already its contract `a`'s: a variant, or a contract extending \
+                 a base, only adds slots"
+            ),
             "{restated}"
         );
         let hollow = base("  a: { $kind: contract, $abstract: true, $description: \"A.\" }\n");
@@ -1343,6 +1717,27 @@ lab:
             late.mentions("only the base catalog declares `$contracts`"),
             "{late}"
         );
+        // So too `$formats`; and every format a resource or slot names is one.
+        let unformatted = BunsenCatalogStack::new()
+            .push_yaml("base", "$contracts: {}\n")
+            .unwrap_err();
+        assert!(
+            unformatted.mentions("the base catalog declares `$formats`"),
+            "{unformatted}"
+        );
+        let late = refused("$formats: {}\n");
+        assert!(
+            late.mentions("only the base catalog declares `$formats`"),
+            "{late}"
+        );
+        let unknown = refused(
+            "z: { $kind: resource, $file: z.bin, $format: zip, $sources: [{ $url: \"https://x/z\" }] }\n",
+        );
+        assert!(unknown.mentions("no format `zip`"), "{unknown}");
+        let slot = base(
+            "  a: { $kind: contract, $description: \"A.\", $resources: { w: { $format: [zip] } } }\n",
+        );
+        assert!(slot.mentions("no format `zip`"), "{slot}");
         let misplaced = refused("c: { $kind: contract, $description: \"C.\" }\n");
         assert!(
             misplaced.mentions("in the base catalog's `$contracts`"),

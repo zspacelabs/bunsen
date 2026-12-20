@@ -2,7 +2,10 @@ use serde_json::Value;
 
 use super::*;
 use crate::{
-    errors::testing::ErrorMatcher,
+    errors::{
+        BunsenBlame,
+        testing::ErrorMatcher,
+    },
     support::testing::expect_variant,
 };
 
@@ -91,7 +94,8 @@ shards:
 #[test]
 fn test_unknown_fields_are_refused() {
     let unknown_field = "f: { $kind: facet, $description: \"d\", $extra: 1 }\n";
-    ErrorMatcher::policy()
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
         .message_contains("`f`: facet: unknown field `$extra`")
         .assert_err(&BunsenCatalog::from_yaml(unknown_field));
 }
@@ -100,7 +104,8 @@ fn test_unknown_fields_are_refused() {
 #[test]
 fn test_unknown_kinds_are_refused() {
     let unknown_kind = "f: { $kind: family, $description: \"d\" }\n";
-    ErrorMatcher::policy()
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
         .message_eq("`f`: `family` is not a kind (parse)")
         .assert_err(&BunsenCatalog::from_yaml(unknown_kind));
 }
@@ -232,9 +237,49 @@ fn test_an_editor_reads_changes_and_writes_a_tree() {
     assert!(node.get("qwen").is_some_and(OrderedNode::is_entry));
     let yaml = node.to_yaml().unwrap();
     assert_eq!(OrderedNode::from_yaml(&yaml).unwrap(), node);
-    ErrorMatcher::policy()
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
         .message_contains("duplicate mapping key")
         .assert_err(&OrderedNode::from_yaml("a: 1\na: 2\n"));
+}
+
+/// A tree is read and edited in place by path and key: a key set again
+/// stays where it was, a new one goes last; the typed reads refuse a value
+/// of the wrong type.
+#[test]
+fn test_an_ordered_node_is_edited_in_place() {
+    let mut node = OrderedNode::from_yaml(
+        "ns:\n  $kind: namespace\n  $description: N.\n  b:\n    $kind: build\n    size: 3\n",
+    )
+    .unwrap();
+    let path = ["ns".to_string(), "b".to_string()];
+    assert_eq!(node.at(&path).and_then(OrderedNode::kind), Some("build"));
+    let names: Vec<&String> = node.get("ns").unwrap().children().map(|(k, _)| k).collect();
+    assert_eq!(names, ["b"]);
+
+    let build = node.at_mut(&path).unwrap();
+    build.set("$kind", OrderedNode::Scalar(Value::String("build".into())));
+    build.set("name", OrderedNode::Scalar(Value::String("x".into())));
+    build
+        .get_or_insert_map("$presets")
+        .set("k", OrderedNode::Scalar(Value::Bool(true)));
+    expect_variant!(let OrderedNode::Map(entries) = &*build, "a map");
+    let keys: Vec<&str> = entries.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, ["$kind", "size", "name", "$presets"]);
+
+    assert_eq!(build.string_field("name").unwrap(), "x");
+    assert_eq!(build.string_opt("absent").unwrap(), None);
+    assert_eq!(build.u64_opt("size").unwrap(), Some(3));
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
+        .message_contains("`size` is a string")
+        .assert_err(&build.string_field("size"));
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
+        .message_contains("`name` is a whole number")
+        .assert_err(&build.u64_opt("name"));
+    assert!(build.take("name").is_some());
+    assert!(build.get("name").is_none() && build.take("name").is_none());
 }
 
 /// The bool axis `thinking`, as declared: no members listed.

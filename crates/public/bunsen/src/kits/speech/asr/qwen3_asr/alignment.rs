@@ -127,8 +127,8 @@ impl Qwen3AsrConstruct {
     /// monotonically, the attention times each token to within an encoder
     /// frame or two, a steady lag after the word starts. The heads are a
     /// property of the checkpoint, measured against a timed reference
-    /// (`qwen3-asr-model-validation`'s `alignment` tests, against Parakeet's
-    /// word times).
+    /// (`asr-model-validation` (`qwen3_asr::qwen3_asr`)'s `alignment` tests,
+    /// against Parakeet's word times).
     ///
     /// # Arguments
     /// * `features`, `valid` - as
@@ -141,7 +141,7 @@ impl Qwen3AsrConstruct {
     /// A frame per token of `reply`, non-decreasing.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a head past
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a head past
     /// the text model's layers or heads; as
     /// [`audio_attention`](Self::audio_attention).
     ///
@@ -163,14 +163,14 @@ impl Qwen3AsrConstruct {
                 &self.model.language_model,
             );
         if let Some(&layer) = layers.iter().find(|&&layer| layer >= n_layers) {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "an alignment head in layer {layer} of a {n_layers}-layer text model"
             )));
         }
         let weights = self.audio_attention(features, valid, reply, &layers)?;
         let n_heads = weights.first().map_or(0, |w| w.dims()[0]);
         if let Some(&(layer, head)) = heads.iter().find(|&&(_, head)| head >= n_heads) {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "an alignment head ({layer}, {head}) of a text model with {n_heads} heads"
             )));
         }

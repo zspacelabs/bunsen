@@ -185,7 +185,11 @@ impl fmt::Debug for Target {
 
 /// A [`Rekey`] resolved over a whole checkpoint's names
 /// ([`Rekey::plan`]).
-#[derive(Debug)]
+///
+/// A plan [`check`](Self::check) refuses is that error's cause, found with
+/// [`find`](crate::errors::BunsenError::find): its fields are the facts the
+/// refusal lists. Its `Display` is one line, the number of names it maps.
+#[derive(Clone, Debug)]
 pub struct RekeyPlan {
     /// Each name, in order, and where it loads; `None` for a dropped name.
     pub targets: Vec<(String, Option<Target>)>,
@@ -227,9 +231,9 @@ impl RekeyPlan {
     /// are not refused; a block's map may cover parts a checkpoint lacks.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// naming the collisions, orphaned transforms, index conflicts and
-    /// incomplete stacks, listed in the details.
+    /// incomplete stacks, listed in the details, with the plan as its cause.
     pub fn check(&self) -> BunsenResult<()> {
         if self.collisions.is_empty()
             && self.orphan_transforms.is_empty()
@@ -258,7 +262,7 @@ impl RekeyPlan {
                 .iter()
                 .map(|stack| format!("stacked: {stack}")),
         );
-        Err(BunsenError::invalid_resource(format!(
+        Err(BunsenError::malformed(format!(
             "the key map loads {} paths from more than one name, has {} load transforms no name \
              reaches, {} stacks whose indices do not match the module's, and {} stacked paths \
              missing an entry or a part",
@@ -267,9 +271,21 @@ impl RekeyPlan {
             self.index_conflicts.len(),
             self.incomplete_stacks.len()
         ))
-        .with_details(details.join("\n")))
+        .with_details(details.join("\n"))
+        .with_cause(self.clone()))
     }
 }
+
+impl fmt::Display for RekeyPlan {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        write!(f, "a key map's plan of {} names", self.targets.len())
+    }
+}
+
+impl core::error::Error for RekeyPlan {}
 
 /// `first`, then `then`.
 /// `first` through a later stage's `then`: `then`'s path, both changes in
@@ -1201,7 +1217,10 @@ impl fmt::Debug for Rekey {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::errors::testing::{
+        ErrorMatcher,
+        predicate,
+    };
 
     /// Stacked parts keep their place through an indexed mount and a later
     /// stage; a plain name onto a stacked path collides with its parts.
@@ -1378,12 +1397,19 @@ mod tests {
                 "mount(\"unused.\" -> \"never.\")",
             ]
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("the key map loads 1 paths from more than one name, has 1 load")
             .details_contains("out.weight <- head, tied_head")
             .details_contains(
                 "load transform for blocks.N.mlp.nothing.weight (identity): no name loads there",
             )
+            .cause(predicate("the plan refused", {
+                let (collisions, orphans) =
+                    (plan.collisions.clone(), plan.orphan_transforms.clone());
+                move |cause: &RekeyPlan| {
+                    cause.collisions == collisions && cause.orphan_transforms == orphans
+                }
+            }))
             .assert_err(&plan.check());
 
         let clean = Rekey::keep_rest().rename("a.", "b.").plan(["a.w", "c.w"]);
@@ -1453,7 +1479,7 @@ mod tests {
             plan.unknown_paths,
             [("tail.w".to_string(), "tail.w".to_string())]
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("1 stacks whose indices do not match the module's")
             .details_contains(
                 "indices: stage3.seq.N.: the checkpoint has {0, 3}, the module (stages.2.seq.N.) {0}",
@@ -1653,7 +1679,7 @@ mod tests {
                 vec!["a.weight".to_string(), "b.weight".to_string()]
             )]
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .details_contains("y.weight <- a.weight, b.weight")
             .details_contains(
                 "load transform for then never.weight (scale(2)): no name loads there",

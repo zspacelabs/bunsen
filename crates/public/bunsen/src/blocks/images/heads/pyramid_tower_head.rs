@@ -14,13 +14,15 @@ use burn::{
 };
 
 use crate::{
-    blocks::maps::{
-        MapSeq2d,
-        MapSeq2dConfig,
-        MapSeq2dMeta,
+    blocks::{
+        images::pyramid::assert_pyramid_levels,
+        maps::{
+            MapSeq2d,
+            MapSeq2dConfig,
+            MapSeq2dMeta,
+        },
     },
     burner::module::ModuleInit,
-    contracts::assert_shape_contract,
     errors::{
         BunsenResult,
         ConstraintError,
@@ -29,30 +31,44 @@ use crate::{
     },
 };
 
-/// [`PyramidTowerHead`] Meta: the levels it reads and the sets it returns.
+/// [`PyramidTowerHead`] Meta: the levels it reads and the sets it returns,
+/// read from its sets' towers.
 ///
 /// Implemented by [`PyramidTowerHeadConfig`] and [`PyramidTowerHead`].
 pub trait PyramidTowerHeadMeta {
     /// The input levels' channels, finest first.
     fn in_channels(&self) -> Vec<usize>;
 
+    /// Each set's name and its towers' metas, finest level first; the sets
+    /// in order.
+    fn set_towers(&self) -> Vec<(&str, Vec<&dyn MapSeq2dMeta>)>;
+
     /// The sets' names, in order.
-    fn set_names(&self) -> Vec<&str>;
+    fn set_names(&self) -> Vec<&str> {
+        self.set_towers()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    }
 
     /// Each set's output channels per level: `[set][level]`.
-    fn out_channels(&self) -> Vec<Vec<usize>>;
+    fn out_channels(&self) -> Vec<Vec<usize>> {
+        let in_channels = self.in_channels();
+        self.set_towers()
+            .into_iter()
+            .map(|(_, towers)| {
+                towers
+                    .iter()
+                    .zip(&in_channels)
+                    .map(|(t, &c)| t.out_channels_for(c))
+                    .collect()
+            })
+            .collect()
+    }
 
     /// The number of levels.
     fn levels(&self) -> usize {
         self.in_channels().len()
-    }
-
-    /// The index of the set named `name`, if there is one.
-    fn set_index(
-        &self,
-        name: &str,
-    ) -> Option<usize> {
-        self.set_names().iter().position(|n| *n == name)
     }
 }
 
@@ -118,7 +134,7 @@ impl PyramidTowerHeadConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the set and tower.
     pub fn try_validate(&self) -> BunsenResult<()> {
         if self.in_channels.is_empty() {
@@ -153,33 +169,11 @@ impl PyramidTowerHeadConfig {
             }
             for (level, (tower, &channels)) in set.towers.iter().zip(&self.in_channels).enumerate()
             {
-                let field = || format!("sets[{s}].towers[{level}]");
-                tower.try_validate()?;
-                if let Some(required) = tower.in_channels()
-                    && required != channels
-                {
-                    return Err(ConstraintError::new(
-                        "PyramidTowerHeadConfig",
-                        field(),
-                        Rule::Relation {
-                            lhs: ("level channels".into(), format!("{channels}")),
-                            op: "==",
-                            rhs: ("tower in_channels".into(), format!("{required}")),
-                        },
-                    )
-                    .into());
-                }
-                if tower.stride() != [1, 1] {
-                    return Err(ConstraintError::custom(
-                        "PyramidTowerHeadConfig",
-                        field(),
-                        format!(
-                            "stride {:?}: a tower keeps its level's resolution (stride [1, 1])",
-                            tower.stride()
-                        ),
-                    )
-                    .into());
-                }
+                tower.try_resident_at(
+                    "PyramidTowerHeadConfig",
+                    format!("sets[{s}].towers[{level}]").into(),
+                    channels,
+                )?;
             }
         }
         Ok(())
@@ -191,19 +185,12 @@ impl PyramidTowerHeadMeta for PyramidTowerHeadConfig {
         self.in_channels.clone()
     }
 
-    fn set_names(&self) -> Vec<&str> {
-        self.sets.iter().map(|s| s.name.as_str()).collect()
-    }
-
-    fn out_channels(&self) -> Vec<Vec<usize>> {
+    fn set_towers(&self) -> Vec<(&str, Vec<&dyn MapSeq2dMeta>)> {
         self.sets
             .iter()
             .map(|set| {
-                set.towers
-                    .iter()
-                    .zip(&self.in_channels)
-                    .map(|(t, &c)| t.out_channels_for(c))
-                    .collect()
+                let towers = set.towers.iter().map(|t| t as &dyn MapSeq2dMeta);
+                (set.name.as_str(), towers.collect())
             })
             .collect()
     }
@@ -250,19 +237,12 @@ impl PyramidTowerHeadMeta for PyramidTowerHead {
         self.in_channels.clone()
     }
 
-    fn set_names(&self) -> Vec<&str> {
-        self.sets.iter().map(|s| s.name.as_str()).collect()
-    }
-
-    fn out_channels(&self) -> Vec<Vec<usize>> {
+    fn set_towers(&self) -> Vec<(&str, Vec<&dyn MapSeq2dMeta>)> {
         self.sets
             .iter()
             .map(|set| {
-                set.towers
-                    .iter()
-                    .zip(&self.in_channels)
-                    .map(|(t, &c)| t.out_channels_for(c))
-                    .collect()
+                let towers = set.towers.iter().map(|t| t as &dyn MapSeq2dMeta);
+                (set.name.as_str(), towers.collect())
             })
             .collect()
     }
@@ -284,19 +264,7 @@ impl PyramidTowerHead {
         &self,
         levels: Vec<Tensor<4>>,
     ) -> Vec<Vec<Tensor<4>>> {
-        assert_eq!(
-            levels.len(),
-            self.in_channels.len(),
-            "the head takes {} levels",
-            self.in_channels.len()
-        );
-        for (x, &channels) in levels.iter().zip(&self.in_channels) {
-            assert_shape_contract!(
-                ["batch", "channels", "height", "width"],
-                &x.dims(),
-                &[("channels", channels)]
-            );
-        }
+        assert_pyramid_levels("PyramidTowerHead", &levels, &self.in_channels);
         self.sets
             .iter()
             .map(|set| {
@@ -323,10 +291,7 @@ mod tests {
             PaddingConfig2d,
             conv::Conv2dConfig,
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -338,6 +303,9 @@ mod tests {
         },
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
+            assert_meta,
+            assert_tensors_close,
             cpu_device,
             seeded_tensor,
         },
@@ -378,13 +346,13 @@ mod tests {
     #[test]
     fn test_meta() {
         let config = config();
-        assert_eq!(config.set_names(), vec!["boxes", "classes"]);
-        assert_eq!(config.out_channels(), vec![vec![8, 8], vec![3, 3]]);
         let head: PyramidTowerHead = config.init(&cpu_device());
-        assert_eq!(head.levels(), 2);
-        assert_eq!(head.set_index("classes"), Some(1));
-        assert_eq!(head.set_index("masks"), None);
-        assert_eq!(head.out_channels(), vec![vec![8, 8], vec![3, 3]]);
+        assert_meta!([config, head] => {
+            in_channels: vec![4, 6],
+            set_names: vec!["boxes", "classes"],
+            out_channels: vec![vec![8, 8], vec![3, 3]],
+            levels: 2,
+        });
     }
 
     /// Each set's tower runs on its own level, at the level's resolution.
@@ -404,30 +372,27 @@ mod tests {
             for ((tower, level), map) in set.towers.iter().zip(&levels).zip(maps) {
                 let [b, _, h, w] = level.dims();
                 assert_eq!(map.dims(), [b, tower.out_channels_for(0), h, w]);
-                map.into_data().assert_approx_eq::<f32>(
-                    &tower.forward(level.clone()).into_data(),
-                    Tolerance::default(),
-                );
+                assert_tensors_close(&map, &tower.forward(level.clone()), ROUNDING);
             }
         }
     }
 
     /// No levels, no sets, a repeated name, a missing tower, a tower on the
-    /// wrong channels and a striding tower are `Illegal`.
+    /// wrong channels and a striding tower are `Constraint`.
     #[test]
     fn test_illegal() {
         let head = |sets| PyramidTowerHeadConfig::new(vec![4, 6], sets);
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "in_channels")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "in_channels")
             .assert_err(&PyramidTowerHeadConfig::new(vec![], vec![set("boxes", 8)]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets")
             .assert_err(&head(vec![]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets[1].name")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets[1].name")
             .assert_err(&head(vec![set("boxes", 8), set("boxes", 3)]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets[0].towers")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets[0].towers")
             .assert_err(
                 &head(vec![PyramidTowerSetConfig::new(
                     "boxes".to_string(),
@@ -435,8 +400,8 @@ mod tests {
                 )])
                 .try_validate(),
             );
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets[0].towers[1]")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets[0].towers[1]")
             .assert_err(
                 &head(vec![PyramidTowerSetConfig::new(
                     "boxes".to_string(),
@@ -444,8 +409,8 @@ mod tests {
                 )])
                 .try_validate(),
             );
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets[0].towers[0]")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets[0].towers[0]")
             .assert_err(
                 &head(vec![PyramidTowerSetConfig::new(
                     "boxes".to_string(),
@@ -490,7 +455,7 @@ mod reference_tests {
         support::testing::{
             ToyFixture,
             assert_io_close,
-            performance_device,
+            guarded_performance_device,
             testdata,
         },
     };
@@ -541,7 +506,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_head_is_the_references() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let fixture = ToyFixture::load(testdata!("yolo/toy_v8_det.safetensors"), &device);
         let levels = [32, 64, 128];
         let mut head: PyramidTowerHead = PyramidTowerHeadConfig::new(

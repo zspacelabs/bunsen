@@ -129,7 +129,7 @@ methods advance it, and `finish_stream` flushes it
 [`PerceptiveAudioConverter::new_stream_context`](bunsen::ops::signal::perceptive_audio::PerceptiveAudioConverter::new_stream_context),
 [`InverseStft::new_stream_context`](bunsen::ops::signal::InverseStft::new_stream_context)).
 Above them a context comes from
-[`WhisperStreamDriver::new_context`](bunsen::kits::speech::asr::whisper::driver::WhisperStreamDriver::new_context),
+[`WhisperStreamDriver::try_new_context`](bunsen::kits::speech::asr::whisper::driver::WhisperStreamDriver::try_new_context),
 [`KVCacheModel::new_kv_cache`](bunsen::ops::transformers::attention::KVCacheModel::new_kv_cache) (a model's),
 [`KVCacheConfig`](bunsen::ops::transformers::attention::KVCacheConfig)'s
 `ModuleInit::init` (which takes the device), or
@@ -304,7 +304,7 @@ Whisper's is a maximum
 
 The real-time emission modes decode at the end of each speech region, so they need
 a voice-activity model, attached with
-[`with_vad`](bunsen::kits::speech::asr::whisper::driver::WhisperStreamDriver::with_vad).
+[`try_with_vad`](bunsen::kits::speech::asr::whisper::driver::WhisperStreamDriver::try_with_vad).
 Each stream then runs Silero in a Silero context of its own. A
 [`VoiceActivityFilterConfig`](bunsen::kits::speech::vad::VoiceActivityFilterConfig)
 turns Silero's probabilities into
@@ -319,7 +319,7 @@ stream object
 
 A driver can carry a diarizer as well as a voice-activity model, attached
 with
-[`with_speakers`](bunsen::kits::speech::asr::driver::AsrStreamDriver::with_speakers).
+[`try_with_speakers`](bunsen::kits::speech::asr::driver::AsrStreamDriver::try_with_speakers).
 The driver knows it only as a
 [`SpeakerActivityModel`](bunsen::kits::speech::diarization::SpeakerActivityModel),
 per-frame speaker probabilities, so any diarizer serves any engine. Each
@@ -345,7 +345,7 @@ diarizer's activity.
 
 - [`CommitRule::Agreement`](bunsen::kits::speech::asr::driver::CommitRule::Agreement)
   is not implemented yet: building a driver under it fails with
-  an [`Unsupported`](bunsen::errors::BunsenErrorKind::Unsupported) error.
+  an [`Unsupported`](bunsen_errors::BunsenErrorCategory::Unsupported) error.
 - The `interval` trigger drafts only while the voice-activity gate says
   speech is in progress, and that gate runs only under `endpoint`
   ([`DecodeTriggers`](bunsen::kits::speech::asr::driver::DecodeTriggers)),

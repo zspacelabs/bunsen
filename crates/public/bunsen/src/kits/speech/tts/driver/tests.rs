@@ -2,6 +2,7 @@
 
 use std::sync::Mutex;
 
+use burn::Tensor;
 use pretty_assertions::assert_eq;
 use serial_test::serial;
 
@@ -11,8 +12,9 @@ use super::{
 };
 use crate::{
     errors::{
+        BunsenBlame,
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         testing::ErrorMatcher,
     },
@@ -26,6 +28,7 @@ use crate::{
             TextNormalizationConfig,
         },
     },
+    support::testing::cpu_device,
 };
 
 /// What the scripted engine was handed for a take.
@@ -143,7 +146,7 @@ impl TtsEngine for Scripted {
         match choice {
             TtsVoiceChoice::Default => Ok("ann".into()),
             TtsVoiceChoice::Stock(name) if name == "ann" || name == "bob" => Ok(name.clone()),
-            TtsVoiceChoice::Stock(name) => Err(BunsenError::lookup(
+            TtsVoiceChoice::Stock(name) => Err(BunsenError::absent(
                 crate::errors::LookupError::missing("stock voice", name),
             )),
             _ => Err(BunsenError::unsupported("no designed voices")),
@@ -161,7 +164,7 @@ impl TtsEngine for Scripted {
             .iter()
             .find(|l| l.key == key)
             .map(|l| Some(l.tag.clone()))
-            .ok_or_else(|| BunsenError::illegal(format!("no language {key:?}")))
+            .ok_or_else(|| BunsenError::constraint(format!("no language {key:?}")))
     }
 
     fn generate(
@@ -223,7 +226,7 @@ fn driver(
     instruction: bool,
     config: TtsDriverConfig,
 ) -> TtsDriver<Scripted> {
-    TtsDriver::new(Scripted::new(instruction), config).unwrap()
+    TtsDriver::try_new(Scripted::new(instruction), config).unwrap()
 }
 
 /// A request reaches the engine whole: its voice resolved, its language,
@@ -303,7 +306,7 @@ fn test_instruction() {
     );
 
     let refusing = driver(false, TtsDriverConfig::new());
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("strip_instruction")
         .assert_err(&refusing.synthesize(&request));
     assert!(refusing.engine().seen().is_empty());
@@ -325,10 +328,10 @@ fn test_instruction() {
 #[test]
 fn test_refusals() {
     let driver = driver(false, TtsDriverConfig::new());
-    ErrorMatcher::lookup().assert_err(
+    ErrorMatcher::absent().assert_err(
         &driver.synthesize(&TtsRequest::new("hi").with_voice(TtsVoiceChoice::Stock("eve".into()))),
     );
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("klingon")
         .assert_err(&driver.synthesize(&TtsRequest::new("hi").with_language("klingon")));
     ErrorMatcher::unsupported().assert_err(
@@ -399,14 +402,15 @@ fn test_takes() {
         1
     );
 
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("no text")
         .assert_err(&driver.synthesize(&TtsRequest::new("  ")));
     for bad in [
         TtsDriverConfig::new().with_max_take_chars(0),
         TtsDriverConfig::new().with_take_gap_seconds(-1.0),
     ] {
-        ErrorMatcher::illegal().assert_err(&TtsDriver::new(Scripted::new(false), bad).map(|_| ()));
+        ErrorMatcher::constraint()
+            .assert_err(&TtsDriver::try_new(Scripted::new(false), bad).map(|_| ()));
     }
 }
 
@@ -468,35 +472,38 @@ fn test_clone_mode() {
         "xvector"
     );
     let err = capabilities.clone_mode(&without, Some("icl")).unwrap_err();
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .display_contains("transcript")
         .assert(&err);
     assert_eq!(
         capabilities
             .clone_mode(&with, Some("nope"))
             .unwrap_err()
-            .kind(),
-        BunsenErrorKind::Lookup
+            .category(),
+        BunsenErrorCategory::Absent
     );
     let mut empty = without.clone();
     empty.clips.clear();
     assert_eq!(
-        capabilities.clone_mode(&empty, None).unwrap_err().kind(),
-        BunsenErrorKind::Illegal
+        capabilities
+            .clone_mode(&empty, None)
+            .unwrap_err()
+            .category(),
+        BunsenErrorCategory::Constraint
     );
     assert_eq!(
         TtsCapabilities::default()
             .clone_mode(&with, None)
             .unwrap_err()
-            .kind(),
-        BunsenErrorKind::Unsupported
+            .category(),
+        BunsenErrorCategory::Unsupported
     );
 }
 
 /// An engine that clones none refuses to make a voice.
 #[test]
 fn test_build_voice_unsupported() {
-    let driver = TtsDriver::new(Scripted::new(false), TtsDriverConfig::new()).unwrap();
+    let driver = TtsDriver::try_new(Scripted::new(false), TtsDriverConfig::new()).unwrap();
     let err = TtsSynthesizer::build_voice(&driver, &reference(None), None).unwrap_err();
     ErrorMatcher::unsupported().assert(&err);
 }
@@ -515,7 +522,7 @@ fn test_chunk_policy() {
         TtsChunkPolicy::new().with_first(0),
         TtsChunkPolicy::new().with_first(4).with_max(3),
     ] {
-        ErrorMatcher::illegal().assert_err(&bad.check());
+        ErrorMatcher::constraint().assert_err(&bad.check());
     }
 }
 
@@ -535,7 +542,7 @@ fn test_stream_is_the_synthesis() {
         } else {
             Scripted::new(false)
         };
-        let driver = TtsDriver::new(engine, config.clone()).unwrap();
+        let driver = TtsDriver::try_new(engine, config.clone()).unwrap();
         let request = TtsRequest::new(text).with_seed(10);
         let whole = driver.synthesize(&request).unwrap();
         let mut stream = driver.stream(&request, TtsChunkPolicy::new()).unwrap();
@@ -549,7 +556,7 @@ fn test_stream_is_the_synthesis() {
         assert_eq!(seeds[..3], seeds[3..]);
     }
 
-    let driver = TtsDriver::new(Scripted::stepped(false), config).unwrap();
+    let driver = TtsDriver::try_new(Scripted::stepped(false), config).unwrap();
     let mut stream = driver
         .stream(&TtsRequest::new(text), TtsChunkPolicy::new())
         .unwrap();
@@ -580,7 +587,7 @@ fn test_stream_is_the_synthesis() {
 /// a stripped instruction's note comes first.
 #[test]
 fn test_synthesizer_stream() {
-    let driver = TtsDriver::new(
+    let driver = TtsDriver::try_new(
         Scripted::stepped(false),
         TtsDriverConfig::new().with_strip_instruction(true),
     )
@@ -599,7 +606,7 @@ fn test_synthesizer_stream() {
         synthesizer.synthesize(&request).unwrap().samples
     );
 
-    ErrorMatcher::illegal().assert_err(
+    ErrorMatcher::constraint().assert_err(
         &synthesizer
             .stream(&request, TtsChunkPolicy::new().with_first(0))
             .map(|_| ()),
@@ -636,4 +643,22 @@ fn test_take_max_frames() {
     assert_eq!(take(None).max_frames(12.5), None);
     assert_eq!(take(Some(1.0)).max_frames(12.5), Some(13));
     assert_eq!(take(Some(0.0)).max_frames(12.5), Some(1));
+}
+
+/// Audio that is not finite broke the codec's postcondition: a `Constraint`
+/// on `tts_samples`, whose blame is not known where it is found.
+#[test]
+fn test_tts_samples_refuses_non_finite_audio() {
+    let device = cpu_device();
+    assert_eq!(
+        tts_samples(Tensor::<1>::from_floats([0.5, -0.5], &device)).unwrap(),
+        [0.5, -0.5]
+    );
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::Unknown)
+        .constraint_on("tts_samples", "audio")
+        .assert_err(&tts_samples(Tensor::<1>::from_floats(
+            [0.5, f32::NAN],
+            &device,
+        )));
 }

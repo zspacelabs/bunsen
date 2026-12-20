@@ -1,65 +1,53 @@
 //! # Constructing a Qwen3 pretrained
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::Device,
-};
-
 use super::{
     CHECKPOINT,
+    DEFAULT_QWEN3_MODEL,
+    QWEN3_CATALOG_CONTRACT,
     QWEN3_KIT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
-    data::{
-        catalog::presets::ResolvedPresetSet,
-        formats::{
-            LoadPolicy,
-            NamedTensorsApplied,
-        },
-        resources::LoadedResourceSet,
-    },
+    burner::module::Rekey,
     errors::BunsenResult,
     kits::{
         language::generation::qwen3::{
             Qwen3ContractConfig,
-            interop::transformers::{
-                check_qwen3_tensors,
-                load_qwen3,
-                qwen3_config,
-            },
+            interop::transformers::qwen3_config,
         },
         support::{
             construct::LmConstruct,
-            pretrained::{
-                ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
+            pretrained::TransformersLmDecoderKit,
+            transformers::interop::{
+                TransformersConfigJson,
+                causal_lm_rekey,
+                llama_layer_rekey,
             },
-            transformers::interop::TransformersConfigJson,
         },
     },
 };
 
 /// How a Qwen3 pretrained is built: its safetensors checkpoint (one file or
 /// shards) read into the geometry its `config.json` gives
-/// ([`qwen3_config`]), or else the prefab its row names, in
+/// ([`qwen3_config`]), in
 /// the dtype the load policy resolves; bundled with the positions the
 /// `config.json` says it was trained on, and every file of the checkpoint by
 /// its key.
 ///
 /// The Qwen3 kit's construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
-/// [`TransformersLmKit`].
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`].
 /// [`default_qwen3_factory`](super::default_qwen3_factory) attaches it; a
 /// caller never builds one.
 #[derive(Clone, Debug, Default)]
 pub struct Qwen3ConstructConfig;
 
-impl TransformersLmKit for Qwen3ConstructConfig {
+impl TransformersLmDecoderKit for Qwen3ConstructConfig {
     type Config = Qwen3ContractConfig;
-    type Model = LmDecoderModel;
 
+    const CATALOG_CONTRACT: &'static str = QWEN3_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_QWEN3_MODEL;
     const KIT: &'static str = QWEN3_KIT;
     const NAME: &'static str = "Qwen3";
 
@@ -67,47 +55,44 @@ impl TransformersLmKit for Qwen3ConstructConfig {
         qwen3_config(c, false)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
-        config: &Qwen3ContractConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<LmDecoderModel> {
-        load_qwen3(loaded, config, device, policy)
-    }
-
-    /// `tensors`, a checkpoint's header, held to `model`
-    /// ([`check_qwen3_tensors`]).
-    fn check_tensors(
+    /// `transformers`' `Qwen3ForCausalLM` and `Qwen3MoeForCausalLM`
+    /// state-dict names: [`causal_lm_rekey`] over the Llama line's layers
+    /// ([`llama_layer_rekey`]: the attention's QK-norms, and a Qwen3-MoE's
+    /// sparse `mlp`). Llama's and `OLMoE`'s rekeys are the same value.
+    ///
+    /// A tied model's `lm_head.weight` (`Qwen3-0.6B` carries a copy of the
+    /// embedding there) is unused, as `transformers` ties over it.
+    fn rekey(
         _config: &Qwen3ContractConfig,
-        model: &LmDecoderModel,
-        tensors: Vec<PackTensor>,
-    ) -> BunsenResult<NamedTensorsApplied> {
-        check_qwen3_tensors(model, tensors)
-    }
-
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one (the stop tokens and sampling), and the chat template its
-    /// `tokenizer_config.json` holds, probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-            ],
-            &ResolvedPresetSet::default(),
-        )
+        _model: &LmDecoderModel,
+    ) -> Rekey {
+        causal_lm_rekey(llama_layer_rekey())
     }
 }
+
+pub use crate::kits::support::construct::{
+    GENERATION_CONFIG,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
+
+/// A Qwen3 model, the positions it was trained on, and its checkpoint's
+/// other files, unread: what a pretrained loads to
+/// ([`LmConstruct`]).
+///
+/// [`default_qwen3_factory`](super::default_qwen3_factory)
+/// builds one from a name.
+pub type Qwen3Construct = LmConstruct<LmDecoderModel>;
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
         data::builds::ConstructInit,
-        errors::testing::ErrorMatcher,
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
         kits::support::construct::LmPolicy,
     };
 
@@ -116,7 +101,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         Qwen3ConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("qwen/qwen3-0.6b")
                 .unwrap()
@@ -124,7 +109,7 @@ mod tests {
         )
         .unwrap();
         Qwen3ConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("qwen/qwen3-4b")
                 .unwrap()
@@ -132,7 +117,7 @@ mod tests {
         )
         .unwrap();
 
-        let mut gguf = crate::data::catalog::BuiltinCatalog::get()
+        let mut gguf = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("qwen/qwen3-0.6b")
             .unwrap()
@@ -154,7 +139,7 @@ mod tests {
             support::model_config::SamplingPolicy,
         };
 
-        let factory = default_qwen3_factory().unwrap();
+        let factory = default_qwen3_factory();
         let policy = |spec: &str| factory.resolve_presets(spec, &LmPolicy::default());
 
         let thinking = policy("qwen/qwen3-0.6b").unwrap();
@@ -196,23 +181,10 @@ mod tests {
             assert_eq!(r.presets, ["no-thinking"], "{row}");
             assert!(!r.config.generation.stop_ids.is_empty(), "{row}");
             assert!(r.config.generation.template_kwargs.is_empty(), "{row}");
-            ErrorMatcher::policy()
+            ErrorMatcher::constraint()
+                .blame(BunsenBlame::User)
                 .message_contains("fixed at `no-thinking`")
                 .assert_err(&policy(&format!("{row}[thinking]")));
         }
     }
 }
-
-pub use crate::kits::support::construct::{
-    GENERATION_CONFIG,
-    TOKENIZER,
-    TOKENIZER_CONFIG,
-};
-
-/// A Qwen3 model, the positions it was trained on, and its checkpoint's
-/// other files, unread: what a pretrained loads to
-/// ([`LmConstruct`]).
-///
-/// [`default_qwen3_factory`](super::default_qwen3_factory)
-/// builds one from a name.
-pub type Qwen3Construct = LmConstruct<LmDecoderModel>;

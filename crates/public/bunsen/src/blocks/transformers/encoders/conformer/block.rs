@@ -134,7 +134,7 @@ impl ModuleInit<ConformerBlock> for ConformerBlockConfig {
     }
 }
 
-/// The Conformer block (Gulati et al. 2020): two half-step feed-forward
+/// The Conformer block: two half-step feed-forward
 /// modules, macaron style, around relative-position self-attention and a
 /// convolution module, each pre-normalized and residual, and a final
 /// normalization.
@@ -149,6 +149,10 @@ impl ModuleInit<ConformerBlock> for ConformerBlockConfig {
 ///
 /// Built by [`ConformerBlockConfig`].
 /// Implements [`ConformerBlockMeta`].
+///
+/// ## Discussion
+///
+/// The Conformer block is Gulati et al.'s (2020).
 #[derive(Module, Debug)]
 pub struct ConformerBlock {
     /// The first feed-forward sublayer: its norm (`pre`) and the module

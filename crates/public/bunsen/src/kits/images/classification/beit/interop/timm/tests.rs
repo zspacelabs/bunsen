@@ -3,10 +3,13 @@ use alloc::format;
 use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
-    data::pretrained::Prefabs,
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
-        classification::beit::BeitContractConfig,
+        classification::beit::BEiTContractConfig,
         support::timm::interop::{
             TimmModelConfigMirror,
             timm_model_config_from_str,
@@ -31,12 +34,13 @@ fn config(
     .unwrap()
 }
 
-/// Each prefab is a timm architecture of its name; the classes are the
-/// config's (an ImageNet-22k row's 21841).
+/// Each architecture class is a timm architecture of its name; the classes are
+/// the config's (an ImageNet-22k row's 21841).
 #[test]
-fn test_prefab_architectures_map() {
-    for name in BeitContractConfig::prefab_names() {
-        let mut want = BeitContractConfig::expect_prefab(name);
+fn test_architecture_classes_map() {
+    for name in architecture_names("beit-classifier").unwrap().iter() {
+        let mut want =
+            architecture_geometry::<BEiTContractConfig>("beit-classifier", &name).unwrap();
         want.vit.num_classes = 21841;
         assert_config_eq(
             name,
@@ -45,7 +49,7 @@ fn test_prefab_architectures_map() {
         );
     }
     ErrorMatcher::unsupported()
-        .message_contains("timm's vit_base_patch16_224: the beit kit builds")
+        .message_contains("no `beit-classifier` architecture")
         .assert_err(&beit_contract_config(&config(
             "vit_base_patch16_224",
             1000,

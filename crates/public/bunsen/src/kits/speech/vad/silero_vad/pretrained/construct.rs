@@ -94,7 +94,7 @@ impl ConstructInit for SileroConstructConfig {
     /// or upstream's safetensors under [`CHECKPOINT`].
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// map with neither, or a checkpoint of another kind.
     fn for_resource_set(map: &ResourceSet) -> BunsenResult<Self> {
         let reader = if let Some(r) = map.get(BURNPACK) {
@@ -143,11 +143,11 @@ impl ConstructInit for SileroConstructConfig {
         )?;
         let vads = match self.reader {
             SileroReader::Burnpack => burn_onnx::load_silero_vad_collection_from_burnpack_path(
-                loaded.expect(BURNPACK)?,
+                loaded.try_path(BURNPACK)?,
                 device,
             )?,
             SileroReader::Safetensors => SileroVadCollection::from_16khz(
-                silero_vad::load_silero_vad_16khz_from_path(loaded.expect(CHECKPOINT)?, device)?,
+                silero_vad::load_silero_vad_16khz_from_path(loaded.try_path(CHECKPOINT)?, device)?,
             ),
         };
         // The files' precision (f32), or wider as the policy asks.
@@ -163,7 +163,10 @@ impl ConstructInit for SileroConstructConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::errors::{
+        BunsenBlame,
+        testing::ErrorMatcher,
+    };
 
     /// The hook names its kit, and follows the map's checkpoint.
     #[test]
@@ -173,7 +176,7 @@ mod tests {
 
         assert_eq!(
             SileroConstructConfig::for_resource_set(
-                &crate::data::catalog::BuiltinCatalog::get()
+                &crate::data::catalog::ProcessCatalog::get()
                     .unwrap()
                     .build("vad-16k")
                     .unwrap()
@@ -206,7 +209,7 @@ mod tests {
             silero_vad::pretrained::default_silero_factory,
         };
 
-        let factory = default_silero_factory().unwrap();
+        let factory = default_silero_factory();
         let policy = |spec: &str| {
             factory
                 .resolve_presets(spec, &SileroPolicy::default())
@@ -233,7 +236,8 @@ mod tests {
         assert_eq!(patched.config.vad.threshold, 0.6);
         assert_eq!(patched.config.vad.min_silence_ms, 100);
 
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("vad-policy")
             .assert_err(&factory.resolve_presets(
                 "silero/vad-16k[silero,faster-whisper]",

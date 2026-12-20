@@ -4,8 +4,9 @@
 //! (feature `images`), on [`support::images`](crate::support::images): the
 //! `image` filter for timm's names ([`try_filter_for`]), a resize by them
 //! ([`try_resize_image`]), and the whole transform ([`try_eval_input`], with
-//! where the image landed in the input [`try_eval_input_with_geometry`], and
-//! [`try_load_eval_batch`]).
+//! where the image landed in the input [`try_eval_input_with_geometry`],
+//! [`try_load_eval_batch`], and a driver's files one at a time
+//! [`try_each_eval_file`]).
 
 use std::path::Path;
 
@@ -24,13 +25,17 @@ use crate::{
         BunsenResult,
         ConstraintError,
     },
-    kits::images::support::transform::{
-        ImageEvalTransformConfig,
-        ImageGeometry,
-        ImageInterpolation,
+    kits::images::support::{
+        card::ImageModelCard,
+        transform::{
+            ImageEvalTransformConfig,
+            ImageGeometry,
+            ImageInterpolation,
+        },
     },
     support::images::{
         image_to_f32_tensor,
+        resize_image_bicubic_unaliased,
         resize_image_bilinear_unaliased,
         resize_image_exact,
         try_open_image,
@@ -49,10 +54,11 @@ use crate::{
 /// | `lanczos` | `Lanczos3` |
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for `box` and
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for `box` and
 /// `hamming`, which `image` does not have, and for
-/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased), which is not
-/// an `image` filter ([`try_resize_image`] resizes with it).
+/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased) and
+/// [`BicubicUnaliased`](ImageInterpolation::BicubicUnaliased), which are not
+/// `image` filters ([`try_resize_image`] resizes with them).
 pub fn try_filter_for(interpolation: ImageInterpolation) -> BunsenResult<FilterType> {
     match interpolation {
         ImageInterpolation::Nearest => Ok(FilterType::Nearest),
@@ -61,7 +67,8 @@ pub fn try_filter_for(interpolation: ImageInterpolation) -> BunsenResult<FilterT
         ImageInterpolation::Lanczos => Ok(FilterType::Lanczos3),
         ImageInterpolation::Box
         | ImageInterpolation::Hamming
-        | ImageInterpolation::BilinearUnaliased => Err(BunsenError::unsupported(format!(
+        | ImageInterpolation::BilinearUnaliased
+        | ImageInterpolation::BicubicUnaliased => Err(BunsenError::unsupported(format!(
             "an `image` filter for {}",
             interpolation.timm_name()
         ))),
@@ -70,9 +77,11 @@ pub fn try_filter_for(interpolation: ImageInterpolation) -> BunsenResult<FilterT
 
 /// Resizes `image` to exactly `size` (`[height, width]`) with timm's
 /// `interpolation` (or [`resize_image_bilinear_unaliased`] for
-/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased)); an image
-/// already that size is returned as it is, as torchvision's `Resize` returns
-/// it.
+/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased), and
+/// [`resize_image_bicubic_unaliased`], to float pixels, for
+/// [`BicubicUnaliased`](ImageInterpolation::BicubicUnaliased)); an image
+/// already that size is returned as it is, as torchvision's `Resize` and
+/// `OpenCV`'s `resize` return it.
 ///
 /// See the [errors convention](crate::errors#convention-try_x-and-x).
 ///
@@ -86,8 +95,14 @@ pub fn try_resize_image(
     if [image.height() as usize, image.width() as usize] == size {
         return Ok(image.clone());
     }
-    if interpolation == ImageInterpolation::BilinearUnaliased {
-        return Ok(resize_image_bilinear_unaliased(image, size));
+    match interpolation {
+        ImageInterpolation::BilinearUnaliased => {
+            return Ok(resize_image_bilinear_unaliased(image, size));
+        }
+        ImageInterpolation::BicubicUnaliased => {
+            return Ok(resize_image_bicubic_unaliased(image, size));
+        }
+        _ => {}
     }
     Ok(resize_image_exact(
         image,
@@ -108,9 +123,9 @@ pub fn try_resize_image(
 /// transform's [`size`](ImageEvalTransformConfig::size).
 ///
 /// # Errors
-/// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a transform that
-///   does not validate, or an empty image;
-/// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+/// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a
+///   transform that does not validate, or an empty image;
+/// - [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
 ///   transform of other than 3 channels (an image is converted to RGB, as timm
 ///   converts it), or a filter `image` does not have.
 pub fn try_eval_input(
@@ -155,6 +170,55 @@ pub fn try_eval_input_with_geometry(
     Ok((input, geometry))
 }
 
+/// The image file at `path` as a model's input, through its eval
+/// `transform`, and where the image landed in it; an error framed with the
+/// path.
+fn try_eval_file(
+    transform: &ImageEvalTransformConfig,
+    path: &Path,
+    device: &Device,
+) -> BunsenResult<(Tensor<3>, ImageGeometry)> {
+    try_open_image(path)
+        .and_then(|image| try_eval_input_with_geometry(transform, &image, device))
+        .map_err(|e| e.context(format!("the eval input of {}", path.display())))
+}
+
+/// Each image file at `paths` through `card`'s eval transform and then
+/// `each`, alone: a transform that keeps the aspect ratio makes each input
+/// its own size.
+///
+/// A driver's files form: `each` runs its batch driver on the one image.
+///
+/// See the [errors convention](crate::errors#convention-try_x-and-x).
+///
+/// # Arguments
+/// - `card`: the model's card; its transform makes each input.
+/// - `paths`: the image files.
+/// - `device`: where the inputs go.
+/// - `each`: an image's `[1, channels, height, width]` input and its geometry
+///   to its result.
+///
+/// # Returns
+/// One result per path, in order.
+///
+/// # Errors
+/// [`try_open_image`]'s and [`try_eval_input_with_geometry`]'s for a file
+/// (framed with its path); `each`'s.
+pub fn try_each_eval_file<T>(
+    card: &ImageModelCard,
+    paths: &[impl AsRef<Path>],
+    device: &Device,
+    mut each: impl FnMut(Tensor<4>, &ImageGeometry) -> BunsenResult<T>,
+) -> BunsenResult<Vec<T>> {
+    paths
+        .iter()
+        .map(|path| {
+            let (input, geometry) = try_eval_file(&card.transform, path.as_ref(), device)?;
+            each(input.unsqueeze::<4>(), &geometry)
+        })
+        .collect()
+}
+
 /// The image files at `paths` as one batch of a model's input, each through
 /// [`try_eval_input`].
 ///
@@ -165,7 +229,7 @@ pub fn try_eval_input_with_geometry(
 ///
 /// # Errors
 /// [`try_open_image`]'s for a file, with its path in a frame, and
-/// [`try_eval_input`]'s; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+/// [`try_eval_input`]'s; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
 /// for no paths.
 pub fn try_load_eval_batch(
     transform: &ImageEvalTransformConfig,
@@ -177,12 +241,7 @@ pub fn try_load_eval_batch(
     }
     let inputs = paths
         .iter()
-        .map(|path| {
-            let path = path.as_ref();
-            try_open_image(path)
-                .and_then(|image| try_eval_input(transform, &image, device))
-                .map_err(|e| e.context(format!("the eval input of {}", path.display())))
-        })
+        .map(|path| try_eval_file(transform, path.as_ref(), device).map(|(input, _)| input))
         .collect::<BunsenResult<Vec<_>>>()?;
     Ok(Tensor::stack(inputs, 0))
 }
@@ -194,6 +253,7 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
+        kits::images::support::transform::ImageCropMode,
         support::testing::cpu_device,
     };
 
@@ -280,6 +340,64 @@ mod tests {
         assert_eq!(out, image);
     }
 
+    /// `OpenCV`'s `INTER_CUBIC` of the fixture's `[0, 1]` pixels
+    /// (`gen_dpt_transform_fixtures.py`: up, down, and up one axis and down
+    /// the other) is the unaliased cubic's, overshoots kept: off by at most
+    /// `1.8e-7` (an f32 step at 1), held to `1e-6`. Upstream Depth
+    /// Anything's whole eval transform (`Resize(lower_bound)` to 28 at a
+    /// multiple of 14, normalise in f64) is the `FitMultiple` transform's:
+    /// off by at most `1.2e-6`, held to `5e-6`.
+    #[cfg(feature = "store")]
+    #[test]
+    fn test_bicubic_unaliased_is_opencvs() {
+        use crate::{
+            kits::images::support::transform::ImageFitRule,
+            support::testing::{
+                ToyFixture,
+                testdata,
+            },
+        };
+
+        let device = cpu_device();
+        let fixture = ToyFixture::load_io(testdata!("images/dpt_transform.safetensors"), &device);
+        let pixels: Vec<u8> = fixture
+            .usizes("image")
+            .into_iter()
+            .map(|v| v as u8)
+            .collect();
+        let image = DynamicImage::ImageRgb8(image::RgbImage::from_raw(37, 23, pixels).unwrap());
+        let close = |what: &str, got: Tensor<3>, key: &str, tolerance: f32| {
+            let want = fixture.io::<3>(key);
+            assert_eq!(got.dims(), want.dims(), "{what}");
+            let gap: f32 = (got - want).abs().max().into_scalar();
+            eprintln!("{what}: off by at most {gap:.2e}");
+            assert!(gap <= tolerance, "{what}: {gap}");
+        };
+        let mut overshoots = false;
+        for size @ [h, w] in [[29, 52], [11, 16], [40, 20]] {
+            let resized =
+                try_resize_image(&image, size, ImageInterpolation::BicubicUnaliased).unwrap();
+            assert!(matches!(resized, DynamicImage::ImageRgb32F(_)));
+            let got = image_to_f32_tensor(&resized, &device);
+            let values = got.to_data().try_to_vec::<f32>().unwrap();
+            overshoots |= values.iter().any(|v| !(0.0..=1.0).contains(v));
+            close(&format!("{h}x{w}"), got, &format!("bicubic_{h}x{w}"), 1e-6);
+        }
+        assert!(overshoots, "seeded noise overshoots [0, 1]");
+
+        let transform = ImageEvalTransformConfig::new()
+            .with_size([28, 28])
+            .with_crop_pct(1.0)
+            .with_crop_mode(ImageCropMode::FitMultiple {
+                multiple: 14,
+                rule: ImageFitRule::LowerBound,
+            })
+            .with_interpolation(ImageInterpolation::BicubicUnaliased);
+        let (input, geometry) = try_eval_input_with_geometry(&transform, &image, &device).unwrap();
+        assert_eq!((geometry.resized, geometry.offset), ([28, 42], [0, 0]));
+        close("the eval input", input, "eval_28", 5e-6);
+    }
+
     /// The resizer has no `Box` or `Hamming` filter: each is `Unsupported`,
     /// named by its timm name.
     #[test]
@@ -307,6 +425,50 @@ mod tests {
         assert!(values.iter().all(|v| v.is_finite()));
     }
 
+    /// Each file runs alone, at its own input size, with its own geometry,
+    /// in order; a bad file names its path, and `each`'s error passes
+    /// through.
+    #[test]
+    fn test_try_each_eval_file() {
+        let device = cpu_device();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let paths: Vec<_> = [(30u32, 20u32), (20, 45)]
+            .iter()
+            .enumerate()
+            .map(|(i, &(w, h))| {
+                let path = temp_dir.path().join(format!("{i}.png"));
+                image::RgbImage::from_pixel(w, h, image::Rgb([i as u8, 0, 0]))
+                    .save(&path)
+                    .unwrap();
+                path
+            })
+            .collect();
+        let card = ImageModelCard::new(
+            ImageEvalTransformConfig::new()
+                .with_size([32, 32])
+                .with_crop_pct(1.0)
+                .with_crop_mode(ImageCropMode::Letterbox)
+                .with_pad_fill(Some(vec![0.5; 3]))
+                .with_pad_multiple(Some(8)),
+        );
+        let seen = try_each_eval_file(&card, &paths, &device, |input, geometry| {
+            assert_eq!(input.dims()[2..], geometry.input);
+            Ok((input.dims()[0], geometry.source))
+        })
+        .unwrap();
+        assert_eq!(seen, vec![(1, [20, 30]), (1, [45, 20])]);
+
+        let missing = [temp_dir.path().join("missing.png")];
+        ErrorMatcher::absent()
+            .frame_contains("missing.png")
+            .assert_err(&try_each_eval_file(&card, &missing, &device, |_, _| Ok(())));
+        ErrorMatcher::unsupported()
+            .message_contains("each")
+            .assert_err(&try_each_eval_file(&card, &paths, &device, |_, _| {
+                Err::<(), _>(BunsenError::unsupported("each"))
+            }));
+    }
+
     /// Files to a batch; a bad file names its path.
     #[test]
     fn test_try_load_eval_batch() {
@@ -326,7 +488,7 @@ mod tests {
         assert_eq!(batch.dims(), [2, 3, 8, 8]);
 
         let missing = [temp_dir.path().join("missing.png")];
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .frame_contains("missing.png")
             .assert_err(&try_load_eval_batch(&transform, &missing, &device));
     }

@@ -27,7 +27,7 @@ pub const QUINT5_FORMAT: &str = "ten-base5-per-24bit-v1";
 /// `[rows, cols]` weights, row-major.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when a
 /// buffer's length does not fit the shape, or a payload holds a digit
 /// sequence past `5^10`.
 pub fn decode_quint5(
@@ -37,7 +37,7 @@ pub fn decode_quint5(
     alpha: &[f32],
     residual: &[f32],
 ) -> BunsenResult<Vec<f32>> {
-    let bad = |why: String| BunsenError::invalid_resource(format!("a quint5 matrix: {why}"));
+    let bad = |why: String| BunsenError::malformed(format!("a quint5 matrix: {why}"));
     let row_bytes = cols.div_ceil(10) * 3;
     if packed.len() != rows * row_bytes {
         return Err(bad(format!(
@@ -86,7 +86,7 @@ mod tests {
 
     /// A hand-packed row of base-5 symbols decodes each symbol to its weight
     /// in `[-α - ρ, -α + ρ, 0, α - ρ, α + ρ]`; too few bytes for the row, or
-    /// a payload past `5^10`, is an `InvalidResource`.
+    /// a payload past `5^10`, is a `Malformed`.
     #[test]
     fn test_hand_packed_row() {
         // Symbols 0..5 then 2 (zero) four times: 0 + 1*5 + 2*25 + 3*125 + 4*625
@@ -98,10 +98,10 @@ mod tests {
         let bytes = payload.to_le_bytes();
         let dense = decode_quint5(&bytes[..3], 1, 7, &[1.0], &[0.25]).unwrap();
         assert_eq!(dense, [-1.25, -0.75, 0.0, 0.75, 1.25, 0.0, 0.0]);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("a quint5 matrix: 3 bytes for 1 rows of 6")
             .assert_err(&decode_quint5(&bytes[..3], 1, 11, &[1.0], &[0.25]));
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("a quint5 matrix: row 0: payload 16777215 past 5^10")
             .assert_err(&decode_quint5(&[0xff, 0xff, 0xff], 1, 10, &[1.0], &[0.25]));
     }

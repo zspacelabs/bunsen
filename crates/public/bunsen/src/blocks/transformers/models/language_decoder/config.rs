@@ -31,6 +31,10 @@ use crate::{
         ResultContext,
         Rule,
     },
+    ops::transformers::attention::{
+        KVCacheConfig,
+        KVCacheModel,
+    },
 };
 
 /// The positions an [`LmDecoderModel`]'s KV cache allocates up front by
@@ -80,6 +84,17 @@ impl ToStructureConfig for LmDecoderVariantConfig {
     }
 }
 
+/// The cache the built [`LmDecoderModel`] hands out: its structure's.
+///
+/// # Panics
+/// If the config does not lower ([`try_to_structure`](ToStructureConfig::try_to_structure)'s
+/// errors).
+impl KVCacheModel for LmDecoderVariantConfig {
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        self.to_structure().kv_cache_config()
+    }
+}
+
 /// Structure config for [`LmDecoderModel`]: the embedding, and the
 /// decoder's (the head, and the stack unrolled).
 ///
@@ -120,9 +135,16 @@ impl LmDecoderMeta for LmDecoderStructureConfig {
     }
 }
 
+/// The cache the built [`LmDecoderModel`] hands out: its decoder's.
+impl KVCacheModel for LmDecoderStructureConfig {
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        self.decoder.kv_cache_config()
+    }
+}
+
 impl ModuleInit<LmDecoderModel> for LmDecoderStructureConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for an embedding or head whose width is not
     /// the stack's, or for a tied head whose rows are not the embedding's; and
     /// as the embedding's, head's and stack's builds.

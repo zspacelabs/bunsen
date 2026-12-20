@@ -3,11 +3,7 @@
 use burn::{
     config::Config,
     module::Module,
-    nn::{
-        BatchNormConfig,
-        PaddingConfig2d,
-        conv::Conv2dConfig,
-    },
+    nn::BatchNormConfig,
     prelude::Tensor,
     tensor::{
         Device,
@@ -99,7 +95,7 @@ impl SpatialSelfAttentionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the field.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "SpatialSelfAttentionConfig";
@@ -142,18 +138,13 @@ impl SpatialSelfAttentionConfig {
         kernel: usize,
         groups: usize,
     ) -> ConvBlock2dConfig {
-        let pad = kernel / 2;
-        ConvBlock2dConfig::new(
-            Conv2dConfig::new([channels, out], [kernel, kernel])
-                .with_groups(groups)
-                .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
-                .with_bias(false),
-        )
-        .with_norm(Some(
-            BatchNormConfig::new(0).with_epsilon(self.norm_eps).into(),
-        ))
-        .with_act(None)
-        .match_norm_features()
+        let mut block = ConvBlock2dConfig::padded([channels, out], kernel, 1)
+            .with_norm(Some(
+                BatchNormConfig::new(0).with_epsilon(self.norm_eps).into(),
+            ))
+            .match_norm_features();
+        block.conv = block.conv.with_groups(groups);
+        block
     }
 }
 
@@ -231,9 +222,11 @@ pub struct SpatialSelfAttention {
     pub projection: ConvBlock2d,
 
     /// The heads.
+    #[module(skip)]
     pub heads: usize,
 
     /// Each head's query and key width.
+    #[module(skip)]
     pub key_dim: usize,
 }
 
@@ -332,13 +325,47 @@ mod tests {
         assert_eq!(attn.forward(x).dims(), [2, 128, 3, 5]);
     }
 
+    /// A conv block is a bias-free `kernel x kernel` conv in its groups,
+    /// padded `kernel / 2` on every side, and a batch norm at the config's
+    /// epsilon sized to the conv's output; no activation.
+    #[test]
+    fn test_conv_block() {
+        use burn::nn::{
+            PaddingConfig2d,
+            conv::Conv2dConfig,
+        };
+
+        use crate::support::testing::assert_config_eq;
+
+        let config = SpatialSelfAttentionConfig::new(128, 2);
+        for (kernel, groups) in [(1, 1), (3, 128)] {
+            let pad = kernel / 2;
+            assert_config_eq(
+                &format!("kernel {kernel}, groups {groups}"),
+                &config.conv([128, 128], kernel, groups),
+                &ConvBlock2dConfig::new(
+                    Conv2dConfig::new([128, 128], [kernel, kernel])
+                        .with_groups(groups)
+                        .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
+                        .with_bias(false),
+                )
+                .with_norm(Some(
+                    BatchNormConfig::new(128)
+                        .with_epsilon(config.norm_eps)
+                        .into(),
+                ))
+                .with_act(None),
+            );
+        }
+    }
+
     /// Heads that do not divide the channels, no channels, and a key ratio
     /// that leaves no key width are refused.
     #[test]
     fn test_refusals() {
         let illegal = |config: SpatialSelfAttentionConfig, field: &'static str| {
-            ErrorMatcher::illegal()
-                .constraint("SpatialSelfAttentionConfig", field)
+            ErrorMatcher::constraint()
+                .constraint_on("SpatialSelfAttentionConfig", field)
                 .assert_err(&config.try_validate());
         };
         illegal(SpatialSelfAttentionConfig::new(96, 5), "heads");
@@ -358,6 +385,7 @@ mod tests {
 mod reference_tests {
     use alloc::vec;
 
+    use burn::nn::conv::Conv2dConfig;
     use serial_test::serial;
 
     use super::*;
@@ -375,7 +403,7 @@ mod reference_tests {
         support::testing::{
             ToyFixture,
             assert_io_close,
-            performance_device,
+            guarded_performance_device,
             testdata,
         },
     };
@@ -409,7 +437,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_attention_is_the_references() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let mut fixture =
             ToyFixture::load(testdata!("yolo/toy_spatial_attention.safetensors"), &device);
         let mut attn: SpatialSelfAttention = SpatialSelfAttentionConfig::new(128, 2).init(&device);
@@ -428,7 +456,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_attention_layer_is_two_residual_steps() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let mut fixture =
             ToyFixture::load(testdata!("yolo/toy_attention_layer.safetensors"), &device);
         let ffn = |[c, out]: [usize; 2], act: Option<BunsenActivationConfig>| {

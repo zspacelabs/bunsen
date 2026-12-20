@@ -58,7 +58,7 @@ where
 /// against the recording.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`](crate::errors::ValueMismatch) cause, for the first
 /// checkpoint that does not verify, or a mismatched event count. Any error the
 /// body itself returns, unchanged.
@@ -99,7 +99,7 @@ pub enum BaselineOutcome {
 ///
 /// # Errors
 /// See [`audit_baseline_at`];
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `name` escapes the
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `name` escapes the
 /// backend directory.
 pub fn audit_baseline(
     options: &ReportsOptions,
@@ -118,11 +118,11 @@ pub fn audit_baseline(
 /// `Record` always records; `Verify` requires the file.
 ///
 /// # Errors
-/// - [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// - [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 ///   [`ValueMismatch`](crate::errors::ValueMismatch) cause, for a checkpoint
 ///   that does not verify, or a mismatched event count;
-/// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a missing baseline
-///   under `Verify`;
+/// - [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a missing
+///   baseline under `Verify`;
 /// - as [`load_audit_stream`] and [`save_audit_stream`] for a baseline that
 ///   does not read or write;
 /// - any error the body itself returns, unchanged.
@@ -211,14 +211,14 @@ mod tests {
             let x = seeded_tensor::<3>(1, [2, 3, 4], Distribution::Uniform(-1.0, 1.0), device)
                 + self.shift;
 
-            probe.assert_eq_as::<f32>("x", &x)?;
-            probe.assert_approx_eq_as::<f32>(
+            probe.check_eq_as::<f32>("x", &x)?;
+            probe.check_approx_eq_as::<f32>(
                 "x*x/3 - 1/x",
                 &((x.clone() * x.clone()) / 3.0 - x.clone().recip()),
                 TolerancePolicy::Balanced,
             )?;
             if self.extra {
-                probe.assert_eq_as::<f32>("extra", &x)?;
+                probe.check_eq_as::<f32>("extra", &x)?;
             }
             Ok(())
         }
@@ -259,7 +259,7 @@ mod tests {
     #[test]
     fn test_verifier_rejects_a_changed_value() {
         let mut verifier = record(&Body::PLAIN).into_verifier();
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame_contains("audit mismatch at event 0 (\"x\")")
             .assert_err(&verify(&mut verifier, &Body::SHIFTED));
     }
@@ -268,7 +268,7 @@ mod tests {
     #[test]
     fn test_verifier_rejects_an_extra_event() {
         let mut verifier = record(&Body::PLAIN).into_verifier();
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .message_contains("unexpected audit event")
             .has_cause::<ValueMismatch>()
             .assert_err(&verify(&mut verifier, &Body::EXTRA));
@@ -280,31 +280,31 @@ mod tests {
     fn test_verifier_rejects_a_missing_event() {
         let mut verifier = record(&Body::EXTRA).into_verifier();
         verify(&mut verifier, &Body::PLAIN).unwrap();
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .message_contains("saw 2 of 3 events")
             .has_cause::<ValueMismatch>()
             .assert_err(&verifier.finish());
     }
 
-    /// Loading a stream from a missing file is a `Lookup` naming the path.
+    /// Loading a stream from a missing file is an `Absent` naming the path.
     #[test]
     fn test_load_missing_stream_is_not_found() {
         let dir = tempfile::tempdir().unwrap();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .cause(predicate("a missing path", |c: &LookupError| {
                 c.problem == LookupProblem::Missing && c.key.ends_with("nope.cbor")
             }))
             .assert_err(&AuditStreamVerifier::load(&dir.path().join("nope.cbor")));
     }
 
-    /// Loading a file that is not CBOR is an `InvalidResource` caused by a
+    /// Loading a file that is not CBOR is a `Malformed` caused by a
     /// `ParseError`.
     #[test]
     fn test_load_garbage_stream_is_invalid_resource() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("garbage.cbor");
         std::fs::write(&path, b"\xff\xff not cbor").unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .has_cause::<ParseError>()
             .assert_err(&AuditStreamVerifier::load(&path));
     }
@@ -320,7 +320,7 @@ mod tests {
 
     /// Under `Auto` a missing baseline is recorded and an existing one
     /// verified; `Verify` refuses a changed body, and refuses a missing
-    /// baseline as a `Lookup`; `Record` overwrites.
+    /// baseline as an `Absent`; `Record` overwrites.
     #[test]
     fn test_baseline_at_records_then_verifies() {
         let dir = tempfile::tempdir().unwrap();
@@ -332,7 +332,7 @@ mod tests {
         let outcome = audit_baseline_at(&path, BaselineMode::Auto, &cpu_device(), &Body::PLAIN);
         assert_eq!(outcome.unwrap(), BaselineOutcome::Verified(path.clone()));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame_contains("audit mismatch at event 0 (\"x\")")
             .assert_err(&audit_baseline_at(
                 &path,
@@ -345,7 +345,7 @@ mod tests {
         assert_eq!(outcome.unwrap(), BaselineOutcome::Recorded(path.clone()));
 
         let missing = dir.path().join("baseline_missing").join("body.cbor");
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .cause(predicate("a missing baseline", |c: &LookupError| {
                 c.problem == LookupProblem::Missing && c.key.ends_with("body.cbor")
             }))
@@ -362,7 +362,7 @@ mod tests {
     fn test_closure_body() {
         let body = |probe: &mut AuditProbe<'_>, device: &Device| -> BunsenResult<()> {
             let x = seeded_tensor::<2>(3, [2, 2], Distribution::Default, device);
-            probe.assert_eq_as::<f32>("x", &x)
+            probe.check_eq_as::<f32>("x", &x)
         };
         audit_across(&cpu_device(), &cpu_device(), &body).unwrap();
     }
@@ -388,7 +388,7 @@ mod tests {
         assert_eq!(outcome.unwrap(), BaselineOutcome::Verified(path.clone()));
 
         let verify = options.with_mode(BaselineMode::Verify);
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame_contains("audit mismatch at event 0 (\"x\")")
             .assert_err(&audit_baseline(
                 &verify,
@@ -396,7 +396,7 @@ mod tests {
                 "group/body",
                 &Body::SHIFTED,
             ));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .cause(predicate("a missing baseline", |c: &LookupError| {
                 c.problem == LookupProblem::Missing && c.key.ends_with("absent.cbor")
             }))

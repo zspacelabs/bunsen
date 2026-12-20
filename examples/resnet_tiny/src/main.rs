@@ -20,7 +20,7 @@ use bunsen::{
         ToStructureConfig,
     },
     data::{
-        pretrained::Prefabs,
+        catalog::architecture_geometry,
         resources::{
             ResourceCache,
             ResourceCacheOptions,
@@ -33,7 +33,10 @@ use bunsen::{
     },
     kits::images::classification::resnet::{
         ResNetContractConfig,
-        pretrained::default_resnet_factory,
+        pretrained::{
+            RESNET_CATALOG_CONTRACT,
+            default_resnet_factory,
+        },
     },
 };
 use bunsen_app::device::{
@@ -177,12 +180,12 @@ pub struct Args {
     #[arg(long)]
     validation_root: String,
 
-    /// Resnet Model Config
+    /// The `ResNet` architecture, by its catalog class's name.
     #[arg(long, default_value = "resnet34")]
-    resnet_prefab: String,
+    resnet_architecture: String,
 
-    /// Pretrained weights for the prefab, as the resnet factory names them:
-    /// `torchvision/resnet34`, `timm/resnet34_a1`, or a path to a
+    /// Pretrained weights for the architecture, as the resnet factory names
+    /// them: `torchvision/resnet34`, `timm/resnet34_a1`, or a path to a
     /// checkpoint.
     // #[arg(long, default_value = "torchvision/resnet34")]
     #[arg(long, default_value = None)]
@@ -220,7 +223,7 @@ fn create_artifact_dir(artifact_dir: &str) {
 /// Train the model with the given configuration and devices.
 pub fn backend_main(args: &Args) -> BunsenResult<()> {
     // f32; autodiff before the model and inputs.
-    let device: Device = args.device.init(&DevicePrefs::training())?;
+    let device: Device = args.device.try_init(&DevicePrefs::training())?;
 
     let image_shape = ImageShape {
         height: 32,
@@ -230,8 +233,11 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
 
     device.seed(args.seed);
 
-    let contract = ResNetContractConfig::try_prefab(&args.resnet_prefab)?
-        .with_act(BunsenActivationConfig::Gelu);
+    let contract = architecture_geometry::<ResNetContractConfig>(
+        RESNET_CATALOG_CONTRACT,
+        &args.resnet_architecture,
+    )?
+    .with_act(BunsenActivationConfig::Gelu);
     let resnet: ConvNetModel = contract.to_structure().try_init(&device)?;
 
     let resnet: ConvNetModel = match &args.resnet_pretrained {
@@ -243,9 +249,9 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
 
             // The activation swap is this example's own surgery: the
             // deferred model's hook builds from this config rather than
-            // the prefab's, and the checkpoint is read into that model.
-            let cache = ResourceCache::new(ResourceCacheOptions::default())?;
-            let mut model = default_resnet_factory()?.resolve(pretrained, &cache)?;
+            // the row's, and the checkpoint is read into that model.
+            let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
+            let mut model = default_resnet_factory().resolve(pretrained, &cache)?;
             model.config = model.config.with_config(contract.clone());
             let loaded = model.load(
                 &cache,
@@ -327,7 +333,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
         });
 
         let batcher = FirehoseExecutorBatcher::new(
-            Arc::new(SequentialBatchExecutor::new(
+            Arc::new(SequentialBatchExecutor::try_new(
                 schema.clone(),
                 firehose_env.clone(),
             )?),
@@ -359,7 +365,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
         });
 
         let batcher = FirehoseExecutorBatcher::new(
-            Arc::new(SequentialBatchExecutor::new(
+            Arc::new(SequentialBatchExecutor::try_new(
                 schema.clone(),
                 firehose_env.clone(),
             )?),
@@ -377,7 +383,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
     /*
     let lr_scheduler = ExponentialLrSchedulerConfig::new(args.learning_rate, args.lr_gamma)
         .init()
-        .map_err(|e| BunsenError::illegal(e).context("initializing the learning rate scheduler"))?;
+        .map_err(|e| BunsenError::constraint(e).context("initializing the learning rate scheduler"))?;
      */
 
     // One cosine descent over the whole run.
@@ -385,7 +391,9 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
     let total_iters = batches_per_epoch * args.num_epochs;
     let lr_scheduler = CosineAnnealingLrSchedulerConfig::new(args.learning_rate, total_iters)
         .init()
-        .map_err(|e| BunsenError::illegal(e).context("initializing the learning rate scheduler"))?;
+        .map_err(|e| {
+            BunsenError::constraint(e).context("initializing the learning rate scheduler")
+        })?;
 
     let training = SupervisedTraining::new(
         artifact_dir,

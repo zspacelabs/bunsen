@@ -16,7 +16,7 @@ use crate::errors::BunsenResult;
 ///
 /// # Errors
 /// Naming the file: as [`sys_at`](crate::errors::sys_at) sorts an io failure;
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// any other failure to write the WAV.
 pub fn save_wav_mono(
     filename: impl AsRef<Path>,

@@ -29,7 +29,7 @@ use crate::{
         KVCacheModel,
         testing::{
             DecoderToy,
-            check_decoder_toy,
+            assert_decoder_toy,
         },
     },
     support::testing::{
@@ -80,7 +80,7 @@ fn test_toy_take_logits() {
             rows,
             prompt_len,
         };
-        check_decoder_toy(&toy, expected.clone(), expected, prompt_len);
+        assert_decoder_toy(&toy, expected.clone(), expected, prompt_len);
     }
 }
 

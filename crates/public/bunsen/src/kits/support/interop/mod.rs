@@ -24,7 +24,11 @@
 //! form), `{target}_config_from_str` and `{target}_config_from_path` (for a
 //! config a caller starts from, through this tier's helpers),
 //! `load_{target}_tensors` (a rekey and a load), and `load_{target}` (a
-//! loaded component).
+//! loaded component). A `transformers` language model kit's two are its
+//! construct config's
+//! [`TransformersLmKit::load_tensors`](crate::kits::support::pretrained::TransformersLmKit::load_tensors)
+//! and
+//! [`TransformersLmKit::load`](crate::kits::support::pretrained::TransformersLmKit::load).
 //!
 //! A conversion lives on the upstream side, in an interop module. When it
 //! reads one mirror (a typed record of an upstream file's fields, named

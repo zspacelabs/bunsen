@@ -81,7 +81,7 @@ impl LogMelFrontEndConfig {
     /// Checks that the grid falls on whole samples.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the rate, hop
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the rate, hop
     /// or window is zero (with a [`ConstraintError`] cause), or the rate does
     /// not put the hop and the window on whole samples. At the default 10 ms
     /// and 25 ms that is any rate not a multiple of 200 Hz.
@@ -339,8 +339,8 @@ mod tests {
     }
 
     /// The hop and the window scale with the sample rate, and `try_validate`
-    /// accepts any whole-sample grid but refuses as `Illegal` a window or hop
-    /// that is not a whole number of samples, a zero rate or a zero hop.
+    /// accepts any whole-sample grid but refuses as `Constraint` a window or
+    /// hop that is not a whole number of samples, a zero rate or a zero hop.
     #[test]
     fn test_grid_scales_with_the_rate() {
         let at = |rate: usize| LogMelFrontEndConfig::new().with_sample_rate(rate);
@@ -350,12 +350,12 @@ mod tests {
         assert_eq!((at(48_000).hop(), at(48_000).n_fft()), (480, 1_200));
 
         // Not a whole window: 25 ms is 1102.5 samples (the 10 ms hop is 441).
-        ErrorMatcher::illegal()
-            .constraint("LogMelFrontEndConfig", "window_ms")
+        ErrorMatcher::constraint()
+            .constraint_on("LogMelFrontEndConfig", "window_ms")
             .message_contains("a 25 ms window is not a whole number of samples at 44100 Hz")
             .assert_err(&at(44_100).try_validate());
-        ErrorMatcher::illegal().assert_err(&at(0).try_validate());
-        ErrorMatcher::illegal().assert_err(&at(16_000).with_hop_ms(0).try_validate());
+        ErrorMatcher::constraint().assert_err(&at(0).try_validate());
+        ErrorMatcher::constraint().assert_err(&at(16_000).with_hop_ms(0).try_validate());
         assert!(
             at(16_000).with_window_ms(3).try_validate().is_ok(),
             "3 ms is 48 whole samples"
@@ -369,8 +369,8 @@ mod tests {
             "any whole-sample grid passes; the 10 ms / 25 ms pairing is convention, not checked"
         );
         // 220.5 samples.
-        ErrorMatcher::illegal()
-            .constraint("LogMelFrontEndConfig", "hop_ms")
+        ErrorMatcher::constraint()
+            .constraint_on("LogMelFrontEndConfig", "hop_ms")
             .message_contains("a 10 ms hop is not a whole number of samples at 22050 Hz")
             .assert_err(&at(22_050).with_hop_ms(10).try_validate());
     }
@@ -431,14 +431,14 @@ mod tests {
         assert_eq!((opts.n_fft, opts.hop), (800, 320));
 
         // Not a whole window: 25 ms is 1102.5 samples (the 10 ms hop is 441).
-        ErrorMatcher::illegal()
-            .constraint("LogMelFrontEndConfig", "window_ms")
+        ErrorMatcher::constraint()
+            .constraint_on("LogMelFrontEndConfig", "window_ms")
             .assert_err(
                 &front_end()
                     .with_sample_rate(44_100)
                     .mel_converter_options(80),
             );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .assert_err(&front_end().with_sample_rate(0).mel_converter_options(80));
     }
 

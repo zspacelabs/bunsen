@@ -1,6 +1,9 @@
 use super::*;
 use crate::{
-    data::pretrained::Prefabs,
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::swin::v1::SwinV1ContractConfig,
@@ -27,12 +30,13 @@ fn config(
     .unwrap()
 }
 
-/// Each prefab is a timm architecture of its name; the classes are the
-/// config's.
+/// Each architecture class is a timm architecture of its name; the classes are
+/// the config's.
 #[test]
-fn test_prefab_architectures_map() {
-    for name in SwinV1ContractConfig::prefab_names() {
-        let mut want = SwinV1ContractConfig::expect_prefab(name);
+fn test_architecture_classes_map() {
+    for name in architecture_names("swin-v1-classifier").unwrap().iter() {
+        let mut want =
+            architecture_geometry::<SwinV1ContractConfig>("swin-v1-classifier", &name).unwrap();
         want.num_classes = 21841;
         assert_config_eq(
             name,

@@ -4,27 +4,42 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         classification::{
-            beit::BeitContractConfig,
-            vit::interop::timm::with_timm_config,
+            beit::BEiTContractConfig,
+            vit::interop::timm::try_with_timm_config,
         },
         support::timm::interop::{
             TimmModelConfigMirror,
-            timm_prefab,
+            timm_architecture,
         },
     },
 };
 
-/// The [`BeitContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`beit_base_patch16_224`, …), its `ViT` with the
-/// config's classes, pool and size ([`with_timm_config`]).
+/// The [`BEiTContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`beit_base_patch16_224`, …), its `ViT` with the
+/// config's classes, pool and size ([`try_with_timm_config`]).
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of; as [`with_timm_config`].
-pub fn beit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<BeitContractConfig> {
-    let contract: BeitContractConfig = timm_prefab(config, "beit")?;
-    Ok(BeitContractConfig {
-        vit: with_timm_config(contract.vit, config)?,
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
+/// architecture the kit has no architecture class of; as
+/// [`try_with_timm_config`].
+pub fn beit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<BEiTContractConfig> {
+    let contract: BEiTContractConfig = timm_architecture(config, "beit-classifier")?;
+    try_with_beit_timm_config(contract, config)
+}
+
+/// `contract`, an architecture's geometry, with a timm `config.json`'s
+/// per-weights settings onto it: its `ViT` tower's classes, pool and input
+/// size. The architecture's geometry is its template class's, in the catalog.
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
+/// the kit can't take.
+pub fn try_with_beit_timm_config(
+    contract: BEiTContractConfig,
+    config: &TimmModelConfigMirror,
+) -> BunsenResult<BEiTContractConfig> {
+    Ok(BEiTContractConfig {
+        vit: try_with_timm_config(contract.vit, config)?,
         ..contract
     })
 }

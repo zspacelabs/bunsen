@@ -1,8 +1,17 @@
 # The vocabulary every other catalog uses: the contracts, facets, registered
 # axes and tags, and the template-class root. It is always the bottom of the
-# stack, and the only catalog with `$contracts`.
+# stack, and the only catalog with `$contracts` and `$formats`.
 $description: "Vocabulary: contracts, facets, registered axes and tags, and the template-class
   root."
+$formats:
+  safetensors: { $description: "A safetensors file.", $files: ["*.safetensors"] }
+  safetensors-index: { $description: "A safetensors index.", $files: ["*.safetensors.index.json"] }
+  json: { $description: "A JSON document.", $files: ["*.json"] }
+  tokenizer.json: { $description: "A tokenizers tokenizer.", $files: [tokenizer.json] }
+  pytorch: { $description: "A PyTorch pickle.", $files: ["*.pt"] }
+  tiktoken: { $description: "A tiktoken vocabulary.", $files: ["*.tiktoken"] }
+  text: { $description: "A text file.", $files: ["*.txt"] }
+  parquet: { $description: "A Parquet shard.", $files: ["*.parquet"] }
 $contracts:
   qwen3-lm:
     $kind: contract

@@ -18,6 +18,12 @@
 //! - [`detection`]: object detectors' shared driver: a dense predictor's maps
 //!   decoded and selected into boxes in the source image.
 //!
+//! - [`segmentation`]: semantic segmenters' shared driver: a dense predictor's
+//!   class logits to a class per source pixel.
+//!
+//! - [`depth`]: depth models' shared driver: a dense predictor's depth map to a
+//!   depth per source pixel, in metres or relative.
+//!
 //! What the kits share sits in [`support`]: the eval transform that turns a
 //! resized image into a model's input.
 //!
@@ -33,16 +39,18 @@
 //! or the
 //! [`StagedVisionEncoderModel`](crate::blocks::transformers::models::staged_vision_encoder::StagedVisionEncoderModel).
 //! Each kit adds the pretrained pathway on top: a name resolves to a row,
-//! the row's prefab is the policy, and the kit's hook builds the model and
-//! reads the checkpoint into it.
+//! the row's architecture class is the policy, and the kit's hook builds the
+//! model and reads the checkpoint into it.
 //!
-//! Parity is checked: the `timm-model-validation` crate compares every kit's
-//! rows' logits and features with timm's on `ImageNet`'s validation images,
-//! and the kits' toy tests compare their models with timm's own on toy
+//! Parity is checked: the `classification-model-validation` crate compares
+//! every kit's rows' logits and features with timm's on `ImageNet`'s validation
+//! images, and the kits' toy tests compare their models with timm's own on toy
 //! fixtures.
 //! `examples/resnet_finetune`, `examples/resnet_tiny` and `examples/swin_tiny`
 //! train them.
 
 pub mod classification;
+pub mod depth;
 pub mod detection;
+pub mod segmentation;
 pub mod support;

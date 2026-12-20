@@ -1,13 +1,6 @@
 use bunsen::data::catalog::presets::ResolvedPresetSet;
-use clap::Parser;
 
 use super::*;
-
-#[derive(clap::Parser, Debug)]
-struct Args {
-    #[clap(flatten)]
-    presets: PresetArgs,
-}
 
 /// A row's presets print as its axes, their members described and the
 /// default marked, then the presets on no axis; a row with none prints
@@ -63,30 +56,4 @@ fn test_preset_lines() {
         ]
     );
     assert!(preset_lines(&ResolvedPresetSet::default()).is_empty());
-}
-
-/// `--preset` takes a comma list or repeats, in order, and joins the
-/// model's box; a checkpoint file has no presets.
-#[test]
-fn test_preset_args() {
-    let args =
-        Args::try_parse_from(["x", "--preset", "translate,fast", "--preset", "good"]).unwrap();
-    assert_eq!(args.presets.presets, ["translate", "fast", "good"]);
-    assert_eq!(
-        args.presets.apply("openai/small").unwrap(),
-        "openai/small[translate,fast,good]"
-    );
-    assert_eq!(
-        args.presets.apply("openai/small[a]{beam_size: 1}").unwrap(),
-        "openai/small[a,translate,fast,good]{beam_size: 1}"
-    );
-    assert_eq!(
-        PresetArgs::default().apply("openai/small").unwrap(),
-        "openai/small"
-    );
-
-    let file = tempfile::NamedTempFile::new().unwrap();
-    let path = file.path().to_str().unwrap();
-    assert!(args.presets.apply(path).is_err());
-    assert_eq!(PresetArgs::default().apply(path).unwrap(), path);
 }

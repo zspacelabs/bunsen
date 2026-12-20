@@ -4,21 +4,25 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::beit::{
-            BeitContractConfig,
+            BEiTContractConfig,
             interop::timm::{
                 beit_contract_config,
                 load_beit,
+                try_with_beit_timm_config,
             },
             pretrained::BEIT_KIT,
         },
         support::{
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
             timm::interop::TimmModelConfigMirror,
         },
@@ -38,27 +42,35 @@ use crate::{
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
 /// ([`beit_contract_config`]): its architecture, classes, pool and size.
-pub type BeitConstructConfig = TimmConstructConfig<BeitContractConfig>;
+pub type BEiTConstructConfig = ImageConstructConfig<BEiTContractConfig>;
 
-impl TimmImageContract for BeitContractConfig {
+impl ImageKitContract for BEiTContractConfig {
     type Model = VisionEncoderModel;
 
-    const CONSTRUCT: &'static str = "BeitConstructConfig";
+    const CATALOG_CONTRACT: &'static str = super::BEIT_CATALOG_CONTRACT;
+    const CONSTRUCT: &'static str = "BEiTConstructConfig";
     const KIT: &'static str = BEIT_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.vit.num_classes
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.vit.num_classes)
     }
 
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
         beit_contract_config(config)
     }
 
+    fn try_with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        try_with_beit_timm_config(self, config)
+    }
+
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<VisionEncoderModel> {
         load_beit(loaded, config, device, policy)
     }

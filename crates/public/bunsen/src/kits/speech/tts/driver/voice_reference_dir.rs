@@ -22,7 +22,9 @@ use crate::{
     data::cache::sha256_of,
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         sys_at,
     },
     support::audio::load_audio,
@@ -82,7 +84,7 @@ fn write_record(
 ) -> BunsenResult<()> {
     let path = dir.join(TTS_VOICE_REFERENCE_FILE);
     let json = serde_json::to_string_pretty(record)
-        .map_err(|e| BunsenError::invalid_resource(format!("a voice reference record: {e}")))?;
+        .or_category(BunsenErrorCategory::Malformed, "a voice reference record")?;
     fs::write(&path, json + "\n").map_err(sys_at("write", &path))
 }
 
@@ -94,7 +96,7 @@ impl TtsVoiceReference {
     /// ([`read_dir`](Self::read_dir)).
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no clips,
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no clips,
     /// two of one file name, a clip of no samples, or a `dir` that has
     /// anything in it (a reference is never written over);
     /// [`load_audio`]'s for a clip that does not decode; as [`sys_at`]
@@ -106,12 +108,12 @@ impl TtsVoiceReference {
     ) -> BunsenResult<Self> {
         let dir = dir.as_ref();
         if clips.is_empty() {
-            return Err(BunsenError::illegal("a voice reference of no clips"));
+            return Err(BunsenError::constraint("a voice reference of no clips"));
         }
         if dir.exists() {
             let mut entries = fs::read_dir(dir).map_err(sys_at("read", dir))?;
             if entries.next().is_some() {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "{}: a voice reference is collected into a new or empty directory",
                     dir.display()
                 )));
@@ -124,18 +126,18 @@ impl TtsVoiceReference {
                 .file_name()
                 .and_then(|f| f.to_str())
                 .ok_or_else(|| {
-                    BunsenError::illegal(format!("{}: a clip with no file name", clip.display()))
+                    BunsenError::constraint(format!("{}: a clip with no file name", clip.display()))
                 })?
                 .to_string();
             if records.iter().any(|r: &TtsClipRecord| r.file == file) {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "two clips named {file}: a reference keeps each under its own name"
                 )));
             }
             let audio = load_audio(clip)?;
             let samples = audio.channels.first().map_or(0, Vec::len);
             if samples == 0 {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "{}: a clip of no samples",
                     clip.display()
                 )));
@@ -196,9 +198,9 @@ impl TtsVoiceReference {
     /// applied), and its digest, `reference.json`'s sha256.
     ///
     /// # Errors
-    /// As [`sys_at`] sorts an io failure (a `dir` with no `reference.json` is a
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup));
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// As [`sys_at`] sorts an io failure (a `dir` with no `reference.json` is
+    /// an [`Absent`](crate::errors::BunsenErrorCategory::Absent));
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a record that does not parse or is of another version, a clip
     /// whose file changed since it was recorded or decodes otherwise, or an
     /// edit outside its clip; each names the directory.
@@ -208,9 +210,11 @@ impl TtsVoiceReference {
         let path = dir.join(TTS_VOICE_REFERENCE_FILE);
         let bytes = fs::read(&path).map_err(sys_at("read", &path))?;
         let record: TtsVoiceReferenceRecord = serde_json::from_slice(&bytes)
-            .map_err(|e| BunsenError::invalid_resource(format!("{}: {e}", path.display())))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                path.display().to_string()
+            })?;
         if record.version != TTS_VOICE_REFERENCE_VERSION {
-            return Err(at(BunsenError::invalid_resource(format!(
+            return Err(at(BunsenError::malformed(format!(
                 "a voice reference of version {}; this reads version {TTS_VOICE_REFERENCE_VERSION}",
                 record.version
             ))));
@@ -221,7 +225,7 @@ impl TtsVoiceReference {
             .map(|clip| {
                 let file = dir.join(&clip.file);
                 if sha256_of(&file)? != clip.sha256 {
-                    return Err(BunsenError::invalid_resource(format!(
+                    return Err(BunsenError::malformed(format!(
                         "{}: the clip changed since the reference recorded it",
                         file.display()
                     )));
@@ -231,7 +235,7 @@ impl TtsVoiceReference {
                 if (audio.sample_rate, audio.channels.len(), samples)
                     != (clip.sample_rate, clip.channels, clip.samples)
                 {
-                    return Err(BunsenError::invalid_resource(format!(
+                    return Err(BunsenError::malformed(format!(
                         "{}: decodes as {} Hz, {} channels, {samples} samples; the reference \
                          recorded {} Hz, {} channels, {} samples",
                         file.display(),
@@ -248,7 +252,7 @@ impl TtsVoiceReference {
                         TtsClipEdit::Trim { start, end } => {
                             let len = channels[0].len();
                             if start >= end || end > len {
-                                return Err(BunsenError::invalid_resource(format!(
+                                return Err(BunsenError::malformed(format!(
                                     "{}: a trim to {start}..{end} of {len} samples",
                                     file.display()
                                 )));
@@ -279,7 +283,7 @@ mod tests {
     use super::*;
     use crate::{
         errors::{
-            BunsenErrorKind,
+            BunsenErrorCategory,
             testing::ErrorMatcher,
         },
         support::{
@@ -351,16 +355,16 @@ mod tests {
         let dir = work.path().join("src");
         let err =
             TtsVoiceReference::collect(&dir, none, &TtsVoiceAnnotations::default()).unwrap_err();
-        ErrorMatcher::illegal().assert(&err);
+        ErrorMatcher::constraint().assert(&err);
         TtsVoiceReference::collect(&dir, &[&a], &TtsVoiceAnnotations::default()).unwrap();
         let err =
             TtsVoiceReference::collect(&dir, &[&a], &TtsVoiceAnnotations::default()).unwrap_err();
         // not written over
-        ErrorMatcher::illegal().assert(&err);
+        ErrorMatcher::constraint().assert(&err);
         let twice = work.path().join("twice");
         let err = TtsVoiceReference::collect(&twice, &[&a, &a], &TtsVoiceAnnotations::default())
             .unwrap_err();
-        ErrorMatcher::illegal().assert(&err);
+        ErrorMatcher::constraint().assert(&err);
 
         // A trim outside the clip.
         let path = dir.join(TTS_VOICE_REFERENCE_FILE);
@@ -372,7 +376,7 @@ mod tests {
         }];
         write_record(&dir, &record).unwrap();
         let err = TtsVoiceReference::read_dir(&dir).unwrap_err();
-        ErrorMatcher::invalid_resource().assert(&err);
+        ErrorMatcher::malformed().assert(&err);
         record.clips[0].edits = vec![TtsClipEdit::Trim {
             start: 100,
             end: 600,
@@ -389,8 +393,8 @@ mod tests {
         let empty = work.path().join("empty");
         fs::create_dir(&empty).unwrap();
         assert_eq!(
-            TtsVoiceReference::read_dir(&empty).unwrap_err().kind(),
-            BunsenErrorKind::Lookup
+            TtsVoiceReference::read_dir(&empty).unwrap_err().category(),
+            BunsenErrorCategory::Absent
         );
     }
 }

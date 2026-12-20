@@ -24,6 +24,7 @@ use crate::errors::{
     BunsenError,
     BunsenResult,
     ConstraintError,
+    WithOkOrPanic,
 };
 
 /// The namespace of a resource that arrived as a path rather than a row.
@@ -37,6 +38,11 @@ pub const SAFETENSORS: &str = "safetensors";
 /// (`model.safetensors.index.json`): the shard each tensor is in.
 pub const SAFETENSORS_INDEX: &str = "safetensors-index";
 
+/// The format of a `PyTorch` pickle of a state dict (`torch.save`): a `.pt`,
+/// `.pth` or `.bin`, at whatever dtypes its tensors hold, which the reader
+/// takes from the file.
+pub const PYTORCH: &str = "pytorch";
+
 /// The format of a burn-pack weights file (`.bpk`).
 pub const BURNPACK: &str = "burnpack";
 
@@ -45,6 +51,12 @@ pub const JSON: &str = "json";
 
 /// The format of a phonon archive: a `.phonon` checkpoint bundle.
 pub const PHONON_ARCHIVE: &str = "phonon archive";
+
+/// The resource formats bunsen's loaders read, as the built-in catalog's
+/// `$formats` declares them: each with its description and the file names it
+/// takes. The catalog builder writes them into the prelude
+/// ([`builtin_formats`](crate::data::catalog::builtin::builtin_formats)).
+pub const RESOURCE_FORMATS: &str = include_str!("formats.yml");
 
 /// Bytes linked into the binary: the payload of a bundled source.
 ///
@@ -196,9 +208,7 @@ pub struct Resource {
     pub dtype: Option<String>,
 
     /// Its full name, which the cache keeps its file under: a catalog
-    /// resource's (`qwen/qwen3/qwen3-0.6b/checkpoint`),
-    /// `hf/<org>/<repo>/<slot>` for an `hf:` repo's file, `given` for a
-    /// path's.
+    /// resource's (`qwen/qwen3/qwen3-0.6b/checkpoint`), `given` for a path's.
     pub name: String,
 
     /// Where the file can be had from, in preference order, its resource
@@ -266,15 +276,15 @@ impl Resource {
     /// be shadowed by a stale cached one.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] on `Resource` naming the first field at fault,
     /// under a frame naming the resource: its key, or its file when it has no
     /// key. The resource is declared wrong; this is not
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// since nothing outside the program was read. A caller that read the
-    /// declaration from outside the program re-marks it
-    /// [`as_policy`](crate::errors::BunsenError::as_policy).
-    pub fn validate(&self) -> BunsenResult<()> {
+    /// declaration from outside the program passes the blame on
+    /// ([`blame_passed`](crate::errors::BunsenError::blame_passed)).
+    pub fn try_validate(&self) -> BunsenResult<()> {
         let problem = if self.slot.is_empty() {
             Some(ConstraintError::zero_or_empty("Resource", "key"))
         } else if self.file.is_empty() {
@@ -309,9 +319,19 @@ impl Resource {
         }
     }
 
+    /// [`try_validate`](Self::try_validate), for a resource known to be
+    /// sound.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when it is not.
+    pub fn validate(&self) {
+        self.try_validate().ok_or_panic();
+    }
+
     /// The rule a bundled source without a digest breaks: an unpinned file is
     /// cached under a name key, and a rebuilt bundle would be shadowed by a
-    /// stale cached one. [`validate`](Self::validate) checks it, and so does
+    /// stale cached one. [`try_validate`](Self::try_validate) checks it, and so does
     /// the cache, which bundled bytes reach without a validate.
     pub(crate) fn bundled_without_digest() -> ConstraintError {
         ConstraintError::custom(
@@ -323,7 +343,7 @@ impl Resource {
 }
 
 impl fmt::Display for Resource {
-    /// `checkpoint: tiny.en.pt (pytorch fp16, pinned)`.
+    /// `checkpoint: tiny.en.pt (pytorch, pinned)`.
     fn fmt(
         &self,
         f: &mut fmt::Formatter<'_>,
@@ -435,14 +455,14 @@ mod tests {
         };
         assert_eq!(r.bundled(), Some(&b"abc"[..]));
         assert!(r.urls().is_empty());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("bundled source needs a digest")
             .frame_contains("burnpack")
             .has_cause::<ConstraintError>()
-            .assert_err(&r.validate());
+            .assert_err(&r.try_validate());
         r.sha256 =
             Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".to_string());
-        r.validate().unwrap();
+        r.validate();
         assert!(r.is_pinned());
     }
 
@@ -461,7 +481,7 @@ mod tests {
             slot: "checkpoint".to_string(),
             file: "tiny.en.pt".to_string(),
             sha256: Some(ABC_SHA256.to_string()),
-            format: Some("pytorch fp16".to_string()),
+            format: Some("pytorch".to_string()),
             name: "openai".to_string(),
             sources: vec![
                 Source::Url("https://mirror.example/tiny.en.pt".to_string()),
@@ -492,11 +512,8 @@ mod tests {
     #[test]
     fn test_resource_display() {
         let r = checkpoint();
-        assert_eq!(
-            r.to_string(),
-            "checkpoint: tiny.en.pt (pytorch fp16, pinned)"
-        );
-        r.validate().unwrap();
+        assert_eq!(r.to_string(), "checkpoint: tiny.en.pt (pytorch, pinned)");
+        r.validate();
     }
 
     /// A resource round-trips through JSON.
@@ -526,7 +543,7 @@ mod tests {
         );
         assert!(r.urls().is_empty());
         assert_eq!(r.to_string(), "checkpoint: my.pt (unpinned)");
-        r.validate().unwrap();
+        r.validate();
 
         let bare = Resource::given("checkpoint", "my.pt");
         assert_eq!(bare.file, "my.pt");
@@ -539,15 +556,15 @@ mod tests {
         );
     }
 
-    /// `validate` refuses an empty key, file, namespace, or source list, and a
-    /// malformed digest, each as an `Illegal` constraint on that field, framed
-    /// by the slot; an unpinned resource is valid.
+    /// `try_validate` refuses an empty key, file, namespace, or source list,
+    /// and a malformed digest, each as a `Constraint` constraint on that field,
+    /// framed by the slot; an unpinned resource is valid.
     #[test]
     fn test_validate_names_the_problem() {
         let r = checkpoint();
 
         let broken = |field: &'static str| {
-            ErrorMatcher::illegal().cause(predicate(
+            ErrorMatcher::constraint().cause(predicate(
                 format!("a broken Resource.{field}"),
                 move |c: &ConstraintError| c.owner == "Resource" && c.field == field,
             ))
@@ -557,18 +574,18 @@ mod tests {
         no_key.slot.clear();
         broken("key")
             .frame_contains("tiny.en.pt")
-            .assert_err(&no_key.validate());
+            .assert_err(&no_key.try_validate());
 
         let mut no_file = r.clone();
         no_file.file.clear();
         assert_eq!(
-            no_file.validate().unwrap_err().to_string(),
+            no_file.try_validate().unwrap_err().to_string(),
             "checkpoint: Resource.file: must not be zero or empty"
         );
 
         let mut no_namespace = r.clone();
         no_namespace.name.clear();
-        broken("namespace").assert_err(&no_namespace.validate());
+        broken("namespace").assert_err(&no_namespace.try_validate());
 
         let mut no_source = r.clone();
         no_source.sources.clear();
@@ -576,21 +593,21 @@ mod tests {
             .display(text::eq(
                 "checkpoint: Resource.sources: must not be zero or empty",
             ))
-            .assert_err(&no_source.validate());
+            .assert_err(&no_source.try_validate());
 
         let mut bad_digest = r.clone();
         bad_digest.sha256 = Some("ABC".to_string());
         broken("sha256")
             .message_contains("\"ABC\" is not 64 lowercase hex digits")
-            .assert_err(&bad_digest.validate());
+            .assert_err(&bad_digest.try_validate());
 
         let mut unpinned = r;
         unpinned.sha256 = None;
         assert!(!unpinned.is_pinned());
-        unpinned.validate().unwrap();
+        unpinned.validate();
         assert_eq!(
             unpinned.to_string(),
-            "checkpoint: tiny.en.pt (pytorch fp16, unpinned)"
+            "checkpoint: tiny.en.pt (pytorch, unpinned)"
         );
     }
 

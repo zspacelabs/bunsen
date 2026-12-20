@@ -86,8 +86,9 @@ use validate::schedule::Dtype;
 #[derive(Parser, Debug)]
 #[command(name = "timing-runner")]
 struct Args {
-    /// A row to time, `crate:model` as `validation/models.yml` names them
-    /// (`qwen3:qwen3-0.6b`); the model may be a full catalog name.
+    /// A row to time, `family:model`: its family's name and the model, as
+    /// `validation/models.yml` names them (`qwen3:qwen3-0.6b`); the model may
+    /// be a full catalog name.
     #[arg(long = "row", required = true)]
     rows_to_time: Vec<String>,
 
@@ -207,7 +208,7 @@ fn main() {
     let args = Args::parse();
     WALL_ONLY.store(args.wall_only, std::sync::atomic::Ordering::Relaxed);
     let device = performance_device();
-    let cache = ResourceCache::new(
+    let cache = ResourceCache::try_new(
         ResourceCacheOptions::default()
             .with_offline(std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some()),
     )
@@ -251,88 +252,87 @@ fn time_row(
     cache: &ResourceCache,
     device: &Device,
 ) -> Result<TimingRecord, String> {
-    let (krate, model) = row
+    let (family, model) = row
         .split_once(':')
-        .ok_or_else(|| format!("a row is `crate:model`, not `{row}`"))?;
-    let lm = |e: bunsen::errors::BunsenError| e.to_string();
+        .ok_or_else(|| format!("a row is `family:model`, not `{row}`"))?;
     fn lm_model<M>(c: &LmConstruct<M>) -> &M {
         &c.model
     }
-    match krate {
+    match family {
         "qwen3" => time_built(
-            krate,
+            family,
             model,
-            &default_qwen3_factory().map_err(lm)?,
+            &default_qwen3_factory(),
             lm_model,
             args,
             cache,
             device,
         ),
-        "qwen3-5" => time_built(
-            krate,
+        "qwen3_5" => time_built(
+            family,
             model,
-            &default_qwen3_5_factory().map_err(lm)?,
+            &default_qwen3_5_factory(),
             lm_model,
             args,
             cache,
             device,
         ),
         "gemma" => time_built(
-            krate,
+            family,
             model,
-            &default_gemma_factory().map_err(lm)?,
+            &default_gemma_factory(),
             lm_model,
             args,
             cache,
             device,
         ),
         "nanochat" => time_built(
-            krate,
+            family,
             model,
-            &default_nanochat_factory().map_err(lm)?,
+            &default_nanochat_factory(),
             lm_model,
             args,
             cache,
             device,
         ),
         "whisper" => time_built(
-            krate,
+            family,
             model,
-            &default_whisper_factory().map_err(lm)?,
+            &default_whisper_factory(),
             |c| &c.model,
             args,
             cache,
             device,
         ),
         "voxtral" => time_built(
-            krate,
+            family,
             model,
-            &default_voxtral_factory().map_err(lm)?,
+            &default_voxtral_factory(),
             |c| &c.model,
             args,
             cache,
             device,
         ),
         "zonos3" => time_built(
-            krate,
+            family,
             model,
-            &default_zonos3_factory().map_err(lm)?,
+            &default_zonos3_factory(),
             |c| &c.lm,
             args,
             cache,
             device,
         ),
-        "qwen3-tts" => time_built(
-            krate,
+        "qwen3_tts" => time_built(
+            family,
             model,
-            &default_qwen3_tts_factory().map_err(lm)?,
+            &default_qwen3_tts_factory(),
             |c| &c.model,
             args,
             cache,
             device,
         ),
         other => Err(format!(
-            "{other} has no timing adapter yet (qwen3, qwen3-5, gemma, nanochat, whisper, voxtral, zonos3 and qwen3-tts do)"
+            "{other} has no timing adapter yet (qwen3, qwen3_5, gemma, nanochat, whisper, voxtral, zonos3 and qwen3_tts do)"
         )),
     }
 }
@@ -357,7 +357,7 @@ fn build_id<H: ConstructInit>(
 /// A row: loaded by `factory`, its model (`model_of` its construct) timed
 /// through its [`TimedDecode`].
 fn time_built<H, M>(
-    krate: &str,
+    family: &str,
     model: &str,
     factory: &BuildFactory<H>,
     model_of: impl Fn(&H::Construct) -> &M,
@@ -373,7 +373,7 @@ where
     let build = build_id(factory, model)?;
     let policy = match args.dtype {
         Dtype::F32 => LoadPolicy::min_precision(FloatDType::F32),
-        Dtype::Bf16 => LoadPolicy::performance(),
+        Dtype::Bf16 | Dtype::F16 => LoadPolicy::performance(),
     };
     let start = Instant::now();
     let construct: Arc<H::Construct> = factory
@@ -388,7 +388,7 @@ where
         other => other,
     };
     Ok(TimingRecord {
-        krate: krate.to_string(),
+        family: family.to_string(),
         model: model.to_string(),
         build,
         dtype: args.dtype.name().to_string(),
@@ -583,7 +583,7 @@ where
         .collect();
 
     TimingRecord {
-        krate: String::new(),
+        family: String::new(),
         model: String::new(),
         build: String::new(),
         dtype: String::new(),
@@ -621,7 +621,7 @@ fn print_record(r: &TimingRecord) {
     println!(
         "{} ({}) {} rows={} prefill={} steps={} [{}] storage {} reorder {} cpus {} @{unix}",
         r.build,
-        r.krate,
+        r.family,
         r.dtype,
         r.rows,
         r.prefill,

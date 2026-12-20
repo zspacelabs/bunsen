@@ -15,7 +15,7 @@ use image::DynamicImage;
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     sys_at,
 };
@@ -26,12 +26,13 @@ use crate::errors::{
 /// See the [errors convention](crate::errors#convention-try_x-and-x).
 ///
 /// # Errors
-/// - [`Lookup`](BunsenErrorKind::Lookup) (or another
-///   [`Sys`](BunsenErrorKind::Sys)-class kind, by the `io::Error`) when the
-///   file cannot be read;
-/// - [`Unsupported`](BunsenErrorKind::Unsupported) for a format not built in;
-/// - [`InvalidResource`](BunsenErrorKind::InvalidResource) for bytes that do
-///   not decode. The cause is the `image::ImageError`.
+/// - [`Absent`](BunsenErrorCategory::Absent) (or another category, such as
+///   [`Sys`](BunsenErrorCategory::Sys), by the `io::Error`) when the file
+///   cannot be read;
+/// - [`Unsupported`](BunsenErrorCategory::Unsupported) for a format not built
+///   in;
+/// - [`Malformed`](BunsenErrorCategory::Malformed) for bytes that do not
+///   decode. The cause is the `image::ImageError`.
 pub fn try_open_image(path: impl AsRef<Path>) -> BunsenResult<DynamicImage> {
     let path = path.as_ref();
     image::open(path).map_err(|e| open_error(path, e))
@@ -43,14 +44,14 @@ pub fn try_open_image(path: impl AsRef<Path>) -> BunsenResult<DynamicImage> {
 /// See the [errors convention](crate::errors#convention-try_x-and-x).
 ///
 /// # Errors
-/// [`Unsupported`](BunsenErrorKind::Unsupported) for a format not built in;
-/// [`InvalidResource`](BunsenErrorKind::InvalidResource) for bytes that do not
+/// [`Unsupported`](BunsenErrorCategory::Unsupported) for a format not built in;
+/// [`Malformed`](BunsenErrorCategory::Malformed) for bytes that do not
 /// decode. The cause is the `image::ImageError`.
 pub fn try_decode_image(bytes: &[u8]) -> BunsenResult<DynamicImage> {
     image::load_from_memory(bytes).map_err(|e| {
         let kind = match e {
-            image::ImageError::Unsupported(_) => BunsenErrorKind::Unsupported,
-            _ => BunsenErrorKind::InvalidResource,
+            image::ImageError::Unsupported(_) => BunsenErrorCategory::Unsupported,
+            _ => BunsenErrorCategory::Malformed,
         };
         BunsenError::from_cause(kind, e).context("decoding an image")
     })
@@ -64,10 +65,10 @@ fn open_error(
     match error {
         image::ImageError::IoError(e) => sys_at("open image", path)(e),
         image::ImageError::Unsupported(_) => {
-            BunsenError::from_cause(BunsenErrorKind::Unsupported, error)
+            BunsenError::from_cause(BunsenErrorCategory::Unsupported, error)
                 .context(format!("opening image {}", path.display()))
         }
-        _ => BunsenError::from_cause(BunsenErrorKind::InvalidResource, error)
+        _ => BunsenError::from_cause(BunsenErrorCategory::Malformed, error)
             .context(format!("opening image {}", path.display())),
     }
 }
@@ -125,20 +126,20 @@ mod tests {
         support::testing::cpu_device,
     };
 
-    /// Opening a missing image is a `Lookup`; opening a file that is not an
-    /// image is an `InvalidResource`.
+    /// Opening a missing image is an `Absent`; opening a file that is not an
+    /// image is a `Malformed`.
     #[test]
     fn test_open_error_kinds() {
         let temp_dir = tempfile::tempdir().unwrap();
 
         let missing = temp_dir.path().join("missing.png");
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .has_cause::<std::io::Error>()
             .assert_err(&try_open_image(&missing));
 
         let junk = temp_dir.path().join("junk.png");
         std::fs::write(&junk, b"not a png").unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .frame_contains("opening image")
             .has_cause::<image::ImageError>()
             .assert_err(&try_open_image(&junk));
@@ -154,7 +155,7 @@ mod tests {
             .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
             .unwrap();
         assert_eq!(try_decode_image(&png).unwrap().to_rgb8(), source);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .frame_contains("decoding an image")
             .assert_err(&try_decode_image(&png[..png.len() / 2]));
         ErrorMatcher::unsupported().assert_err(&try_decode_image(b"no format at all"));

@@ -88,7 +88,7 @@ impl<M: ImageClassifier + Module> ImageToy<M> {
     /// # Panics
     /// When an answer differs, or the fixture holds no intermediates.
     #[track_caller]
-    pub fn check(&self) {
+    pub fn assert_answers(&self) {
         let (name, fixture, model) = (&self.name, &self.fixture, &self.model);
         let images: Tensor<4> = fixture.io("images");
 
@@ -120,17 +120,17 @@ impl<M: ImageClassifier + Module> ImageToy<M> {
     }
 }
 
-/// [`ImageToy::load`] then [`check`](ImageToy::check).
+/// [`ImageToy::load`] then [`assert_answers`](ImageToy::assert_answers).
 ///
 /// # Panics
 /// As both.
 #[track_caller]
-pub fn check_image_toy<M: ImageClassifier + Module, C: ModuleInit<M>>(
+pub fn assert_image_toy<M: ImageClassifier + Module, C: ModuleInit<M>>(
     path: impl AsRef<Path>,
     policy: &C,
     load: impl FnOnce(&mut M, Vec<PackTensor>) -> BunsenResult<NamedTensorsApplied>,
     leftover: Leftover<'_>,
     device: &Device,
 ) {
-    ImageToy::load(path, policy, load, leftover, device).check();
+    ImageToy::load(path, policy, load, leftover, device).assert_answers();
 }

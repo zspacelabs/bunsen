@@ -8,8 +8,9 @@
 //! - **Front end:** [`Qwen3AsrFeatureExtractorMirror`], a
 //!   `processor_config.json`'s (`Qwen3AsrProcessorMirror`) or a
 //!   `preprocessor_config.json`'s feature extractor.
-//! - **Names:** [`qwen3_asr_rekey`]; its text model's layers are Qwen3's
-//!   ([`text_layer_rekey`](crate::kits::language::generation::qwen3::interop::transformers::text_layer_rekey)).
+//! - **Names:** [`qwen3_asr_rekey`]; its text model's layers are Qwen3's, the
+//!   Llama line's
+//!   ([`llama_layer_rekey`](crate::kits::support::transformers::interop::llama_layer_rekey)).
 //! - **Loading** (feature `store`): `load_qwen3_asr_tensors`; with `cache`,
 //!   `load_qwen3_asr`, a resource set's checkpoint and `tokenizer.json`
 //!   vocabulary.

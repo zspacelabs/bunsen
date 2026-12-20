@@ -3,17 +3,17 @@
 use std::path::Path;
 
 use crate::{
-    blocks::transformers::attention::csa::AttentionOutputGate,
+    blocks::transformers::{
+        attention::csa::AttentionOutputGate,
+        embedding::RopeScaling,
+        models::language_decoder::LmSparseMoeConfig,
+    },
     errors::{
         BunsenError,
         BunsenResult,
     },
     kits::{
-        language::generation::qwen3_5::{
-            Qwen3_5ContractConfig,
-            Qwen3_5LayerKind,
-            Qwen3_5SparseMoeConfig,
-        },
+        language::generation::qwen3_5::Qwen3_5ContractConfig,
         support::transformers::interop::{
             TransformersConfigJson,
             TransformersDecoderSection,
@@ -28,8 +28,10 @@ use crate::{
 /// `text_config`; its vision tower is not part of bunsen's model), or a bare
 /// text model's (`qwen3_5_text`); and their mixtures of experts'
 /// (`qwen3_5_moe`, `qwen3_5_moe_text`), whose experts are
-/// [`Qwen3_5SparseMoeConfig`]'s (`num_experts`, `num_experts_per_tok`,
-/// `moe_intermediate_size`, `shared_expert_intermediate_size`).
+/// [`LmSparseMoeConfig`]'s (`num_experts`, `num_experts_per_tok`,
+/// `moe_intermediate_size`, `shared_expert_intermediate_size`), the chosen
+/// experts' weights renormalized, as `transformers`' Qwen3.5-MoE always
+/// renormalizes them.
 ///
 /// The layer kinds come from `layer_types`, or without them from
 /// `full_attention_interval` (4 by default) as `transformers` derives them;
@@ -45,9 +47,9 @@ use crate::{
 /// its model type's class (whose layout [`QWEN3_5_TEXT_PREFIXES`](super::QWEN3_5_TEXT_PREFIXES) reads).
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Qwen3.5 is not.
 pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5ContractConfig> {
     let root = c.clone();
@@ -55,12 +57,12 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
     let (t, architecture) = match root.str("model_type")? {
         "qwen3_5" => {
             let text = root.section("text_config")?;
-            text.expect_str("model_type", "qwen3_5_text")?;
+            text.check_str("model_type", "qwen3_5_text")?;
             (text, "Qwen3_5ForConditionalGeneration")
         }
         "qwen3_5_moe" => {
             let text = root.section("text_config")?;
-            text.expect_str("model_type", "qwen3_5_moe_text")?;
+            text.check_str("model_type", "qwen3_5_moe_text")?;
             (text, "Qwen3_5MoeForConditionalGeneration")
         }
         "qwen3_5_text" => (root.clone(), "Qwen3_5ForCausalLM"),
@@ -72,19 +74,22 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
         }
     };
     let moe = match t.usize_opt("num_experts")? {
-        Some(n_experts) => Some(Qwen3_5SparseMoeConfig::new(
-            n_experts,
-            t.usize("num_experts_per_tok")?,
-            t.usize("moe_intermediate_size")?,
-            t.usize("shared_expert_intermediate_size")?,
-        )),
+        Some(n_experts) => Some(
+            LmSparseMoeConfig::new(
+                n_experts,
+                t.usize("num_experts_per_tok")?,
+                t.usize("moe_intermediate_size")?,
+            )
+            .with_norm_top_k(true)
+            .with_d_shared(Some(t.usize("shared_expert_intermediate_size")?)),
+        ),
         None => None,
     };
     // The tensors sit under the prefix the class lays them out at
     // (`QWEN3_5_TEXT_PREFIXES`); a config whose class is not its model type's
     // lays them out otherwise.
     if let Some(architectures) = root.strs_opt("architectures")? {
-        root.expect_eq(
+        root.check_eq(
             "architectures",
             architectures,
             vec![architecture.to_string()],
@@ -93,15 +98,16 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
     // The delta rule's state is f32; a model that keeps it narrower would
     // decode otherwise.
     if let Some(dtype) = t.str_opt("mamba_ssm_dtype")? {
-        t.expect_eq("mamba_ssm_dtype", dtype, "float32")?;
+        t.check_eq("mamba_ssm_dtype", dtype, "float32")?;
     }
     let d = TransformersDecoderSection::read(&t)?;
-    t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
-    t.expect_eq("attention_bias", d.attention_bias, false)?;
-    t.expect_eq("sliding_window", d.sliding_window, None)?;
-    t.expect_eq("rope_parameters.rope_type", d.rope_type.as_str(), "default")?;
+    t.check_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    t.check_eq("attention_bias", d.attention_bias, false)?;
+    t.check_eq("sliding_window", d.sliding_window, None)?;
+    let (rope_theta, rope_scaling) = t.rope(None, None)?;
+    t.check_eq("rope_parameters.rope_type", rope_scaling, RopeScaling::None)?;
     let mlp_only = t.usizes("mlp_only_layers").unwrap_or_default();
-    t.expect_eq("mlp_only_layers", mlp_only, Vec::new())?;
+    t.check_eq("mlp_only_layers", mlp_only, Vec::new())?;
 
     let rope = t.section_opt("rope_parameters")?;
     let factor = match &rope {
@@ -128,8 +134,8 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
         t.usize("linear_value_head_dim")?,
     )
     .with_linear_conv_kernel(t.usize_opt("linear_conv_kernel_dim")?.unwrap_or(4))
-    .with_rms_eps(d.rms_norm_eps)
-    .with_rope_theta(d.rope_theta)
+    .with_rms_eps(d.required_rms_norm_eps(&t)?)
+    .with_rope_theta(rope_theta)
     .with_partial_rotary_factor(factor)
     .with_attn_output_gate(
         t.bool_or("attn_output_gate", true)?
@@ -141,28 +147,15 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
         .usize_opt("full_attention_interval")?
         .unwrap_or(config.full_attention_interval);
     let config = config.with_full_attention_interval(interval);
-    let config = match &d.layer_types {
-        Some(types) => {
-            t.expect_eq("layer_types.len", types.len(), n_layers)?;
-            let kinds = types
-                .iter()
-                .map(|kind| match kind.as_str() {
-                    "linear_attention" => Ok(Qwen3_5LayerKind::Linear),
-                    "full_attention" => Ok(Qwen3_5LayerKind::Full),
-                    other => Err(BunsenError::unsupported(format!(
-                        "config.json: a layer type of {other:?}"
-                    ))),
-                })
-                .collect::<BunsenResult<_>>()?;
-            config.with_layer_kinds(kinds)
-        }
+    let config = match d.hybrid_kinds(&t)? {
+        Some(kinds) => config.with_layer_kinds(kinds),
         None => config.with_every_nth_full(),
     };
 
     if let Some(rope) = &rope
         && let Ok(section) = rope.usizes("mrope_section")
     {
-        rope.expect_eq(
+        rope.check_eq(
             "mrope_section.sum",
             section.iter().sum::<usize>(),
             config.rotary_dim() / 2,

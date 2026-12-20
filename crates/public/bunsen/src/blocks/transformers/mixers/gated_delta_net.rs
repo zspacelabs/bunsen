@@ -108,6 +108,12 @@ pub trait GatedDeltaNetMeta {
 }
 
 /// Config for [`GatedDeltaNet`].
+///
+/// ## Discussion
+///
+/// [`conv_kernel`](Self::conv_kernel) is `transformers`'
+/// `linear_conv_kernel_dim`. A [`beta_scale`](Self::beta_scale) of 2 is
+/// `transformers`' `linear_allow_neg_eigval`, and Olmicro's.
 #[derive(Config, Debug)]
 pub struct GatedDeltaNetConfig {
     /// The size of the input and output.
@@ -125,7 +131,7 @@ pub struct GatedDeltaNetConfig {
     /// The width of each value head.
     pub value_dim: usize,
 
-    /// The convolution's taps (`transformers`' `linear_conv_kernel_dim`).
+    /// The convolution's taps.
     #[config(default = 4)]
     pub conv_kernel: usize,
 
@@ -140,7 +146,7 @@ pub struct GatedDeltaNetConfig {
 
     /// What the write strength's sigmoid is scaled by: β = s · σ(·). 1 keeps
     /// β in [0, 1]; 2 lets it reach [0, 2], the transition's eigenvalues
-    /// negative (`transformers`' `linear_allow_neg_eigval`, Olmicro's).
+    /// negative.
     #[config(default = 1.0)]
     pub beta_scale: f64,
 }
@@ -176,7 +182,7 @@ impl GatedDeltaNetConfig {
     /// [`DeltaNetCache`](crate::ops::transformers::linear_attention::DeltaNetCache).
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for value heads that are not a multiple of
     /// the key heads, or a convolution of fewer than two taps.
     pub fn try_init(
@@ -516,8 +522,8 @@ mod tests {
         assert_eq!(state.recurrent.dims(), [3, 4, 3, 5]);
 
         // The value heads must be a multiple of the key heads.
-        ErrorMatcher::illegal()
-            .constraint("GatedDeltaNetConfig", "n_value_heads")
+        ErrorMatcher::constraint()
+            .constraint_on("GatedDeltaNetConfig", "n_value_heads")
             .message_contains("4 is not a multiple of n_key_heads (3)")
             .assert_err(&GatedDeltaNetConfig::new(16, 3, 4, 3, 5).try_init(0, &device));
     }

@@ -77,6 +77,11 @@ pub trait ConvNetMeta {
 
     /// The classes of the head.
     fn num_classes(&self) -> usize;
+
+    /// Each feature map's channels and total stride, `[height, width]`: the
+    /// stem's convs' (before its pool), then each stage's output. The shapes
+    /// of the maps [`ConvNetModel::stage_maps`] returns, in its order.
+    fn stage_map_shapes(&self) -> Vec<(usize, [usize; 2])>;
 }
 
 /// A net's sequences in order: the stem, its pool, the stages, the pre-pool
@@ -92,6 +97,29 @@ fn chain<'a, S: MapSeq2dMeta>(
     seqs.extend(stages.iter().enumerate().map(|(i, s)| ("stages", i, s)));
     seqs.extend(pre_pool.map(|s| ("pre_pool", 0, s)));
     seqs
+}
+
+/// The stage maps' channels and total strides: the stem's, then each
+/// stage's, the stem's pool scaling those after it.
+fn stage_map_shapes<S: MapSeq2dMeta>(
+    stem: &S,
+    stem_pool: Option<&S>,
+    stages: &[S],
+) -> Vec<(usize, [usize; 2])> {
+    let mul = |[a, b]: [usize; 2], [c, d]: [usize; 2]| [a * c, b * d];
+    let mut channels = stem.out_channels().unwrap_or_default();
+    let mut stride = stem.stride();
+    let mut maps = vec![(channels, stride)];
+    if let Some(pool) = stem_pool {
+        channels = pool.out_channels_for(channels);
+        stride = mul(stride, pool.stride());
+    }
+    for stage in stages {
+        channels = stage.out_channels_for(channels);
+        stride = mul(stride, stage.stride());
+        maps.push((channels, stride));
+    }
+    maps
 }
 
 /// The channels out of a chain of sequences, from the stem's.
@@ -170,6 +198,10 @@ impl ConvNetMeta for ConvNetStructureConfig {
     fn num_classes(&self) -> usize {
         self.head.num_classes
     }
+
+    fn stage_map_shapes(&self) -> Vec<(usize, [usize; 2])> {
+        stage_map_shapes(&self.stem, self.stem_pool.as_ref(), &self.stages)
+    }
 }
 
 impl ConvNetStructureConfig {
@@ -180,18 +212,12 @@ impl ConvNetStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause; a sequence's own error under a frame naming
     /// it.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "ConvNetStructureConfig";
         let seqs = self.chain();
-        for (field, idx, seq) in &seqs {
-            seq.try_validate().with_context(|| match *field {
-                "stages" => format!("conv net stage {idx} (stages[{idx}])"),
-                field => format!("the conv net's {field}"),
-            })?;
-        }
         let Some(mut channels) = self.stem.in_channels() else {
             return Err(ConstraintError::custom(
                 OWNER,
@@ -201,21 +227,11 @@ impl ConvNetStructureConfig {
             .into());
         };
         for (field, idx, seq) in &seqs {
-            if let Some(required) = seq.in_channels()
-                && required != channels
-            {
-                return Err(ConstraintError::new(
-                    OWNER,
-                    *field,
-                    Rule::Chain {
-                        index: *idx,
-                        out: format!("{channels} channels"),
-                        r#in: format!("{required} channels"),
-                    },
-                )
-                .into());
-            }
-            channels = seq.out_channels_for(channels);
+            let field = match *field {
+                "stages" => format!("stages[{idx}]").into(),
+                field => field.into(),
+            };
+            channels = seq.try_out_channels_at(OWNER, field, channels)?;
         }
         let pooled = self.pool.pooled_features(self.d_features());
         if self.head.d_features != pooled {
@@ -238,6 +254,42 @@ impl ConvNetStructureConfig {
                 OWNER,
                 "head.distilled",
                 "a conv net's head reads one pooled vector, not a distillation token",
+            )
+            .into());
+        }
+        Ok(())
+    }
+
+    /// Checks the tree as [`try_validate`](Self::try_validate) does, and that
+    /// it is only what a backbone read through [`ConvNetModel::stage_maps`]
+    /// runs: it ends at its last stage (no pre-pool layers) and is headless
+    /// (`num_classes` 0).
+    ///
+    /// # Errors
+    ///
+    /// As [`try_validate`](Self::try_validate);
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`] cause naming `pre_pool` or `head`, for pre-pool
+    /// layers or a head of any classes.
+    pub fn try_validate_as_backbone(&self) -> BunsenResult<()> {
+        const OWNER: &str = "ConvNetStructureConfig";
+        self.try_validate()?;
+        if self.pre_pool.is_some() {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "pre_pool",
+                "a backbone ends at its last stage: no pre-pool layers",
+            )
+            .into());
+        }
+        if self.num_classes() != 0 {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "head",
+                format!(
+                    "a backbone is headless (num_classes 0), not {}",
+                    self.num_classes()
+                ),
             )
             .into());
         }
@@ -268,7 +320,7 @@ impl ConvNetStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for images some
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for images some
     /// step's window doesn't fit.
     pub fn try_feature_size(
         &self,
@@ -282,43 +334,59 @@ impl ConvNetStructureConfig {
     }
 }
 
-/// The `DropBlock` schedule of timm's `drop_blocks` (`resnet.py`), one entry
-/// per stage of a net of `num_stages`: the second-to-last stage gets a block
-/// size of 5 and a gamma scale of 0.25, the last a block size of 3 and a
-/// gamma scale of 1.0, and the others none. A `drop_prob` of 0 gives none.
+/// The standard `DropBlock` schedule of a conv net: timm's `drop_blocks`.
 ///
-/// # Errors
-///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `drop_prob` is
-/// not a probability, or if it is above 0 and `num_stages` is below 2.
-fn standard_drop_block_options(
-    drop_prob: f64,
-    num_stages: usize,
-) -> BunsenResult<Vec<Option<DropBlockOptions>>> {
-    let drop_prob = try_probability(drop_prob).context("drop_prob")?;
-    let mut options = vec![None; num_stages];
-    if drop_prob > 0.0 {
-        if num_stages < 2 {
-            return Err(ConstraintError::out_of_range(
-                "standard_drop_block_options",
-                "num_stages",
-                num_stages,
-                ">= 2: the schedule drops in the last two stages",
-            )
-            .into());
+/// The second-to-last stage's drops and the last stage's get `drop_prob`,
+/// each with its own block size and gamma scale; the other stages' are off.
+/// A `drop_prob` of 0 turns every drop off.
+#[derive(Config, Debug)]
+pub struct ConvNetDropBlockConfig {
+    /// The drop probability of the last two stages' drops.
+    pub drop_prob: f64,
+
+    /// The block size of the second-to-last and the last stage's drops.
+    #[config(default = "[5, 3]")]
+    pub block_size: [usize; 2],
+
+    /// The gamma scale of the second-to-last and the last stage's drops.
+    #[config(default = "[0.25, 1.0]")]
+    pub gamma_scale: [f64; 2],
+}
+
+impl ConvNetDropBlockConfig {
+    /// The schedule's options for a net of `num_stages`, one entry per
+    /// stage, `None` for a stage whose drops are off.
+    ///
+    /// # Errors
+    ///
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `drop_prob` is
+    /// not a probability, or if it is above 0 and `num_stages` is below 2.
+    pub fn try_stage_options(
+        &self,
+        num_stages: usize,
+    ) -> BunsenResult<Vec<Option<DropBlockOptions>>> {
+        let drop_prob = try_probability(self.drop_prob).context("drop_prob")?;
+        let mut options = vec![None; num_stages];
+        if drop_prob > 0.0 {
+            if num_stages < 2 {
+                return Err(ConstraintError::out_of_range(
+                    "ConvNetDropBlockConfig",
+                    "num_stages",
+                    num_stages,
+                    ">= 2: the schedule drops in the last two stages",
+                )
+                .into());
+            }
+            for (i, slot) in options[num_stages - 2..].iter_mut().enumerate() {
+                *slot = DropBlockOptions::default()
+                    .with_drop_prob(drop_prob)
+                    .with_block_size(self.block_size[i])
+                    .with_gamma_scale(self.gamma_scale[i])
+                    .into();
+            }
         }
-        options[num_stages - 2] = DropBlockOptions::default()
-            .with_drop_prob(drop_prob)
-            .with_block_size(5)
-            .with_gamma_scale(0.25)
-            .into();
-        options[num_stages - 1] = DropBlockOptions::default()
-            .with_drop_prob(drop_prob)
-            .with_block_size(3)
-            .with_gamma_scale(1.0)
-            .into();
+        Ok(options)
     }
-    Ok(options)
 }
 
 impl ModuleInit<ConvNetModel> for ConvNetStructureConfig {
@@ -364,6 +432,22 @@ impl ModuleInit<ConvNetModel> for ConvNetStructureConfig {
 ///
 /// A `ResNet` is one: the `ResNet` kit's `ResNetContractConfig::init` returns
 /// one, its [`feature_map`](Self::feature_map) at a stride of 32.
+///
+/// [`stage_maps`](Self::stage_maps) is timm's `feature_info`. The two
+/// schedules are timm's, from its `resnet.py`:
+///
+/// - [`try_with_stochastic_path_depth`](Self::try_with_stochastic_path_depth)
+///   is the stochastic-depth rule of `make_blocks`. timm divides by zero on a
+///   net of one residual, where this gives 0.
+/// - [`try_with_stochastic_drop_block`](Self::try_with_stochastic_drop_block)
+///   is the rule of `drop_blocks`. timm picks stages 3 and 4 by position, so a
+///   net without them gets no `DropBlock` there; this takes the last two stages
+///   instead, the same stages on a 4-stage net, and rejects a nonzero
+///   `drop_prob` on a net with fewer than 2 stages rather than ignore it.
+///
+/// A residual nested in an aggregation's chain, as in `YOLOv8`, takes a
+/// drop-path rate too; a net whose units have no drop site, as `YOLOv8`'s,
+/// has nowhere to drop blocks.
 #[derive(Module, Debug)]
 pub struct ConvNetModel {
     /// The stem's convs.
@@ -411,6 +495,10 @@ impl ConvNetMeta for ConvNetModel {
 
     fn num_classes(&self) -> usize {
         self.head.num_classes()
+    }
+
+    fn stage_map_shapes(&self) -> Vec<(usize, [usize; 2])> {
+        stage_map_shapes(&self.stem, self.stem_pool.as_ref(), &self.stages)
     }
 }
 
@@ -660,8 +748,8 @@ impl ConvNetModel {
         pooled
     }
 
-    /// The feature maps by stage, timm's `feature_info`: the stem's convs
-    /// (before its pool), then each stage's output.
+    /// The feature maps by stage: the stem's convs (before its pool), then
+    /// each stage's output.
     ///
     /// # Arguments
     ///
@@ -711,21 +799,20 @@ impl ConvNetModel {
         }
     }
 
-    /// Applies timm's stochastic-depth schedule to every residual with a
+    /// Applies the linear stochastic-depth schedule to every residual with a
     /// shortcut, nested ones included ([`MapSeq2d::residuals`]: those in an
-    /// aggregation's chain, as `YOLOv8`'s, and in a residual's path).
+    /// aggregation's chain, and in a residual's path).
     ///
     /// Residual `i` of the net's `n` gets a drop-path probability of
     /// `drop_path_rate * i / (n - 1)`: 0 at the first, `drop_path_rate` at
-    /// the last (and 0 for a net of one, where timm divides by zero). This is
-    /// the rule of `make_blocks` in timm's `resnet.py`, the linear ramp
+    /// the last (and 0 for a net of one). This is the linear ramp
     /// [`linear_drop_path_rate_schedule`] gives. A residual without a shortcut
     /// ([`MapResidual2d::has_shortcut`]) has nothing to leave when its path
     /// drops, so it takes no rate and is not counted.
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if
     /// `drop_path_rate` is not a probability, or if it is above 0 and the net
     /// has no residual with a shortcut.
     pub fn try_with_stochastic_path_depth(
@@ -776,24 +863,23 @@ impl ConvNetModel {
             .ok_or_panic()
     }
 
-    /// Applies timm's `DropBlock` schedule to the drops of the
-    /// last two stages.
+    /// Applies the standard `DropBlock` schedule to the drops of the
+    /// last two stages: [`ConvNetDropBlockConfig`] at `drop_prob`, with its
+    /// default block sizes and gamma scales.
     ///
     /// The second-to-last stage's drops get a [`DropBlockOptions`] with
     /// `drop_prob`, a block size of 5 and a gamma scale of 0.25; the last
     /// stage's one with a block size of 3 and a gamma scale of 1.0. The other
     /// stages' drops are off, and a `drop_prob` of 0 turns every drop off. On
-    /// a 4-stage net these are stages 3 and 4, the rule of `drop_blocks` in
-    /// timm's `resnet.py`.
+    /// a 4-stage net these are stages 3 and 4.
     ///
-    /// timm picks stages 3 and 4 by position, so a net without them gets no
-    /// `DropBlock` there. This takes the last two stages instead, the same
-    /// stages on a 4-stage net, and rejects a nonzero `drop_prob` on a net
-    /// with fewer than 2 stages rather than ignore it.
+    /// The stages are the last two, not fixed positions, and a nonzero
+    /// `drop_prob` on a net with fewer than 2 stages is rejected rather than
+    /// ignored.
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `drop_prob` is
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `drop_prob` is
     /// not a probability, or if it is above 0 and the model has fewer than 2
     /// stages; as
     /// [`try_with_drop_block_options`](Self::try_with_drop_block_options).
@@ -801,7 +887,8 @@ impl ConvNetModel {
         self,
         drop_prob: f64,
     ) -> BunsenResult<Self> {
-        let options = standard_drop_block_options(drop_prob, self.stages.len())?;
+        let options =
+            ConvNetDropBlockConfig::new(drop_prob).try_stage_options(self.stages.len())?;
         self.try_with_drop_block_options(options)
     }
 
@@ -824,10 +911,10 @@ impl ConvNetModel {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `options` does
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `options` does
     /// not have one entry per stage, or gives a nonzero drop probability to a
     /// stage with no drop ([`MapSeq2d::drops`]): a net whose units have no
-    /// drop site, as `YOLOv8`'s, has nowhere to drop blocks.
+    /// drop site has nowhere to drop blocks.
     pub fn try_with_drop_block_options(
         self,
         options: Vec<Option<DropBlockOptions>>,

@@ -15,11 +15,20 @@ allenai:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     olmicro:
       $kind: template_class
       $description: "The Olmicro base models: they continue text, and none of them thinks."
+      $probes:
+        - $probe: generation_config
+          $resource: config
+          $into:
+            - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       instruct: false
       reasoning: false
       $presets:
@@ -38,11 +47,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-275m-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-275m-base
         $at:
@@ -315,11 +319,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-450m-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-450m-base
         $at:
@@ -610,11 +609,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-810m-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-810m-base
         $at:
@@ -975,11 +969,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-1.4b-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-1.4b-base
         $at:
@@ -1367,11 +1356,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-2.7b-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-2.7b-base
         $at:
@@ -2072,11 +2056,21 @@ allenai:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     olmoe:
       $kind: template_class
       $description: "The OLMoE models: none of them thinks."
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        generation_config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       reasoning: false
       $presets:
         $axes:
@@ -2086,6 +2080,19 @@ allenai:
             $default: no-thinking
         no-thinking:
           $description: "Answer at once: this model doesn't think."
+    olmoe-chat:
+      $kind: template_class
+      $description: "The chat-tuned OLMoE models: each with its own chat template."
+      $base: olmoe
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
     olmoe-1b-7b-0924:
       $kind: build
       $description: "OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token (1.3B
@@ -2095,12 +2102,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0924
         $at:
@@ -2422,16 +2423,10 @@ allenai:
     olmoe-1b-7b-0924-sft:
       $kind: build
       $description: "OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat."
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-SFT
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0924-SFT
         $at:
@@ -2514,16 +2509,10 @@ allenai:
       $kind: build
       $description: "OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO and
         other variants are its revisions."
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-Instruct
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0924-Instruct
         $at:
@@ -2614,12 +2603,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0125
         $at:
@@ -2722,16 +2705,10 @@ allenai:
       $kind: build
       $description: "OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then DPO'd;
         chat."
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-DPO
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -2809,16 +2786,10 @@ allenai:
       $kind: build
       $description: "OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL steps
         are its revisions."
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0125-Instruct
         $at:

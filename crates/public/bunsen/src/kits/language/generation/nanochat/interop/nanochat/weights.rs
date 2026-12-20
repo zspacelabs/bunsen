@@ -21,6 +21,7 @@ use crate::{
     },
     data::formats::{
         NamedTensorsApplied,
+        TensorKeySetError,
         read_pytorch_tensors,
         stored_float_dtype,
         unit_scale_tensors,
@@ -45,8 +46,9 @@ use crate::{
 /// [`canonical_rekey`](crate::burner::module::CanonicalKeys::canonical_rekey).
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) naming any
-/// tensor the model has no parameter for; otherwise as
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed), with a
+/// [`TensorKeySetError`], naming any tensor the model has no parameter for:
+/// the state dict does not match the model it declares; otherwise as
 /// [`Rekey::apply_as`].
 pub fn load_nanochat_gpt_tensors(
     model: &mut NanoChatGpt,
@@ -65,10 +67,10 @@ pub fn load_nanochat_gpt_tensors(
     let rekey = nanochat_gpt_rekey().then(last);
     let applied = rekey.apply_as(model, tensors, Some(dtype.into()))?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::unsupported(format!(
-            "a nanochat state dict with tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading a nanochat state dict"),
+        );
     }
     Ok(applied)
 }
@@ -125,7 +127,7 @@ pub fn load_nanochat_gpt_from_paths(
 /// geometry, in its meta.
 ///
 /// # Errors
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a set without
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a set without
 /// either file; otherwise as [`load_nanochat_gpt_from_paths`].
 #[cfg(feature = "cache")]
 pub fn load_nanochat_gpt(
@@ -138,8 +140,8 @@ pub fn load_nanochat_gpt(
         META,
     };
     load_nanochat_gpt_from_paths(
-        loaded.expect(META)?,
-        loaded.expect(CHECKPOINT)?,
+        loaded.try_path(META)?,
+        loaded.try_path(CHECKPOINT)?,
         device,
         policy,
     )

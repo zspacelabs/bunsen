@@ -5,7 +5,6 @@ qwen3-asr:
   $description: Qwen's Qwen3-ASR speech recognizers.
   $facet: family
   $requires:
-    - language
     - translate
     - parameters
 fermion:
@@ -47,6 +46,7 @@ fermion:
         text:
           d_ff: 3072
           d_model: 1024
+          dense_layers: []
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
@@ -62,6 +62,7 @@ fermion:
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
+          sparse_step: 1
           tied_head: true
     language:
       - en
@@ -115,6 +116,7 @@ fermion:
         text:
           d_ff: 3072
           d_model: 1024
+          dense_layers: []
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
@@ -130,6 +132,7 @@ fermion:
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
+          sparse_step: 1
           tied_head: true
     language:
       - en
@@ -181,6 +184,7 @@ fermion:
         text:
           d_ff: 3072
           d_model: 1024
+          dense_layers: []
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
@@ -196,6 +200,7 @@ fermion:
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
+          sparse_step: 1
           tied_head: true
     language:
       - en
@@ -228,9 +233,36 @@ qwen:
       processor: processor
       vocabulary: vocabulary
     language:
-      - en
       - zh
-      - "*"
+      - en
+      - yue
+      - ar
+      - de
+      - fr
+      - es
+      - pt
+      - id
+      - it
+      - ko
+      - ru
+      - th
+      - vi
+      - ja
+      - tr
+      - hi
+      - ms
+      - nl
+      - sv
+      - da
+      - fi
+      - pl
+      - cs
+      - fil
+      - fa
+      - el
+      - hu
+      - mk
+      - ro
     parameters: 800000000
     scores:
       wer.en: 6.31
@@ -290,9 +322,36 @@ qwen:
       processor: processor
       vocabulary: vocabulary
     language:
-      - en
       - zh
-      - "*"
+      - en
+      - yue
+      - ar
+      - de
+      - fr
+      - es
+      - pt
+      - id
+      - it
+      - ko
+      - ru
+      - th
+      - vi
+      - ja
+      - tr
+      - hi
+      - ms
+      - nl
+      - sv
+      - da
+      - fi
+      - pl
+      - cs
+      - fil
+      - fa
+      - el
+      - hu
+      - mk
+      - ro
     parameters: 2000000000
     scores:
       wer.en: 5.76

@@ -16,10 +16,10 @@
 //!    [`default_voxtral_factory`](super::pretrained::default_voxtral_factory)
 //!    and a [`ResourceCache`](crate::data::resources::ResourceCache) (features
 //!    `store` and `cache`), or over a model in hand;
-//!    [`with_delay_ms`](super::VoxtralConstruct::with_delay_ms) sets how far
-//!    the text runs behind the audio.
+//!    [`try_with_delay_ms`](super::VoxtralConstruct::try_with_delay_ms) sets
+//!    how far the text runs behind the audio.
 //! 2. A [`VoxtralEngine`] over it, its window set by
-//!    [`with_window_seconds`](VoxtralEngine::with_window_seconds).
+//!    [`try_with_window_seconds`](VoxtralEngine::try_with_window_seconds).
 //! 3. A [`VoxtralStreamDriver`] over the engine and an
 //!    [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy).
 //! 4. One [`VoxtralStreamContext`] per stream, samples in through `write_read`,

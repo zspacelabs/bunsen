@@ -6,7 +6,10 @@ use alloc::{
 };
 
 use burn::{
-    store::burn_pack::Tensor as PackTensor,
+    store::{
+        bridge::from_data,
+        burn_pack::Tensor as PackTensor,
+    },
     tensor::TensorData,
 };
 
@@ -43,7 +46,7 @@ use crate::{
 /// conversion makes it.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// the model has a position embedding the checkpoint has nothing for (no
 /// position embedding); as [`split_rows`], and as
 /// [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to) when the
@@ -53,14 +56,14 @@ pub fn load_openai_clip_tensors(
     tensors: impl IntoIterator<Item = PackTensor>,
 ) -> BunsenResult<NamedTensorsApplied> {
     let pos_embed_len = model.tokens.pos_embed_len().ok_or_else(|| {
-        BunsenError::invalid_resource(
+        BunsenError::malformed(
             "an OpenAI CLIP checkpoint has a position embedding; the model has none",
         )
     })?;
     let mut tensors = split_rows(tensors, &openai_clip_row_splits())?;
     let classes = model.num_classes();
     if classes > 0 {
-        tensors.push(burn::store::bridge::from_data(
+        tensors.push(from_data(
             TensorData::new(vec![0.0f32; classes], [classes]),
             format!("{OPENAI_CLIP_PREFIX}head.bias"),
             None,

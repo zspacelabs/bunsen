@@ -57,6 +57,9 @@ pub trait BunsenMlpMeta {
 /// Swin V2's continuous position bias biases only `linear1`
 /// (`down_bias` `Some(false)`), and `BEiT3`'s sub-LN is a
 /// [`hidden_norm`](Self::hidden_norm).
+///
+/// timm's `Mlp` drops where [`dropout`](Self::dropout) does, and its
+/// `norm_layer` is a [`hidden_norm`](Self::hidden_norm).
 #[derive(Config, Debug)]
 pub struct BunsenMlpConfig {
     /// The input width.
@@ -80,14 +83,14 @@ pub struct BunsenMlpConfig {
     #[config(default = "None")]
     pub down_bias: Option<bool>,
 
-    /// The dropout rate, after the activation and after `linear2` (as
-    /// `timm`'s `Mlp` drops); 0 is none.
+    /// The dropout rate, after the activation and after `linear2`; 0 is
+    /// none.
     #[config(default = 0.0)]
     pub dropout: f64,
 
     /// A norm on the hidden width, after the activation's dropout and before
     /// `linear2`, sized to `d_hidden` whatever feature count it names
-    /// (a sub-LN, timm's `Mlp` with a `norm_layer`); `None` builds none.
+    /// (a sub-LN); `None` builds none.
     #[config(default = "None")]
     pub hidden_norm: Option<BunsenNormalizationConfig>,
 }

@@ -78,24 +78,6 @@ pub struct Qwen3AsrConfig {
     pub projector_activation: BunsenActivationConfig,
 }
 
-impl Qwen3AsrConfig {
-    /// `Qwen/Qwen3-ASR-0.6B`, and `FermionResearch`'s Phonon-1 builds of it.
-    pub fn qwen3_asr_0_6b() -> Self {
-        Self::new(
-            Qwen3AsrAudioEncoderConfig::qwen3_asr_0_6b(),
-            Qwen3ContractConfig::qwen3_0_6b(),
-        )
-    }
-
-    /// `Qwen/Qwen3-ASR-1.7B`.
-    pub fn qwen3_asr_1_7b() -> Self {
-        Self::new(
-            Qwen3AsrAudioEncoderConfig::qwen3_asr_1_7b(),
-            Qwen3ContractConfig::qwen3_1_7b(),
-        )
-    }
-}
-
 impl Qwen3AsrMeta for Qwen3AsrConfig {
     fn audio_token(&self) -> usize {
         self.audio_token
@@ -206,7 +188,7 @@ impl Qwen3Asr {
     /// `[1, ids.len(), d_text]`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the prompt's
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the prompt's
     /// placeholders are not `n`.
     pub fn prompt_embeds(
         &self,
@@ -222,7 +204,7 @@ impl Qwen3Asr {
         );
         let placeholders = ids.iter().filter(|&&t| t == self.audio_token).count();
         if placeholders != n {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "a prompt with {placeholders} audio placeholders for {n} audio frames"
             )));
         }

@@ -3,11 +3,13 @@ use serde_json::Value;
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
 };
 
 /// A `transformers` `config.json`, or one section of it, read field by
-/// field: what a kit maps onto its own config when an `hf:` repo carries
+/// field: what a kit maps onto its own config when a build's files carry
 /// one.
 ///
 /// Every accessor names the field's dotted path in its error, so a repo
@@ -22,13 +24,13 @@ impl TransformersConfigJson {
     /// Parses a `config.json`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it is not a JSON object.
     pub fn parse(json: &str) -> BunsenResult<Self> {
         let value: Value = serde_json::from_str(json)
-            .map_err(|e| BunsenError::invalid_resource("a config.json").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a config.json")?;
         if !value.is_object() {
-            return Err(BunsenError::invalid_resource(
+            return Err(BunsenError::malformed(
                 "a config.json that is not an object",
             ));
         }
@@ -43,18 +45,21 @@ impl TransformersConfigJson {
     /// both. Fields `T` does not name are ignored.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
-    /// with the parser's message, naming the section, when it does not fit
-    /// `T`.
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
+    /// naming the section, with the parser's error as its cause, when it does
+    /// not fit `T`.
     pub fn mirror<T: serde::de::DeserializeOwned>(&self) -> BunsenResult<T> {
-        serde_json::from_value(self.value.clone()).map_err(|e| {
-            let at = if self.path.is_empty() {
-                String::new()
-            } else {
-                format!(" `{}`", self.path)
-            };
-            BunsenError::invalid_resource(format!("config.json{at}")).with_cause(e)
-        })
+        serde_json::from_value(self.value.clone()).or_category_with(
+            BunsenErrorCategory::Malformed,
+            || {
+                let at = if self.path.is_empty() {
+                    String::new()
+                } else {
+                    format!(" `{}`", self.path)
+                };
+                format!("config.json{at}")
+            },
+        )
     }
 
     fn field(
@@ -80,7 +85,7 @@ impl TransformersConfigJson {
         name: &str,
         what: &str,
     ) -> BunsenError {
-        BunsenError::invalid_resource(format!(
+        BunsenError::malformed(format!(
             "config.json: `{}` is missing or not {what}",
             self.field(name)
         ))
@@ -89,7 +94,7 @@ impl TransformersConfigJson {
     /// The object at `name`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// naming the field when it is missing or not an object.
     pub fn section(
         &self,
@@ -285,10 +290,10 @@ impl TransformersConfigJson {
     /// Requires the string at `name` to be `expected`.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the field and both values, when it is another; as
     /// [`str`](Self::str) when it is not a string.
-    pub fn expect_str(
+    pub fn check_str(
         &self,
         name: &str,
         expected: &str,
@@ -308,9 +313,9 @@ impl TransformersConfigJson {
     /// value the kit's model fixes.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the field and both values, when they differ.
-    pub fn expect_eq<T: PartialEq + core::fmt::Debug>(
+    pub fn check_eq<T: PartialEq + core::fmt::Debug>(
         &self,
         name: &str,
         found: T,
@@ -351,29 +356,29 @@ mod tests {
         assert!(c.bool_or("flag", false).unwrap());
         assert!(c.bool_or("absent", true).unwrap());
         assert_eq!(c.usizes("durations").unwrap(), [0, 1, 2]);
-        c.expect_str("model_type", "x").unwrap();
+        c.check_str("model_type", "x").unwrap();
 
         let sub = c.section("sub").unwrap();
         assert_eq!(sub.usize("d").unwrap(), 8);
     }
 
-    /// A `null` required field is `InvalidResource` naming its dotted path;
+    /// A `null` required field is `Malformed` naming its dotted path;
     /// an `expect_*` mismatch is `Unsupported` naming the field and its
-    /// value; a file that is not an object is `InvalidResource`.
+    /// value; a file that is not an object is `Malformed`.
     #[test]
     fn test_field_errors() {
         let c = sample();
         let sub = c.section("sub").unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("`sub.missing`")
             .assert_err(&sub.usize("missing"));
         ErrorMatcher::unsupported()
             .message_contains("`model_type` is \"x\"")
-            .assert_err(&c.expect_str("model_type", "y"));
+            .assert_err(&c.check_str("model_type", "y"));
         ErrorMatcher::unsupported()
             .message_contains("`sub.d` is 8")
-            .assert_err(&sub.expect_eq("d", 8, 16));
-        ErrorMatcher::invalid_resource().assert_err(&TransformersConfigJson::parse("[1]"));
+            .assert_err(&sub.check_eq("d", 8, 16));
+        ErrorMatcher::malformed().assert_err(&TransformersConfigJson::parse("[1]"));
     }
 
     /// The optional accessors: `None` for an absent or `null` field, the
@@ -398,10 +403,10 @@ mod tests {
             8.0
         );
         assert!(c.section_opt("none").unwrap().is_none());
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("`name`")
             .assert_err(&c.f64_opt("name"));
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("`cap`")
             .assert_err(&c.section_opt("cap"));
     }

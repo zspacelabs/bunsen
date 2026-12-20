@@ -52,7 +52,7 @@ impl Qwen3TtsSamplerConfig {
     /// The sampler, never choosing `suppressed`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError), if the repetition
     /// penalty is not positive.
     pub fn try_init(

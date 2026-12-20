@@ -2,7 +2,8 @@
 $description: The Llama checkpoints bunsen knows by name.
 meta:
   $kind: namespace
-  $merge: update
+  $description: Meta, Llama's authors.
+  $facet: publisher
   llama:
     $kind: namespace
     $description: "Meta's Llama 2, 3, 3.1 and 3.2 language models, Llama 3.2 Vision, and Llama Guard
@@ -12,11 +13,21 @@ meta:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     llama:
       $kind: template_class
       $description: "Meta's Llama models: none of them thinks."
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        generation_config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       reasoning: false
       $presets:
         $axes:
@@ -26,6 +37,19 @@ meta:
             $default: no-thinking
         no-thinking:
           $description: "Answer at once: this model doesn't think."
+    llama-chat:
+      $kind: template_class
+      $description: "The chat-tuned Llama models: each with its own chat template."
+      $base: llama
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
     llama-guard:
       $kind: namespace
       $description: "Llama Guard 3: Llama tuned to moderate prompts and responses."
@@ -36,12 +60,6 @@ meta:
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-7b-hf
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -117,16 +135,10 @@ meta:
     llama-2-7b-chat:
       $kind: build
       $description: "Llama 2 7B Chat: dialogue, as the `[INST]` turn format."
-      $template_class: llama
+      $template_class: llama-chat
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-7b-chat-hf
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -208,12 +220,6 @@ meta:
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-13b-hf
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -292,16 +298,10 @@ meta:
     llama-2-13b-chat:
       $kind: build
       $description: "Llama 2 13B Chat: dialogue, as the `[INST]` turn format."
-      $template_class: llama
+      $template_class: llama-chat
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-13b-chat-hf
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -386,12 +386,6 @@ meta:
       $license: Meta Llama 3 Community License
       $origin: https://huggingface.co/meta-llama/Meta-Llama-3-8B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -473,16 +467,10 @@ meta:
     llama-3-8b-instruct:
       $kind: build
       $description: "Llama 3 8B Instruct: dialogue."
-      $template_class: llama
+      $template_class: llama-chat
       $license: Meta Llama 3 Community License
       $origin: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -571,12 +559,6 @@ meta:
       $license: Llama 3.1 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.1-8B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -665,16 +647,10 @@ meta:
     llama-3.1-8b-instruct:
       $kind: build
       $description: "Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K positions."
-      $template_class: llama
+      $template_class: llama-chat
       $license: Llama 3.1 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -771,12 +747,6 @@ meta:
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-1B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -852,16 +822,10 @@ meta:
     llama-3.2-1b-instruct:
       $kind: build
       $description: "Llama 3.2 1B Instruct: multilingual dialogue and tool use."
-      $template_class: llama
+      $template_class: llama-chat
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -945,12 +909,6 @@ meta:
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-3B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -1033,16 +991,10 @@ meta:
     llama-3.2-3b-instruct:
       $kind: build
       $description: "Llama 3.2 3B Instruct: multilingual dialogue and tool use."
-      $template_class: llama
+      $template_class: llama-chat
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1132,16 +1084,10 @@ meta:
         with its categories."
       $join:
         - llama-guard
-      $template_class: llama
+      $template_class: llama-chat
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-Guard-3-1B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1225,16 +1171,10 @@ meta:
         with its categories."
       $join:
         - llama-guard
-      $template_class: llama
+      $template_class: llama-chat
       $license: Llama 3.1 Community License
       $origin: https://huggingface.co/meta-llama/Llama-Guard-3-8B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1329,12 +1269,7 @@ meta:
       $origin: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision
       $contract: mllama-lm
       $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
         preprocessor_config: preprocessor_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -1434,17 +1369,12 @@ meta:
       $kind: build
       $description: "Llama 3.2 11B Vision Instruct: dialogue about images (560-pixel tiles) and
         text."
-      $template_class: llama
+      $template_class: llama-chat
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision-Instruct
       $contract: mllama-lm
       $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
         preprocessor_config: preprocessor_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en

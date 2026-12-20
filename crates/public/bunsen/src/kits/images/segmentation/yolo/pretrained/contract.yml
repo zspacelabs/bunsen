@@ -1,0 +1,19 @@
+# What the yolo_sem kit's loader reads: a released YOLO semantic segmenter, and the geometry its
+# layers are laid out in, which a state dict doesn't carry: stated.
+# Its release file and eval transform are `yolo-dense`'s, its base (ultralytics::interop).
+yolo-semantic-segmenter:
+  $kind: contract
+  $base: yolo-dense
+  $description: >-
+    A YOLO semantic segmenter: an Ultralytics release file (a pickled module, its weights in fp16)
+    in the geometry its build states.
+  $args:
+    geometry:
+      $type: geometry
+      $description: "The network's generation and scale."
+  geometry:
+    $kind: type
+    $description: >-
+      A `YoloSemanticSegmenterContractConfig`, as it serializes: the loader verifies it against the
+      weights.
+    $type: $object

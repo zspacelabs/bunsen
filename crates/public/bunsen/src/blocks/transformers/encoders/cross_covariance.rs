@@ -20,9 +20,11 @@
 //! ## Discussion
 //!
 //! This is `XCiT`'s `XCABlock` and its `blocks`
-//! ([arXiv:2106.09681](https://arxiv.org/abs/2106.09681)). timm runs the
+//! ([El-Nouby et al. 2021][ref:elnouby2021xcit]). timm runs the
 //! sublayers in the order attention, local, feed-forward, with the layer
 //! scales `gamma1`, `gamma3`, `gamma2`.
+//!
+//! [ref:elnouby2021xcit]: https://arxiv.org/abs/2106.09681
 
 use alloc::{
     string::ToString,
@@ -105,7 +107,7 @@ impl ModuleInit<LocalPatchInteraction> for LocalPatchInteractionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a zero width
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a zero width
     /// or an even kernel; as the activation's and the norm's `try_init`.
     fn try_init(
         &self,
@@ -141,9 +143,13 @@ impl ModuleInit<LocalPatchInteraction> for LocalPatchInteractionConfig {
     }
 }
 
-/// The local patch interaction (timm's `LPI`): a depthwise conv over the
-/// token grid, the activation, the norm, a second depthwise conv. Built by
+/// The local patch interaction: a depthwise conv over the token grid, the
+/// activation, the norm, a second depthwise conv. Built by
 /// [`LocalPatchInteractionConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `LPI`; it names the [`norm`](Self::norm) `bn`.
 #[derive(Module, Debug)]
 pub struct LocalPatchInteraction {
     /// The first depthwise conv.
@@ -152,7 +158,7 @@ pub struct LocalPatchInteraction {
     /// The activation.
     pub act: BunsenActivation,
 
-    /// The norm (timm's `bn`).
+    /// The norm.
     pub norm: BunsenNormalization,
 
     /// The second depthwise conv.
@@ -193,6 +199,10 @@ impl LocalPatchInteraction {
 }
 
 /// [`CrossCovarianceBlock`]'s config.
+///
+/// ## Discussion
+///
+/// timm names the layer scales `gamma1`, `gamma3`, `gamma2`.
 #[derive(Config, Debug)]
 pub struct CrossCovarianceBlockConfig {
     /// The attention over channels.
@@ -207,8 +217,7 @@ pub struct CrossCovarianceBlockConfig {
     /// The three sublayers' pre-norms, sized to the width at init.
     pub norm: BunsenNormalizationConfig,
 
-    /// Whether each residual has a per-channel layer scale (timm's
-    /// `gamma1`, `gamma3`, `gamma2`).
+    /// Whether each residual has a per-channel layer scale.
     #[config(default = true)]
     pub layer_scale: bool,
 }
@@ -225,7 +234,7 @@ impl ModuleInit<CrossCovarianceBlock> for CrossCovarianceBlockConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a local
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a local
     /// interaction or feed-forward of another width than the attention's; as
     /// each part's `try_init`.
     fn try_init(
@@ -257,18 +266,25 @@ impl ModuleInit<CrossCovarianceBlock> for CrossCovarianceBlockConfig {
     }
 }
 
-/// A cross-covariance block (timm's `XCABlock`): the attention over
-/// channels, the local patch interaction, the feed-forward, each a pre-norm,
-/// layer-scaled residual. Built by [`CrossCovarianceBlockConfig`].
+/// A cross-covariance block: the attention over channels, the local patch
+/// interaction, the feed-forward, each a pre-norm, layer-scaled residual.
+/// Built by [`CrossCovarianceBlockConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `XCABlock`. Its sublayers are timm's `norm1`, `attn`,
+/// `gamma1` ([`attn`](Self::attn)); `norm3`, `local_mp`, `gamma3`
+/// ([`local`](Self::local)); and `norm2`, `mlp`, `gamma2`
+/// ([`mlp`](Self::mlp)).
 #[derive(Module, Debug)]
 pub struct CrossCovarianceBlock {
-    /// The attention (timm's `norm1`, `attn`, `gamma1`).
+    /// The attention.
     pub attn: ResidualSublayer<CrossCovarianceAttention>,
 
-    /// The local patch interaction (timm's `norm3`, `local_mp`, `gamma3`).
+    /// The local patch interaction.
     pub local: ResidualSublayer<LocalPatchInteraction>,
 
-    /// The feed-forward (timm's `norm2`, `mlp`, `gamma2`).
+    /// The feed-forward.
     pub mlp: ResidualSublayer<TransformerFeedForward>,
 }
 
@@ -334,7 +350,7 @@ impl ModuleInit<CrossCovarianceStack> for CrossCovarianceStackConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no blocks, or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no blocks, or
     /// blocks of different widths; as each block's `try_init`.
     fn try_init(
         &self,
@@ -380,8 +396,12 @@ impl ModuleInit<CrossCovarianceStack> for CrossCovarianceStackConfig {
     }
 }
 
-/// A stack of [`CrossCovarianceBlock`]s over a token grid (timm's `XCiT`
-/// `blocks`). Built by [`CrossCovarianceStackConfig`].
+/// A stack of [`CrossCovarianceBlock`]s over a token grid. Built by
+/// [`CrossCovarianceStackConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `XCiT` `blocks`.
 #[derive(Module, Debug)]
 pub struct CrossCovarianceStack {
     /// The blocks, in order.
@@ -472,7 +492,7 @@ mod tests {
     }
 
     /// A zero width, an even kernel, parts of other widths than the
-    /// attention's, no blocks, and blocks of different widths are `Illegal`;
+    /// attention's, no blocks, and blocks of different widths are `Constraint`;
     /// the stack keeps its input's shape.
     #[test]
     fn test_cross_covariance_refusals() {
@@ -484,7 +504,7 @@ mod tests {
                 "kernel_size",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(field)
                 .assert_err(&config.try_init(&device));
         }
@@ -493,7 +513,7 @@ mod tests {
         let mut narrow_mlp = block(16);
         narrow_mlp.mlp = block(8).mlp;
         for (config, field) in [(narrow_local, "local"), (narrow_mlp, "mlp")] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(field)
                 .assert_err(&config.try_init(&device));
         }
@@ -501,7 +521,7 @@ mod tests {
             CrossCovarianceStackConfig::new(alloc::vec![]),
             CrossCovarianceStackConfig::new(alloc::vec![block(16), block(8)]),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains("layers")
                 .assert_err(&config.try_init(&device));
         }

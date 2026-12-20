@@ -21,14 +21,17 @@ use crate::{
             Fuse,
             GIVEN_NAMESPACE,
             LoadedResourceSet,
+            PYTORCH,
             ResourceCache,
             ResourceSet,
             SAFETENSORS,
         },
     },
     errors::{
+        BunsenBlame,
+        BunsenCause,
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ResultContext,
     },
@@ -61,8 +64,10 @@ use crate::{
 /// A checkpoint scanned to a geometry other than the one its model
 /// promises: the files at a name are not the model the name claims.
 ///
-/// The cause of the [`InvalidResource`](BunsenErrorKind::InvalidResource)
-/// error [`WhisperConstructConfig::scan`] (and so
+/// As a [`BunsenCause`], it is the cause of the
+/// [`Malformed`](BunsenErrorCategory::Malformed) error, blamed on the
+/// [`Resource`](BunsenBlame::Resource), that
+/// [`WhisperConstructConfig::scan`] (and so
 /// [`plan`](ConstructInit::plan)) returns for it. A caller that wants to tell
 /// this apart from a checkpoint it could not read at all finds it with
 /// [`BunsenError::find`]:
@@ -70,8 +75,9 @@ use crate::{
 /// ```
 /// use bunsen::{
 ///     errors::{
+///         BunsenBlame,
 ///         BunsenError,
-///         BunsenErrorKind,
+///         BunsenErrorCategory,
 ///     },
 ///     kits::speech::asr::whisper::{
 ///         WhisperGeometry,
@@ -84,7 +90,9 @@ use crate::{
 ///     WhisperGeometry::openai(80, 51865, 384, 4, 4),
 ///     WhisperGeometry::openai(80, 51865, 512, 6, 6),
 /// ));
-/// assert_eq!(e.kind(), BunsenErrorKind::InvalidResource);
+/// assert_eq!(e.category(), BunsenErrorCategory::Malformed);
+/// assert_eq!(e.blame(), BunsenBlame::Resource);
+/// assert_eq!(e.details(), None);
 /// let mismatch = e.find::<GeometryMismatch>().unwrap();
 /// assert_eq!(mismatch.model, "catalog:openai/tiny");
 /// ```
@@ -129,10 +137,9 @@ impl fmt::Display for GeometryMismatch {
 
 impl Error for GeometryMismatch {}
 
-impl From<GeometryMismatch> for BunsenError {
-    #[track_caller]
-    fn from(error: GeometryMismatch) -> Self {
-        BunsenError::from_cause(BunsenErrorKind::InvalidResource, error)
+impl BunsenCause for GeometryMismatch {
+    fn category(&self) -> BunsenErrorCategory {
+        BunsenErrorCategory::Malformed
     }
 }
 
@@ -153,23 +160,23 @@ pub enum WhisperReader {
     Pytorch,
 
     /// `transformers`' `model.safetensors`, one file or shards with an
-    /// index, with its names: what a Hugging Face repo serves. The reader
+    /// index, with its names. The reader
     /// for any kind starting `safetensors`.
     Safetensors,
 }
 
 impl WhisperReader {
-    /// The reader for a checkpoint of `kind`: `None` and `pytorch…` are
-    /// upstream's `.pt`; `safetensors…` is `transformers`' file, with the
-    /// `store` feature; anything else has no reader here.
+    /// The reader for a checkpoint of `kind`: `None` and
+    /// [`PYTORCH`] are upstream's `.pt`; `safetensors…` is `transformers`'
+    /// file, with the `store` feature; anything else has no reader here.
     ///
     /// # Errors
-    /// [`Unsupported`](BunsenErrorKind::Unsupported) naming the kind, and the
+    /// [`Unsupported`](BunsenErrorCategory::Unsupported) naming the kind, and the
     /// feature when it is the one missing.
     pub fn for_kind(kind: Option<&str>) -> BunsenResult<Self> {
         match kind {
             None => Ok(Self::default()),
-            Some(kind) if kind.starts_with("pytorch") => Ok(Self::default()),
+            Some(PYTORCH) => Ok(Self::default()),
             Some(kind) if kind.starts_with(SAFETENSORS) => Ok(Self::Safetensors),
             Some(kind) => Err(BunsenError::unsupported(format!(
                 "no reader for a {kind:?} checkpoint; the Whisper kit reads PyTorch and safetensors checkpoints"
@@ -182,9 +189,9 @@ impl WhisperReader {
     /// not record.
     ///
     /// # Errors
-    /// [`Lookup`](BunsenErrorKind::Lookup) when `loaded` has no checkpoint;
+    /// [`Absent`](BunsenErrorCategory::Absent) when `loaded` has no checkpoint;
     /// the ecosystem's for files that are not a checkpoint of its layout
-    /// ([`InvalidResource`](BunsenErrorKind::InvalidResource), for the most
+    /// ([`Malformed`](BunsenErrorCategory::Malformed), for the most
     /// part).
     pub fn config(
         self,
@@ -193,7 +200,7 @@ impl WhisperReader {
     ) -> BunsenResult<WhisperApiConfig> {
         match self {
             Self::Pytorch => {
-                openai_whisper::whisper_config_from_path(loaded.expect(CHECKPOINT)?, defaults)
+                openai_whisper::whisper_config_from_path(loaded.try_path(CHECKPOINT)?, defaults)
             }
             Self::Safetensors => transformers::whisper_config_from_headers(
                 &SafetensorsCheckpoint::from_loaded(loaded, CHECKPOINT)?,
@@ -237,7 +244,7 @@ impl WhisperReader {
 ///
 /// [`for_resource_set`](ConstructInit::for_resource_set) chooses the hook
 /// by the checkpoint resource's `format`, through [`WhisperReader::for_kind`]:
-/// a `PyTorch` row gets the `.pt` reader, a Hugging Face row the safetensors
+/// a `PyTorch` row gets the `.pt` reader, a safetensors row the safetensors
 /// one, and a row of a kind neither reads is refused by name rather than
 /// misread. A caller gets this with the deferred model the factory resolves and
 /// never builds it.
@@ -250,10 +257,9 @@ pub struct WhisperConstructConfig {
     /// head size, the front end and the token layout).
     pub defaults: WhisperScanDefaults,
 
-    /// The geometry the checkpoint must scan to, overriding what a row's
-    /// prefab promises. `None`, the default, expects the prefab's geometry
-    /// when the model was named, and accepts whatever is found when it was
-    /// given.
+    /// The geometry the checkpoint must scan to, overriding the one a row
+    /// states. `None`, the default, expects the row's geometry when the model
+    /// was named, and accepts whatever is found when it was given.
     pub expected: Option<WhisperGeometry>,
 }
 
@@ -304,13 +310,13 @@ impl WhisperConstructConfig {
     }
 
     /// The geometry `model` must scan to: the explicit one, else the one
-    /// its row states ([`GEOMETRY`]), else its prefab's when it names one,
-    /// else none. A given bundle promises nothing.
+    /// its row states ([`GEOMETRY`]), else none. A given bundle promises
+    /// nothing.
     ///
     /// # Errors
     /// As [`BuildRef::stated`], when the row's geometry doesn't read as
     /// a [`WhisperGeometry`].
-    pub fn expected_for(
+    pub fn try_geometry_for(
         &self,
         model: &BuildRef,
     ) -> BunsenResult<Option<WhisperGeometry>> {
@@ -325,7 +331,7 @@ impl WhisperConstructConfig {
     ///
     /// # Errors
     /// As [`WhisperReader::config`];
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
+    /// [`Malformed`](BunsenErrorCategory::Malformed), with a
     /// [`GeometryMismatch`] cause naming both geometries, when the files at
     /// that name are not the model it claims to be.
     pub fn scan(
@@ -344,7 +350,7 @@ impl WhisperConstructConfig {
         model: &BuildRef,
         found: &WhisperGeometry,
     ) -> BunsenResult<()> {
-        match self.expected_for(model)? {
+        match self.try_geometry_for(model)? {
             Some(expected) if expected != *found => {
                 Err(GeometryMismatch::new(model.id(), expected, *found).into())
             }
@@ -394,9 +400,9 @@ impl ConstructInit for WhisperConstructConfig {
     ///
     /// A vocabulary size that is not a Whisper layout is the checkpoint's
     /// fault, not the code's: it comes back as
-    /// [`Policy`](BunsenErrorKind::Policy), under a frame naming the model.
-    /// A declared vocabulary the checkpoint does not select is
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource).
+    /// [`Constraint`](BunsenErrorCategory::Constraint)/[`User`](BunsenBlame::User),
+    /// under a frame naming the model. A declared vocabulary the checkpoint
+    /// does not select is [`Malformed`](BunsenErrorCategory::Malformed).
     fn plan(
         &self,
         model: &BuildRef,
@@ -413,7 +419,7 @@ impl ConstructInit for WhisperConstructConfig {
         let ids = *cfg
             .token_layout
             .policy_for_vocab(cfg.vocab_size)
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
             .with_context(|| model.id())?
             .ids();
         let rule = WhisperVocabulary::for_layout(&ids).resource_set();
@@ -425,7 +431,7 @@ impl ConstructInit for WhisperConstructConfig {
                 // served from (a bundle, a mirror) is its own business.
                 let selected = rule.try_get(VOCABULARY)?;
                 if declared.file != selected.file || declared.sha256 != selected.sha256 {
-                    return Err(BunsenError::invalid_resource(format!(
+                    return Err(BunsenError::malformed(format!(
                         "{}: declares the vocabulary {} but the checkpoint's layout selects {}",
                         map.name, declared.file, selected.file
                     )));
@@ -441,7 +447,8 @@ impl ConstructInit for WhisperConstructConfig {
     ///
     /// A layout the checkpoint and the vocabulary disagree on is their
     /// fault, not the code's: it comes back as
-    /// [`Policy`](BunsenErrorKind::Policy), under a frame naming the model.
+    /// [`Constraint`](BunsenErrorCategory::Constraint)/[`User`](BunsenBlame::User),
+    /// under a frame naming the model.
     fn try_init(
         &self,
         model: &BuildRef,
@@ -457,12 +464,12 @@ impl ConstructInit for WhisperConstructConfig {
         let layout = cfg
             .token_layout
             .policy_for_vocab(cfg.vocab_size)
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
             .with_context(|| model.id())?;
         // A model no row describes takes its family's presets by its layout:
         // a multilingual one the `multilingual` family's task axis.
         let family = if layout.ids().is_multilingual() {
-            crate::data::catalog::BuiltinCatalog::get()?
+            crate::data::catalog::ProcessCatalog::get()?
                 .template_presets(MULTILINGUAL_TEMPLATE_CLASS)?
         } else {
             ResolvedPresetSet::default()
@@ -475,7 +482,7 @@ impl ConstructInit for WhisperConstructConfig {
         }
         construct
             .try_validate()
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
             .with_context(|| model.id())?;
         Ok(Arc::new(construct))
     }
@@ -498,7 +505,7 @@ mod tests {
     fn policy(
         spec: &str
     ) -> BunsenResult<crate::kits::support::model_config::ResolvedPresets<WhisperPolicy>> {
-        default_whisper_factory()?.resolve_presets(spec, &WhisperPolicy::default())
+        default_whisper_factory().resolve_presets(spec, &WhisperPolicy::default())
     }
 
     /// The multilingual rows transcribe by default and translate by name;
@@ -517,7 +524,7 @@ mod tests {
 
         for row in ["openai/tiny.en", "openai/large-v3-turbo"] {
             assert!(policy(row).unwrap().presets.is_empty(), "{row}");
-            ErrorMatcher::lookup()
+            ErrorMatcher::absent()
                 .message_contains("no preset `translate`")
                 .assert_err(&policy(&format!("{row}[translate]")));
         }
@@ -574,7 +581,7 @@ mod tests {
             let hook = WhisperConstructConfig::for_resource_set(&map).unwrap();
             assert!(matches!(hook.reader, WhisperReader::Pytorch));
 
-            map.resources.get_mut(CHECKPOINT).unwrap().format = Some("pytorch fp16".to_string());
+            map.resources.get_mut(CHECKPOINT).unwrap().format = Some(PYTORCH.to_string());
             let hook = WhisperConstructConfig::for_resource_set(&map).unwrap();
             assert!(matches!(hook.reader, WhisperReader::Pytorch));
 
@@ -614,7 +621,7 @@ mod tests {
                 &DeferredBuild::<WhisperConstructConfig>::from_resource_set(map),
             );
 
-            ErrorMatcher::lookup().assert_err(&WhisperConstructConfig::for_resource_set(
+            ErrorMatcher::absent().assert_err(&WhisperConstructConfig::for_resource_set(
                 &ResourceSet::new("empty"),
             ));
         }

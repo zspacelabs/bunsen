@@ -1,6 +1,6 @@
 //! # `ResNeSt`
 //!
-//! `ResNeSt` ([arXiv:2004.08955](https://arxiv.org/abs/2004.08955)), with
+//! `ResNeSt` ([Zhang et al. 2020][ref:zhang2020resnest]), with
 //! the checkpoints `timm` publishes: the authors' `ImageNet`-1k weights, and
 //! `GluonCV`'s for the 14- and 26-layer nets. A `ResNeSt` is a `ResNet`
 //! whose bottlenecks split their middle conv into `radix` attended splits,
@@ -8,12 +8,11 @@
 //! striding units downsample by an average pool.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`ResNeStContractConfig`]'s prefabs name the geometries, by timm's
-//! architecture names, generated from timm's own entrypoints
-//! (`tools/gen_resnet_kin_prefabs.py`), and
-//! [`default_resnest_factory`](pretrained::default_resnest_factory) is the
-//! index of timm's hub repos (`timm/resnest50d.in1k`), and loads any other of
-//! the prefabs' architectures as `hf:timm/<repo>`.
+//! The built-in catalog's architecture classes, each a
+//! [`ResNeStContractConfig`], name the geometries, by timm's architecture
+//! names, generated from timm's own entrypoints
+//! (by `tools/gen_resnet_kin_prefabs.py`, a script in git history at 56c79ebb), and [`default_resnest_factory`](pretrained::default_resnest_factory) is the
+//! index of timm's hub repos (`timm/resnest50d.in1k`).
 //!
 //! # The model
 //!
@@ -28,6 +27,8 @@
 //!
 //! The model's parameter paths are the conv net's own; [`interop`] maps
 //! timm's names onto them ([`resnest_rekey`](interop::timm::resnest_rekey)).
+//!
+//! [ref:zhang2020resnest]: https://arxiv.org/abs/2004.08955
 
 pub mod pretrained;
 

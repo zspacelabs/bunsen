@@ -6,9 +6,8 @@ use crate::{
     data::builds::{
         BuildFactory,
         BuildProvider,
-        HfProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Sortformer kit's name: its rows' `kit` tag.
@@ -35,17 +34,12 @@ pub const SORTFORMER_CATALOG_CONTRACT: &str = "sortformer-diarizer";
 /// The name [`default_sortformer_factory`] loads when a caller names none.
 pub const DEFAULT_SORTFORMER_MODEL: &str = "nvidia/sortformer/nemotron-3-diarization";
 
-/// Sortformer's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in `transformers`' layout (its
-/// safetensors checkpoint, one file or shards, and its `config.json`), or one
-/// holding a `NeMo` `.nemo` alone.
+/// Sortformer's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_sortformer_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
-            SORTFORMER_CATALOG_CONTRACT,
-        )),
-        Arc::new(HfProvider::new().with_archive_checkpoint(".nemo", NEMO)),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(SORTFORMER_CATALOG_CONTRACT),
+    )]
 }
 
 /// Sortformer's factory over [`default_sortformer_providers`], building
@@ -55,11 +49,13 @@ pub fn default_sortformer_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`SortformerConstruct`](crate::kits::speech::diarization::sortformer::SortformerConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_sortformer_factory() -> BunsenResult<BuildFactory<SortformerConstructConfig>> {
-    BuildFactory::new().with_providers(default_sortformer_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_sortformer_factory() -> BuildFactory<SortformerConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_sortformer_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -76,12 +72,12 @@ mod tests {
             ("nvidia/diar_streaming_sortformer_4spk-v2", NEMO),
             ("nvidia/diar_streaming_sortformer_4spk-v2.1", NEMO),
         ] {
-            let map = crate::data::catalog::BuiltinCatalog::get()
+            let map = crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build(name)
                 .unwrap()
                 .resource_set();
-            map.validate().unwrap();
+            map.validate();
             let checkpoint = map.get(CHECKPOINT).unwrap();
             assert!(checkpoint.is_pinned(), "{name}");
             assert_eq!(checkpoint.urls().len(), 1, "{name}");
@@ -89,7 +85,7 @@ mod tests {
             assert_eq!(checkpoint.format.as_deref(), Some(kind), "{name}");
         }
 
-        let factory = default_sortformer_factory().unwrap();
+        let factory = default_sortformer_factory();
         assert_eq!(
             factory.ids(),
             [
@@ -98,7 +94,7 @@ mod tests {
                 "catalog:nvidia/sortformer/diar_streaming_sortformer_4spk-v2.1",
             ]
         );
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         for (spec, name) in [
             (
                 DEFAULT_SORTFORMER_MODEL,

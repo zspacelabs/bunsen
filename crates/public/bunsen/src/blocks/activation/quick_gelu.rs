@@ -9,12 +9,13 @@ use burn::{
 pub const QUICK_GELU_GAIN: f64 = 1.702;
 
 /// `x · sigmoid(1.702 x)`, elementwise: a sigmoid approximation of `GELU`
-/// (timm's `QuickGELU`), a layer with no parameters, the activation seam's
+/// a layer with no parameters, the activation seam's
 /// [`QuickGelu`](super::BunsenActivationConfig::QuickGelu) kind.
 ///
 /// ## Discussion
 ///
-/// `OpenAI` CLIP's approximation of `GELU` is this one.
+/// `OpenAI` CLIP's approximation of `GELU` is this one; timm names it
+/// `QuickGELU`.
 #[derive(Module, Debug, Default)]
 pub struct QuickGelu;
 

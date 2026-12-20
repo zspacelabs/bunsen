@@ -61,7 +61,32 @@ $contracts:
       $kind: contract
       $description: "Its geometry stated."
       $args: { geometry: { $type: geometry } }
+  timm-classifier:
+    $kind: contract
+    $abstract: true
+    $description: "What every timm image classifier's loader reads."
+    $resources:
+      config: { $format: [json], $optional: true }
+  beit-classifier:
+    $kind: contract
+    $base: timm-classifier               # it extends the abstract contract, under its own name
+    $description: "A BEiT image classifier."
+    $resources:
+      checkpoint: { $format: [safetensors, pytorch] }
 ```
+
+It also declares the resource formats, in a `$formats` section: each format's description and the
+file names it takes (`*` matches any run). Every resource's `$format`, and every contract slot's, is
+one of them; a probe binds a slot to the file whose name one of its formats takes.
+
+```yaml
+$formats:
+  safetensors: { $description: "A safetensors file.", $files: ["*.safetensors"] }
+  tokenizer.json: { $description: "A tokenizers tokenizer.", $files: [tokenizer.json] }
+```
+
+Only the base catalog declares `$contracts` and `$formats`, and it declares both (either may be
+empty).
 
 - **An entry** is a map with `$kind`, under its segment. Its name is its path of keys: nesting
   is the only placement.
@@ -74,10 +99,24 @@ $contracts:
 - **A contract** is a signature. `$resources` are slots a build binds to resources (a slot's
   `$format` lists what it takes), and `$args` are slots a build binds to values (a slot's
   `$type` says what they are); either may be `$optional`. A child contract is a variant: it
-  adds slots to its parent's. An `$abstract` contract can't be named by a build.
+  adds slots to its parent's. A top-level contract may extend an `$abstract` one, its
+  `$base`: it has the base's slots, and adds its own, as a variant does, under its own name;
+  so kits whose loaders read the same slots share them, and each kit's contract keeps its
+  name. An `$abstract` contract can't be named by a build.
 - **A build** names its contract with `$contract` (or inherits its template class's, the
   nearest in the chain), binds the resource slots in `$resources` and the argument slots in
-  `$args`. Template classes bind slots too; the build's override the chain's.
+  `$args`. Template classes bind slots too, root first: a lower class's or the build's
+  resource binding replaces the one above it, and its argument merges over the one above it,
+  a map key by key and anything else (a list, a scalar, `null`) whole. So a class states the
+  `geometry` keys its builds share, and each build the ones it alone has.
+  A class's resource binding is a reference, which resolves where the class is written (so
+  every build of the class shares that resource), or `$own`: each build's own resource of the
+  slot's name, its child (`$resources: { checkpoint: $own }`). So a family's class states the
+  slots its builds bind to their own files, and a build binds only the ones it alone has. A
+  build with no resource of that name leaves an optional slot unbound (it doesn't ship that
+  file), and is refused for a required one.
+- **`$license` and `$origin`** say whose terms a build's checkpoint is under and where it comes
+  from, for a person. A build states them, or takes the nearest class's in its chain.
 - **`$presets`** holds `$common` (a patch every selection keeps), `$axes` (axis uses, keyed by
   the axis), `$default`, and the presets, keyed by name.
 - **Foreign documents are data:** a preset's `$patch` and `$common` keep the model's own keys.
@@ -89,10 +128,10 @@ The set of kinds is closed:
 | kind | what it is |
 |---|---|
 | `namespace` | A plain group: a naming scope, and a membership. |
-| `contract` | A loader's signature, in `$contracts`: `$resources` and `$args` slots, variants nested in it, and `$abstract`. Every build names one, and carries a `contract` tag naming it. |
+| `contract` | A loader's signature, in `$contracts`: `$resources` and `$args` slots, variants nested in it, `$abstract`, and a `$base` it extends. Every build names one, and carries a `contract` tag naming it. |
 | `release` | A group whose members are releases of one sequence. A build joins it as `{$group, $released}`, and `latest` orders the members by time. It holds no children. |
 | `build` | Something we can build. It names a `$template_class` and a `$contract`, and has tags, presets, and the slots it binds. It can hold its own resources, tags and axes, and a table of its other `$revisions`. |
-| `template_class` | A preamble that builds inherit along a chain of `$base` classes, ending at `template_class_root`. It may sit in a namespace, but its placement confers no membership. |
+| `template_class` | A preamble that builds inherit along a chain of `$base` classes, ending at `template_class_root`: memberships, tags, presets, probes, a contract and its bound slots (a shared resource, or each build's `$own`), a `$license` and an `$origin`. It may sit in a namespace, but its placement confers no membership. |
 | `tag` | A declared tag, with a `$type`. No tag is undeclared. |
 | `type` | A named type: a `$description` and a `$type` expression. It sits in a namespace or in `$contracts`. |
 | `axis` | A registered preset axis. A `bool` axis `X` has the members `X` and `no-X`, with a negation between them; a `categorical` axis has declared `$members` and no negation. An axis is also its own tag's declaration. |
@@ -151,8 +190,11 @@ may not change what an earlier catalog's reference resolves to: a name nearer to
 it names would capture it, and is refused. Only a `replace` changes an entry. A template
 class's references resolve where the class is written, not where its builds are.
 
-**Memberships** are declared only by the member, through its naming scope and `$join`. They
-are transitive. A template class's `$join` applies to every build of the class.
+**Memberships** are declared only by the member, through its naming scope and `$join`. A
+member of a group by naming is in its naming scope's groups too, and in what each of them joins.
+A `$join` puts the member in the joined group and in what that group joins, but not in the joined
+group's naming scope: a build that joins the family `qwen/qwen3` is not, by that, in the
+publisher `qwen`. A template class's `$join` applies to every build of the class.
 
 **Presets** fold down the chain, root first. A preset with an inherited preset's name meets
 it by its `$merge`: `update` (the default) merges its patch over the inherited one, `replace`
@@ -161,6 +203,14 @@ takes its place, and `deny` refuses it. A use of an axis
 the presets of the dropped members are pruned. An offer of one member is a fixed mode. The
 tags implied by the axes used (`thinking: always | switch | never`) and by the facets
 (`family: qwen/qwen3`) are computed, never written.
+
+**Probes** read a build's files for its presets' values: `$probes` on a template class is a
+list of `{$probe, $resource, $into, $token?}`, each a probe by name, the slot of the file it reads,
+and where its findings go (`$common`, or presets by name). A build's probes are the nearest in its
+chain that states any; each reads a slot of the build's contract. The catalog's builder runs them
+as it builds a layer, skipping one whose slot the build binds nothing to, and a tool runs a class's
+over a build it probes. A source build may state its own `$probes`, which the builder runs and
+strips.
 
 ## The stack
 

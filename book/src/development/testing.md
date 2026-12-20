@@ -33,7 +33,12 @@ against `performance_device()` compares the CPU with itself.
 **Always test with a backend feature**, such as `--features wgpu`. A crate
 whose own backend features should move `performance_device()` must forward
 them to bunsen (`wgpu = ["bunsen/wgpu"]`); enabling only `burn/wgpu` leaves
-it on the CPU. [`performance_device`](bunsen::support::testing::performance_device#the-cpu-fallback-is-silent)
+it on the CPU, and without bunsen's own cube kernels, which each of bunsen's
+accelerator features turns on (`cube-kernels`). Burn's fusion goes through
+bunsen too (`bunsen/fusion`), which registers those kernels with it;
+`burn/fusion` turned on directly beside a bunsen accelerator feature fails to
+build.
+[`performance_device`](bunsen::support::testing::performance_device#the-cpu-fallback-is-silent)
 documents the selection order and the fallback, and STYLE.md's
 [Backend selection](https://github.com/zspacelabs/bunsen/blob/main/STYLE.md#backend-selection)
 has the rule.

@@ -15,7 +15,10 @@ use crate::{
             ResourceCache,
         },
     },
-    errors::BunsenResult,
+    errors::{
+        BunsenResult,
+        WithOkOrPanic,
+    },
     kits::speech::asr::whisper::{
         WhisperApiConfig,
         WhisperConstruct,
@@ -38,13 +41,15 @@ use crate::{
 /// checkpoint on disk is not the factory's: it is a given map through
 /// [`DeferredBuild::from_resource_set`], which gets its hook the same way. A
 /// caller with a provider of its own, a mirror say, adds it with
-/// [`with_provider`](BuildFactory::with_provider).
+/// [`try_with_provider`](BuildFactory::try_with_provider).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_whisper_factory() -> BunsenResult<BuildFactory<WhisperConstructConfig>> {
-    BuildFactory::new().with_providers(default_whisper_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_whisper_factory() -> BuildFactory<WhisperConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_whisper_providers())
+        .ok_or_panic()
 }
 
 impl DeferredBuild<WhisperConstructConfig> {
@@ -85,7 +90,10 @@ mod tests {
             builds::{
                 BuildRef,
                 CATALOG,
-                testing::ListsNothing,
+                testing::{
+                    toy_build,
+                    toy_catalog,
+                },
             },
             cache::BunsenDiskCacheOptions,
             resources::{
@@ -97,13 +105,12 @@ mod tests {
         kits::speech::asr::whisper::pretrained::{
             CHECKPOINT,
             WHISPER_KIT,
-            WhisperReader,
         },
     };
 
     /// An offline cache under `dir`: nothing fetched, nothing reported.
     fn offline_cache_in(dir: &std::path::Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -116,18 +123,15 @@ mod tests {
     }
 
     /// The default factory is the catalog provider, serving the kit, with
-    /// every id qualified and upstream's aliases honoured, then Hugging
-    /// Face, which lists nothing.
+    /// every id qualified and upstream's aliases honoured.
     #[test]
     fn test_the_defaults_register() {
-        let factory = default_whisper_factory().unwrap();
+        let factory = default_whisper_factory();
         assert_eq!(factory.kit(), WHISPER_KIT);
         assert_eq!(factory.providers()[0].name(), "catalog");
         assert_eq!(factory.provider(CATALOG).unwrap().name(), "catalog");
         assert_eq!(factory.provider(CATALOG).unwrap().ids().len(), 12);
-        assert_eq!(factory.providers().last().unwrap().name(), "hf");
-        assert!(factory.provider("hf").unwrap().ids().is_empty());
-        assert_eq!(factory.providers().len(), 2);
+        assert_eq!(factory.providers().len(), 1);
         assert_eq!(factory.ids().len(), 12);
 
         let (provider, large) = factory.lookup("large").unwrap();
@@ -139,8 +143,8 @@ mod tests {
             factory.lookup("catalog:openai/tiny").unwrap().1.name,
             "openai/whisper/tiny"
         );
-        ErrorMatcher::lookup().assert_err(&factory.lookup("nobody:base"));
-        ErrorMatcher::lookup().assert_err(&factory.lookup("gigantic"));
+        ErrorMatcher::absent().assert_err(&factory.lookup("nobody:base"));
+        ErrorMatcher::absent().assert_err(&factory.lookup("gigantic"));
     }
 
     /// A spec resolves to a deferred row, by ref, bare name or alias, with
@@ -148,7 +152,7 @@ mod tests {
     /// factory knows, and becomes a deferred model on its own.
     #[test]
     fn test_resolve_names_and_aliases() {
-        let factory = default_whisper_factory().unwrap();
+        let factory = default_whisper_factory();
         let dir = tempfile::tempdir().unwrap();
         let cache = offline_cache_in(dir.path());
 
@@ -179,7 +183,7 @@ mod tests {
         let file = dir.path().join("ckpt.pt");
         std::fs::write(&file, b"x").unwrap();
         let spec = file.to_str().unwrap();
-        ErrorMatcher::lookup().assert_err(&factory.resolve(spec, &cache));
+        ErrorMatcher::absent().assert_err(&factory.resolve(spec, &cache));
         let given = DeferredBuild::<WhisperConstructConfig>::from_resource_set(ResourceSet::given(
             spec, CHECKPOINT, &file,
         ))
@@ -187,63 +191,37 @@ mod tests {
         assert_eq!(given.id(), spec);
         assert!(given.model.build().is_none());
 
-        ErrorMatcher::lookup().assert_err(&factory.resolve("openai/gigantic", &cache));
-
-        // A Hugging Face ref is resolved through the cache: offline, with
-        // no listing cached, it is refused naming the ref; the index alone
-        // does not answer it; a bare `org/repo` never reaches the hub.
-        ErrorMatcher::policy()
-            .display_contains("hf:openai/whisper-tiny")
-            .assert_err(&factory.resolve("hf:openai/whisper-tiny", &cache));
-        ErrorMatcher::policy().assert_err(&factory.lookup("hf:openai/whisper-tiny"));
-        ErrorMatcher::lookup().assert_err(&factory.lookup("openai/whisper-tiny"));
-        ErrorMatcher::illegal().assert_err(&factory.lookup("hf:whisper-tiny"));
+        ErrorMatcher::absent().assert_err(&factory.resolve("openai/gigantic", &cache));
+        ErrorMatcher::absent().assert_err(&factory.lookup("hf:openai/whisper-tiny"));
     }
 
-    /// A provider that lists nothing joins the defaults: its refs answer
-    /// qualified, the bare names still only reach the tables, and the
-    /// listing is unchanged.
+    /// A provider of a caller's own joins the defaults: its builds answer
+    /// qualified and bare, after the catalog's.
     #[test]
     fn test_a_plugin_joins_the_defaults() {
-        let hub = Arc::new(ListsNothing::default());
-        let defaults = default_whisper_providers().len();
-        let factory = default_whisper_factory()
-            .unwrap()
-            .with_provider(hub.clone())
-            .unwrap();
-        assert_eq!(factory.providers().len(), defaults + 1);
-        assert_eq!(
-            factory.ids().len(),
-            factory.providers()[..defaults]
-                .iter()
-                .map(|p| p.ids().len())
-                .sum::<usize>()
+        let mine = toy_catalog(
+            "mine",
+            &format!(
+                "m:\n  $kind: namespace\n  $description: \"Mine.\"\n{}",
+                toy_build("whisper-mine", "")
+            ),
         );
+        let defaults = default_whisper_providers().len();
+        let factory = default_whisper_factory().try_with_provider(mine).unwrap();
+        assert_eq!(factory.providers().len(), defaults + 1);
+        assert_eq!(factory.ids().len(), 13);
 
-        let (provider, row) = factory.lookup("hub:openai/whisper-base").unwrap();
-        assert_eq!(provider, "hub");
-        assert_eq!(row.name, "hub/openai/whisper-base");
+        let (provider, row) = factory.lookup("mine:m/whisper-mine").unwrap();
+        assert_eq!(provider, "mine");
+        assert_eq!(row.name, "m/whisper-mine");
+        assert_eq!(factory.lookup("whisper-mine").unwrap().0, "mine");
         assert_eq!(factory.lookup("base").unwrap().0, "catalog");
-        assert_eq!(hub.lookups(), 1, "a bare name never reached the hub");
-
-        // The hub's rows are safetensors: resolving one chooses the
-        // safetensors reader, with its feature, before anything is read;
-        // without the feature it is refused naming the feature.
-        let dir = tempfile::tempdir().unwrap();
-        let resolved = factory.resolve("hub:openai/whisper-base", &offline_cache_in(dir.path()));
-        assert!(matches!(
-            resolved.unwrap().config.reader,
-            WhisperReader::Safetensors
-        ));
     }
 
     /// Registering the defaults twice is the error a duplicate name is.
     #[test]
     fn test_the_defaults_have_no_duplicate() {
-        ErrorMatcher::illegal().assert_err(
-            &default_whisper_factory()
-                .unwrap()
-                .with_providers(default_whisper_providers()),
-        );
+        ErrorMatcher::constraint()
+            .assert_err(&default_whisper_factory().try_with_providers(default_whisper_providers()));
     }
 }

@@ -6,9 +6,8 @@ use crate::{
     data::builds::{
         BuildFactory,
         BuildProvider,
-        HfProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Parakeet kit's name: its rows' `kit` tag.
@@ -41,17 +40,12 @@ pub const PARAKEET_CATALOG_CONTRACT: &str = "parakeet-asr";
 /// The name [`default_parakeet_factory`] loads when a caller names none.
 pub const DEFAULT_PARAKEET_MODEL: &str = "fermion/phonon-2";
 
-/// Parakeet's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in `transformers`' layout (its
-/// safetensors checkpoint, one file or shards, its `config.json`, and its
-/// `tokenizer.json` as the vocabulary).
+/// Parakeet's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_parakeet_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
-            PARAKEET_CATALOG_CONTRACT,
-        )),
-        Arc::new(HfProvider::new().with_extra_file(VOCABULARY, "tokenizer.json", TOKENIZER_JSON)),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(PARAKEET_CATALOG_CONTRACT),
+    )]
 }
 
 /// Parakeet's factory over [`default_parakeet_providers`], building through
@@ -61,11 +55,13 @@ pub fn default_parakeet_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`ParakeetConstruct`](crate::kits::speech::asr::parakeet::ParakeetConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_parakeet_factory() -> BunsenResult<BuildFactory<ParakeetConstructConfig>> {
-    BuildFactory::new().with_providers(default_parakeet_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_parakeet_factory() -> BuildFactory<ParakeetConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_parakeet_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -78,7 +74,7 @@ mod tests {
     /// names.
     #[test]
     fn test_rows_are_pinned_and_named() {
-        let factory = default_parakeet_factory().unwrap();
+        let factory = default_parakeet_factory();
         crate::kits::support::pretrained::testing::assert_rows_pinned(&factory, &[], None);
         assert_eq!(
             factory.ids(),
@@ -87,7 +83,7 @@ mod tests {
                 "catalog:nvidia/parakeet-tdt-0.6b-v3"
             ]
         );
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         for spec in [
             DEFAULT_PARAKEET_MODEL,
             "phonon-2",

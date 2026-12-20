@@ -16,14 +16,14 @@ use crate::errors::{
 ///
 /// Read one with [`unpack_audit_probe_event_data!`], which states the whole
 /// map as a pattern. The functions beside this type,
-/// [`assert_exact_data_keys`], [`take_one`], [`take_fixed`] and [`take_any`],
+/// [`check_exact_data_keys`], [`take_one`], [`take_fixed`] and [`take_any`],
 /// are what the macro expands to. They are public because the expansion
 /// calls them from the caller's crate; use the macro rather than them.
 ///
 /// [`unpack_audit_probe_event_data!`]: crate::audit::unpack_audit_probe_event_data
 pub type EventDataView<'a> = HashMap<&'a str, Vec<&'a TensorData>>;
 
-/// Assert that `view` contains every key in `keys`, and no others.
+/// Checks that `view` contains every key in `keys`, and no others.
 ///
 /// Keys absent from `view` are reported by the `take_*` functions; this
 /// reports keys present in `view` but not declared by the pattern. Together
@@ -35,10 +35,10 @@ pub type EventDataView<'a> = HashMap<&'a str, Vec<&'a TensorData>>;
 /// * `keys` - the complete set of keys declared by the pattern.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if `view` holds any undeclared key. The error has
 /// a frame naming `target`.
-pub fn assert_exact_data_keys(
+pub fn check_exact_data_keys(
     target: &str,
     view: &EventDataView<'_>,
     keys: &[&str],
@@ -115,7 +115,7 @@ fn get_values<'v, 'x>(
 /// * `key` - the key to take.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if `key` is absent, or is not bound to exactly one
 /// value. The error has a frame naming `target`.
 pub fn take_one<'x>(
@@ -138,7 +138,7 @@ pub fn take_one<'x>(
 /// * `key` - the key to take.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if `key` is absent, or is not bound to exactly `K`
 /// values. The error has a frame naming `target`.
 pub fn take_fixed<'x, const K: usize>(
@@ -161,7 +161,7 @@ pub fn take_fixed<'x, const K: usize>(
 /// * `key` - the key to take.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if `key` is absent. The error has a frame naming
 /// `target`.
 pub fn take_any<'x>(
@@ -199,7 +199,7 @@ pub fn take_any<'x>(
 /// [`BunsenResult`] of an array of unpacked structs, one per target.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`](crate::errors::ValueMismatch) cause, if any target's data
 /// map does not match the pattern exactly. The error has a frame naming the
 /// target expression: ``unpacking `&event` ``.
@@ -223,7 +223,7 @@ macro_rules! __unpack_audit_probe_event_data {
             V: $crate::audit::AuditProbeEventView,
         {
             let view = $crate::audit::AuditProbeEventView::data_map_view(event);
-            $crate::audit::assert_exact_data_keys(
+            $crate::audit::check_exact_data_keys(
                 target,
                 &view,
                 &[$(::core::stringify!($name)),+],
@@ -276,7 +276,7 @@ mod tests {
         AuditProbeEvent {
             header: AuditProbeEventHeader::new(None, None, None),
             params: AuditProbeEventParams::AssertTensorApproxEx {
-                tolerance: ToleranceDesc::of::<f32>(Default::default()).unwrap(),
+                tolerance: ToleranceDesc::of::<f32>(Default::default()),
             },
             data,
         }
@@ -334,7 +334,7 @@ mod tests {
         let stub = AuditProbeEventStub {
             header: AuditProbeEventHeader::new(None, None, None),
             params: AuditProbeEventParams::AssertTensorApproxEx {
-                tolerance: ToleranceDesc::of::<f32>(Default::default())?,
+                tolerance: ToleranceDesc::try_of::<f32>(Default::default())?,
             },
             data: HashMap::from([("data".to_string(), vec![&a])]),
         };
@@ -356,7 +356,7 @@ mod tests {
             ("grad".to_string(), vec![a.clone()]),
         ]));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame(text::eq("unpacking `&e`"))
             .message_contains("unexpected event data keys [\"grad\"]")
             .message_contains("pattern declares [\"data\"]")
@@ -371,7 +371,7 @@ mod tests {
         let a = TensorData::from([1, 2, 3]);
         let e = event(HashMap::from([("data".to_string(), vec![a.clone()])]));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame(text::eq("unpacking `&e`"))
             .message_contains("missing event data key `grad`")
             .message_contains("present keys [\"data\"]")
@@ -388,11 +388,11 @@ mod tests {
             vec![a.clone(), a.clone()],
         )]));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .message_contains("key `data` has 2 values, expected 1")
             .assert_err(&unpack_audit_probe_event_data!([&e], { data }));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .message_contains("key `data` has 2 values, expected 3")
             .assert_err(&unpack_audit_probe_event_data!([&e], { data: [3] }));
     }
@@ -404,7 +404,7 @@ mod tests {
         let good = event(HashMap::from([("data".to_string(), vec![a.clone()])]));
         let bad = event(HashMap::from([("other".to_string(), vec![a.clone()])]));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame(text::eq("unpacking `&bad`"))
             .display_contains("unpacking `&bad`: ")
             .assert_err(&unpack_audit_probe_event_data!([&good, &bad], { data }));

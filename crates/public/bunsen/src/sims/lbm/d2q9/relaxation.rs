@@ -112,7 +112,7 @@ impl RelaxationParam {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the value is out of range, or NaN.
     pub fn try_validate(&self) -> BunsenResult<()> {
         match *self {
@@ -192,18 +192,18 @@ mod tests {
             RelaxationParam::Tau(0.49),
             RelaxationParam::Tau(f64::NAN),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .has_cause::<ConstraintError>()
                 .assert_err(&bad.try_validate());
         }
     }
 
-    /// A tau below 0.5 is refused as `Illegal`, naming `tau` and its range.
+    /// A tau below 0.5 is refused as `Constraint`, naming `tau` and its range.
     #[test]
     fn test_bad_tau() {
         let relaxation = RelaxationParam::Tau(0.49);
-        ErrorMatcher::illegal()
-            .constraint("RelaxationParam", "tau")
+        ErrorMatcher::constraint()
+            .constraint_on("RelaxationParam", "tau")
             .message_contains("0.49 is outside [0.5, +inf)")
             .assert_err(&relaxation.try_validate());
     }

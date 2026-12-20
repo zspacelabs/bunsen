@@ -14,7 +14,6 @@ use crate::{
             models::vision_encoder::{
                 ClassAttentionBlockConfig,
                 ClassAttentionTailConfig,
-                VisionEncoderStackConfig,
                 VisionEncoderStructureConfig,
             },
         },
@@ -42,7 +41,7 @@ use crate::{
 /// its MLP, the patch tokens passing through), and the final norm follows
 /// them.
 #[derive(Config, Debug)]
-pub struct CaitContractConfig {
+pub struct CaiTContractConfig {
     /// The `ViT` it is: its sizes, norm, pool and head, with a class token
     /// (which joins in the tail) and the final norm (which follows the tail).
     pub vit: ViTContractConfig,
@@ -57,7 +56,7 @@ pub struct CaitContractConfig {
     pub class_mlp_ratio: f64,
 }
 
-impl ToStructureConfig for CaitContractConfig {
+impl ToStructureConfig for CaiTContractConfig {
     type Structure = VisionEncoderStructureConfig;
 
     /// The `ViT`'s structure with talking heads in every layer, its class
@@ -68,7 +67,7 @@ impl ToStructureConfig for CaitContractConfig {
     /// # Errors
     ///
     /// As the `ViT`'s lowering;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a `ViT` with
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `ViT` with
     /// no class token, with prefix tokens past it, with no final norm, or
     /// whose pool normalises (`fc_norm`): the tail brings the class token and
     /// the final norm.
@@ -77,7 +76,7 @@ impl ToStructureConfig for CaitContractConfig {
         let refuse = |field: &'static str,
                       why: &'static str|
          -> BunsenResult<VisionEncoderStructureConfig> {
-            Err(ConstraintError::custom("CaitContractConfig", field, why).into())
+            Err(ConstraintError::custom("CaiTContractConfig", field, why).into())
         };
         if !vit.class_token || vit.reg_tokens != 0 {
             return refuse(
@@ -92,12 +91,10 @@ impl ToStructureConfig for CaitContractConfig {
             );
         }
         if self.class_depth == 0 {
-            return Err(ConstraintError::zero_or_empty("CaitContractConfig", "class_depth").into());
+            return Err(ConstraintError::zero_or_empty("CaiTContractConfig", "class_depth").into());
         }
         let mut structure = vit.try_to_structure()?;
-        let VisionEncoderStackConfig::Decoder(stack) = &mut structure.stack else {
-            unreachable!("a ViT's transformer is a decoder stack");
-        };
+        let stack = structure.stack.try_decoder_mut()?;
         for layer in &mut stack.layers {
             if let TokenMixerConfig::Attention(attn) = &mut layer.attn {
                 attn.talking_heads = true;
@@ -154,7 +151,7 @@ mod tests {
     #[serial]
     fn test_lowering() {
         let device = cpu_device();
-        let config = CaitContractConfig::new(tiny());
+        let config = CaiTContractConfig::new(tiny());
         let model: VisionEncoderModel = config.init(&device);
         assert!(model.tokens.cls_token.is_none());
         assert!(model.tokens.pos_embed.is_some());
@@ -171,7 +168,7 @@ mod tests {
         assert_eq!(model.n_prefix(), 1);
         assert!(model.head.fc_norm.is_none());
 
-        let avg = CaitContractConfig::new(
+        let avg = CaiTContractConfig::new(
             tiny()
                 .with_global_pool(TokenPoolKind::Avg)
                 .with_fc_norm(Some(false)),
@@ -182,31 +179,31 @@ mod tests {
     }
 
     /// The tail brings the class token and the final norm: a `ViT` without
-    /// them, or with other prefix tokens or a pool's norm, is `Illegal`.
+    /// them, or with other prefix tokens or a pool's norm, is `Constraint`.
     #[test]
     fn test_refusals() {
-        for (vit, message) in [
+        for (vit, field) in [
             (
                 tiny()
                     .with_class_token(false)
                     .with_global_pool(TokenPoolKind::Avg),
-                "brings one class token",
+                "vit.class_token",
             ),
-            (tiny().with_reg_tokens(2), "brings one class token"),
-            (tiny().with_final_norm(false), "the final norm follows"),
+            (tiny().with_reg_tokens(2), "vit.class_token"),
+            (tiny().with_final_norm(false), "vit.final_norm"),
             (
                 tiny().with_global_pool(TokenPoolKind::Avg),
-                "the final norm follows",
+                "vit.final_norm",
             ),
         ] {
-            ErrorMatcher::illegal()
-                .message_contains(message)
-                .assert_err(&CaitContractConfig::new(vit).try_to_structure());
+            ErrorMatcher::constraint()
+                .constraint_on("CaiTContractConfig", field)
+                .assert_err(&CaiTContractConfig::new(vit).try_to_structure());
         }
-        ErrorMatcher::illegal()
-            .message_contains("class_depth")
+        ErrorMatcher::constraint()
+            .constraint_on("CaiTContractConfig", "class_depth")
             .assert_err(
-                &CaitContractConfig::new(tiny())
+                &CaiTContractConfig::new(tiny())
                     .with_class_depth(0)
                     .try_to_structure(),
             );

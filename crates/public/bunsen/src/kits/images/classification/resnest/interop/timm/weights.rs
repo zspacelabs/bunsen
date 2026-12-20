@@ -1,14 +1,32 @@
 //! Loading a timm `ResNeSt` checkpoint.
 
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::resnest_rekey;
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
     burner::module::CanonicalKeys,
-    data::formats::NamedTensorsApplied,
+    data::{
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
-    kits::images::classification::resnet::interop::torchvision::ResNetStateLayout,
+    kits::{
+        images::classification::{
+            resnest::{
+                ResNeStContractConfig,
+                pretrained::CHECKPOINT,
+            },
+            resnet::interop::torchvision::ResNetStateLayout,
+        },
+        support::interop::load_checkpoint_placed,
+    },
 };
 
 /// Loads tensors named as timm's `ResNeSt` state dict into `model`:
@@ -38,14 +56,14 @@ pub fn load_resnest_tensors(
 /// [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
 #[cfg(feature = "cache")]
 pub fn load_resnest(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::resnest::ResNeStContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    loaded: &LoadedResourceSet,
+    config: &ResNeStContractConfig,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<ConvNetModel> {
-    crate::kits::support::interop::load_checkpoint_placed(
+    load_checkpoint_placed(
         loaded,
-        crate::kits::images::classification::resnest::pretrained::CHECKPOINT,
+        CHECKPOINT,
         config,
         device,
         policy,

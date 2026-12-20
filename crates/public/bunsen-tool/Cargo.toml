@@ -1,6 +1,6 @@
 [package]
 name = "bunsen-tool"
-description = "bunsen's models on the command line: speech to text (Parakeet, Qwen3-ASR, Voxtral Realtime, Whisper) and who spoke when (Sortformer), text to speech (ZONOS3, Qwen3-TTS), chat (Qwen3, Qwen3.5, Gemma, nanochat) and typed decisions (Laya). The chat driver is also a library, `bunsen_tool::chat`."
+description = "bunsen's models on the command line: speech to text (Parakeet, Qwen3-ASR, Voxtral Realtime, Whisper) and who spoke when (Sortformer), text to speech (ZONOS3, Qwen3-TTS), chat (Qwen3, Qwen3.5, Gemma, Llama, nanochat, OLMoE), text continuation, typed decisions (Laya), image classification, detection, segmentation and depth, and depth over a video's frames (Video Depth Anything). The chat driver is also a library, `bunsen_tool::language::chat`."
 publish = true
 authors.workspace = true
 edition.workspace = true
@@ -23,17 +23,18 @@ workspace = true
 
 [features]
 default = ["speech", "live", "webhook", "mqtt"]
-## `asr`: speech to text and diarization (`bunsen_tool::asr`); `tts`: text to
-## speech (`bunsen_tool::tts`), its text normalized by Zyphra's normalizer. On
+## `speech`: speech to text and diarization (`bunsen_tool::speech::transcribe`,
+## `bunsen_tool::speech::diarize`), and text to speech
+## (`bunsen_tool::speech::speak`), its text normalized by Zyphra's normalizer. On
 ## bunsen's speech kits.
 speech = [
     "bunsen/speech",
     "bunsen/zyphra-textnorm",
 ]
 ## The host's audio devices through its audio API (`cpal`; on Linux it links ALSA,
-## `libasound2-dev`), and Ctrl-C as a clean stop: the microphone for `asr live`,
-## `asr family <family> live` and `tts collect-voice --record`, a speaker for
-## `tts run --play`.
+## `libasound2-dev`), and Ctrl-C as a clean stop: the microphone for `speech transcribe live`,
+## `speech transcribe live --family <family>` and `speech speak collect-voice --record`, a speaker for
+## `speech speak run --play`.
 live = ["speech", "dep:cpal", "dep:ctrlc", "dep:tempfile"]
 ## `--publish` to a `webhook` target: each record POSTed as JSON (`ureq`).
 webhook = ["speech", "dep:ureq"]
@@ -48,6 +49,19 @@ metal = ["bunsen-app/metal"]
 vulkan = ["bunsen-app/vulkan"]
 ## Make `--device wgpu` available.
 wgpu = ["bunsen-app/wgpu"]
+## burn's fusion on the cube backends (`--features vulkan,fusion`), through
+## bunsen's `fusion`; not `burn/fusion`, which fails to build beside a backend.
+fusion = ["bunsen-app/fusion"]
+## `video depth run` on a video file (`clip.mp4`), its frames decoded by an
+## `ffmpeg` binary on the `PATH` (bunsen's `ffmpeg`); without it, a video's
+## frames are read from image files. With `preview`, `video depth live`'s
+## camera.
+ffmpeg = ["bunsen/ffmpeg"]
+## A preview window (`minifb`: X11 on Linux, `libX11` loaded at run time,
+## through Xwayland in a Wayland session; Cocoa on macOS; Win32 on Windows),
+## and Ctrl-C as a clean stop: with `ffmpeg`, `video depth live` shows a
+## camera's depth as it captures.
+preview = ["dep:minifb", "dep:ctrlc"]
 
 [dependencies]
 burn = { workspace = true }
@@ -56,8 +70,9 @@ burn = { workspace = true }
 #
 # Without bunsen's defaults: the kits, the checkpoint readers (`store`), the
 # cache every command loads through, `indicatif`'s progress bar on every
-# weights transfer, and the tokenizers every chat family, `decide` and Whisper
-# read text through (`tokenizer`). `speech` adds the speech kits.
+# weights transfer, the tokenizers every chat family, `decide` and Whisper
+# read text through (`tokenizer`), and `catalog-build`, which `probe` builds
+# an extension with. `speech` adds the speech kits.
 bunsen = { version = "0.47.0", path = "../bunsen", default-features = false, features = [
     "kits",
     "store",
@@ -65,12 +80,14 @@ bunsen = { version = "0.47.0", path = "../bunsen", default-features = false, fea
     "indicatif",
     "tokenizer",
     "images",
+    "catalog-build",
 ] }
 bunsen-app = { version = "0.47.0", path = "../bunsen-app" }
 clap = { workspace = true, features = ["derive"] }
 cpal = { workspace = true, optional = true }
 ctrlc = { workspace = true, optional = true }
 log = { workspace = true }
+minifb = { workspace = true, optional = true }
 # Qwen3's chat template renders through `minijinja`, with Python's string
 # methods (`minijinja-contrib`'s `pycompat`); a map keeps its keys' order, as
 # a Python dict does (Llama Guard 3's categories).
@@ -79,17 +96,20 @@ minijinja-contrib = { version = "2", features = ["pycompat"] }
 rumqttc = { version = "0.25.1", default-features = false, optional = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+# `images detect run --masks` writes its mask PNGs.
+image = { workspace = true }
 # `images embed run` writes its features as safetensors.
 safetensors = { workspace = true }
-# "did you mean?" on a failed lookup.
-strsim = { workspace = true }
 # YAML, for `--format yml`.
 serde-saphyr = { workspace = true, features = ["serialize"] }
-# The recording's scratch directory, for `tts collect-voice --record`.
+# The recording's scratch directory, for `speech speak collect-voice --record`.
 tempfile = { workspace = true, optional = true }
 time = { workspace = true }
 ureq = { workspace = true, optional = true }
 
 [dev-dependencies]
 bunsen = { path = "../bunsen", features = ["testing"] }
+# The committed clip `video depth run`'s tests decode. Path only: an
+# unpublished dev-dependency is dropped from the published manifest.
+bunsen-test-images = { path = "../../dev/bunsen-test-images" }
 tempfile = { workspace = true }

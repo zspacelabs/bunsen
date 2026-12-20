@@ -1,8 +1,8 @@
 //! # `RegNet`
 //!
 //! The `RegNet` family of image models (`RegNetX` and `RegNetY`,
-//! [arXiv:2003.13678](https://arxiv.org/abs/2003.13678); `RegNetZ`,
-//! [arXiv:2103.06877](https://arxiv.org/abs/2103.06877); and timm's
+//! [Radosavovic et al. 2020][ref:radosavovic2020]; `RegNetZ`,
+//! [Dollár et al. 2021][ref:dollar2021]; and timm's
 //! pre-activation `RegNetV`), with the checkpoints `timm` publishes: pycls's,
 //! torchvision's v2, timm's own, and the large `SEER` and `SWAG` towers. A
 //! `RegNet` is a `3x3` stem and four stages of bottleneck units whose `3x3`
@@ -13,12 +13,11 @@
 //! quantized to a geometric one.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`RegNetContractConfig`]'s prefabs name the geometries, by timm's
-//! architecture names, generated from timm's own configs
-//! (`tools/gen_regnet_prefabs.py`), and
-//! [`default_regnet_factory`](pretrained::default_regnet_factory) is the
-//! index of timm's hub repos (`timm/regnety_032.ra_in1k`), and loads any
-//! other of the prefabs' architectures as `hf:timm/<repo>`.
+//! The built-in catalog's architecture classes, each a
+//! [`RegNetContractConfig`], name the geometries, by timm's architecture names,
+//! generated from timm's own configs (by `tools/gen_regnet_prefabs.py`, a
+//! script in git history at 56c79ebb), and [`default_regnet_factory`](pretrained::default_regnet_factory) is the
+//! index of timm's hub repos (`timm/regnety_032.ra_in1k`).
 //!
 //! # The model
 //!
@@ -41,6 +40,9 @@
 //! of its architectures with hub weights. Missing today:
 //!
 //! * group norm (`regnety_040_sgn`, which has no hub weights)
+//!
+//! [ref:dollar2021]: https://arxiv.org/abs/2103.06877
+//! [ref:radosavovic2020]: https://arxiv.org/abs/2003.13678
 
 pub mod pretrained;
 

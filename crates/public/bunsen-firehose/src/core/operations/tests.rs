@@ -113,9 +113,9 @@ fn test_bad_input_data_type() {
     let env = Arc::new(MapOpEnvironment::from_operators(vec![add_operator_op_binding()]).unwrap())
         as Arc<dyn FirehoseOperatorEnvironment>;
 
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("'x' expected type")
-        .assert_err(&OperationRunner::new_for_plan(
+        .assert_err(&OperationRunner::try_new_for_plan(
             Arc::new(schema.clone()),
             Arc::new(schema.build_plans[0].clone()),
             env.as_ref(),
@@ -141,9 +141,9 @@ fn test_bad_output_data_type() {
 
     let env = MapOpEnvironment::from_operators(vec![add_operator_op_binding()]).unwrap();
 
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("'result' expected type")
-        .assert_err(&OperationRunner::new_for_plan(
+        .assert_err(&OperationRunner::try_new_for_plan(
             Arc::new(schema.clone()),
             Arc::new(schema.build_plans[0].clone()),
             &env,
@@ -156,7 +156,7 @@ fn test_environment_operator_lookup() {
 
     assert!(env.lookup_operator_factory(ADD).is_ok());
 
-    ErrorMatcher::lookup()
+    ErrorMatcher::absent()
         .cause(predicate("a missing \"nope\"", |l: &LookupError| {
             l.key == "nope"
                 && l.problem == LookupProblem::Missing
@@ -164,7 +164,7 @@ fn test_environment_operator_lookup() {
         }))
         .assert_err(&env.lookup_operator_factory("nope").map(|_| ()));
 
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .cause(predicate("a duplicate ADD", |l: &LookupError| {
             l.key == ADD && l.problem == LookupProblem::Duplicate
         }))
@@ -191,7 +191,7 @@ fn test_simple_op() -> BunsenResult<()> {
 
     let env = MapOpEnvironment::from_operators(vec![add_operator_op_binding()]).unwrap();
 
-    let runner = OperationRunner::new_for_plan(
+    let runner = OperationRunner::try_new_for_plan(
         Arc::new(schema.clone()),
         Arc::new(schema.build_plans[0].clone()),
         &env,
@@ -297,7 +297,7 @@ fn test_plan_rejects_clashing_output_column() {
     ]);
     let before = schema.clone();
 
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .display_contains("duplicate column \"c\"")
         .assert_err(&plan_add_to(&mut schema, "c"));
     assert_eq!(schema, before);
@@ -311,7 +311,7 @@ fn test_plan_rejects_non_identifier_output_column() {
     ]);
     let before = schema.clone();
 
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .display_contains("Invalid identifier: 'not an ident'")
         .assert_err(&plan_add_to(&mut schema, "not an ident"));
     assert_eq!(schema, before);

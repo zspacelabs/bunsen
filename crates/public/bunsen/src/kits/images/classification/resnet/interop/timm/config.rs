@@ -4,27 +4,41 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         classification::resnet::ResNetContractConfig,
-        support::timm::interop::TimmModelConfigMirror,
+        support::timm::interop::{
+            TimmModelConfigMirror,
+            timm_architecture,
+        },
     },
 };
 
-/// The [`ResNetContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`resnet50`, `resnet50_gn`, …), with its class
+/// The [`ResNetContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`resnet50`, `resnet50_gn`, …), with its class
 /// count and its global pool.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of (`resnest50d`, …), a headless model
-/// (0 classes), or a pool timm's `SelectAdaptivePool2d` names but the head
-/// doesn't build (`''`, no pool).
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
+/// architecture the kit has no architecture class of (`resnest50d`, …), a
+/// headless model (0 classes), or a pool timm's `SelectAdaptivePool2d` names
+/// but the head doesn't build (`''`, no pool).
 pub fn resnet_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<ResNetContractConfig> {
-    use crate::kits::images::support::timm::interop::{
-        timm_conv_global_pool,
-        timm_prefab,
-    };
-    let mut contract: ResNetContractConfig = timm_prefab(config, "resnet")?;
+    let contract: ResNetContractConfig = timm_architecture(config, "resnet-classifier")?;
+    try_with_resnet_timm_config(contract, config)
+}
+
+/// `contract`, an architecture's geometry, with a timm `config.json`'s
+/// per-weights settings onto it: its classes and its pool. The architecture's
+/// geometry is its template class's, in the catalog.
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
+/// the kit can't take.
+pub fn try_with_resnet_timm_config(
+    mut contract: ResNetContractConfig,
+    config: &TimmModelConfigMirror,
+) -> BunsenResult<ResNetContractConfig> {
+    use crate::kits::images::support::timm::interop::timm_conv_global_pool;
     if let Some(pool) = timm_conv_global_pool(config, "resnet")? {
         contract.global_pool = pool;
     }

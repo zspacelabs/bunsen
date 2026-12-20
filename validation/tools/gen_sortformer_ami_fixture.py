@@ -30,7 +30,7 @@ stores. Recorded per preset:
             post-processing gives without filtering (onset = offset = 0.5),
             against the RTTM, collar 0.25 s per side, overlap scored
 
-Output: `validation/models/sortformer-model-validation/testdata/ami_reference.json`.
+Output: `validation/models/diarization-model-validation/testdata/sortformer/sortformer/ami_reference.json`.
 """
 
 import json
@@ -45,7 +45,7 @@ from nemo.collections.asr.models import SortformerEncLabelModel
 from nemo.collections.asr.parts.utils.vad_utils import binarization_vectorized
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/sortformer-model-validation/testdata/ami_reference.json"
+OUT = ROOT / "validation/models/diarization-model-validation/testdata/sortformer/sortformer/ami_reference.json"
 
 # (chunk_len, chunk_right_context, fifo_len, spkcache_update_period, spkcache_len): bunsen's
 # `SortformerStreamingConfig::nemotron_*` presets.

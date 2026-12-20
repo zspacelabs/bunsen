@@ -23,7 +23,7 @@
 //!
 //! ```ignore
 //! let batcher = FirehoseExecutorBatcher::new(
-//!     Arc::new(SequentialBatchExecutor::new(schema.clone(), env.clone())?),
+//!     Arc::new(SequentialBatchExecutor::try_new(schema.clone(), env.clone())?),
 //!     Arc::new(MyInputAdapter::new(schema.clone())),
 //!     Arc::new(MyOutputAdapter::default()),
 //! );

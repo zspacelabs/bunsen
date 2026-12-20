@@ -60,13 +60,13 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
     /// A driver of `engine` under `emission`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the policy
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the policy
     /// would never decode (neither `window_full` nor `endpoint`), drafts on
     /// an interval without `endpoint` (whose gate is what says speech is in
     /// progress), or drafts on a zero interval (with a [`ConstraintError`]
-    /// cause); [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported)
+    /// cause); [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported)
     /// for [`CommitRule::Agreement`].
-    pub fn new(
+    pub fn try_new(
         engine: E,
         emission: EmissionPolicy,
     ) -> BunsenResult<Self> {
@@ -122,10 +122,10 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
     /// one without.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the model or the filter runs at a rate
     /// other than the engine's, or the filter's chunk is not the model's.
-    pub fn with_vad(
+    pub fn try_with_vad(
         mut self,
         vad: Arc<dyn VoiceActivityModel>,
         filter: VoiceActivityFilterConfig,
@@ -176,10 +176,10 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
     /// attributed from what the diarizer has finalized so far.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the diarizer runs at a rate other than
     /// the engine's.
-    pub fn with_speakers(
+    pub fn try_with_speakers(
         mut self,
         model: Arc<dyn SpeakerActivityModel>,
         attribution: Arc<dyn SpeakerAttribution>,
@@ -187,7 +187,7 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
         let rate = self.sample_rate();
         if model.sample_rate() != rate {
             return Err(ConstraintError::new(
-                "AsrStreamDriver::with_speakers",
+                "AsrStreamDriver::try_with_speakers",
                 "",
                 Rule::Relation {
                     lhs: (
@@ -267,19 +267,19 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
     /// * `level` - which frames each window's level covers.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the clock
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the clock
     /// does not run at the engine's [`sample_rate`](Self::sample_rate) (with
     /// a [`ConstraintError`] cause), or if the emission policy wants
     /// endpoints and no VAD was attached; as the engine's
-    /// [`new_features`](AsrEngine::new_features).
-    pub fn new_context(
+    /// [`try_new_features`](AsrEngine::try_new_features).
+    pub fn try_new_context(
         &self,
         clock: StreamClock,
         level: LevelPolicy,
     ) -> BunsenResult<AsrStreamContext<E>> {
         if clock.rate() != self.sample_rate() {
             return Err(ConstraintError::new(
-                "AsrStreamDriver::new_context",
+                "AsrStreamDriver::try_new_context",
                 "",
                 Rule::Relation {
                     lhs: ("clock.rate()".into(), clock.rate().to_string()),
@@ -293,21 +293,21 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
             .into());
         }
         if self.emission.triggers.endpoint && self.vad.is_none() {
-            return Err(BunsenError::illegal(
-                "the endpoint trigger needs a voice-activity model; attach one with with_vad",
+            return Err(BunsenError::constraint(
+                "the endpoint trigger needs a voice-activity model; attach one with try_with_vad",
             ));
         }
-        AsrStreamContext::init(self.clone(), clock, level)
+        AsrStreamContext::try_init(self.clone(), clock, level)
     }
 }
 
-/// `lhs == rhs`, as [`AsrStreamDriver::with_vad`] refuses it.
+/// `lhs == rhs`, as [`AsrStreamDriver::try_with_vad`] refuses it.
 fn must_equal(
     lhs: (&str, usize),
     rhs: (&str, usize),
 ) -> BunsenError {
     ConstraintError::new(
-        "AsrStreamDriver::with_vad",
+        "AsrStreamDriver::try_with_vad",
         "",
         Rule::Relation {
             lhs: (lhs.0.into(), lhs.1.to_string()),

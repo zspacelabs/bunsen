@@ -46,14 +46,14 @@ impl ImageLabelSet {
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for an empty
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for an empty
     /// synset list, a blank synset line, a lemma line without a tab, or a
     /// synset the lemma table does not name.
     pub fn try_parse(
         synsets: &str,
         lemmas: Option<&str>,
     ) -> BunsenResult<Self> {
-        let invalid = |message: String| BunsenError::invalid_resource(message);
+        let invalid = |message: String| BunsenError::malformed(message);
         let synsets: Vec<String> = synsets.lines().map(str::to_string).collect();
         if synsets.is_empty() {
             return Err(invalid("an empty synset list".to_string()));
@@ -90,16 +90,14 @@ impl ImageLabelSet {
     /// id, with no lemmas (`COCO`'s `person`, `bicycle`, …).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for no names, or a blank name.
     pub fn try_from_names(names: Vec<String>) -> BunsenResult<Self> {
         if names.is_empty() {
-            return Err(BunsenError::invalid_resource("an empty class-name list"));
+            return Err(BunsenError::malformed("an empty class-name list"));
         }
         if let Some(i) = names.iter().position(|n| n.trim().is_empty()) {
-            return Err(BunsenError::invalid_resource(format!(
-                "a blank class name at {i}"
-            )));
+            return Err(BunsenError::malformed(format!("a blank class name at {i}")));
         }
         Ok(Self {
             synsets: names,
@@ -193,10 +191,62 @@ pub fn imagenet_subset_for(num_classes: usize) -> Option<&'static str> {
     }
 }
 
+/// The `ImageNet` label sets the built-in catalog holds, by their class
+/// count: each a subset of [`imagenet_subset_for`]'s, as the catalog's
+/// `synsets` resource of its name. A timm head of one of these counts
+/// predicts that set's classes.
+pub const IMAGENET_LABEL_SETS: &[(usize, &str)] = &[
+    (1000, "/imagenet/synsets-1k"),
+    (11221, "/imagenet/synsets-21k-miil"),
+    (11821, "/imagenet/synsets-12k"),
+    (21843, "/imagenet/synsets-21k-goog"),
+];
+
+/// The built-in catalog's lemma table: the readable names of every
+/// [`IMAGENET_LABEL_SETS`] set's synsets.
+pub const IMAGENET_LABEL_NAMES: &str = "/imagenet/lemmas";
+
+/// The built-in catalog's label set ([`IMAGENET_LABEL_SETS`]) for a head of
+/// `num_classes` classes, if it holds one.
+pub fn imagenet_label_set(num_classes: usize) -> Option<&'static str> {
+    IMAGENET_LABEL_SETS
+        .iter()
+        .find(|(n, _)| *n == num_classes)
+        .map(|(_, set)| *set)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::{
+        data::catalog::{
+            CatalogName,
+            ProcessCatalog,
+            builtin_stack,
+        },
+        errors::testing::ErrorMatcher,
+    };
+
+    /// Each label set is a resource of the built-in catalog, named for its
+    /// class count's `ImageNet` subset; so is the lemma table.
+    #[test]
+    fn test_the_imagenet_label_sets_are_the_catalogs() {
+        let stack = builtin_stack().unwrap();
+        for &(classes, set) in IMAGENET_LABEL_SETS {
+            let subset = imagenet_subset_for(classes).unwrap();
+            assert_eq!(
+                set.strip_prefix("/imagenet/synsets-"),
+                subset.strip_prefix("imagenet-"),
+                "{set}"
+            );
+            let name = CatalogName::parse(&set[1..]).unwrap();
+            assert!(stack.declaration(&name).is_some(), "{set}");
+        }
+        let lemmas = CatalogName::parse(&IMAGENET_LABEL_NAMES[1..]).unwrap();
+        assert!(stack.declaration(&lemmas).is_some());
+        assert_eq!(imagenet_label_set(11821), Some("/imagenet/synsets-12k"));
+        assert_eq!(imagenet_label_set(21841), None);
+    }
 
     /// Without a lemma table a label set has no names, and a class's name is
     /// its synset.
@@ -218,11 +268,11 @@ mod tests {
     }
 
     /// A refusal names the flaw: an empty synset list, a blank synset line, a
-    /// lemma line without a tab, and a synset with no lemmas are each an
-    /// `InvalidResource`.
+    /// lemma line without a tab, and a synset with no lemmas are each a
+    /// `Malformed`.
     #[test]
     fn test_try_parse_rejects_bad_files() {
-        let invalid = || ErrorMatcher::invalid_resource();
+        let invalid = || ErrorMatcher::malformed();
         invalid()
             .message_contains("an empty synset list")
             .assert_err(&ImageLabelSet::try_parse("", None));
@@ -238,7 +288,7 @@ mod tests {
     }
 
     /// A bad label file's refusal is framed with the file's path; a missing
-    /// file is a `Lookup` refusal.
+    /// file is an `Absent` refusal.
     #[test]
     fn test_try_from_files_frames_the_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -246,10 +296,10 @@ mod tests {
         std::fs::write(&synsets, "n1\n").unwrap();
         let lemmas = dir.path().join("lemmas.txt");
         std::fs::write(&lemmas, "n2\ttwo\n").unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .frame_contains("synsets.txt")
             .assert_err(&ImageLabelSet::try_from_files(&synsets, Some(&lemmas)));
-        ErrorMatcher::lookup().assert_err(&ImageLabelSet::try_from_files(
+        ErrorMatcher::absent().assert_err(&ImageLabelSet::try_from_files(
             dir.path().join("missing"),
             None::<&Path>,
         ));
@@ -259,7 +309,7 @@ mod tests {
     /// table, by those names.
     #[test]
     fn test_the_builtin_catalog_has_the_imagenet_label_files() {
-        let catalog = crate::data::catalog::BuiltinCatalog::get().unwrap();
+        let catalog = ProcessCatalog::get().unwrap();
         for (name, file) in [
             ("imagenet/synsets-1k", "imagenet_synsets.txt"),
             ("imagenet/lemmas", "imagenet_synset_to_lemma.txt"),

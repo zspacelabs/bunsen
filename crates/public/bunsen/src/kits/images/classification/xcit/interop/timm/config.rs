@@ -9,25 +9,39 @@ use crate::{
         BunsenResult,
     },
     kits::images::{
-        classification::xcit::XcitContractConfig,
+        classification::xcit::XCiTContractConfig,
         support::timm::interop::{
             TimmModelConfigMirror,
-            timm_prefab,
+            timm_architecture,
         },
     },
 };
 
-/// The [`XcitContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`xcit_small_12_p16_224`, …), with the config's
+/// The [`XCiTContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`xcit_small_12_p16_224`, …), with the config's
 /// classes (0 for a headless tower), its pool, and its input size.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of, a pool other than the class
-/// token's or the patch tokens' mean, or an input that isn't square or has
-/// other channels than the architecture's.
-pub fn xcit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<XcitContractConfig> {
-    let mut contract: XcitContractConfig = timm_prefab(config, "xcit")?;
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
+/// architecture the kit has no architecture class of, a pool other than the
+/// class token's or the patch tokens' mean, or an input that isn't square or
+/// has other channels than the architecture's.
+pub fn xcit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<XCiTContractConfig> {
+    let contract: XCiTContractConfig = timm_architecture(config, "xcit-classifier")?;
+    try_with_xcit_timm_config(contract, config)
+}
+
+/// `contract`, an architecture's geometry, with a timm `config.json`'s
+/// per-weights settings onto it: its classes, its pool and its input size. The
+/// architecture's geometry is its template class's, in the catalog.
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
+/// the kit can't take.
+pub fn try_with_xcit_timm_config(
+    mut contract: XCiTContractConfig,
+    config: &TimmModelConfigMirror,
+) -> BunsenResult<XCiTContractConfig> {
     let architecture = config.architecture.as_str();
     if let Some(pool) = config.global_pool.as_deref() {
         contract.global_pool = match TokenPoolKind::from_timm(pool) {

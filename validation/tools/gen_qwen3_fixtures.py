@@ -22,7 +22,7 @@ Run once; commit the outputs. Regenerating is not part of CI.
 Pinned versions used to produce the committed fixtures:
     transformers 5.19.0, torch 2.14.1+cpu, onnxruntime 1.31.0, numpy 2.5.4, tokenizers 0.23.3
 
-Outputs, under `validation/models/qwen3-model-validation/testdata/`:
+Outputs, under `validation/models/generation-model-validation/testdata/lm_decoder/qwen3/`:
 
 `onnx_reference.json`
     The published graph run once by onnxruntime (CPU, graph optimizations off) on fixed ids:
@@ -69,7 +69,6 @@ With `--long`, for each of `LONG_ROWS` (`qwen3-0.6b`, `qwen3-4b`, `qwen3-8b`), o
 """
 
 import json
-import random
 import pathlib
 import sys
 
@@ -79,14 +78,22 @@ import torch
 from safetensors import safe_open
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "validation/models/qwen3-model-validation/testdata"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from lm_fixture import (  # noqa: E402
+    NEW_TOKENS,
+    PROMPT,
+    decode,
+    f32_bf16_decodes,
+    ledger_conversation,
+    prefill_logits,
+    record,
+)
 
-N_RECORDED = 2048
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+OUT = ROOT / "validation/models/generation-model-validation/testdata/lm_decoder/qwen3"
+
 N_LAYERS = 28
 ONNX_IDS = [9707, 11, 1879, 0, 151643, 13, 576, 6722, 315, 9625, 374]
-PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
-NEW_TOKENS = 32
 ROWS = ["qwen3-0.6b", "qwen3-1.7b", "qwen3-4b", "qwen3-4b-instruct-2507"]
 BF16_ROWS = ["qwen3-8b"]
 SMOKE_ROWS = ["qwen3-30b-a3b"]
@@ -95,18 +102,6 @@ LONG_ROWS = ["qwen3-0.6b", "qwen3-4b", "qwen3-8b"]
 LONG_NEW_TOKENS = 48
 LONG_MIN_POSITIONS = 2048
 LONG_SEED = 20261103
-
-
-def record(x) -> dict:
-    flat = np.asarray(x, dtype=np.float64).reshape(-1)
-    stride = max(1, flat.size // N_RECORDED)
-    return {
-        "shape": list(np.shape(x)),
-        "sum": float(flat.sum()),
-        "abs_sum": float(np.abs(flat).sum()),
-        "stride": stride,
-        "samples": [float(v) for v in flat[::stride]],
-    }
 
 
 def onnx_reference(onnx_dir: pathlib.Path) -> dict:
@@ -154,104 +149,31 @@ def head_distance(hf_dir: pathlib.Path) -> float:
     return float((head - embed).abs().max())
 
 
+def load(hf_dir: pathlib.Path, dtype):
+    return AutoModelForCausalLM.from_pretrained(hf_dir, dtype=dtype).eval()
+
+
 def greedy(row: str, hf_dir: pathlib.Path, dtype=torch.float32, new_tokens: int = NEW_TOKENS) -> dict:
     tok = AutoTokenizer.from_pretrained(hf_dir)
-    model = AutoModelForCausalLM.from_pretrained(hf_dir, dtype=dtype).eval()
+    model = load(hf_dir, dtype)
     prompt_ids = tok(PROMPT, add_special_tokens=False)["input_ids"]
-    ids, margins = [], []
-    with torch.no_grad():
-        out = model(input_ids=torch.tensor([prompt_ids]), use_cache=True)
-        last = out.logits[0, -1].float()
-        last_logits = last.numpy()[None]
-        past = out.past_key_values
-        for _ in range(new_tokens):
-            top = torch.topk(last, 2)
-            ids.append(int(top.indices[0]))
-            margins.append(float(top.values[0] - top.values[1]))
-            out = model(input_ids=torch.tensor([[ids[-1]]]), past_key_values=past, use_cache=True)
-            last, past = out.logits[0, -1].float(), out.past_key_values
-    entry = {
-        "prompt": PROMPT,
-        "prompt_ids": prompt_ids,
-        "ids": ids,
-        "text": tok.decode(ids),
-        "margins": margins,
-        "last_logits": record(last_logits),
-    }
-    print(row, entry["text"][:80].replace("\n", " "), "min margin", min(margins))
+    entry, _ = decode(model, tok, prompt_ids, new_tokens)
+    entry = {"prompt": PROMPT, "prompt_ids": prompt_ids, **entry}
+    print(row, entry["text"][:80].replace("\n", " "), "min margin", min(entry["margins"]))
     return entry
-
-
-def ledger_conversation(items: int) -> list[dict]:
-    """A conversation over a generated ledger of `items` lines: the ledger, two questions
-    answered from it, then a last question for the model, about lines far behind it."""
-    rng = random.Random(LONG_SEED)
-    materials = ["copper", "steel", "oak", "brass", "nylon", "cedar", "glass", "rubber",
-                 "cotton", "granite", "aluminium", "linen"]
-    goods = ["wire", "bolts", "planks", "hinges", "rope", "beams", "panes", "gaskets",
-             "thread", "tiles", "brackets", "canvas", "nails", "pipes", "springs", "valves"]
-    ledger = []
-    for i in range(1, items + 1):
-        ledger.append({
-            "item": i,
-            "what": f"{rng.choice(materials)} {rng.choice(goods)}",
-            "units": rng.randint(3, 480),
-            "price": rng.randint(25, 9999) / 100,
-            "aisle": rng.choice("ABCDEFGH"),
-            "shelf": rng.randint(1, 6),
-        })
-    lines = [f"Item {e['item']:03d}: {e['what']}, {e['units']} units at {e['price']:.2f} each, "
-             f"aisle {e['aisle']}, shelf {e['shelf']}." for e in ledger]
-    a, b = ledger[items // 5], ledger[items // 2]
-    last = ledger[3]
-    return [
-        {"role": "user", "content": "Here is the warehouse ledger. Read it carefully: I will "
-                                    "ask about it.\n\n" + "\n".join(lines)},
-        {"role": "assistant", "content": f"I have read the ledger of {items} items, and I am "
-                                         "ready for your questions."},
-        {"role": "user", "content": f"Where is item {a['item']:03d} kept?"},
-        {"role": "assistant", "content": f"Item {a['item']:03d}, the {a['what']}, is kept in "
-                                         f"aisle {a['aisle']}, shelf {a['shelf']}."},
-        {"role": "user", "content": f"How many units of item {b['item']:03d} are there, and "
-                                    "at what price?"},
-        {"role": "assistant", "content": f"There are {b['units']} units of item "
-                                         f"{b['item']:03d}, the {b['what']}, at "
-                                         f"{b['price']:.2f} each."},
-        {"role": "user", "content": f"What is item {last['item']:03d}, and where is it kept? "
-                                    "Then list every other item kept in the same aisle."},
-    ]
 
 
 def long_prompt(tok) -> tuple[list[dict], list[int]]:
     """The fewest ledger lines (in steps of 10) whose conversation renders to at least
     `LONG_MIN_POSITIONS` ids."""
     for items in range(60, 400, 10):
-        conversation = ledger_conversation(items)
+        conversation = ledger_conversation(items, LONG_SEED)
         ids = tok.apply_chat_template(conversation, add_generation_prompt=True,
                                       enable_thinking=False, tokenize=True,
                                       return_dict=False)
         if len(ids) >= LONG_MIN_POSITIONS:
             return conversation, list(ids)
     raise AssertionError("no ledger is long enough")
-
-
-def decode(model, tok, prompt_ids: list[int], new_tokens: int) -> tuple[dict, np.ndarray]:
-    """A greedy decode of `new_tokens` from `prompt_ids` through `model`'s own KV cache, and
-    the prefill's whole last-position logits, as float32."""
-    ids, margins = [], []
-    with torch.no_grad():
-        out = model(input_ids=torch.tensor([prompt_ids]), use_cache=True)
-        last = out.logits[0, -1].float()
-        last_logits = last.numpy()[None]
-        past = out.past_key_values
-        for _ in range(new_tokens):
-            top = torch.topk(last, 2)
-            ids.append(int(top.indices[0]))
-            margins.append(float(top.values[0] - top.values[1]))
-            out = model(input_ids=torch.tensor([[ids[-1]]]), past_key_values=past, use_cache=True)
-            last, past = out.logits[0, -1].float(), out.past_key_values
-    return {"ids": ids, "text": tok.decode(ids), "margins": margins,
-            "last_logits": record(last_logits)}, last_logits
 
 
 def long_main(args: list[str]) -> None:
@@ -265,32 +187,9 @@ def long_main(args: list[str]) -> None:
         if "conversation" in fixture:
             assert fixture["conversation"] == conversation, f"{row}: another conversation"
         fixture["conversation"] = conversation
-        entry = {"prompt_ids": prompt_ids}
-        logits = {}
-        for name, dtype in [("f32", torch.float32), ("bf16", torch.bfloat16)]:
-            model = AutoModelForCausalLM.from_pretrained(hf_dir, dtype=dtype).eval()
-            entry[name], logits[name] = decode(model, tok, prompt_ids, LONG_NEW_TOKENS)
-            del model
-            print(row, name, len(prompt_ids), "positions:",
-                  entry[name]["text"][:80].replace("\n", " "),
-                  "| min margin", min(entry[name]["margins"]))
-        entry["bf16_vs_f32_last_logits_max_abs"] = float(np.abs(logits["f32"] - logits["bf16"]).max())
-        agree = 0
-        for x, y in zip(entry["f32"]["ids"], entry["bf16"]["ids"]):
-            if x != y:
-                break
-            agree += 1
-        entry["bf16_f32_agree"] = agree
-        print(row, "bf16 vs f32: prefill logits max abs",
-              entry["bf16_vs_f32_last_logits_max_abs"], "| agree on", agree, "tokens")
-        fixture["rows"][row] = entry
+        fixture["rows"][row] = f32_bf16_decodes(
+            row, lambda dtype: load(hf_dir, dtype), tok, prompt_ids, LONG_NEW_TOKENS)
     (OUT / "transformers_long.json").write_text(json.dumps(fixture) + "\n")
-
-
-def prefill_logits(hf_dir: pathlib.Path, prompt_ids: list[int], dtype) -> np.ndarray:
-    model = AutoModelForCausalLM.from_pretrained(hf_dir, dtype=dtype).eval()
-    with torch.no_grad():
-        return model(input_ids=torch.tensor([prompt_ids])).logits[0, -1].float().numpy()
 
 
 def bf16_main(args: list[str]) -> None:
@@ -300,8 +199,8 @@ def bf16_main(args: list[str]) -> None:
     for row in BF16_ROWS:
         hf_dir = pathlib.Path(dirs[row])
         entry = greedy(row, hf_dir, torch.bfloat16)
-        f32 = prefill_logits(hf_dir, entry["prompt_ids"], torch.float32)
-        b16 = prefill_logits(hf_dir, entry["prompt_ids"], torch.bfloat16)
+        f32 = prefill_logits(load(hf_dir, torch.float32), entry["prompt_ids"])
+        b16 = prefill_logits(load(hf_dir, torch.bfloat16), entry["prompt_ids"])
         entry["f32_last_logits_max_abs"] = float(np.abs(f32 - b16).max())
         print(row, "bf16 vs f32 prefill logits, max abs", entry["f32_last_logits_max_abs"])
         fixture[row] = entry

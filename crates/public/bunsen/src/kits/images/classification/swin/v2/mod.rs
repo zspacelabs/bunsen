@@ -1,6 +1,6 @@
 //! # Swin Transformer V2
 //!
-//! Swin Transformer V2 ([arXiv:2111.09883](https://arxiv.org/abs/2111.09883)),
+//! Swin Transformer V2 ([Liu et al. 2022][ref:liu2022swinv2]),
 //! with the checkpoints `timm` publishes. V2 changes V1's block to train
 //! stably at larger sizes: scaled cosine attention with a learned logit
 //! scale, a continuous relative position bias computed by a small MLP over
@@ -10,11 +10,10 @@
 //! `swinv2_tiny_window8_256` to `swinv2_large_window12to24_192to384`.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`SwinV2ContractConfig`]'s prefabs name the 12 geometries, by timm's
-//! architecture names, and
-//! [`default_swin_v2_factory`](pretrained::default_swin_v2_factory) is the
-//! index of the timm hub repos (`timm/swinv2_tiny_window8_256.ms_in1k`), and
-//! loads any other of the prefabs' architectures as `hf:timm/<repo>`.
+//! The built-in catalog's architecture classes, each a
+//! [`SwinV2ContractConfig`], name the 12 geometries, by timm's architecture
+//! names, and [`default_swin_v2_factory`](pretrained::default_swin_v2_factory) is the
+//! index of the timm hub repos (`timm/swinv2_tiny_window8_256.ms_in1k`).
 //!
 //! # The model
 //!
@@ -27,8 +26,8 @@
 //! generic structure, its blocks
 //! [`WindowAttention`](crate::blocks::transformers::attention::window::WindowAttention)
 //! mixers in res-post-norm decoder blocks; `init` builds the model through
-//! it. A policy whose stages don't fit is an
-//! [`Illegal`](crate::errors::BunsenErrorKind::Illegal) error, not a panic.
+//! it. A policy whose stages don't fit is a
+//! [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) error, not a panic.
 //!
 //! The model's parameter paths are the staged encoder's own; the family's
 //! [`interop`](super::interop) maps timm's names onto them
@@ -85,6 +84,8 @@
 //!     .is_err()
 //! );
 //! ```
+//!
+//! [ref:liu2022swinv2]: https://arxiv.org/abs/2111.09883
 
 pub mod pretrained;
 

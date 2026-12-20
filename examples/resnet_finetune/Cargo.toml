@@ -12,8 +12,10 @@ workspace = true
 [dependencies]
 # `--device`.
 bunsen-app = { path = "../../crates/public/bunsen-app" }
-burn = { workspace = true, features = ["train", "fusion", "autotune", "network", "vision"] }
-bunsen = { path = "../../crates/public/bunsen", features = ["indicatif"] }
+burn = { workspace = true, features = ["train", "autotune", "network", "vision"] }
+# burn's fusion, through bunsen's `fusion`, which registers bunsen's cube
+# kernels with it.
+bunsen = { path = "../../crates/public/bunsen", features = ["fusion", "indicatif"] }
 
 clap = { workspace = true, features = ["derive"] }
 

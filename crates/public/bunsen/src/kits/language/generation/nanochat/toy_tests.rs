@@ -27,7 +27,7 @@ use crate::{
         KVCacheModel,
         testing::{
             DecoderToy,
-            check_decoder_toy,
+            assert_decoder_toy,
         },
     },
     support::testing::{
@@ -109,7 +109,7 @@ impl DecoderToy for Toy {
 fn check(toy: &Toy) {
     let hidden = toy.model.hidden_after(toy.ids(), None, &mut None);
     toy.fixture.assert_io("", "hidden", hidden);
-    check_decoder_toy(toy, toy.io("logits"), toy.io("logits_cached"), PREFILL);
+    assert_decoder_toy(toy, toy.io("logits"), toy.io("logits_cached"), PREFILL);
 }
 
 /// The 2025 toy, unsmeared, is upstream's: its hidden states and its logits,
@@ -175,4 +175,53 @@ fn test_the_load_dtype_is_the_policy_s() {
     let mut half: NanoChatGpt = config.try_init(&device).unwrap();
     load_nanochat_gpt_tensors(&mut half, tensors, FloatDType::BF16).unwrap();
     assert_eq!(half.float_dtype(), DType::BF16);
+}
+
+/// A state dict with a tensor the model has no parameter for is refused,
+/// the tensor named in a [`TensorKeySetError`](crate::data::formats::TensorKeySetError)
+/// as unexpected.
+#[test]
+#[serial]
+fn test_an_extra_tensor_is_refused() {
+    use burn::tensor::FloatDType;
+
+    use super::interop::nanochat::{
+        NanoChatMetaMirror,
+        load_nanochat_gpt_tensors,
+    };
+    use crate::{
+        burner::module::ModuleInit,
+        data::formats::{
+            TensorKeySetError,
+            read_pytorch_tensors,
+        },
+        errors::testing::{
+            ErrorMatcher,
+            predicate,
+        },
+        support::testing::cpu_device,
+    };
+
+    let device = cpu_device();
+    let dir = testdata!("nanochat/toy_2025");
+    let meta = NanoChatMetaMirror::from_path(&dir.join("meta_000001.json")).unwrap();
+    let mut tensors = read_pytorch_tensors(&dir.join("model_000001.pt")).unwrap();
+    let names: Vec<&str> = tensors.iter().map(|t| t.name.as_str()).collect();
+    let config = meta.gpt_config(meta.generation(&names).unwrap());
+    let mut extra = tensors[0].clone();
+    extra.name = "transformer.extra.weight".to_string();
+    tensors.push(extra);
+
+    let mut gpt: NanoChatGpt = config.try_init(&device).unwrap();
+    ErrorMatcher::malformed()
+        .frame_contains("loading a nanochat state dict")
+        .cause(predicate(
+            "extra.weight unexpected",
+            |e: &TensorKeySetError| e.unexpected == ["extra.weight"] && e.missing.is_empty(),
+        ))
+        .assert_err(&load_nanochat_gpt_tensors(
+            &mut gpt,
+            tensors,
+            FloatDType::F32,
+        ));
 }

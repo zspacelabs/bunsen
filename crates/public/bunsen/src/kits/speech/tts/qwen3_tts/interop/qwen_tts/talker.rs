@@ -3,16 +3,14 @@
 use alloc::format;
 
 use crate::{
+    blocks::transformers::embedding::RopeScaling,
     burner::module::Rekey,
     errors::{
         BunsenError,
         BunsenResult,
     },
     kits::{
-        language::generation::qwen3::{
-            Qwen3ContractConfig,
-            interop::transformers::text_layer_rekey,
-        },
+        language::generation::qwen3::Qwen3ContractConfig,
         speech::tts::qwen3_tts::blocks::{
             Qwen3TtsTalkerConfig,
             release_text_projection,
@@ -20,6 +18,7 @@ use crate::{
         support::transformers::interop::{
             TransformersConfigJson,
             TransformersDecoderSection,
+            llama_layer_rekey,
         },
     },
 };
@@ -44,17 +43,18 @@ pub const QWEN3_TTS_CODE_PREDICTOR_PREFIX: &str = "talker.code_predictor.";
 /// needs.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
 /// the field and its value, for a talker this one is not.
 pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerConfig> {
-    t.expect_str("model_type", "qwen3_tts_talker")?;
+    t.check_str("model_type", "qwen3_tts_talker")?;
     let d = TransformersDecoderSection::read(t)?;
-    t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
-    t.expect_eq("attention_bias", d.attention_bias, false)?;
-    t.expect_eq("sliding_window", d.sliding_window, None)?;
-    t.expect_eq("rope_scaling.rope_type", d.rope_type.as_str(), "default")?;
+    t.check_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    t.check_eq("attention_bias", d.attention_bias, false)?;
+    t.check_eq("sliding_window", d.sliding_window, None)?;
+    let (rope_theta, rope_scaling) = t.rope(None, None)?;
+    t.check_eq("rope_scaling.rope_type", rope_scaling, RopeScaling::None)?;
     if let Some(rope) = t.section_opt("rope_scaling")?
         && let Some(sections) = rope.usizes("mrope_section").ok()
     {
@@ -76,8 +76,8 @@ pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerC
         d.head_dim,
         d.intermediate_size,
     )
-    .with_rms_eps(d.rms_norm_eps)
-    .with_rope_theta(d.rope_theta)
+    .with_rms_eps(d.required_rms_norm_eps(t)?)
+    .with_rope_theta(rope_theta)
     .with_tied_head(false);
     let text_width = t.usize("text_hidden_size")?;
     Ok(Qwen3TtsTalkerConfig::new(
@@ -90,8 +90,9 @@ pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerC
 }
 
 /// The talker's names, without [`QWEN3_TTS_TALKER_PREFIX`], onto a
-/// [`Qwen3TtsTalker`](crate::kits::speech::tts::qwen3_tts::blocks::Qwen3TtsTalker)'s canonical ones: the decoder's layers by Qwen3's
-/// [`text_layer_rekey`], its final norm, the codec table as the decoder's
+/// [`Qwen3TtsTalker`](crate::kits::speech::tts::qwen3_tts::blocks::Qwen3TtsTalker)'s
+/// canonical ones: the decoder's layers by Qwen3's, the Llama line's
+/// ([`llama_layer_rekey`]), its final norm, the codec table as the decoder's
 /// embedding and `codec_head` as its head; the text table as it is, and its
 /// projection's `linear_fc1` / `linear_fc2` as its
 /// [`BunsenMlp`](crate::blocks::mlp::BunsenMlp)'s `linear1` / `linear2`.
@@ -101,7 +102,7 @@ pub fn talker_rekey() -> Rekey {
             "model.",
             "",
             Rekey::drop_rest()
-                .mount_indexed("layers.", "lm.stack.layers.", text_layer_rekey())
+                .mount_indexed("layers.", "lm.stack.layers.", llama_layer_rekey())
                 .rename("norm.", "lm.stack.norm.")
                 .rename("codec_embedding.", "lm.embedding.")
                 .rename("text_embedding.", "text_embedding."),

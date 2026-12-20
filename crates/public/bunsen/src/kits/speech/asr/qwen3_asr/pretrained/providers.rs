@@ -6,9 +6,8 @@ use crate::{
     data::builds::{
         BuildFactory,
         BuildProvider,
-        HfProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Qwen3-ASR kit's name: its rows' `kit` tag.
@@ -46,17 +45,12 @@ pub const QWEN3_ASR_CATALOG_CONTRACT: &str = "qwen3-asr";
 /// The name [`default_qwen3_asr_factory`] loads when a caller names none.
 pub const DEFAULT_QWEN3_ASR_MODEL: &str = "fermion/phonon-1";
 
-/// Qwen3-ASR's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in `transformers`' layout (its
-/// safetensors checkpoint, one file or shards, its `config.json`, and its
-/// `tokenizer.json` as the vocabulary).
+/// Qwen3-ASR's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_qwen3_asr_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
-            QWEN3_ASR_CATALOG_CONTRACT,
-        )),
-        Arc::new(HfProvider::new().with_extra_file(VOCABULARY, "tokenizer.json", TOKENIZER_JSON)),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(QWEN3_ASR_CATALOG_CONTRACT),
+    )]
 }
 
 /// Qwen3-ASR's factory over [`default_qwen3_asr_providers`], building
@@ -66,11 +60,13 @@ pub fn default_qwen3_asr_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`Qwen3AsrConstruct`](crate::kits::speech::asr::qwen3_asr::Qwen3AsrConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_qwen3_asr_factory() -> BunsenResult<BuildFactory<Qwen3AsrConstructConfig>> {
-    BuildFactory::new().with_providers(default_qwen3_asr_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_qwen3_asr_factory() -> BuildFactory<Qwen3AsrConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_qwen3_asr_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -78,16 +74,12 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::{
-        data::pretrained::Prefabs,
-        kits::speech::asr::qwen3_asr::Qwen3AsrConfig,
-    };
 
     /// Every row is pinned and answers by its qualified and short names; a
-    /// row that states its geometry states a prefab's.
+    /// row that states its geometry states one that reads as a config.
     #[test]
     fn test_rows_are_pinned_and_named() {
-        let factory = default_qwen3_asr_factory().unwrap();
+        let factory = default_qwen3_asr_factory();
         crate::kits::support::pretrained::testing::assert_rows_pinned(&factory, &[], None);
         assert_eq!(
             factory.ids(),
@@ -99,7 +91,7 @@ mod tests {
                 "catalog:qwen/qwen3-asr-1.7b",
             ]
         );
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         for spec in [
             DEFAULT_QWEN3_ASR_MODEL,
             "phonon-1",
@@ -134,18 +126,12 @@ mod tests {
         ] {
             let (_, row) = factory.lookup(spec).unwrap();
             assert_eq!(row.name, name);
-            // Its geometry is stated, reads as a config, and is a prefab's.
+            // Its geometry is stated, and reads as a config.
             let geometry = &row.args[crate::data::builds::GEOMETRY].value;
             serde_json::from_value::<crate::kits::speech::asr::qwen3_asr::Qwen3AsrConfig>(
                 geometry.clone(),
             )
             .unwrap();
-            assert!(
-                Qwen3AsrConfig::PREFABS
-                    .iter()
-                    .any(|(_, prefab)| serde_json::to_value(prefab()).unwrap() == *geometry),
-                "{name}: its geometry is no prefab's"
-            );
         }
     }
 

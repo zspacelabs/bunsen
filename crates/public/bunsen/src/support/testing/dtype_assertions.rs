@@ -89,6 +89,8 @@ mod tests {
         let actual = Tensor::<1>::from_data([1.1f32, -4.0, 0.1], &device).cast(DType::BF16);
         let gap = max_abs_gap(actual.clone(), expected.clone());
         assert!((gap - 0.1).abs() < 0.01, "{gap}");
+        let fraction = gap_to_largest(actual.clone(), expected.clone());
+        assert!((fraction - 0.025).abs() < 0.0025, "{fraction}");
         assert_close_to_largest("toy", actual, expected, 0.05);
     }
 
@@ -151,7 +153,26 @@ mod tests {
 /// off by: bf16 keeps 8 bits of significand (a relative step of `2^-8`, about
 /// 0.4%), and a toy's few layers compound that to well under 5%. A kit that
 /// measured its own gap checks against that instead.
+///
+/// Measured over the dense language-model toys (Llama's, Gemma's and
+/// Qwen3's, [`gap_to_largest`] of their bf16 logits): worst 0.0238, Qwen3's
+/// `toy`, alike on the CPU and on CUDA; so the bound is about twice the worst.
+/// wgpu runs no bf16 matmul.
 pub const BF16_TOY_FRACTION: f32 = 0.05;
+
+/// The fraction of the reference's largest magnitude a mixture-of-experts
+/// toy's bf16 run may be off by, past [`BF16_TOY_FRACTION`]: in bf16 a
+/// token's routing can flip, and rounding moves the gap more.
+///
+/// Measured ([`gap_to_largest`] of the bf16 logits, alike on the CPU and on
+/// CUDA; wgpu runs no bf16 matmul): Qwen3's expert toys 0.0423 (`toy_moe`) and
+/// 0.0632 (`toy_moe_unnormalized`, the worst), `OLMoE`'s 0.0111 (`olmoe_toy`)
+/// and 0.0547 (`olmoe_toy_gqa`); so the bound is about 1.6 times the worst.
+/// `transformers`' own bf16 runs land 7.1% and 3.9% (Qwen3's, each flipping
+/// one token's experts at layer 2) and 1.3% and 2.2% (`OLMoE`'s, whose router
+/// logits are far enough apart that bf16 routes as float64 does) off their
+/// float64 ones.
+pub const BF16_MOE_TOY_FRACTION: f32 = 0.1;
 
 /// The largest elementwise gap between `actual`, of any float dtype, and
 /// `expected`, in `f32`.
@@ -163,6 +184,18 @@ pub fn max_abs_gap<const D: usize>(
         .abs()
         .max()
         .into_scalar::<f32>()
+}
+
+/// The largest elementwise gap between `actual`, of any float dtype, and
+/// `expected`, as a fraction of `expected`'s largest magnitude: `max |actual -
+/// expected| / max |expected|`, what [`assert_close_to_largest`] holds to its
+/// `fraction`. A bound's measurement.
+pub fn gap_to_largest<const D: usize>(
+    actual: Tensor<D>,
+    expected: Tensor<D>,
+) -> f32 {
+    let scale = expected.clone().abs().max().into_scalar::<f32>();
+    max_abs_gap(actual, expected) / scale
 }
 
 /// Asserts `actual`, of any float dtype, is within `fraction` of `expected`'s

@@ -12,7 +12,10 @@ use burn::{
 };
 
 use super::{
-    blocks::Mllama,
+    blocks::{
+        Mllama,
+        MllamaVisionMeta,
+    },
     processor::{
         MllamaImageInputs,
         mllama_cross_attention_mask,
@@ -38,9 +41,9 @@ use crate::{
 /// tokens' keys and values, its rotary tables), the ids it holds, and the
 /// images they attend to.
 ///
-/// Made by [`Mllama::decode_state`], given images by
-/// [`Mllama::set_images`], filled by [`Mllama::prefill`], then stepped
-/// through the model's [`CachedStep`]. Each token sees the image tokens the
+/// Made by the model's [`CachedLm::decode_state`], given images by
+/// [`Mllama::set_images`], filled by [`CachedLm::prefill_ids`], then stepped
+/// through its [`CachedStep`]. Each token sees the image tokens the
 /// processor's cross-attention mask gives it
 /// ([`mllama_cross_attention_mask`]): the tiles of the latest run of image
 /// tokens before it; a token after the prompt sees what the prompt's last
@@ -84,29 +87,6 @@ impl MllamaDecodeState {
 }
 
 impl Mllama {
-    /// A decode state on `device` for `rows` rows of at most `positions`
-    /// positions each, under `storage`, without images.
-    pub fn decode_state(
-        &self,
-        rows: usize,
-        positions: usize,
-        storage: KVCacheStorage,
-        device: &Device,
-    ) -> MllamaDecodeState {
-        MllamaDecodeState {
-            cache: self
-                .language_model
-                .decoder
-                .stack
-                .decode_cache(rows, positions, storage, device),
-            ids: Vec::new(),
-            images: Vec::new(),
-            pending: None,
-            next_row: None,
-            stale_history: false,
-        }
-    }
-
     /// Gives `state` the images its decode attends to, and empties it: every
     /// position's cross attention may change with them (a token before the
     /// first image attends to every image token), so what it holds is run
@@ -153,39 +133,6 @@ impl Mllama {
         state.images = keys.into_iter().zip(tiles).collect();
     }
 
-    /// Runs `ids`, `[rows, seq]` (the rows one prompt's), through the model
-    /// into `state`, after whatever it holds: the image tokens set by
-    /// [`set_images`](Self::set_images), if not yet, then each token's cross
-    /// attention onto the image tokens it sees.
-    ///
-    /// # Returns
-    /// `[rows, n_logits]`, the logits that follow the last position.
-    pub fn prefill(
-        &self,
-        ids: Tensor<2, Int>,
-        state: &mut MllamaDecodeState,
-    ) -> Tensor<2> {
-        let [rows, seq] = ids.dims();
-        let start = state.pos();
-        // Stepped tokens are not image tokens: any other id holds their
-        // places.
-        let other = i64::from(self.image_token == 0);
-        state.ids.resize(start, other);
-        state
-            .ids
-            .extend(ids.clone().slice_dim(0, 0..1).into_data().iter::<i64>());
-        let cross = self.cross_rows(state, start, rows, &ids.device());
-        let hidden = self.forward_hidden(
-            ids,
-            &state.cache.rotary,
-            Some(&mut state.cache.cache),
-            cross,
-        );
-        let logits = self.logits(hidden.slice_dim(1, seq - 1..seq));
-        let vocab = logits.dims()[2];
-        logits.reshape([rows, vocab])
-    }
-
     /// The cross-attention inputs of the ids `state` holds from `start` on,
     /// for `rows` rows: the image tokens if still to be set, and the rows of
     /// the processor's mask; and the row of a token past them, for the steps
@@ -225,6 +172,18 @@ impl Mllama {
             ),
         }
     }
+
+    /// The logits that follow the last position of `hidden`, `[rows, seq,
+    /// d_model]`: `[rows, n_logits]`.
+    fn last_logits(
+        &self,
+        hidden: Tensor<3>,
+    ) -> Tensor<2> {
+        let [rows, seq, _] = hidden.dims();
+        let logits = self.logits(hidden.slice_dim(1, seq - 1..seq));
+        let vocab = logits.dims()[2];
+        logits.reshape([rows, vocab])
+    }
 }
 
 impl CachedStep for Mllama {
@@ -251,9 +210,7 @@ impl CachedStep for Mllama {
             Some(&mut state.cache.cache),
             cross,
         );
-        let logits = self.logits(hidden.slice_dim(1, seq - 1..seq));
-        let vocab = logits.dims()[2];
-        logits.reshape([rows, vocab])
+        self.last_logits(hidden)
     }
 
     fn reorder(
@@ -268,6 +225,8 @@ impl CachedStep for Mllama {
 /// An Mllama decode by ids: its own state, which [`Mllama::set_images`]
 /// empties, and so the history with it at the next rewind.
 impl CachedLm for Mllama {
+    /// A decode state on `device` for `rows` rows of at most `positions`
+    /// positions each, under `storage`, without images.
     fn decode_state(
         &self,
         rows: usize,
@@ -275,15 +234,49 @@ impl CachedLm for Mllama {
         storage: KVCacheStorage,
         device: &Device,
     ) -> MllamaDecodeState {
-        Mllama::decode_state(self, rows, positions, storage, device)
+        MllamaDecodeState {
+            cache: self
+                .language_model
+                .decoder
+                .stack
+                .decode_cache(rows, positions, storage, device),
+            ids: Vec::new(),
+            images: Vec::new(),
+            pending: None,
+            next_row: None,
+            stale_history: false,
+        }
     }
 
+    /// Runs `ids`, `[rows, seq]` (the rows one prompt's), through the model
+    /// into `state`, after whatever it holds: the image tokens set by
+    /// [`Mllama::set_images`], if not yet, then each token's cross attention
+    /// onto the image tokens it sees.
+    ///
+    /// # Returns
+    /// `[rows, n_logits]`, the logits that follow the last position.
     fn prefill_ids(
         &self,
         ids: Tensor<2, Int>,
         state: &mut MllamaDecodeState,
     ) -> Tensor<2> {
-        Mllama::prefill(self, ids, state)
+        let [rows, _] = ids.dims();
+        let start = state.pos();
+        // Stepped tokens are not image tokens: any other id holds their
+        // places.
+        let other = i64::from(self.image_token == 0);
+        state.ids.resize(start, other);
+        state
+            .ids
+            .extend(ids.clone().slice_dim(0, 0..1).into_data().iter::<i64>());
+        let cross = self.cross_rows(state, start, rows, &ids.device());
+        let hidden = self.forward_hidden(
+            ids,
+            &state.cache.rotary,
+            Some(&mut state.cache.cache),
+            cross,
+        );
+        self.last_logits(hidden)
     }
 
     fn rewind<'a>(
@@ -412,7 +405,7 @@ mod tests {
         let mut history = CachedHistory::new();
         let todo = CachedLm::rewind(&model, &mut history, &mut state, &ids[..prompt], &device);
         assert_eq!(todo.len(), prompt);
-        let mut got = vec![model.prefill(row(todo, &device), &mut state)];
+        let mut got = vec![model.prefill_ids(row(todo, &device), &mut state)];
         history.extend(todo);
         for &id in &ids[prompt..ids.len() - 1] {
             got.push(model.step(row(&[id], &device), &mut state));
@@ -433,9 +426,9 @@ mod tests {
         let expected = whole(&model, &ids, None, &device);
 
         let mut state = model.decode_state(1, 16, KVCacheStorage::Auto, &device);
-        let _ = model.prefill(row(&ids[..3], &device), &mut state);
+        let _ = model.prefill_ids(row(&ids[..3], &device), &mut state);
         let _ = model.step(row(&ids[3..4], &device), &mut state);
-        let got = model.prefill(row(&ids[4..], &device), &mut state);
+        let got = model.prefill_ids(row(&ids[4..], &device), &mut state);
         assert_tensors_close(
             &got,
             &expected.slice_dim(0, 5..6),
@@ -456,7 +449,7 @@ mod tests {
             model.set_images(&mut state, Some((vec![key], image(seed, 1, &device))));
             let todo = CachedLm::rewind(&model, &mut history, &mut state, &ids, &device);
             assert_eq!(todo.len(), ids.len(), "image {key}: everything again");
-            let got = model.prefill(row(todo, &device), &mut state);
+            let got = model.prefill_ids(row(todo, &device), &mut state);
             history.extend(todo);
             let expected = whole(&model, &ids, Some(image(seed, 1, &device)), &device);
             assert_tensors_close(
@@ -469,7 +462,7 @@ mod tests {
         // Dropping them: a text-only decode, nothing cached across.
         model.set_images(&mut state, None);
         let todo = CachedLm::rewind(&model, &mut history, &mut state, &ids, &device);
-        let got = model.prefill(row(todo, &device), &mut state);
+        let got = model.prefill_ids(row(todo, &device), &mut state);
         let expected = whole(&model, &ids, None, &device);
         assert_tensors_close(
             &got,

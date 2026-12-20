@@ -3,10 +3,7 @@
 use bunsen::{
     data::{
         formats::LoadPolicy,
-        resources::{
-            LoadedResourceSet,
-            ResourceCache,
-        },
+        resources::ResourceCache,
     },
     errors::BunsenResult,
     kits::images::{
@@ -22,9 +19,6 @@ use bunsen::{
 };
 use burn::tensor::Device;
 
-/// The checkpoint `images classify` and `images embed` load when none is named.
-pub const DEFAULT_IMAGE_MODEL: &str = "timm/resnet50.a1_in1k";
-
 /// A loaded image model: the classifier and its card.
 pub struct LoadedImageModel {
     /// The model, as any image kit's classifier.
@@ -34,7 +28,7 @@ pub struct LoadedImageModel {
     pub card: ImageModelCard,
 }
 
-/// The checkpoint `name` (a catalog name, or `hf:timm/<repo>`), loaded on
+/// The checkpoint `name`, a catalog name, loaded on
 /// `device` under `policy`, through its kit's factory
 /// ([`image_kit_for`]).
 ///
@@ -50,18 +44,4 @@ pub fn load_image_model(
     let kits = image_kit_factories()?;
     let (model, card) = image_kit_for(&kits, name).load(name, cache, device, policy)?;
     Ok(LoadedImageModel { model, card })
-}
-
-/// The checkpoint `name`'s files, fetched into `cache` through its kit's
-/// factory: its id, and the loaded set.
-///
-/// # Errors
-/// When a kit's factory doesn't build; as resolving, planning and loading
-/// the build.
-pub fn fetch_image_model(
-    name: &str,
-    cache: &ResourceCache,
-) -> BunsenResult<(String, LoadedResourceSet)> {
-    let kits = image_kit_factories()?;
-    image_kit_for(&kits, name).fetch(name, cache)
 }

@@ -10,7 +10,11 @@ use super::{
     try_top_k,
 };
 use crate::{
-    errors::BunsenResult,
+    errors::{
+        BunsenBlame,
+        BunsenError,
+        BunsenResult,
+    },
     kits::images::support::{
         card::ImageModelCard,
         eval::try_load_eval_batch,
@@ -26,8 +30,8 @@ use crate::{
 /// One list per path, in order, most probable class first.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
-/// headless model (0 classes), whose output is its pooled features, not
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), blamed on
+/// the [`Resource`](BunsenBlame::Resource), for a headless model (0 classes), whose output is its pooled features, not
 /// logits: embed with it instead. [`try_load_eval_batch`]'s, for a file that
 /// does not open or transform. [`try_top_k`]'s, for labels of another class
 /// count.
@@ -39,9 +43,10 @@ pub fn classify_files(
     device: &Device,
 ) -> BunsenResult<Vec<Vec<ClassPrediction>>> {
     if model.n_classes() == 0 {
-        return Err(crate::errors::BunsenError::unsupported(
+        return Err(BunsenError::unsupported(
             "classifying with a headless model: it has no classes; embed its features instead",
-        ));
+        )
+        .with_blame(BunsenBlame::Resource));
     }
     let images = try_load_eval_batch(&card.transform, paths, device)?;
     try_top_k(model.forward_logits(images), k, card.labels.as_ref())

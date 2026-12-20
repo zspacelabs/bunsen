@@ -13,7 +13,6 @@ use crate::blocks::{
             ConvNetModel,
         },
         dense_prediction::{
-            DenseBackbone,
             DensePredictionMeta,
             DensePredictionModel,
         },
@@ -151,10 +150,12 @@ impl ImageEncoder for VisionEncoderModel {
         &self,
         images: Tensor<4>,
     ) -> ImageFeatures {
+        let [_, _, height, width] = images.dims();
+        let grid = self.input_grid([height, width]);
         ImageFeatures::Tokens {
             tokens: self.feature_tokens(images),
             prefix: self.n_prefix(),
-            grid: self.grid(),
+            grid,
         }
     }
 
@@ -224,7 +225,8 @@ impl ImagePooledEncoder for StagedVisionEncoderModel {
 }
 
 /// The generic dense model as an image encoder: its backbone's. Its
-/// unpooled features are the backbone's last stage map, and its stages the
+/// unpooled features are the backbone's last feature map (a conv net's last
+/// stage map, a vision encoder's last layer map), and its stages the
 /// backbone's feature maps. It has no global pool.
 impl ImageEncoder for DensePredictionModel {
     fn input_channels(&self) -> usize {
@@ -235,8 +237,12 @@ impl ImageEncoder for DensePredictionModel {
         &self,
         images: Tensor<4>,
     ) -> ImageFeatures {
-        let DenseBackbone::ConvNet(net) = &self.backbone;
-        ImageFeatures::Spatial(net.stage_maps(images).pop().expect("a stem map at least"))
+        ImageFeatures::Spatial(
+            self.backbone
+                .feature_maps_of(images)
+                .pop()
+                .expect("a stem map or a layer map at least"),
+        )
     }
 
     fn forward_intermediates(

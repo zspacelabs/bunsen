@@ -1,4 +1,4 @@
-//! The `FastConformer` encoder.
+//! The Conformer encoder: depthwise-striding subsampling, then a stack.
 use burn::config::Config;
 
 use super::{
@@ -30,7 +30,7 @@ pub trait ConformerEncoderMeta {
     fn subsampling_factor(&self) -> usize;
 }
 
-/// The `FastConformer` encoder, as a policy:
+/// The Conformer encoder, as a policy:
 /// [`DwStridingSubsampling`](crate::blocks::signals::DwStridingSubsampling) (8x
 /// over time by default), then a
 /// [`ConformerTransformer`](super::ConformerTransformer), the stack of
@@ -43,8 +43,9 @@ pub trait ConformerEncoderMeta {
 ///
 /// ## Discussion
 ///
-/// This is the encoder of NVIDIA's Parakeet and Canary models, and of
-/// Sortformer v2's.
+/// This is the `FastConformer` encoder (Rybakov et al. 2023), the encoder of
+/// NVIDIA's Parakeet and Canary models, and of Sortformer v2's.
+/// [`scale_input`](Self::scale_input) is `NeMo`'s `xscaling`.
 #[derive(Config, Debug)]
 pub struct ConformerEncoderConfig {
     /// The subsampling front of the encoder.
@@ -56,8 +57,7 @@ pub struct ConformerEncoderConfig {
     /// The number of Conformer blocks.
     pub n_layers: usize,
 
-    /// Whether the subsampled input is scaled by `sqrt(d_model)` (`NeMo`'s
-    /// `xscaling`).
+    /// Whether the subsampled input is scaled by `sqrt(d_model)`.
     #[config(default = false)]
     pub scale_input: bool,
 }
@@ -199,7 +199,7 @@ mod tests {
             .assert_approx_eq::<f32>(&alone.to_data(), Tolerance::absolute(1e-5));
     }
 
-    /// A subsampling whose width is not the blocks' `d_model` is `Illegal`.
+    /// A subsampling whose width is not the blocks' `d_model` is `Constraint`.
     #[test]
     fn test_widths_must_agree() {
         let config = ConformerEncoderConfig::new(
@@ -207,7 +207,7 @@ mod tests {
             ConformerBlockConfig::new(16, 2, 32, 5),
             2,
         );
-        ErrorMatcher::illegal().assert_err(&ModuleInit::<SubsampledEncoder>::try_init(
+        ErrorMatcher::constraint().assert_err(&ModuleInit::<SubsampledEncoder>::try_init(
             &config,
             &cpu_device(),
         ));

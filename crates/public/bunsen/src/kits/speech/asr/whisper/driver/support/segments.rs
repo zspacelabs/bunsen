@@ -133,7 +133,7 @@ mod tests {
 
     /// eot 5, timestamps from 14.
     fn ids() -> WhisperSpecialIds {
-        WhisperSpecialIds::new(5, 1).unwrap()
+        WhisperSpecialIds::try_new(5, 1).unwrap()
     }
 
     fn ts(i: i64) -> i64 {

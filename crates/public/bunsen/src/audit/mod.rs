@@ -12,7 +12,7 @@
 //!
 //! # Concepts
 //!
-//! * **Checkpoint**: a call such as [`AuditProbe::assert_eq_as`] in the code
+//! * **Checkpoint**: a call such as [`AuditProbe::check_eq_as`] in the code
 //!   under test. It names a value (`"x"`, `"logits"`) and says how to compare
 //!   it: exactly, or within a [`TolerancePolicy`] at a given float type.
 //! * **Event**: what a checkpoint emits: an [`AuditProbeEventHeader`] (label,
@@ -84,11 +84,11 @@
 //! ) -> BunsenResult<()> {
 //!     let x = seeded_tensor::<2>(7, [4, 8], Distribution::Default, device);
 //!     // Uploaded host values: bit-identical everywhere.
-//!     probe.assert_eq_as::<f32>("x", &x)?;
+//!     probe.check_eq_as::<f32>("x", &x)?;
 //!
 //!     // Computed values: close, not identical, across backends.
 //!     let y = burn::tensor::activation::softmax(x, 1);
-//!     probe.assert_approx_eq_as::<f32>(
+//!     probe.check_approx_eq_as::<f32>(
 //!         "softmax(x)",
 //!         &y,
 //!         TolerancePolicy::Balanced,
@@ -176,14 +176,14 @@
 //! let mut recorder = AuditStreamRecorder::default();
 //! {
 //!     let mut probe = AuditProbe::new(vec![&mut recorder]);
-//!     probe.assert_eq_as::<f32>("2x", &(x.clone() * 2.0)).unwrap();
+//!     probe.check_eq_as::<f32>("2x", &(x.clone() * 2.0)).unwrap();
 //! }
 //!
 //! let mut verifier = recorder.into_verifier();
 //! {
 //!     let mut probe = AuditProbe::new(vec![&mut verifier]);
 //!     probe
-//!         .assert_eq_as::<f32>("2x", &(x.clone() + x.clone()))
+//!         .check_eq_as::<f32>("2x", &(x.clone() + x.clone()))
 //!         .unwrap();
 //! }
 //! verifier.finish().unwrap();
@@ -261,10 +261,10 @@
 //!
 //! | Method                                | Compares   | At                    |
 //! |---------------------------------------|------------|-----------------------|
-//! | [`assert_eq_as::<E>`]                 | exactly    | element type `E`      |
-//! | [`assert_eq_cast`]                    | exactly    | a runtime [`DType`]   |
-//! | [`assert_approx_eq_as::<F>`]          | tolerance  | float type `F`        |
-//! | [`assert_approx_eq_cast`]             | tolerance  | a runtime [`FloatDType`] |
+//! | [`check_eq_as::<E>`]                  | exactly    | element type `E`      |
+//! | [`check_eq_cast`]                     | exactly    | a runtime [`DType`]   |
+//! | [`check_approx_eq_as::<F>`]           | tolerance  | float type `F`        |
+//! | [`check_approx_eq_cast`]              | tolerance  | a runtime [`FloatDType`] |
 //!
 //! Each takes a label and either a `&Tensor` or a `&TensorData`; the data is
 //! converted to the comparison type before it is stored. Use exact checks for
@@ -276,10 +276,10 @@
 //! drops precision, and a checkpoint that changes its type no longer matches
 //! its recorded event. `BF16` is compared via `f16`.
 //!
-//! [`assert_eq_as::<E>`]: AuditProbe::assert_eq_as
-//! [`assert_eq_cast`]: AuditProbe::assert_eq_cast
-//! [`assert_approx_eq_as::<F>`]: AuditProbe::assert_approx_eq_as
-//! [`assert_approx_eq_cast`]: AuditProbe::assert_approx_eq_cast
+//! [`check_eq_as::<E>`]: AuditProbe::check_eq_as
+//! [`check_eq_cast`]: AuditProbe::check_eq_cast
+//! [`check_approx_eq_as::<F>`]: AuditProbe::check_approx_eq_as
+//! [`check_approx_eq_cast`]: AuditProbe::check_approx_eq_cast
 //!
 //! # Details
 //!
@@ -310,11 +310,11 @@
 //! ## Errors, not panics
 //!
 //! Checkpoints return [`BunsenResult`], and the first handler that fails stops
-//! the event. A mismatch is a [`Policy`] error with a [`ValueMismatch`] cause.
-//! The check that failed keeps its own message and evidence, and the report
-//! (`{:#}`, which `ok_or_panic` panics with) prints that evidence, then the
-//! event's frame. Use `?` to stop the body at the first divergence, which is
-//! usually the interesting one: later checkpoints only repeat it.
+//! the event. A mismatch is a [`Mismatch`] error with a [`ValueMismatch`]
+//! cause. The check that failed keeps its own message and evidence, and the
+//! report (`{:#}`, which `ok_or_panic` panics with) prints that evidence, then
+//! the event's frame. Use `?` to stop the body at the first divergence, which
+//! is usually the interesting one: later checkpoints only repeat it.
 //!
 //! [`AuditStreamVerifier`] reports both ways a stream can be the wrong length:
 //! an event past the end is an error in `on_event`, and
@@ -338,7 +338,7 @@
 //! ([`AUDIT_STREAM_FORMAT`]), a version ([`AUDIT_STREAM_VERSION`]), and the
 //! events as [`AuditEventRecord`]s, the serializable mirror of
 //! [`AuditProbeEvent`]. [`load_audit_stream`] rejects a file with another tag
-//! or version, as [`InvalidResource`]. A missing file is a [`Lookup`]. Each
+//! or version, as [`Malformed`]. A missing file is an [`Absent`]. Each
 //! data map is written in key order, but timestamps are stored too, so two
 //! recordings of the same run are equal as streams and not byte for byte.
 //!
@@ -364,9 +364,9 @@
 //! [`TolerancePolicy`]: crate::burner::descriptors::TolerancePolicy
 //! [`ToleranceDesc`]: crate::burner::descriptors::ToleranceDesc
 //! [`BunsenResult`]: crate::errors::BunsenResult
-//! [`Policy`]: crate::errors::BunsenErrorKind::Policy
-//! [`Lookup`]: crate::errors::BunsenErrorKind::Lookup
-//! [`InvalidResource`]: crate::errors::BunsenErrorKind::InvalidResource
+//! [`Mismatch`]: crate::errors::BunsenErrorCategory::Mismatch
+//! [`Absent`]: crate::errors::BunsenErrorCategory::Absent
+//! [`Malformed`]: crate::errors::BunsenErrorCategory::Malformed
 //! [`ValueMismatch`]: crate::errors::ValueMismatch
 //! [`ReportsOptions`]: reports::ReportsOptions
 //! [`BaselineMode`]: reports::BaselineMode

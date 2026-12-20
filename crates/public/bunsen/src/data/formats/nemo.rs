@@ -24,7 +24,9 @@ use serde::de::DeserializeOwned;
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     sys_at,
 };
 
@@ -52,10 +54,10 @@ impl NemoArchive {
     /// Opens the archive at `path` and reads its config.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when there is no
-    /// file; [`Sys`](crate::errors::BunsenErrorKind::Sys) when it does not
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when there is no
+    /// file; [`Sys`](crate::errors::BunsenErrorCategory::Sys) when it does not
     /// read;
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it is not a tar, or holds no [`NEMO_CONFIG_MEMBER`] or no
     /// [`NEMO_WEIGHTS_MEMBER`], or the config is not UTF-8.
     pub fn open(path: &Path) -> BunsenResult<Self> {
@@ -65,12 +67,11 @@ impl NemoArchive {
             match name {
                 NEMO_CONFIG_MEMBER => {
                     let mut text = String::new();
-                    entry.read_to_string(&mut text).map_err(|e| {
-                        BunsenError::invalid_resource(format!(
-                            "{NEMO_CONFIG_MEMBER} does not read as UTF-8"
-                        ))
-                        .with_cause(e)
-                    })?;
+                    entry
+                        .read_to_string(&mut text)
+                        .or_category_with(BunsenErrorCategory::Malformed, || {
+                            format!("{NEMO_CONFIG_MEMBER} does not read as UTF-8")
+                        })?;
                     config = Some(text);
                 }
                 NEMO_WEIGHTS_MEMBER => weights = true,
@@ -79,7 +80,7 @@ impl NemoArchive {
             Ok(config.is_some() && weights)
         })?;
         let missing = |member: &str| {
-            BunsenError::invalid_resource(format!(
+            BunsenError::malformed(format!(
                 "{}: a .nemo archive without {member}",
                 path.display()
             ))
@@ -108,8 +109,9 @@ impl NemoArchive {
     /// [`config_yaml`](Self::config_yaml).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
-    /// with the parser's message, when it is not YAML or does not fit `T`.
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
+    /// with the parser's error as its cause, when it is not YAML or does not
+    /// fit `T`.
     pub fn config<T: DeserializeOwned>(&self) -> BunsenResult<T> {
         parse_yaml(&self.config).map_err(|e| e.context(self.path.display()))
     }
@@ -118,9 +120,9 @@ impl NemoArchive {
     /// not at all: to a sibling first, then renamed into place.
     ///
     /// # Errors
-    /// [`Sys`](crate::errors::BunsenErrorKind::Sys) when the archive does not
+    /// [`Sys`](crate::errors::BunsenErrorCategory::Sys) when the archive does not
     /// read or `dest` does not write;
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when the archive no longer holds the member.
     pub fn extract_weights(
         &self,
@@ -139,7 +141,7 @@ impl NemoArchive {
             Ok(true)
         })?;
         if !found {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "{}: a .nemo archive without {NEMO_WEIGHTS_MEMBER}",
                 self.path.display()
             )));
@@ -153,18 +155,18 @@ impl NemoArchive {
     /// where they are applied.
     ///
     /// # Errors
-    /// [`Sys`](crate::errors::BunsenErrorKind::Sys) when the temporary
+    /// [`Sys`](crate::errors::BunsenErrorCategory::Sys) when the temporary
     /// directory cannot be made; as
     /// [`extract_weights`](Self::extract_weights), [`read_nemo_weights`],
     /// and `f`.
-    pub fn with_weights<R>(
+    pub fn try_with_weights<R>(
         &self,
         f: impl FnOnce(Vec<PackTensor>) -> BunsenResult<R>,
     ) -> BunsenResult<R> {
         let dir = tempfile::Builder::new()
             .prefix("bunsen-nemo-")
             .tempdir()
-            .map_err(|e| BunsenError::sys("create a temporary directory").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Sys, "create a temporary directory")?;
         let ckpt = dir.path().join(NEMO_WEIGHTS_MEMBER);
         self.extract_weights(&ckpt)?;
         f(read_nemo_weights(&ckpt)?)
@@ -212,16 +214,16 @@ impl NemoArchive {
 /// in its own dtype and named as `NeMo` names it.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// the file is not a `torch.save` checkpoint the reader reads.
 pub fn read_nemo_weights(path: &Path) -> BunsenResult<Vec<PackTensor>> {
-    let reader = PytorchReader::new(path).map_err(|e| {
-        BunsenError::invalid_resource(format!(
-            "{}: not a PyTorch checkpoint the reader reads",
-            path.display()
-        ))
-        .with_cause(e)
-    })?;
+    let reader =
+        PytorchReader::new(path).or_category_with(BunsenErrorCategory::Malformed, || {
+            format!(
+                "{}: not a PyTorch checkpoint the reader reads",
+                path.display()
+            )
+        })?;
     let mut tensors: Vec<PackTensor> = reader
         .into_tensors()
         .into_values()
@@ -260,7 +262,7 @@ fn for_each_member(
         Box::new(file)
     };
     let not_tar = |e: std::io::Error| {
-        BunsenError::invalid_resource(format!("{}: not a .nemo archive (a tar)", path.display()))
+        BunsenError::malformed(format!("{}: not a .nemo archive (a tar)", path.display()))
             .with_cause(e)
     };
     let mut archive = tar::Archive::new(reader);
@@ -285,11 +287,12 @@ fn for_each_member(
 /// not name are ignored, so a type names only what it reads.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource), with
-/// the parser's message (its line and column), when the text is not YAML or
-/// does not fit `T`.
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed), with
+/// the parser's error (its line and column) as its cause, when the text is not
+/// YAML or does not fit `T`.
 fn parse_yaml<T: DeserializeOwned>(yaml: &str) -> BunsenResult<T> {
-    serde_saphyr::from_str(yaml).map_err(|e| {
-        BunsenError::invalid_resource(format!("a NeMo config that does not parse: {e}"))
-    })
+    serde_saphyr::from_str(yaml).or_category(
+        BunsenErrorCategory::Malformed,
+        "a NeMo config that does not parse",
+    )
 }

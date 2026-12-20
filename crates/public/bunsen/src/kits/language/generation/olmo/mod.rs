@@ -57,6 +57,6 @@ pub use pretrained::{
 };
 
 #[cfg(all(test, feature = "store"))]
-mod olmoe_toy_tests;
+mod olmicro_toy_tests;
 #[cfg(all(test, feature = "store"))]
-mod toy_tests;
+mod olmoe_toy_tests;

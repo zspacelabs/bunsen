@@ -1,19 +1,18 @@
 //! # `SKNet`
 //!
 //! Selective Kernel Networks
-//! ([arXiv:1903.06586](https://arxiv.org/abs/1903.06586)), as timm builds
+//! ([Li et al. 2019][ref:li2019sk]), as timm builds
 //! them (`skresnet18`, `skresnet34`, `skresnext50_32x4d`), with timm's own
 //! `ImageNet`-1k weights. An `SKNet` is a `ResNet` whose spatial mixer is two
 //! paths of two receptive fields, weighed per channel by an attention over
 //! their sum, so each unit selects its kernel size.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`SKNetContractConfig`]'s prefabs name the geometries, by timm's
-//! architecture names, generated from timm's own entrypoints
-//! (`tools/gen_resnet_kin_prefabs.py`), and
-//! [`default_sknet_factory`](pretrained::default_sknet_factory) is the index
-//! of timm's hub repos (`timm/skresnet18.ra_in1k`), and loads any other of the
-//! prefabs' architectures as `hf:timm/<repo>`.
+//! The built-in catalog's architecture classes, each a [`SKNetContractConfig`],
+//! name the geometries, by timm's architecture names, generated from timm's own
+//! entrypoints (by `tools/gen_resnet_kin_prefabs.py`, a script in git history
+//! at 56c79ebb), and [`default_sknet_factory`](pretrained::default_sknet_factory) is the index
+//! of timm's hub repos (`timm/skresnet18.ra_in1k`).
 //!
 //! # The model
 //!
@@ -28,6 +27,8 @@
 //!
 //! The model's parameter paths are the conv net's own; [`interop`] maps
 //! timm's names onto them ([`sknet_rekey`](interop::timm::sknet_rekey)).
+//!
+//! [ref:li2019sk]: https://arxiv.org/abs/1903.06586
 
 pub mod pretrained;
 

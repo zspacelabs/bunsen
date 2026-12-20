@@ -1,6 +1,6 @@
 """Generate the timm validation fixtures: timm's answers on ImageNet's validation images.
 
-Reads the plan `timm-fixture-plan` writes (`timm-model-validation`'s docs), whose files are
+Reads the plan `classification-fixture-plan` writes (`classification-model-validation`'s docs), whose files are
 bunsen's cache's own: each row's checkpoint, and the first shard of ImageNet's validation set
 (`timm/imagenet-1k-wds`, gated, pulled with the user's Hub token). Its first `images` samples,
 `.jpg` and `.cls`, are the images.
@@ -18,8 +18,8 @@ the input batch's float32 bytes, the sample keys, their classes, and the version
 
 Run from the repository root:
 
-    cargo run -q --manifest-path validation/Cargo.toml -p timm-model-validation \\
-        --features checkpoints --bin timm-fixture-plan > /media/Data/bunsen-tmp/timm/plan.json
+    cargo run -q --manifest-path validation/Cargo.toml -p classification-model-validation \\
+        --features checkpoints --bin classification-fixture-plan > /media/Data/bunsen-tmp/timm/plan.json
     /media/Data/bunsen-tmp/timm/venv/bin/python -I validation/tools/gen_timm_fixtures.py \\
         /media/Data/bunsen-tmp/timm/plan.json
 
@@ -33,34 +33,17 @@ import io
 import json
 import pathlib
 import sys
-import tarfile
 
-import PIL
-import timm
-import torch
-from PIL import Image
-from safetensors.torch import save_file
-from timm.data.transforms_factory import transforms_imagenet_eval
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import PIL  # noqa: E402
+import timm  # noqa: E402
+import torch  # noqa: E402
+from PIL import Image  # noqa: E402
+from safetensors.torch import save_file  # noqa: E402
+from timm.data.transforms_factory import transforms_imagenet_eval  # noqa: E402
 
-def first_samples(shard: str, n: int) -> list:
-    """The first `n` samples of a webdataset shard: `(key, jpeg bytes, class)`, in tar order."""
-    samples: dict = {}
-    order: list = []
-    with tarfile.open(shard) as tar:
-        for member in tar:
-            if not member.isfile():
-                continue
-            key, _, field = member.name.rpartition("/")[2].partition(".")
-            if field not in ("jpg", "cls"):
-                continue
-            if key not in samples:
-                if len(order) == n:
-                    break
-                order.append(key)
-                samples[key] = {}
-            samples[key][field] = tar.extractfile(member).read()
-    return [(k, samples[k]["jpg"], int(samples[k]["cls"].decode().strip())) for k in order]
+from webdataset_shard import first_samples  # noqa: E402
 
 
 def eval_transform(t: dict):

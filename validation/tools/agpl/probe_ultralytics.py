@@ -29,7 +29,8 @@ Three modes, each over one or more checkpoint files:
   preprocessing the package builds for that image size, as the transform's own description.
 - `predict`: the package's own predictor at its defaults over real images (`--images`). Per
   image: the source size, the input tensor the predictor built (shape and statistics), and the
-  selected detections (corners in source pixels, confidence, class); and the predictor's
+  selected detections (corners in source pixels, confidence, class), a semantic model's class
+  map (shape, per-class counts) or a depth model's map (shape, statistics); and the predictor's
   arguments (image size, thresholds, the detection cap, padding mode).
 
 Pinned versions (the venv `/media/Data/bunsen-tmp/ultralytics/venv`): ultralytics 8.4.228,
@@ -300,8 +301,9 @@ def predict(path: pathlib.Path, images: list) -> dict:
 
     Runs the package's own predictor at its defaults, and records, per image: the source size;
     the input tensor the predictor built from it (its shape and statistics); the selected
-    detections (corners in source pixels, confidence, class); and the predictor's arguments that
-    shape them.
+    detections (corners in source pixels, confidence, class), for a semantic model the class map's
+    shape and per-class pixel counts, or for a depth model the depth map's shape and statistics; and
+    the predictor's arguments that shape them.
     """
     import numpy as np
     from PIL import Image
@@ -315,20 +317,35 @@ def predict(path: pathlib.Path, images: list) -> dict:
         [result] = model.predict(bgr, verbose=False)
         predictor = model.predictor
         tensor = predictor.preprocess([bgr])
+        record = {
+            "image": pathlib.Path(image_path).name,
+            "source_hw": list(rgb.shape[:2]),
+            "input_tensor": tensor_stats(tensor),
+        }
         boxes = result.boxes
-        results.append(
-            {
-                "image": pathlib.Path(image_path).name,
-                "source_hw": list(rgb.shape[:2]),
-                "input_tensor": tensor_stats(tensor),
-                "detections": [
-                    {"xyxy": xyxy, "conf": conf, "cls": int(cls)}
-                    for xyxy, conf, cls in zip(
-                        boxes.xyxy.tolist(), boxes.conf.tolist(), boxes.cls.tolist()
-                    )
-                ],
+        if boxes is not None:
+            record["detections"] = [
+                {"xyxy": xyxy, "conf": conf, "cls": int(cls)}
+                for xyxy, conf, cls in zip(
+                    boxes.xyxy.tolist(), boxes.conf.tolist(), boxes.cls.tolist()
+                )
+            ]
+        class_map = getattr(result, "semantic_mask", None)
+        if class_map is not None:
+            # A semantic model's class map: its shape, dtype and each class's pixel count.
+            data = getattr(class_map, "data", class_map)
+            ids, counts = torch.unique(torch.as_tensor(data), return_counts=True)
+            record["class_map"] = {
+                "shape": list(data.shape),
+                "dtype": str(data.dtype),
+                "counts": {int(i): int(c) for i, c in zip(ids.tolist(), counts.tolist())},
             }
-        )
+        depth = getattr(result, "depth", None)
+        if depth is not None:
+            # A depth model's map: its shape, dtype and statistics.
+            data = torch.as_tensor(getattr(depth, "data", depth))
+            record["depth_map"] = tensor_stats(data)
+        results.append(record)
     args = vars(model.predictor.args)
     return {
         "file": path.name,

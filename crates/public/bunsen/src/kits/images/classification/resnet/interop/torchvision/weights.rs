@@ -1,5 +1,8 @@
 //! Loading a torchvision `ResNet` checkpoint.
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::{
     ResNetStateLayout,
@@ -8,8 +11,21 @@ use super::{
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
     burner::module::CanonicalKeys,
-    data::formats::NamedTensorsApplied,
+    data::{
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
+    kits::{
+        images::classification::resnet::{
+            ResNetContractConfig,
+            pretrained::CHECKPOINT,
+        },
+        support::interop::load_checkpoint_placed,
+    },
 };
 
 /// Loads tensors named as torchvision's or timm's `ResNet` state dict into
@@ -35,22 +51,22 @@ pub fn load_resnet_tensors(
 ///
 /// # Errors
 /// As [`read_pytorch_tensors`](crate::data::formats::read_pytorch_tensors)
-/// reading the file: a missing or forbidden file is a
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), a file that is not a
-/// `PyTorch` checkpoint an
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource);
+/// reading the file: a missing or forbidden file is an
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent), a file that is not a
+/// `PyTorch` checkpoint a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed);
 /// otherwise as [`load_resnet_tensors`], under a frame naming the file, and
 /// [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
 #[cfg(feature = "cache")]
 pub fn load_resnet(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::resnet::ResNetContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    loaded: &LoadedResourceSet,
+    config: &ResNetContractConfig,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<ConvNetModel> {
-    crate::kits::support::interop::load_checkpoint_placed(
+    load_checkpoint_placed(
         loaded,
-        crate::kits::images::classification::resnet::pretrained::CHECKPOINT,
+        CHECKPOINT,
         config,
         device,
         policy,

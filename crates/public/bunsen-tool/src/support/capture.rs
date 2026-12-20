@@ -20,7 +20,9 @@ use std::{
 use bunsen::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     ops::signal::resample::StreamingResampler,
 };
@@ -45,7 +47,6 @@ use crate::support::{
     AudioDirection,
     audio_device_name,
     find_audio_device,
-    list_audio_devices,
     sample_format_rank,
 };
 
@@ -56,16 +57,12 @@ const POLL: Duration = Duration::from_millis(100);
 /// Which input device to capture, and when to stop.
 #[derive(clap::Args, Debug)]
 pub struct CaptureArgs {
-    /// The input device, by a substring of its id or name (`--list-devices`).
+    /// The input device, by a substring of its id or name.
     ///
     /// The substring is matched case-insensitively; the host's default input
-    /// device when omitted.
+    /// device when omitted. `bunsen-tool devices --audio` lists them.
     #[arg(long)]
     pub input_device: Option<String>,
-
-    /// List the input devices, id and name, and exit. Loads nothing.
-    #[arg(long)]
-    pub list_devices: bool,
 
     /// Stop after this many seconds of audio; on Ctrl-C when omitted.
     #[arg(long)]
@@ -73,24 +70,19 @@ pub struct CaptureArgs {
 }
 
 impl CaptureArgs {
-    /// The input device, opened; `None` when `--list-devices` asked for the
-    /// list instead, which is printed.
+    /// The input device, opened.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when no device
-    /// matches; as the host listing its devices.
-    pub fn open(&self) -> BunsenResult<Option<Capture>> {
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// when no device matches; as the host listing its devices.
+    pub fn open(&self) -> BunsenResult<Capture> {
         let host = cpal::default_host();
-        if self.list_devices {
-            list_audio_devices(&host, AudioDirection::Input)?;
-            return Ok(None);
-        }
         let input = find_audio_device(&host, AudioDirection::Input, self.input_device.as_deref())?;
-        Ok(Some(Capture {
+        Ok(Capture {
             name: audio_device_name(&input),
             input,
             seconds: self.seconds,
-        }))
+        })
     }
 }
 
@@ -146,18 +138,21 @@ impl Capture {
         let stop = Arc::new(AtomicBool::new(false));
         {
             let stop = stop.clone();
-            ctrlc::set_handler(move || stop.store(true, Ordering::SeqCst)).map_err(|e| {
-                BunsenError::sys("could not install the Ctrl-C handler").with_cause(e)
-            })?;
+            ctrlc::set_handler(move || stop.store(true, Ordering::SeqCst)).or_category(
+                BunsenErrorCategory::Sys,
+                "could not install the Ctrl-C handler",
+            )?;
         }
 
         let (tx, rx) = mpsc::channel::<Block>();
         let stream = build_stream(&self.input, &supported, tx)?;
         let limit = self.seconds.map(|s| (s * capture_rate as f64) as usize);
 
-        stream.play().map_err(|e| {
-            BunsenError::sys(format!("could not start capture on {}", self.name)).with_cause(e)
-        })?;
+        stream
+            .play()
+            .or_category_with(BunsenErrorCategory::Sys, || {
+                format!("could not start capture on {}", self.name)
+            })?;
         eprintln!(
             "# listening on {}; {}",
             self.name,
@@ -258,9 +253,10 @@ fn pick_config(
 ) -> BunsenResult<SupportedStreamConfig> {
     let native = device
         .supported_input_configs()
-        .map_err(|e| {
-            BunsenError::sys("could not list the device's input configurations").with_cause(e)
-        })?
+        .or_category(
+            BunsenErrorCategory::Sys,
+            "could not list the device's input configurations",
+        )?
         .filter(|range| {
             sample_format_rank(range.sample_format()).is_some()
                 && range.min_sample_rate() <= rate
@@ -314,7 +310,7 @@ fn build_stream(
             error_callback,
             None,
         )
-        .map_err(|e| BunsenError::sys("could not open the input stream").with_cause(e))
+        .or_category(BunsenErrorCategory::Sys, "could not open the input stream")
 }
 
 /// Averages each frame's channels into one `f32` sample in `[-1, 1]`.

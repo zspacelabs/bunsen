@@ -133,7 +133,7 @@ impl SpeakerCache {
     ///
     /// # Errors
     /// As [`SortformerStreamingConfig::check`].
-    pub fn new(
+    pub fn try_new(
         config: SortformerStreamingConfig,
         n_speakers: usize,
         silence: SilenceFill,
@@ -201,7 +201,7 @@ impl SpeakerCache {
     ///   context and look-ahead excluded.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `step_probs`
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `step_probs`
     /// does not cover the cached frames and the chunk.
     pub fn update(
         &mut self,
@@ -451,7 +451,7 @@ mod tests {
     /// period.
     #[test]
     fn test_fifo_overflows_into_the_cache() {
-        let mut cache = SpeakerCache::new(config(), 3, learned()).unwrap();
+        let mut cache = SpeakerCache::try_new(config(), 3, learned()).unwrap();
         assert!(cache.cached().is_none());
 
         cache.update(&[0.1; 3 * 3], frames(3, 0.0)).unwrap();
@@ -472,7 +472,7 @@ mod tests {
             .unwrap();
         assert_eq!(first, [0.0, 1.0]);
 
-        ErrorMatcher::illegal().assert_err(&cache.update(&[0.1; 2], frames(1, 0.0)));
+        ErrorMatcher::constraint().assert_err(&cache.update(&[0.1; 2], frames(1, 0.0)));
     }
 
     /// A running mean takes in the silent frames the FIFO pops, and only
@@ -480,7 +480,8 @@ mod tests {
     #[test]
     fn test_running_mean_takes_in_popped_silence() {
         let mut cache =
-            SpeakerCache::new(config(), 3, SilenceFill::running_mean(2, &cpu_device())).unwrap();
+            SpeakerCache::try_new(config(), 3, SilenceFill::running_mean(2, &cpu_device()))
+                .unwrap();
         // 9 frames, the first 4 of which pop: frames 0 and 2 silent
         // (0.05 * 3 = 0.15 < 0.2), 1 and 3 speech.
         let mut probs = Vec::new();
@@ -513,7 +514,7 @@ mod tests {
     #[test]
     fn test_compression_groups_by_speaker() {
         let c = config();
-        let cache = SpeakerCache::new(c.clone(), 3, learned()).unwrap();
+        let cache = SpeakerCache::try_new(c.clone(), 3, learned()).unwrap();
         // 16 frames: speaker 0 talks in 0..6, speaker 1 in 6..12, nobody after.
         let mut probs = Vec::new();
         for f in 0..16 {
@@ -542,7 +543,7 @@ mod tests {
     /// Ties go to the earlier frame, on every backend.
     #[test]
     fn test_ties_are_deterministic() {
-        let cache = SpeakerCache::new(config(), 3, learned()).unwrap();
+        let cache = SpeakerCache::try_new(config(), 3, learned()).unwrap();
         let probs: Vec<f32> = (0..16).flat_map(|_| [0.9f32, 0.1, 0.1]).collect();
         let a = cache.select(&probs, 16);
         assert_eq!(a, cache.select(&probs, 16));

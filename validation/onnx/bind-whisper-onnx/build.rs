@@ -4,7 +4,8 @@
 //! `base.pt` bunsen loads, `hf_checkpoint` the same weights as
 //! `transformers` names them, `vocab` is the pair of `.tiktoken` rank files
 //! its tokenizer reads, and `onnx_gen` is the `onnx-community` export that
-//! `whisper-model-validation` compares it against. None implies another.
+//! `asr-model-validation` (`whisper::whisper`) compares it against. None
+//! implies another.
 //!
 //! Cargo places no restriction on network access in a build script, but a
 //! build that silently downloads is a bad neighbour: it breaks `--offline`,
@@ -30,9 +31,9 @@
 //!   one that is not is used where it is, and only its accessor knows it.
 //!
 //! **No feature is on by default**, so building this crate as a workspace
-//! member fetches nothing. `whisper-model-validation/weights` turns on
+//! member fetches nothing. `asr-model-validation/weights` turns on
 //! `checkpoint` and `vocab` (145 MB into a fresh `OUT_DIR`);
-//! `whisper-model-validation/download` turns on `onnx_gen` too.
+//! `asr-model-validation/download` turns on `onnx_gen` too.
 //! `WHISPER_BASE_PT` points at a local copy.
 
 // Each feature uses its own constants and helpers; the rest are dead in that
@@ -50,7 +51,7 @@ use bunsen_fetch::{
 /// `OpenAI`'s multilingual `base.pt`.
 ///
 /// `onnx-community/whisper-base` is a conversion of this checkpoint, which is
-/// what lets `whisper-model-validation` compare the two.
+/// what lets `asr-model-validation` (`whisper::whisper`) compare the two.
 const BASE_URL: &str = "https://openaipublic.azureedge.net/main/whisper/models/ed3a0b6b1c0edf879ad9b11b1af5a0e6ab5db9205f891f668f8b0e6c6326e34e/base.pt";
 
 /// SHA-256 of [`BASE_URL`]'s payload. `OpenAI` embeds it in the URL.
@@ -92,8 +93,8 @@ const GPT2_TIKTOKEN_FILE: &str = "gpt2.tiktoken";
 /// `openai/whisper-base`'s `model.safetensors`, pinned to a commit.
 ///
 /// The same weights as [`BASE_URL`]'s under `transformers`' names, which is
-/// what lets `whisper-model-validation` check the kit's `transformers` loader
-/// against its `.pt` one.
+/// what lets `asr-model-validation` (`whisper::whisper`) check the kit's
+/// `transformers` loader against its `.pt` one.
 const BASE_SAFETENSORS_URL: &str = "https://huggingface.co/openai/whisper-base/resolve/e37978b90ca9030d5170a5c07aadb050351a65bb/model.safetensors";
 
 /// SHA-256 of [`BASE_SAFETENSORS_URL`]'s payload.
@@ -184,8 +185,8 @@ fn fetch_checkpoint() {
 }
 
 /// Fetches `openai/whisper-base`'s `model.safetensors` and names it as a
-/// compile-time constant. It is not laid out as a cache: the kit's `hf:`
-/// rows are served by Hugging Face's cache, not bunsen's.
+/// compile-time constant. It is not laid out as a cache: it is a fixture of
+/// this crate's, outside bunsen's weights cache.
 #[cfg(feature = "hf_checkpoint")]
 fn fetch_hf_checkpoint() {
     let checkpoint = resolve_asset(

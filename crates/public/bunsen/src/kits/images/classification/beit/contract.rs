@@ -8,7 +8,6 @@ use crate::{
         mixers::TokenMixerConfig,
         models::vision_encoder::{
             VisionEncoderMeta,
-            VisionEncoderStackConfig,
             VisionEncoderStructureConfig,
         },
     },
@@ -34,7 +33,7 @@ use crate::{
 /// learns an absolute position embedding (`BEiT`'s `use_abs_pos_emb`, off in
 /// timm's checkpoints).
 #[derive(Config, Debug)]
-pub struct BeitContractConfig {
+pub struct BEiTContractConfig {
     /// The `ViT` it is: its sizes, tokens, norms and head. Its `qkv_bias` is
     /// `BEiT`'s query and value biases, never a key bias.
     pub vit: ViTContractConfig,
@@ -50,7 +49,7 @@ pub struct BeitContractConfig {
     pub rel_pos_bias: bool,
 }
 
-impl ToStructureConfig for BeitContractConfig {
+impl ToStructureConfig for BEiTContractConfig {
     type Structure = VisionEncoderStructureConfig;
 
     /// The `ViT`'s structure, with `BEiT`'s attention: no key bias, and a
@@ -61,13 +60,13 @@ impl ToStructureConfig for BeitContractConfig {
     /// # Errors
     ///
     /// As the `ViT`'s lowering;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a relative
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a relative
     /// position bias without the class token, whose rows its table has.
     fn try_to_structure(&self) -> BunsenResult<VisionEncoderStructureConfig> {
         let mut structure = self.vit.try_to_structure()?;
         if self.rel_pos_bias && !self.vit.class_token {
             return Err(ConstraintError::custom(
-                "BeitContractConfig",
+                "BEiTContractConfig",
                 "vit.class_token",
                 "a relative position bias has rows for the class token",
             )
@@ -77,9 +76,7 @@ impl ToStructureConfig for BeitContractConfig {
         let bias = self
             .rel_pos_bias
             .then(|| GridPositionBiasConfig::new(structure.grid()).with_class_token(true));
-        let VisionEncoderStackConfig::Decoder(stack) = &mut structure.stack else {
-            unreachable!("a ViT's transformer is a decoder stack");
-        };
+        let stack = structure.stack.try_decoder_mut()?;
         for layer in &mut stack.layers {
             if let TokenMixerConfig::Attention(attn) = &mut layer.attn {
                 attn.key_bias = Some(false);
@@ -118,7 +115,7 @@ mod tests {
     #[serial]
     fn test_lowering() {
         let device = cpu_device();
-        let config = BeitContractConfig::new(tiny());
+        let config = BEiTContractConfig::new(tiny());
         let structure = config.to_structure();
         assert!(!structure.tokens.pos_embed);
         let model: VisionEncoderModel = config.init(&device);
@@ -131,7 +128,7 @@ mod tests {
         }
         assert!(model.head.fc_norm.is_some());
 
-        let plain = BeitContractConfig::new(tiny())
+        let plain = BEiTContractConfig::new(tiny())
             .with_rel_pos_bias(false)
             .with_abs_pos_embed(true);
         let model: VisionEncoderModel = plain.init(&device);
@@ -150,10 +147,10 @@ mod tests {
     /// for.
     #[test]
     fn test_a_bias_without_a_class_token_is_illegal() {
-        ErrorMatcher::illegal()
-            .message_contains("rows for the class token")
+        ErrorMatcher::constraint()
+            .constraint_on("BEiTContractConfig", "vit.class_token")
             .assert_err(
-                &BeitContractConfig::new(tiny().with_class_token(false)).try_to_structure(),
+                &BEiTContractConfig::new(tiny().with_class_token(false)).try_to_structure(),
             );
     }
 }

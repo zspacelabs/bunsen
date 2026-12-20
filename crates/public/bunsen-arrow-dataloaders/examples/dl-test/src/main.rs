@@ -92,7 +92,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     logging::add_target_prefix(env!("CARGO_CRATE_NAME"));
     let args = Args::parse();
     args.logging
-        .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Info))?;
+        .try_init(LogPolicy::new(LevelFilter::Info, LevelFilter::Info))?;
 
     log::info!("ARGS: {:#?}", args);
 
@@ -101,7 +101,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let shard_cache = BunsenDiskCache::default();
     let shard_paths = args.shards.fetch_paths(
         &shard_cache,
-        ShardSetDescriptor::from_builtin(FINEWEB_EDU_100B_SHUFFLE)?,
+        ShardSetDescriptor::try_from_builtin(FINEWEB_EDU_100B_SHUFFLE)?,
     )?;
 
     let mut wc_disk_cache: WordchipperDiskCache = Default::default();

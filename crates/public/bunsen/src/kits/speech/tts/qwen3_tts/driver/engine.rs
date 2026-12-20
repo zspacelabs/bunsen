@@ -15,8 +15,11 @@ use burn::{
 
 use crate::{
     errors::{
+        BunsenBlame,
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         LookupError,
     },
     kits::{
@@ -72,11 +75,11 @@ pub type Qwen3TtsDriver<T> = TtsDriver<Qwen3TtsEngine<T>>;
 /// it: the release has no normalizer.
 ///
 /// # Errors
-/// As [`TtsDriver::new`].
+/// As [`TtsDriver::try_new`].
 pub fn qwen3_tts_driver<T: Tokenizer + Send + Sync>(
     engine: Qwen3TtsEngine<T>
 ) -> BunsenResult<Qwen3TtsDriver<T>> {
-    TtsDriver::new(engine, TtsDriverConfig::new())
+    TtsDriver::try_new(engine, TtsDriverConfig::new())
 }
 
 /// Config for [`Qwen3TtsEngine`]; its defaults are upstream's
@@ -154,11 +157,11 @@ impl<T: Tokenizer> Qwen3TtsEngine<T> {
     /// construct's [`tokenizer`](Qwen3TtsConstruct::tokenizer) files).
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a default voice
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a default voice
     /// or language the model does not have;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a decode
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a decode
     /// chunk of no frames.
-    pub fn new(
+    pub fn try_new(
         construct: Arc<Qwen3TtsConstruct>,
         tokenizer: T,
         config: Qwen3TtsEngineConfig,
@@ -239,7 +242,7 @@ impl<T: Tokenizer> Qwen3TtsEngine<T> {
             .into_iter()
             .map(|id| {
                 u32::try_from(id)
-                    .map_err(|_| BunsenError::invalid_resource(format!("a text id {id}")))
+                    .or_category_with(BunsenErrorCategory::Malformed, || format!("a text id {id}"))
             })
             .collect()
     }
@@ -249,7 +252,7 @@ impl<T: Tokenizer> Qwen3TtsEngine<T> {
     /// and the language's rows.
     ///
     /// # Errors
-    /// The tokenizer's; [`Lookup`](crate::errors::BunsenErrorKind::Lookup)
+    /// The tokenizer's; [`Absent`](crate::errors::BunsenErrorCategory::Absent)
     /// for a language the model does not have.
     pub fn prompt_request(
         &self,
@@ -306,7 +309,7 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for Qwen3TtsEngine<T> {
         match choice {
             TtsVoiceChoice::Default => match &self.config.default_voice {
                 Some(name) => speaker(name),
-                None => Err(BunsenError::lookup(
+                None => Err(BunsenError::absent(
                     LookupError::missing("voice", "the default")
                         .with_candidates(self.construct.prompt.speakers.keys().cloned()),
                 )
@@ -319,7 +322,8 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for Qwen3TtsEngine<T> {
             other => Err(BunsenError::unsupported(format!(
                 "this Qwen3-TTS model ({:?}) cannot speak in {other:?}",
                 self.construct.kind
-            ))),
+            ))
+            .with_blame(BunsenBlame::Resource)),
         }
     }
 

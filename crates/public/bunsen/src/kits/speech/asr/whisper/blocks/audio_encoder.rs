@@ -126,8 +126,9 @@ impl WhisperAudioEncoderMeta for WhisperAudioEncoderConfig {
         self.max_context
     }
 
+    /// `d_model / d_head`; 0 for a zero `d_head`.
     fn n_heads(&self) -> usize {
-        self.d_model / self.d_head
+        self.d_model.checked_div(self.d_head).unwrap_or(0)
     }
 
     fn n_layers(&self) -> usize {
@@ -235,8 +236,12 @@ impl WhisperAudioEncoderMeta for WhisperAudioEncoder {
         pos_ctx * WHISPER_ENCODER_STRIDE
     }
 
+    /// The first layer's attention's; 0 with no layers.
     fn n_heads(&self) -> usize {
-        self.stack.layers[0].attn.branch.attention().n_heads()
+        self.stack
+            .layers
+            .first()
+            .map_or(0, |layer| layer.attn.branch.attention().n_heads())
     }
 
     fn n_layers(&self) -> usize {
@@ -393,6 +398,13 @@ mod tests {
             seeded_tensor,
         },
     };
+
+    /// A config of a zero head width counts no heads.
+    #[test]
+    fn test_zero_head_width_has_no_heads() {
+        let config = WhisperAudioEncoderConfig::new(80, 128, 100, 2).with_d_head(0);
+        assert_eq!(config.n_heads(), 0);
+    }
 
     /// `WhisperAudioEncoderConfig` and `WhisperAudioEncoder` answer the
     /// geometry they were built with, and the encoder maps `[batch, n_mels, k]`

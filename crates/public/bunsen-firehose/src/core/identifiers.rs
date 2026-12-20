@@ -36,13 +36,15 @@ pub fn is_ident(s: &str) -> bool {
 ///
 /// Results in:
 /// - `Ok(())` if the string is a valid identifier,
-/// - an [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) error if it is
-///   not.
+/// - a [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) error if
+///   it is not.
 pub fn check_ident(s: &str) -> BunsenResult<()> {
     if is_ident(s) {
         Ok(())
     } else {
-        Err(BunsenError::illegal(format!("Invalid identifier: '{s}'")))
+        Err(BunsenError::constraint(format!(
+            "Invalid identifier: '{s}'"
+        )))
     }
 }
 
@@ -63,15 +65,15 @@ pub fn path_ident_regex() -> &'static Regex {
 /// # Returns
 ///
 /// - `Ok(Vec<String>)` containing the components of the path identifier,
-/// - an [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) error if the
-///   identifier is invalid.
+/// - a [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) error if
+///   the identifier is invalid.
 pub fn parse_path_ident(ident: &str) -> BunsenResult<Vec<String>> {
     match path_ident_regex().find(ident) {
         Some(m) => {
             let parts = m.as_str().split("::").map(String::from).collect();
             Ok(parts)
         }
-        None => Err(BunsenError::illegal(format!(
+        None => Err(BunsenError::constraint(format!(
             "Invalid path identifier: '{ident}'"
         ))),
     }
@@ -102,10 +104,10 @@ mod tests {
         assert!(check_ident("a_9").is_ok());
         assert!(check_ident("_abc9").is_ok());
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq("Invalid identifier: ''"))
             .assert_err(&check_ident(""));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq("Invalid identifier: '9a'"))
             .assert_err(&check_ident("9a"));
     }
@@ -121,10 +123,10 @@ mod tests {
             vec!["a".to_string(), "b2".to_string(), "c".to_string()]
         );
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq("Invalid path identifier: 'a'"))
             .assert_err(&parse_path_ident("a"));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq("Invalid path identifier: '9a::x'"))
             .assert_err(&parse_path_ident("9a::x"));
     }

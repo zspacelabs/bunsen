@@ -14,7 +14,7 @@ use serial_test::serial;
 use super::*;
 use crate::{
     errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         testing::ErrorMatcher,
     },
     kits::{
@@ -35,11 +35,12 @@ use crate::{
                 TtsVoiceReferenceRecord,
                 testing::{
                     AudioMatcher,
-                    check_stream_is_synthesis,
+                    assert_stream_is_synthesis,
                 },
             },
             zonos3::{
                 Zonos3Construct,
+                Zonos3Policy,
                 Zonos3SpeakerPart,
                 interop::zonos::Zonos3GenerationMirror,
                 prompt::{
@@ -126,6 +127,8 @@ fn construct_with(generation: &Zonos3GenerationMirror) -> Zonos3Construct {
         }],
         tokenizer: PathBuf::new(),
         speaker: None,
+        policy: Default::default(),
+        presets: Default::default(),
     }
 }
 
@@ -136,7 +139,7 @@ fn construct() -> Zonos3Construct {
 
 /// The engine, its default voice the toy's.
 fn engine(config: Zonos3EngineConfig) -> Zonos3Engine<ToyTokenizer> {
-    Zonos3Engine::new(
+    Zonos3Engine::try_new(
         Arc::new(construct()),
         BYTES,
         config.with_default_voice("Toy".to_string()),
@@ -193,34 +196,35 @@ fn test_generate_codes_cold() {
     assert!(codes.frames.iter().all(|f| f.iter().all(|&c| c < 16)));
 }
 
-/// The engine refuses a silence prefill past its maximum (`Illegal`), a
-/// missing default voice and an unknown one (`Lookup`), and a text past the
-/// model's context (`Illegal`).
+/// The engine refuses a silence prefill past its maximum (`Constraint`), a
+/// missing default voice and an unknown one (`Absent`), and a text past the
+/// model's context (`Constraint`).
 #[test]
 #[serial]
 fn test_refusals() {
     let (_device, _memory) = guarded_performance_device();
-    let new = |config: Zonos3EngineConfig| Zonos3Engine::new(Arc::new(construct()), BYTES, config);
+    let new =
+        |config: Zonos3EngineConfig| Zonos3Engine::try_new(Arc::new(construct()), BYTES, config);
     let error = new(Zonos3EngineConfig::new()
         .with_default_voice("Toy".to_string())
         .with_silence_prefill_frames(31))
     .unwrap_err();
-    ErrorMatcher::illegal().assert(&error);
+    ErrorMatcher::constraint().assert(&error);
     let error = new(Zonos3EngineConfig::new()).unwrap_err();
     // no stock voice Savannah
-    ErrorMatcher::lookup().assert(&error);
+    ErrorMatcher::absent().assert(&error);
 
     let engine = engine(Zonos3EngineConfig::new());
     assert_eq!(
-        engine.voice_reference("Nobody").unwrap_err().kind(),
-        BunsenErrorKind::Lookup
+        engine.voice_reference("Nobody").unwrap_err().category(),
+        BunsenErrorCategory::Absent
     );
     // The toy's context is 256 rows.
     let long = "x".repeat(300);
     let error = engine
         .generate_codes(&Zonos3Request::new(long, Zonos3Speaker::None))
         .unwrap_err();
-    ErrorMatcher::illegal().assert(&error);
+    ErrorMatcher::constraint().assert(&error);
 }
 
 /// A stock voice speaks in the config's speaker mode: its reference codes by
@@ -270,7 +274,7 @@ fn test_conditions() {
         );
         assert_eq!(engine.condition_buckets, [Some(bucket)], "{value}");
     }
-    let error = Zonos3Engine::new(
+    let error = Zonos3Engine::try_new(
         Arc::new(construct()),
         BYTES,
         Zonos3EngineConfig::new()
@@ -278,12 +282,38 @@ fn test_conditions() {
             .with_conditions(BTreeMap::from([("pitch".into(), 1.0)])),
     )
     .unwrap_err();
-    ErrorMatcher::lookup().assert(&error);
+    ErrorMatcher::absent().assert(&error);
+}
+
+/// The default policy leaves the release's engine settings as they are,
+/// as the speak flags' defaults did; a policy sets its conditions, and its
+/// silence prefill and speaker mode over the release's.
+#[test]
+#[serial]
+fn test_policy() {
+    let (_device, _memory) = guarded_performance_device();
+    let release = format!("{:?}", construct().engine_config);
+    let default = construct().with_policy(Zonos3Policy::default(), Default::default());
+    assert_eq!(format!("{:?}", default.engine_config), release);
+    assert_eq!(default.engine_config.silence_prefill_frames, 3);
+    assert_eq!(default.engine_config.speaker_mode, Zonos3SpeakerMode::Codes);
+    assert!(default.engine_config.conditions.is_empty());
+
+    let policy = Zonos3Policy {
+        conditions: BTreeMap::from([("rate".into(), 1.5)]),
+        silence_prefill_frames: Some(5),
+        speaker_mode: Some(Zonos3SpeakerMode::Embedding),
+    };
+    let set = construct().with_policy(policy.clone(), Default::default());
+    assert_eq!(set.policy, policy);
+    assert_eq!(set.engine_config.conditions, policy.conditions);
+    assert_eq!(set.engine_config.silence_prefill_frames, 5);
+    assert_eq!(set.engine_config.speaker_mode, Zonos3SpeakerMode::Embedding);
 }
 
 /// `render` turns frames into a hop of samples each, peaks under 1, renders no
 /// frames as no samples, and refuses frames with the wrong codebook count or an
-/// out-of-range code as `Illegal`.
+/// out-of-range code as `Constraint`.
 #[test]
 #[serial]
 fn test_render() {
@@ -307,8 +337,8 @@ fn test_render() {
     assert!(engine.render(&codes(Vec::new())).unwrap().is_empty());
     for bad in [vec![vec![0, 1]], vec![vec![0, 1, 16]]] {
         assert_eq!(
-            engine.render(&codes(bad)).unwrap_err().kind(),
-            BunsenErrorKind::Illegal
+            engine.render(&codes(bad)).unwrap_err().category(),
+            BunsenErrorCategory::Constraint
         );
     }
 }
@@ -326,7 +356,7 @@ fn test_tts_driver() {
     assert_eq!(capabilities.default_voice.as_deref(), Some("Toy"));
     assert!(capabilities.stock_voices && !capabilities.instruction);
     assert_eq!(TtsEngine::voices(&engine).len(), 1);
-    let driver = TtsDriver::new(engine, TtsDriverConfig::new()).unwrap();
+    let driver = TtsDriver::try_new(engine, TtsDriverConfig::new()).unwrap();
 
     let request = TtsRequest::new("hello")
         .with_seed(7)
@@ -360,7 +390,7 @@ fn test_tts_driver() {
 #[serial]
 fn test_stream_is_the_synthesis() {
     let (_device, _memory) = guarded_performance_device();
-    let driver = TtsDriver::new(
+    let driver = TtsDriver::try_new(
         engine(Zonos3EngineConfig::new()),
         TtsDriverConfig::new().with_max_take_chars(8),
     )
@@ -373,13 +403,13 @@ fn test_stream_is_the_synthesis() {
         ..TtsSamplingOverrides::default()
     });
     for request in [request, greedy] {
-        let whole = check_stream_is_synthesis(&driver, &request, 1e-4);
+        let whole = assert_stream_is_synthesis(&driver, &request, 1e-4);
         assert_eq!(whole.takes.len(), 2);
     }
 }
 
 /// `language_tag` maps a release language to its tag, passes a BCP 47 tag
-/// through, and refuses anything else as `Illegal`.
+/// through, and refuses anything else as `Constraint`.
 #[test]
 #[serial]
 fn test_language_tags() {
@@ -393,7 +423,7 @@ fn test_language_tags() {
         "fr-FR"
     );
     let error = construct.language_tag("klingonese").unwrap_err();
-    ErrorMatcher::illegal().assert(&error);
+    ErrorMatcher::constraint().assert(&error);
 }
 
 /// The release's normalization refuses a language it has no grammar for
@@ -487,7 +517,7 @@ fn test_build_voice() {
     let (_device, _memory) = guarded_performance_device();
     let mut construct = construct();
     construct.speaker = Some(toy_speaker());
-    let engine = Zonos3Engine::new(
+    let engine = Zonos3Engine::try_new(
         Arc::new(construct),
         BYTES,
         Zonos3EngineConfig::new().with_default_voice("Toy".to_string()),
@@ -528,8 +558,8 @@ fn test_build_voice() {
             engine
                 .resolve_voice(&TtsVoiceChoice::Print(bad))
                 .unwrap_err()
-                .kind(),
-            BunsenErrorKind::Illegal
+                .category(),
+            BunsenErrorCategory::Constraint
         );
     }
     let mut empty = voice;
@@ -538,15 +568,15 @@ fn test_build_voice() {
         engine
             .resolve_voice(&TtsVoiceChoice::Print(empty))
             .unwrap_err()
-            .kind(),
-        BunsenErrorKind::InvalidResource
+            .category(),
+        BunsenErrorCategory::Malformed
     );
     assert_eq!(
         engine
             .build_voice(&reference, Some("icl"))
             .unwrap_err()
-            .kind(),
-        BunsenErrorKind::Lookup
+            .category(),
+        BunsenErrorCategory::Absent
     );
 }
 
@@ -562,14 +592,14 @@ fn test_build_voice_unsupported() {
         engine
             .build_voice(&stereo_reference(), None)
             .unwrap_err()
-            .kind(),
-        BunsenErrorKind::Unsupported
+            .category(),
+        BunsenErrorCategory::Unsupported
     );
-    let driver = TtsDriver::new(engine, TtsDriverConfig::new()).unwrap();
+    let driver = TtsDriver::try_new(engine, TtsDriverConfig::new()).unwrap();
     assert_eq!(
         TtsSynthesizer::build_voice(&driver, &stereo_reference(), None)
             .unwrap_err()
-            .kind(),
-        BunsenErrorKind::Unsupported
+            .category(),
+        BunsenErrorCategory::Unsupported
     );
 }

@@ -48,7 +48,7 @@ impl Res2NetContractConfig {
     ///
     /// # Errors
     ///
-    /// As the `ResNet`'s; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+    /// As the `ResNet`'s; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
     /// for basic blocks, or a scale of 0.
     pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetContractConfig> {
         if self.resnet.bottleneck_policy.is_none() {
@@ -124,11 +124,11 @@ mod tests {
     }
 
     /// `Res2Net` builds bottleneck units only: a `ResNet` with no
-    /// `bottleneck_policy` is `Illegal`.
+    /// `bottleneck_policy` is `Constraint`.
     #[test]
     fn test_illegal_policies() {
-        ErrorMatcher::illegal()
-            .constraint("Res2NetContractConfig", "resnet.bottleneck_policy")
+        ErrorMatcher::constraint()
+            .constraint_on("Res2NetContractConfig", "resnet.bottleneck_policy")
             .assert_err(
                 &Res2NetContractConfig::new(ResNetContractConfig::new(vec![2, 2, 2, 2], 1000))
                     .try_to_structure(),

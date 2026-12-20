@@ -1,6 +1,6 @@
 [package]
 name = "source-checks"
-description = "Checks the repository's source layout that the compiler can't: where external-format code lives in `bunsen::kits`."
+description = "Checks the repository's source that the compiler can't: where external-format code lives in `bunsen::kits`, and the Bunsen Modelopedia's bibliography and concept registry."
 publish = false
 
 authors.workspace = true
@@ -14,7 +14,9 @@ license.workspace = true
 clap = { workspace = true, features = ["derive"] }
 proc-macro2 = { workspace = true }
 quote = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
 syn = { workspace = true, features = ["full", "visit", "printing"] }
+toml = { workspace = true }
 
 [lints]
 workspace = true

@@ -69,7 +69,7 @@ pub enum RouterScore {
     Softmax,
 
     /// A sigmoid per expert. Not built: refused as
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     Sigmoid,
 }
 
@@ -81,7 +81,7 @@ pub enum RouterSelection {
 
     /// The `k` best within the `top_groups` best of `n_groups` equal groups.
     /// Not built: refused as
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     Grouped {
         /// The groups the experts are split into.
         n_groups: usize,
@@ -98,7 +98,7 @@ pub enum ChoiceBiasSite {
     Logits,
 
     /// On the scores. Not built: refused as
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     Scores,
 }
 
@@ -126,6 +126,10 @@ pub struct ChoiceBias {
 }
 
 /// Config for [`TopKRouter`].
+///
+/// ## Discussion
+///
+/// [`norm_top_k`](Self::norm_top_k) is `transformers`' `norm_topk_prob`.
 #[derive(Config, Debug)]
 pub struct TopKRouterConfig {
     /// The width the router reads.
@@ -149,9 +153,9 @@ pub struct TopKRouterConfig {
     #[config(default = "None")]
     pub choice_bias: Option<ChoiceBias>,
 
-    /// Whether the chosen experts' weights are renormalized to sum to one
-    /// (`transformers`' `norm_topk_prob`). Under a softmax score, the weights
-    /// are then the softmax of the chosen logits alone.
+    /// Whether the chosen experts' weights are renormalized to sum to one.
+    /// Under a softmax score, the weights are then the softmax of the chosen
+    /// logits alone.
     #[config(default = true)]
     pub norm_top_k: bool,
 
@@ -182,9 +186,9 @@ impl TopKRouterMeta for TopKRouterConfig {
 
 impl ModuleInit<TopKRouter> for TopKRouterConfig {
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// sigmoid score, a grouped selection or a bias on the scores;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a `top_k` of
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `top_k` of
     /// 0 or more than the experts.
     fn try_init(
         &self,
@@ -501,7 +505,7 @@ mod tests {
             ErrorMatcher::unsupported().assert_err(&config.try_init(&device));
         }
         for top_k in [0, 5] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .assert_err(&TopKRouterConfig::new(4, 4, top_k).try_init(&device));
         }
     }

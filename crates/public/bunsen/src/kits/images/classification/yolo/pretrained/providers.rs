@@ -2,19 +2,28 @@
 
 use alloc::{
     sync::Arc,
-    vec,
     vec::Vec,
 };
 
-use crate::data::builds::BuildProvider;
+use crate::{
+    data::builds::{
+        BuildFactory,
+        BuildProvider,
+    },
+    errors::WithOkOrPanic,
+    kits::images::{
+        classification::yolo::YoloClassifierContractConfig,
+        support::ultralytics::ultralytics_providers,
+    },
+};
 
 /// The YOLO classification kit's name: its rows' `kit` tag.
-pub const YOLO_CLS_KIT: &str = "yolo-cls";
+pub const YOLO_CLS_KIT: &str = "yolo_cls";
 
 /// The key of the checkpoint in a YOLO classifier's resource set.
 pub use crate::data::builds::CHECKPOINT;
 
-/// What the yolo kit's loader implements, as a build catalog's contract:
+/// What the `yolo_cls` kit's loader implements, as a build catalog's contract:
 /// `contract.yml`, gathered by
 /// [`kit_catalog_contracts`](crate::kits::support::pretrained::catalog_contracts::kit_catalog_contracts).
 pub const YOLO_CLS_CONTRACT: &str = include_str!("contract.yml");
@@ -27,76 +36,55 @@ pub const YOLO_CLS_CATALOG_CONTRACT: &str = "yolo-classifier";
 /// (`ultralytics/yolov8n-cls`), each a release file in the geometry it
 /// states.
 pub fn default_yolo_cls_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(YOLO_CLS_CATALOG_CONTRACT),
-    )]
+    ultralytics_providers::<YoloClassifierContractConfig>()
 }
 
 /// The kit's factory: [`default_yolo_cls_providers`] behind
 /// [`YoloClassifierConstructConfig`](super::YoloClassifierConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register),
-/// if two of the defaults share a name, which the tests pin they do not.
-pub fn default_yolo_cls_factory() -> crate::errors::BunsenResult<
-    crate::data::builds::BuildFactory<super::YoloClassifierConstructConfig>,
-> {
-    crate::data::builds::BuildFactory::new().with_providers(default_yolo_cls_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_yolo_cls_factory() -> BuildFactory<super::YoloClassifierConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_yolo_cls_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
 mod tests {
-    use pretty_assertions::assert_eq;
-
     use super::*;
-    use crate::{
-        data::{
-            builds::GEOMETRY,
-            pretrained::Prefabs,
+    use crate::kits::images::support::{
+        card::{
+            LABEL_NAMES,
+            LABELS,
         },
-        kits::images::{
-            classification::yolo::YoloClassifierContractConfig,
-            support::card::{
-                LABEL_NAMES,
-                LABELS,
-            },
-        },
+        ultralytics::testing::assert_ultralytics_rows,
     };
 
-    /// Every row is `ultralytics/{prefab}`: it states its prefab's geometry,
+    /// Every row is `ultralytics/{name}`: it states a geometry that reads as
+    /// the kit's config,
     /// binds `ImageNet`-1k's labels, and is the release file of its name,
     /// fp16, pinned, under the release's base, AGPL-3.0.
     #[test]
-    fn test_every_row_is_a_pinned_release_file_of_its_prefab() {
-        let factory = default_yolo_cls_factory().unwrap();
-        let rows = factory.list();
-        let names: Vec<String> = rows.iter().map(|(_, row)| row.name.to_string()).collect();
-        assert_eq!(
-            names,
-            YoloClassifierContractConfig::prefab_names()
-                .iter()
-                .map(|p| format!("ultralytics/{p}"))
-                .collect::<Vec<_>>()
+    fn test_every_row_is_a_pinned_release_file_with_a_stated_geometry() {
+        let rows = assert_ultralytics_rows::<YoloClassifierContractConfig>(
+            &default_yolo_cls_factory(),
+            15,
+            &[CHECKPOINT, LABEL_NAMES, LABELS],
         );
-        for (_, row) in &rows {
-            let name = &row.name;
-            let prefab = name.segments()[1].as_str();
-            let map = &row.resource_set();
-            map.validate().unwrap();
-            assert_eq!(map.keys(), [CHECKPOINT, LABEL_NAMES, LABELS], "{name}");
-            assert_eq!(map.get(LABELS).unwrap().name, "imagenet/synsets-1k");
-            assert_eq!(map.get(LABEL_NAMES).unwrap().name, "imagenet/lemmas");
-            let geometry = &row.args.get(GEOMETRY).expect("a stated geometry").value;
+        for (name, row) in &rows {
+            let map = row.resource_set();
             assert_eq!(
-                *geometry,
-                serde_json::to_value(YoloClassifierContractConfig::expect_prefab(prefab)).unwrap(),
+                map.get(LABELS).unwrap().name,
+                "imagenet/synsets-1k",
                 "{name}"
             );
-            let checkpoint = map.get(CHECKPOINT).unwrap();
-            assert_eq!(checkpoint.file, format!("{prefab}.pt"));
-            assert_eq!(checkpoint.format.as_deref(), Some("pytorch fp16"));
-            assert!(checkpoint.sha256.is_some(), "{name}: pinned");
-            assert_eq!(row.license.as_deref(), Some("agpl-3.0"), "{name}");
+            assert_eq!(
+                map.get(LABEL_NAMES).unwrap().name,
+                "imagenet/lemmas",
+                "{name}"
+            );
         }
     }
 }

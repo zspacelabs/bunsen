@@ -9,7 +9,7 @@ classes, with layer scale (`init_values`):
 - `toy_cait_headless`: `toy_cait` with no classifier (`num_classes=0`): the output is the pooled
   features.
 
-The toy test builds each as bunsen's `CaitContractConfig`.
+The toy test builds each as bunsen's `CaiTContractConfig`.
 
 Each is built in float64 on the CPU with seeded weights: the norms' gains and shifts random, so
 a misplaced norm shows. A two-image `[2, 3, 16, 16]` batch runs through

@@ -814,6 +814,58 @@ pub fn flow(value: &Value) -> String {
     }
 }
 
+/// `stage` on one line, as YAML flow, its label last: `{keep: instruct, as:
+/// instruct}`.
+pub fn stage_line(stage: &LabeledStage) -> String {
+    let value = serde_json::to_value(stage).expect("a stage serializes");
+    let Value::Object(mut map) = value else {
+        return stage_flow(&value);
+    };
+    let label = map.remove("as");
+    let mut items: Vec<String> = map
+        .iter()
+        .map(|(k, v)| format!("{}: {}", stage_flow_str(k), stage_flow(v)))
+        .collect();
+    items.extend(label.map(|l| format!("as: {}", stage_flow(&l))));
+    format!("{{{}}}", items.join(", "))
+}
+
+/// `value` as YAML flow: maps and lists inline, strings bare where YAML
+/// reads them back as the same string.
+fn stage_flow(value: &Value) -> String {
+    match value {
+        Value::Object(map) => {
+            let items: Vec<String> = map
+                .iter()
+                .map(|(k, v)| format!("{}: {}", stage_flow_str(k), stage_flow(v)))
+                .collect();
+            format!("{{{}}}", items.join(", "))
+        }
+        Value::Array(items) => {
+            let items: Vec<String> = items.iter().map(stage_flow).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Value::String(text) => stage_flow_str(text),
+        other => other.to_string(),
+    }
+}
+
+/// `text` bare when it reads back as itself, else quoted.
+fn stage_flow_str(text: &str) -> String {
+    let plain = !text.is_empty()
+        && !text.contains([
+            ':', '{', '}', '[', ']', ',', '#', '"', '\'', '&', '*', '!', '|',
+        ])
+        && !text.starts_with([' ', '-', '?', '%', '@', '`'])
+        && !text.ends_with(' ')
+        && matches!(serde_saphyr::from_str::<Value>(text), Ok(Value::String(ref s)) if s == text);
+    if plain {
+        text.to_string()
+    } else {
+        serde_json::to_string(text).expect("a string serializes")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

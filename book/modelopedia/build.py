@@ -1,8 +1,9 @@
 """Build The Bunsen Modelopedia: one book over bunsen's image, language and speech models.
 
 The two halves keep their own figure, circuit and table code as packages (img: conv nets and vision transformers;
-lng: language and speech models). This script owns the page list, the merged bibliography, the unified tree and
-overview, and each page's placeholders. Fragments live in pages/<slug>.html; assets/ holds the stylesheet and script.
+lng: language and speech models). This script owns the page list, the bibliography (references.toml), the unified
+tree and overview, and each page's placeholders. Fragments live in pages/<slug>.html; assets/ holds the stylesheet
+and script.
 
 Run:  python3 build.py [OUT]   (default OUT: ../src/modelopedia, where mdBook publishes it as static files)
 
@@ -13,6 +14,7 @@ import html
 import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # keep __pycache__ out of the source tree
@@ -71,12 +73,21 @@ PARTS = [
 ]
 FLAT = [p for _, ps in PARTS for p in ps]
 
-# ------------------------------------------------------------------ bibliography: one key space, duplicates by URL
-REFS = dict(IB.REFS)
-REFS.update(LB.REFS)
-BY_URL = {}
-for k, v in REFS.items():
-    BY_URL.setdefault(v[4], []).append(k)
+# ------------------------------------------------------------------ bibliography: references.toml, one key per URL
+def load_refs(path=HERE / "references.toml"):
+    """Reads the bibliography as key -> (authors, year, title, venue, url), refusing a URL under two keys."""
+    with open(path, "rb") as f:
+        table = tomllib.load(f)
+    refs, by_url = {}, {}
+    for k, e in table.items():
+        refs[k] = (e["authors"], e["year"], e["title"], e["venue"], e["url"])
+        if e["url"] in by_url:
+            raise ValueError(f"references.toml: {k} and {by_url[e['url']]} share {e['url']}")
+        by_url[e["url"]] = k
+    return refs
+
+
+REFS = load_refs()
 
 # ------------------------------------------------------------------ link rewriting for the language half
 def lng_links(s):
@@ -227,11 +238,8 @@ def venue(k):
 
 def refs_page():
     items = []
-    for u, keys in sorted(BY_URL.items(), key=lambda kv: (REFS[kv[1][0]][1], REFS[kv[1][0]][0])):
-        k = keys[0]
-        a, y, t, v, _ = REFS[k]
-        alias = "".join(f'<span id="{x}"></span>' for x in keys[1:])
-        items.append(f'<li id="{k}">{alias}<b>{html.escape(t)}</b>. {html.escape(a.rstrip("."))}. <i>{html.escape(venue(k))}</i>. '
+    for k, (a, y, t, v, u) in sorted(REFS.items(), key=lambda kv: (kv[1][1], kv[1][0], kv[0])):
+        items.append(f'<li id="{k}"><b>{html.escape(t)}</b>. {html.escape(a.rstrip("."))}. <i>{html.escape(venue(k))}</i>. '
                      f'<a href="{u}">{html.escape(u)}</a></li>')
     return f'<ol class="refs">{"".join(items)}</ol>'
 

@@ -72,11 +72,12 @@ a decision: those belong in commit messages and the CHANGELOG.
 
 The [`bunsen::errors`](https://docs.rs/bunsen/latest/bunsen/errors/index.html#convention-try_x-and-x)
 docs define the convention: a fallible `try_x` returning `BunsenResult`, its
-panicking twin `x` (or `expect_x`), which `BunsenErrorKind` fits which
-failure, and how to build, add context to, and handle an error. A pair's docs
+panicking twin `x` (or `expect_x`), which `BunsenErrorCategory` fits which
+failure and who the `BunsenBlame` names, and how to build, add context to,
+and handle an error. A pair's docs
 add two rules on top of it:
 
-* `try_x` carries an `# Errors` section: each kind it returns, and when, and
+* `try_x` carries an `# Errors` section: each category it returns, and when, and
   the cause type where a caller may want to read it (`LookupError`,
   `ConstraintError`, a subsystem's own cause). Its summary links the
   convention.
@@ -87,22 +88,28 @@ add two rules on top of it:
 Building errors:
 
 * Context goes on with `.context(..)` / `.with_context(..)`, never by
-  formatting an error into a new message: that loses its kind and cause.
+  formatting an error into a new message: that loses its category, blame and
+  cause.
 * A message is one line. Evidence (a diff, a dump, a list) goes in
   `.with_details(..)` or a frame's details.
-* An `io::Error` goes through `sys_at` (naming its path) or `sys_op`. A
-  foreign error is kept as the cause, not formatted into the message.
+* An `io::Error` goes through `sys_at` (naming its path) or `sys_op`. Any
+  other foreign error is kept as the cause, not formatted into the message:
+  `.or_category(category, "what it was")` (`ForeignResultExt`).
+* A message reworded in the caller's terms uses `.with_message(..)`, which
+  keeps the cause and frames; advice for the reader goes in
+  `.with_help(..)`.
 * A rule on a config's field or a function's argument is a
   `ConstraintError` (its owner, its field, the `Rule` it broke), not free
   text, so a caller and a test can read which rule broke; the
   [`burner::module` Design Rules](https://docs.rs/bunsen/latest/bunsen/burner/module/index.html#design-rules)
   say which `Rule` and when free text is right.
 * A value that came from outside the program (a file, a flag) and broke a
-  rule is re-marked `as_policy` where it was read, under a frame naming the
-  source.
+  rule has its blame passed where it was read
+  (`blame_passed(BunsenBlame::User)`), under a frame naming the source.
 
 Tests check errors with `bunsen::errors::testing::ErrorMatcher`, naming the
-kind and only the parts of the message or cause the test is about.
+category (and the blame, where the test is about it) and only the parts of the
+message or cause the test is about.
 
 ### Tensor shape notation
 
@@ -247,7 +254,16 @@ not:     wgpu = ["burn/wgpu"]                  (`performance_device()` is Flex)
 Only `bunsen/<backend>` moves `bunsen::support::testing::performance_device()`.
 Its `cfg_select!` falls through to `Flex`, a CPU backend, when no backend
 feature reaches `bunsen` — so a test written against `performance_device()`
-still compiles and still passes, having quietly measured the CPU.
+still compiles and still passes, having quietly measured the CPU. A
+`bunsen/<backend>` also turns on bunsen's cube kernels (`cube-kernels`).
+
+Burn's fusion is enabled through `bunsen` too, whose `fusion` registers those
+kernels with it:
+
+```text
+prefer:  bunsen = { ..., features = ["fusion"] }
+not:     burn = { ..., features = ["fusion"] }   (beside a bunsen backend: fails to build)
+```
 
 `flex` names that fallback rather than an accelerator, and is exempt from the
 prohibition above.
@@ -277,7 +293,7 @@ the expensive tests are built, a backend feature selects *which* accelerator
 runs them. Both are passed:
 
 ```text
-cargo test --release -p whisper-model-validation --features checkpoints,gpu-tests,wgpu
+cargo test --release -p asr-model-validation --features checkpoints,gpu-tests,wgpu
 ```
 
 Do **not** infer the intent from a backend feature:

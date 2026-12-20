@@ -22,7 +22,7 @@ use crate::{
             BottleneckPolicyConfig,
             ResNetContractConfig,
         },
-        support::testing::check_image_toy,
+        support::testing::assert_image_toy,
     },
     support::testing::{
         Leftover,
@@ -48,7 +48,7 @@ fn check_toy(
     policy: SKNetContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    check_image_toy(
+    assert_image_toy(
         testdata!("sknet").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| load_sknet_tensors(model, weights),

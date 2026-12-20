@@ -7,7 +7,10 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    kits::support::pretrained::{
+        default_lm_factory,
+        default_lm_providers,
+    },
 };
 
 /// The Gemma kit's name: its rows' `kit` tag.
@@ -35,49 +38,52 @@ pub const GEMMA_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const GEMMA_CATALOG_CONTRACT: &str = "gemma-lm";
 
-/// The built-in catalog's template class every Gemma build is of, and an
-/// `hf:` repo's presets lie over: its own chat template where it has one,
-/// else bunsen's rendering of Gemma's turn format.
+/// The built-in catalog's template class at the root of every Gemma build's
+/// chain (the instruction-tuned ones' `gemma-chat` bases on it).
 pub const GEMMA_TEMPLATE_CLASS: &str = "gemma/gemma/gemma";
 
 /// The name [`default_gemma_factory`] loads when a caller names none.
 pub const DEFAULT_GEMMA_MODEL: &str = "gemma/gemma/gemma-3-1b-it";
 
-/// Gemma's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in a `transformers` Gemma's
-/// layout (its safetensors checkpoint, one file or shards, and its
-/// `config.json`), with its [`TOKENIZER`](crate::kits::support::construct::TOKENIZER), [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG),
-/// [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG) and [`CHAT_TEMPLATE`](crate::kits::support::construct::CHAT_TEMPLATE) files when it has them.
+/// Gemma's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog
+/// ([`default_lm_providers`] of [`GemmaConstructConfig`]).
 pub fn default_gemma_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
-            GEMMA_CATALOG_CONTRACT,
-        )),
-        Arc::new(crate::kits::support::pretrained::transformers_lm_hf_provider(true)),
-    ]
+    default_lm_providers::<GemmaConstructConfig>()
 }
 
 /// Gemma's factory over [`default_gemma_providers`], building through
-/// [`GemmaConstructConfig`].
+/// [`GemmaConstructConfig`]: [`default_lm_factory`] of it.
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_gemma_factory() -> BunsenResult<BuildFactory<GemmaConstructConfig>> {
-    BuildFactory::new().with_providers(default_gemma_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_gemma_factory() -> BuildFactory<GemmaConstructConfig> {
+    default_lm_factory::<GemmaConstructConfig>()
 }
 
 #[cfg(test)]
 mod tests {
-    use pretty_assertions::assert_eq;
-
     use super::*;
     use crate::{
-        data::builds::CONFIG,
-        kits::support::construct::{
-            GENERATION_CONFIG,
-            TOKENIZER,
-            TOKENIZER_CONFIG,
+        data::{
+            builds::CONFIG,
+            resources::{
+                SAFETENSORS,
+                SAFETENSORS_INDEX,
+            },
+        },
+        kits::support::{
+            construct::{
+                CHAT_TEMPLATE,
+                GENERATION_CONFIG,
+                TOKENIZER,
+                TOKENIZER_CONFIG,
+            },
+            pretrained::{
+                catalog_contracts::testing::assert_contract_slots,
+                testing::assert_lm_rows,
+            },
         },
     };
 
@@ -85,8 +91,6 @@ mod tests {
     /// row with its config, tokenizer and generation files.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_gemma_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
         // The builds of the built-in catalog's `gemma.yml` (from
         // `validation/catalog_builder/probe_contracts/gemma.yml`).
         let names = [
@@ -105,21 +109,12 @@ mod tests {
             "gemma-7b",
             "gemma-7b-it",
         ];
-        assert_eq!(
-            factory.ids(),
-            names
-                .iter()
-                .map(|n| format!("catalog:gemma/gemma/{n}"))
-                .collect::<Vec<_>>()
-        );
-        crate::kits::support::pretrained::testing::assert_rows_pinned(
-            &factory,
+        assert_lm_rows(
+            &default_gemma_factory(),
+            "gemma/gemma",
+            &names,
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, GENERATION_CONFIG],
             Some("/unsloth/"),
-        );
-        assert_eq!(
-            factory.lookup(DEFAULT_GEMMA_MODEL).unwrap().1.name,
-            "gemma/gemma/gemma-3-1b-it"
         );
     }
 
@@ -127,34 +122,17 @@ mod tests {
     /// the resource keys the loader reads, of the kinds it reads them as.
     #[test]
     fn test_the_contract_is_the_loaders() {
-        use crate::{
-            data::{
-                builds::CONFIG,
-                resources::{
-                    SAFETENSORS,
-                    SAFETENSORS_INDEX,
-                },
-            },
-            kits::support::{
-                construct::{
-                    CHAT_TEMPLATE,
-                    GENERATION_CONFIG,
-                    TOKENIZER,
-                    TOKENIZER_CONFIG,
-                },
-                pretrained::catalog_contracts::testing::contract_lines,
-            },
-        };
-        assert_eq!(
-            contract_lines(GEMMA_CONTRACT),
-            [
-                format!("gemma-lm: {CHAT_TEMPLATE}? [{CHAT_TEMPLATE_JINJA}]"),
-                format!("gemma-lm: {CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
-                format!("gemma-lm: {CONFIG} [json]"),
-                format!("gemma-lm: {GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
-                format!("gemma-lm: {TOKENIZER} [{TOKENIZER_JSON}]"),
-                format!("gemma-lm: {TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
-            ]
+        assert_contract_slots(
+            GEMMA_CONTRACT,
+            GEMMA_CATALOG_CONTRACT,
+            &[
+                format!("{CHAT_TEMPLATE}? [{CHAT_TEMPLATE_JINJA}]"),
+                format!("{CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
+                format!("{CONFIG} [json]"),
+                format!("{GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
+                format!("{TOKENIZER} [{TOKENIZER_JSON}]"),
+                format!("{TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
+            ],
         );
     }
 }

@@ -13,13 +13,14 @@ use crate::{
     kits::images::support::{
         card::ImageModelCard,
         dense::ImageDensePredictor,
-        eval::try_eval_input_with_geometry,
+        eval::try_each_eval_file,
     },
-    support::images::try_open_image,
 };
 
 /// The detections in each image file at `paths`, through `card`'s eval
-/// transform and `model`, in source pixels, named by the card's labels.
+/// transform and `model`, in source pixels, named by the card's labels; a
+/// segmenter's masks mapped to source pixels too
+/// ([`InstanceMask::to_source`](super::InstanceMask::to_source)).
 ///
 /// Each image runs alone: a letterbox that pads to a stride multiple makes
 /// each input its own size.
@@ -30,25 +31,22 @@ use crate::{
 /// One list per path, in order, best detection first.
 ///
 /// # Errors
-/// [`try_open_image`]'s and the transform's for a file (framed with its
-/// path); [`try_detect`]'s.
+/// [`try_each_eval_file`]'s for a file (framed with its path);
+/// [`try_detect`]'s.
 pub fn try_detect_files(
     model: &dyn ImageDensePredictor,
     card: &ImageModelCard,
     paths: &[impl AsRef<Path>],
     device: &Device,
 ) -> BunsenResult<Vec<Vec<Detection>>> {
-    paths
-        .iter()
-        .map(|path| {
-            let path = path.as_ref();
-            let (input, geometry) = try_open_image(path)
-                .and_then(|image| try_eval_input_with_geometry(&card.transform, &image, device))
-                .map_err(|e| e.context(format!("the eval input of {}", path.display())))?;
-            let mut detections = try_detect(model, card, input.unsqueeze::<4>(), &[geometry])?;
-            Ok(detections.pop().unwrap_or_default())
-        })
-        .collect()
+    try_each_eval_file(card, paths, device, |input, geometry| {
+        let mut detections = try_detect(model, card, input, core::slice::from_ref(geometry))?;
+        let mut detections = detections.pop().unwrap_or_default();
+        for mask in detections.iter_mut().filter_map(|d| d.mask.as_mut()) {
+            *mask = mask.to_source(geometry);
+        }
+        Ok(detections)
+    })
 }
 
 #[cfg(test)]
@@ -57,9 +55,14 @@ mod tests {
 
     use super::*;
     use crate::{
-        kits::images::detection::driver::testing::{
-            toy_detector,
-            toy_detector_card,
+        kits::images::{
+            detection::driver::testing::{
+                toy_detector,
+                toy_detector_card,
+                toy_segmenter,
+                toy_segmenter_card,
+            },
+            support::testing::write_toy_images,
         },
         support::testing::cpu_device,
     };
@@ -73,19 +76,7 @@ mod tests {
         let (model, card) = (toy_detector(), toy_detector_card());
         let dir = tempfile::tempdir().unwrap();
         let sizes = [(30u32, 20u32), (20, 45)];
-        let paths: Vec<_> = sizes
-            .iter()
-            .enumerate()
-            .map(|(i, &(w, h))| {
-                let path = dir.path().join(format!("{i}.png"));
-                image::RgbImage::from_fn(w, h, |x, y| {
-                    image::Rgb([(x * 7) as u8, (y * 5) as u8, 90])
-                })
-                .save(&path)
-                .unwrap();
-                path
-            })
-            .collect();
+        let paths = write_toy_images(dir.path(), &sizes);
         let detections = try_detect_files(&model, &card, &paths, &device).unwrap();
         assert_eq!(detections.len(), 2);
         for (found, &(w, h)) in detections.iter().zip(&sizes) {
@@ -97,5 +88,40 @@ mod tests {
             }
             assert!(found.windows(2).all(|p| p[0].score >= p[1].score));
         }
+    }
+
+    /// A segmenter's masks come back in each image's own pixels: the image's
+    /// frame, every set pixel inside (within a pixel of) its box.
+    #[test]
+    #[serial]
+    fn test_detect_files_masks_in_source_pixels() {
+        let device = cpu_device();
+        let (model, card) = (toy_segmenter(), toy_segmenter_card());
+        let dir = tempfile::tempdir().unwrap();
+        let sizes = [(30u32, 20u32), (20, 45)];
+        let paths = write_toy_images(dir.path(), &sizes);
+        let detections = try_detect_files(&model, &card, &paths, &device).unwrap();
+        let mut masked = 0;
+        for (found, &(w, h)) in detections.iter().zip(&sizes) {
+            for d in found {
+                let mask = d.mask.as_ref().expect("a segmenter's detection has a mask");
+                assert_eq!(mask.frame, [h as usize, w as usize]);
+                let [x1, y1, x2, y2] = d.xyxy;
+                for y in 0..h as usize {
+                    for x in 0..w as usize {
+                        if mask.get(y, x) {
+                            let (fx, fy) = (x as f32, y as f32);
+                            assert!(
+                                x1 - 1.0 <= fx && fx < x2 + 1.0 && y1 - 1.0 <= fy && fy < y2 + 1.0,
+                                "({y}, {x}) outside {:?}",
+                                d.xyxy
+                            );
+                        }
+                    }
+                }
+                masked += usize::from(!mask.is_empty());
+            }
+        }
+        assert!(masked > 0, "the toy masks something");
     }
 }

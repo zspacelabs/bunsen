@@ -59,9 +59,9 @@ fn part<'a>(
     loaded: &'a LoadedResourceSet,
     key: &str,
 ) -> BunsenResult<&'a std::path::Path> {
-    let part = loaded.get(key).ok_or_else(|| {
-        BunsenError::invalid_resource(format!("a Laya checkpoint without its {key}"))
-    })?;
+    let part = loaded
+        .get(key)
+        .ok_or_else(|| BunsenError::malformed(format!("a Laya checkpoint without its {key}")))?;
     Ok(&part.path)
 }
 
@@ -116,7 +116,7 @@ mod tests {
             "laya/laya-typed-decisions",
         ] {
             LayaConstructConfig::for_resource_set(
-                &crate::data::catalog::BuiltinCatalog::get()
+                &crate::data::catalog::ProcessCatalog::get()
                     .unwrap()
                     .build(name)
                     .unwrap()
@@ -124,7 +124,7 @@ mod tests {
             )
             .unwrap();
         }
-        let mut other = crate::data::catalog::BuiltinCatalog::get()
+        let mut other = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("laya/laya")
             .unwrap()

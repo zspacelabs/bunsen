@@ -38,7 +38,8 @@ pub trait SqueezeExciteMeta {
 /// ## Discussion
 ///
 /// `ResNet-RS`'s squeeze-and-excitation is [`timm`](Self::timm) at `rd_ratio`
-/// 1/4.
+/// 1/4. [`timm`](Self::timm) builds timm's `SEModule`; timm's `'se'`
+/// attention is `rd_ratio` 1/16.
 #[derive(Config, Debug)]
 pub struct SqueezeExciteConfig {
     /// The channels it gates.
@@ -53,9 +54,8 @@ pub struct SqueezeExciteConfig {
 }
 
 impl SqueezeExciteConfig {
-    /// timm's `SEModule` of `channels`: a reduction of `channels * rd_ratio`
-    /// rounded to 8s ([`make_divisible`], no round limit), and a `ReLU`.
-    /// timm's `'se'` attention is `rd_ratio` 1/16.
+    /// The block of `channels`: a reduction of `channels * rd_ratio` rounded
+    /// to 8s ([`make_divisible`], no round limit), and a `ReLU`.
     pub fn timm(
         channels: usize,
         rd_ratio: f64,

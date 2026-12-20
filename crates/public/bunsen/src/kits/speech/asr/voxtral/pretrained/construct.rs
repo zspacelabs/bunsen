@@ -33,7 +33,6 @@ use crate::{
         speech::asr::voxtral::{
             VoxtralConstruct,
             VoxtralPolicy,
-            VoxtralRealtimeConfig,
             interop::{
                 mistral_common::voxtral_token_layout_config,
                 transformers::{
@@ -52,9 +51,9 @@ use crate::{
 
 /// How a Voxtral Realtime pretrained is built: its safetensors checkpoint
 /// read into the geometry its `config.json` gives
-/// ([`voxtral_realtime_config_from_path`]), or else the prefab its row names
-/// (`voxtral-mini-4b-realtime-2602` when it names none), in the device's
-/// float dtype; its `tekken.json` read as the vocabulary
+/// ([`voxtral_realtime_config_from_path`]), or else the one its row states
+/// ([`GEOMETRY`]), in the device's float dtype (a build with neither is
+/// refused); its `tekken.json` read as the vocabulary
 /// ([`TekkenVocabulary`](crate::kits::support::tokens::TekkenVocabulary)) and
 /// as the stream's layout ([`voxtral_token_layout_config`]: the
 /// delay it names, 480 ms for the published model); behind a front end of the
@@ -110,7 +109,7 @@ impl ConstructInit for VoxtralConstructConfig {
         device: &Device,
         load: crate::data::formats::LoadPolicy,
     ) -> BunsenResult<Arc<VoxtralConstruct>> {
-        let tekken = loaded.expect(VOCABULARY)?;
+        let tekken = loaded.try_path(VOCABULARY)?;
         let mirror: TekkenMirror = json_mirror_from_path(tekken)?;
         let at = |e: BunsenError| e.context(tekken.display());
         let vocab = mirror.tekken_vocabulary().map_err(at)?;
@@ -121,9 +120,12 @@ impl ConstructInit for VoxtralConstructConfig {
 
         let config = match loaded.get(CONFIG) {
             Some(part) => voxtral_realtime_config_from_path(&part.path)?,
-            None => model
-                .stated(GEOMETRY)?
-                .unwrap_or_else(VoxtralRealtimeConfig::voxtral_mini_4b_realtime),
+            None => model.stated(GEOMETRY)?.ok_or_else(|| {
+                BunsenError::malformed(format!(
+                    "{}: a Voxtral build with neither a `{CONFIG}` nor a stated `{GEOMETRY}`",
+                    model.id()
+                ))
+            })?,
         };
         let voxtral = load_voxtral_realtime(loaded, &config, device, load)?;
         let policy = resolve_ref_presets(
@@ -132,8 +134,8 @@ impl ConstructInit for VoxtralConstructConfig {
             &ResolvedPresetSet::default(),
         )?;
         Ok(Arc::new(
-            VoxtralConstruct::new(voxtral, vocab, layout)?
-                .with_policy(policy.config.clone(), policy.applied())?,
+            VoxtralConstruct::try_new(voxtral, vocab, layout)?
+                .try_with_policy(policy.config.clone(), policy.applied())?,
         ))
     }
 }
@@ -148,7 +150,7 @@ mod tests {
     /// same set with a checkpoint or a vocabulary of another kind.
     #[test]
     fn test_the_hook_takes_safetensors_and_tekken() {
-        let set = crate::data::catalog::BuiltinCatalog::get()
+        let set = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("mistralai/voxtral-mini-4b-realtime-2602")
             .unwrap()
@@ -172,7 +174,7 @@ mod tests {
             pretrained::default_voxtral_factory,
         };
 
-        let factory = default_voxtral_factory().unwrap();
+        let factory = default_voxtral_factory();
         let row = factory.ids()[0].clone();
         let policy = |spec: &str| factory.resolve_presets(spec, &VoxtralPolicy::default());
         let default = policy(&row).unwrap();
@@ -186,7 +188,7 @@ mod tests {
                 .delay_ms,
             Some(960)
         );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no preset")
             .assert_err(&policy(&format!("{row}[fast]")));
     }

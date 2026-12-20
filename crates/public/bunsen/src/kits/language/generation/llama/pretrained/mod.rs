@@ -1,17 +1,15 @@
 //! # Pretrained Llama models
 //!
 //! From a model's name to a loaded [`LlamaConstruct`],
-//! through the data layer's pretrained machinery
-//! ([`data::pretrained`](crate::data::pretrained)). The whole module needs the
+//! through the data layer's build machinery
+//! ([`data::builds`](crate::data::builds)). The whole module needs the
 //! `store` and `cache` features.
 //!
 //! # The index
 //!
-//! [`default_llama_factory`] is the index a caller holds, over two providers.
-//! First the catalog rows, the built-in catalog's builds of
-//! [`LLAMA_CATALOG_CONTRACT`], whose geometries are
-//! [`LlamaContractConfig`](crate::kits::language::generation::llama::LlamaContractConfig)'s
-//! prefabs'; each is a `transformers` checkpoint from Meta's `meta-llama/`
+//! [`default_llama_factory`] is the index a caller holds, over its catalog
+//! rows: the built-in catalog's builds of [`LLAMA_CATALOG_CONTRACT`], each read
+//! into a [`LlamaContractConfig`](crate::kits::language::generation::llama::LlamaContractConfig) from its `config.json`; each is a `transformers` checkpoint from Meta's `meta-llama/`
 //! repos, its `config.json`, `tokenizer.json`, `tokenizer_config.json` and
 //! `generation_config.json`. Each repo is gated: its license must be accepted
 //! on the Hugging Face Hub, by the account whose token the fetch sends.
@@ -31,12 +29,6 @@
 //!   model to rate the conversation's last turn `safe` or `unsafe`, with the
 //!   categories it falls under (`S1` to `S14`).
 //!
-//! Then `hf:org/repo` names any Hugging Face repo in `transformers`'
-//! `LlamaForCausalLM` layout: its safetensors checkpoint (one file or
-//! shards), its `config.json`, which gives the geometry
-//! ([`llama_config_from_str`](super::interop::transformers::llama_config_from_str)), and
-//! those of its tokenizer and generation files it has.
-//!
 //! Every file of a catalog row is pinned to its digest and fetched from a
 //! fixed revision of its Hugging Face repo.
 //!
@@ -51,8 +43,7 @@
 //! built. No row thinks: each is fixed at `[no-thinking]`. A pretrained row
 //! has no chat template. Guard 3 1B's template reads each message's content
 //! as a list of typed parts, which its base names
-//! ([`MessageContent::Parts`](crate::kits::support::model_config::MessageContent::Parts)). An `hf:` repo's files are probed into its base when
-//! it loads.
+//! ([`MessageContent::Parts`](crate::kits::support::model_config::MessageContent::Parts)).
 //!
 //! # Loading
 //!
@@ -60,13 +51,12 @@
 //! resolves a name to a deferred model carrying [`LlamaConstructConfig`],
 //! brings every file local through the cache, and reads the checkpoint into its
 //! geometry through
-//! [`load_llama_tensors`](super::interop::transformers::load_llama_tensors).
+//! [`TransformersLmKit::load`](crate::kits::support::pretrained::TransformersLmKit::load), under the kit's rekey.
 //! The tokenizer and generation files are handed back as paths, unread: the
 //! kit's model is ids in and logits out.
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

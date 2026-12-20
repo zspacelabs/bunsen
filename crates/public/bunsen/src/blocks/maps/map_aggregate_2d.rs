@@ -20,7 +20,9 @@ use crate::{
             ConvBlock2dConfig,
             ConvBlock2dMeta,
         },
+        images::attention::FrameSelfAttention,
         maps::{
+            FrameAttentionRun,
             MapSeq2d,
             MapSeq2dConfig,
             MapSeq2dMeta,
@@ -36,29 +38,48 @@ use crate::{
     ops::drop::DropBlockOptions,
 };
 
-/// [`MapAggregate2d`] Meta: an aggregation's channels and geometry.
+/// [`MapAggregate2d`] Meta: an aggregation's channels and geometry, read
+/// from its entry's geometry conv and its fuse.
 ///
 /// Implemented by [`MapAggregate2dConfig`] and [`MapAggregate2d`].
 pub trait MapAggregate2dMeta {
+    /// The entry's conv that sets its geometry: its one conv, or the chain's
+    /// projection.
+    fn entry_conv(&self) -> &dyn ConvBlock2dMeta;
+
+    /// The conv block over the concatenation.
+    fn fuse_conv(&self) -> &dyn ConvBlock2dMeta;
+
     /// The input channels: the entry's.
-    fn in_channels(&self) -> usize;
+    fn in_channels(&self) -> usize {
+        self.entry_conv().in_channels()
+    }
 
     /// The output channels: the fuse's.
-    fn out_channels(&self) -> usize;
+    fn out_channels(&self) -> usize {
+        self.fuse_conv().out_channels()
+    }
 
     /// The stride: the entry's, then the fuse's (the chain keeps the size).
-    fn stride(&self) -> [usize; 2];
+    fn stride(&self) -> [usize; 2] {
+        let [a, b] = self.entry_conv().stride();
+        let [c, d] = self.fuse_conv().stride();
+        [a * c, b * d]
+    }
 
     /// Predicts the output resolution for an input resolution.
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the input has
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the input has
     /// no legal output.
     fn try_output_resolution(
         &self,
         input_resolution: [usize; 2],
-    ) -> BunsenResult<[usize; 2]>;
+    ) -> BunsenResult<[usize; 2]> {
+        let split = self.entry_conv().try_output_resolution(input_resolution)?;
+        self.fuse_conv().try_output_resolution(split)
+    }
 }
 
 /// How a [`MapAggregate2d`]'s entry splits its input into a bypass and the
@@ -163,29 +184,12 @@ impl MapAggregateEntryConfig {
 }
 
 impl MapAggregate2dMeta for MapAggregate2dConfig {
-    fn in_channels(&self) -> usize {
-        self.entry.in_channels()
+    fn entry_conv(&self) -> &dyn ConvBlock2dMeta {
+        self.entry.geometry()
     }
 
-    fn out_channels(&self) -> usize {
-        self.fuse.out_channels()
-    }
-
-    fn stride(&self) -> [usize; 2] {
-        let [a, b] = self.entry.geometry().stride();
-        let [c, d] = self.fuse.stride();
-        [a * c, b * d]
-    }
-
-    fn try_output_resolution(
-        &self,
-        input_resolution: [usize; 2],
-    ) -> BunsenResult<[usize; 2]> {
-        let split = self
-            .entry
-            .geometry()
-            .try_output_resolution(input_resolution)?;
-        self.fuse.try_output_resolution(split)
+    fn fuse_conv(&self) -> &dyn ConvBlock2dMeta {
+        &self.fuse
     }
 }
 
@@ -216,7 +220,7 @@ impl MapAggregate2dConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, naming the field.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "MapAggregate2dConfig";
@@ -244,30 +248,9 @@ impl MapAggregate2dConfig {
             }
             _ => {}
         }
-        self.chain.try_validate().context("chain")?;
         let [_, chain_in] = self.entry.split_channels();
-        if let Some(required) = self.chain.in_channels()
-            && required != chain_in
-        {
-            return Err(ConstraintError::new(
-                OWNER,
-                "chain",
-                Rule::Relation {
-                    lhs: ("the chain's in_channels".into(), required.to_string()),
-                    op: "==",
-                    rhs: ("the entry's chain channels".into(), chain_in.to_string()),
-                },
-            )
-            .into());
-        }
-        if self.chain.stride() != [1, 1] {
-            return Err(ConstraintError::custom(
-                OWNER,
-                "chain",
-                "a chain that strides: its maps must keep the chain input's size",
-            )
-            .into());
-        }
+        self.chain
+            .try_resident_at(OWNER, "chain".into(), chain_in)?;
         let concat = self.concat_channels();
         if self.fuse.in_channels() != concat {
             return Err(ConstraintError::new(
@@ -425,29 +408,12 @@ pub struct MapAggregate2d {
 }
 
 impl MapAggregate2dMeta for MapAggregate2d {
-    fn in_channels(&self) -> usize {
-        self.entry.in_channels()
+    fn entry_conv(&self) -> &dyn ConvBlock2dMeta {
+        self.entry.geometry()
     }
 
-    fn out_channels(&self) -> usize {
-        self.fuse.out_channels()
-    }
-
-    fn stride(&self) -> [usize; 2] {
-        let [a, b] = self.entry.geometry().stride();
-        let [c, d] = self.fuse.stride();
-        [a * c, b * d]
-    }
-
-    fn try_output_resolution(
-        &self,
-        input_resolution: [usize; 2],
-    ) -> BunsenResult<[usize; 2]> {
-        let split = self
-            .entry
-            .geometry()
-            .try_output_resolution(input_resolution)?;
-        self.fuse.try_output_resolution(split)
+    fn fuse_conv(&self) -> &dyn ConvBlock2dMeta {
+        &self.fuse
     }
 }
 
@@ -465,14 +431,38 @@ impl MapAggregate2d {
         &self,
         input: Tensor<4>,
     ) -> Tensor<4> {
+        self.forward_with_frame_attention(input, &mut FrameSelfAttention::forward)
+    }
+
+    /// Applies the aggregation, each frame attention in its chain run by
+    /// `attend` ([`MapSeq2d::forward_with_frame_attention`]).
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, in_channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
         let (bypass, chain_in) = self.entry.forward(input);
         let kept = match self.keep {
             MapAggregateKeep::All => {
                 let mut kept = vec![chain_in.clone()];
-                kept.extend(self.chain.forward_taps(chain_in));
+                kept.extend(
+                    self.chain
+                        .forward_taps_with_frame_attention(chain_in, attend),
+                );
                 kept
             }
-            MapAggregateKeep::Last => vec![self.chain.forward(chain_in)],
+            MapAggregateKeep::Last => {
+                vec![self.chain.forward_with_frame_attention(chain_in, attend)]
+            }
         };
         let parts: Vec<Tensor<4>> = match self.order {
             MapAggregateOrder::BypassFirst => bypass.into_iter().chain(kept).collect(),
@@ -503,10 +493,7 @@ mod tests {
             conv::Conv2dConfig,
             pool::MaxPool2dConfig,
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -521,7 +508,11 @@ mod tests {
         },
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
+            assert_meta,
+            assert_tensors_close,
             cpu_device,
+            expect_variant,
             seeded_tensor,
         },
     };
@@ -563,17 +554,9 @@ mod tests {
         )
     }
 
-    fn assert_close(
-        actual: Tensor<4>,
-        expected: Tensor<4>,
-    ) {
-        actual
-            .into_data()
-            .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
-    }
-
     /// Halves, keep all, bypass first: `fuse(cat(a, b, u1(b), u2(u1(b))))`
-    /// for `[a, b]` the entry's halves.
+    /// for `[a, b]` the entry's halves; the config and the module answer the
+    /// meta alike.
     #[test]
     #[serial]
     fn test_halves_keep_all() {
@@ -586,9 +569,7 @@ mod tests {
         let agg: MapAggregate2d = config.init(&cpu_device());
         let x = input(6);
 
-        let MapAggregateEntry::Halves(entry) = &agg.entry else {
-            panic!("halves");
-        };
+        expect_variant!(let MapAggregateEntry::Halves(entry) = &agg.entry);
         let y = entry.forward(x.clone());
         let a = y.clone().narrow(1, 0, 4);
         let b = y.narrow(1, 4, 4);
@@ -596,11 +577,8 @@ mod tests {
         let u2 = agg.chain.steps[1].forward(u1.clone());
         let expected = agg.fuse.forward(Tensor::cat(vec![a, b, u1, u2], 1));
 
-        assert_close(agg.forward(x), expected);
-        assert_eq!(
-            (MapAggregate2dMeta::in_channels(&agg), agg.out_channels()),
-            (6, 5)
-        );
+        assert_tensors_close(&agg.forward(x), &expected, ROUNDING);
+        assert_meta!([config, agg] => { in_channels: 6, out_channels: 5, stride: [1, 1] });
     }
 
     /// Projections, keep last, chain first: `fuse(cat(chain(p(x)), q(x)))`.
@@ -621,14 +599,12 @@ mod tests {
         let agg: MapAggregate2d = config.init(&cpu_device());
         let x = input(6);
 
-        let MapAggregateEntry::Projections(p) = &agg.entry else {
-            panic!("projections");
-        };
+        expect_variant!(let MapAggregateEntry::Projections(p) = &agg.entry);
         let chain = agg.chain.forward(p.chain.forward(x.clone()));
         let bypass = p.bypass.forward(x.clone());
         let expected = agg.fuse.forward(Tensor::cat(vec![chain, bypass], 1));
 
-        assert_close(agg.forward(x), expected);
+        assert_tensors_close(&agg.forward(x), &expected, ROUNDING);
     }
 
     /// A whole entry, a chain of stride-1 max pools, keep all (a serial
@@ -652,15 +628,13 @@ mod tests {
         let agg: MapAggregate2d = config.init(&cpu_device());
         let x = input(6);
 
-        let MapAggregateEntry::Whole(entry) = &agg.entry else {
-            panic!("whole");
-        };
+        expect_variant!(let MapAggregateEntry::Whole(entry) = &agg.entry);
         let c = entry.forward(x.clone());
         let mut parts = vec![c.clone()];
         parts.extend(agg.chain.forward_taps(c));
         let expected = agg.fuse.forward(Tensor::cat(parts, 1));
 
-        assert_close(agg.forward(x.clone()), expected);
+        assert_tensors_close(&agg.forward(x.clone()), &expected, ROUNDING);
         assert_eq!(
             agg.try_output_resolution([6, 7]).unwrap(),
             [6, 7],
@@ -669,19 +643,19 @@ mod tests {
     }
 
     /// An odd split, mismatched projections, a chain on the wrong channels,
-    /// a striding chain and a fuse on the wrong channels are `Illegal`.
+    /// a striding chain and a fuse on the wrong channels are `Constraint`.
     #[test]
     fn test_illegal_shapes() {
         let chain = || MapSeq2dConfig::new(vec![pair(4, 4)]);
         let halves = |out: usize| MapAggregateEntryConfig::Halves(conv([6, out], 1));
 
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "entry")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "entry")
             .assert_err(
                 &MapAggregate2dConfig::new(halves(7), chain(), conv([11, 5], 1)).try_validate(),
             );
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "entry")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "entry")
             .assert_err(
                 &MapAggregate2dConfig::new(
                     MapAggregateEntryConfig::Projections(MapAggregateProjectionsConfig::new(
@@ -693,24 +667,24 @@ mod tests {
                 )
                 .try_validate(),
             );
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "chain")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "chain")
             .assert_err(
                 &MapAggregate2dConfig::new(halves(6), chain(), conv([9, 5], 1)).try_validate(),
             );
         let strided = MapSeq2dConfig::new(vec![MapStep2dConfig::MaxPool(
             MaxPool2dConfig::new([2, 2]).with_strides([2, 2]),
         )]);
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "chain")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "chain")
             .assert_err(
                 &MapAggregate2dConfig::new(halves(8), strided, conv([12, 5], 1)).try_validate(),
             );
         let err = MapAggregate2dConfig::new(halves(8), chain(), conv([10, 5], 1))
             .try_validate()
             .unwrap_err();
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "fuse")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "fuse")
             .assert(&err);
         assert!(err.to_string().contains("12"), "{err}");
     }
@@ -740,7 +714,7 @@ mod reference_tests {
         support::testing::{
             ToyFixture,
             assert_io_close,
-            performance_device,
+            guarded_performance_device,
             testdata,
         },
     };
@@ -760,7 +734,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_pooling_aggregation_is_the_references() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let mut fixture = ToyFixture::load(
             testdata!("yolo/toy_v8_pooling_aggregation.safetensors"),
             &device,

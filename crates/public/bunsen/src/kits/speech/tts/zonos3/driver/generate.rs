@@ -98,7 +98,7 @@ pub type Zonos3Driver<T> = TtsDriver<Zonos3Engine<T>>;
 pub fn zonos3_driver<T: Tokenizer + Send + Sync>(
     engine: Zonos3Engine<T>
 ) -> BunsenResult<Zonos3Driver<T>> {
-    TtsDriver::new(
+    TtsDriver::try_new(
         engine,
         TtsDriverConfig::new().with_normalization(zonos3_release_normalization()),
     )
@@ -284,12 +284,12 @@ impl<T: Tokenizer> Zonos3Engine<T> {
     /// construct's [`tokenizer`](Zonos3Construct::tokenizer) file).
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a silence
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a silence
     /// prefill past its limit; the default language's
     /// ([`Zonos3Construct::language_tag`]);
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a default voice
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a default voice
     /// that is not a stock voice, or a condition the release does not have.
-    pub fn new(
+    pub fn try_new(
         construct: Arc<Zonos3Construct>,
         tokenizer: T,
         config: Zonos3EngineConfig,
@@ -314,7 +314,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
         }
         let language = construct.language_tag(&config.default_language)?;
         if !construct.voices.contains_key(&config.default_voice) {
-            return Err(BunsenError::lookup(
+            return Err(BunsenError::absent(
                 LookupError::missing("stock voice", &config.default_voice)
                     .with_candidates(construct.voices.keys()),
             ));
@@ -324,7 +324,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
             .keys()
             .find(|name| !construct.conditions.iter().any(|c| &c.name == *name))
         {
-            return Err(BunsenError::lookup(
+            return Err(BunsenError::absent(
                 LookupError::missing("condition", name)
                     .with_candidates(construct.conditions.iter().map(|c| c.name.clone())),
             ));
@@ -406,7 +406,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
     /// The stock voice `name`.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a name that is
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a name that is
     /// not a stock voice.
     pub fn stock_voice(
         &self,
@@ -414,7 +414,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
     ) -> BunsenResult<&Zonos3Voice> {
         let voices = self.voices();
         voices.get(name).ok_or_else(|| {
-            BunsenError::lookup(
+            BunsenError::absent(
                 LookupError::missing("stock voice", name).with_candidates(voices.keys()),
             )
         })
@@ -461,7 +461,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
     /// # Errors
     /// The tokenizer's, the prompt's
     /// ([`build`](crate::kits::speech::tts::zonos3::prompt::Zonos3PromptConfig::build)); and
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a prompt
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a prompt
     /// that leaves the model no room to generate, or a budget of none.
     pub fn generate_codes(
         &self,
@@ -565,7 +565,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
         })?;
         let r = prompt.rows.len();
         if r >= max_rows {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "a prompt of {r} rows leaves no room in the model's {max_rows}"
             )));
         }
@@ -576,7 +576,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
             .min(request.max_frames.unwrap_or(max_rows))
             .min(max_rows - r);
         if budget == 0 {
-            return Err(BunsenError::illegal("a take of no frames"));
+            return Err(BunsenError::constraint("a take of no frames"));
         }
 
         let device = self.device();
@@ -657,9 +657,9 @@ impl<T: Tokenizer> Zonos3Engine<T> {
     /// stage; none for no frames.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for frames not as
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for frames not as
     /// wide as the codec's codebooks, or a code past them;
-    /// [`Internal`](crate::errors::BunsenErrorKind::Internal) for audio that
+    /// [`Invariant`](crate::errors::BunsenErrorCategory::Invariant) for audio that
     /// is not finite.
     pub fn render(
         &self,
@@ -676,7 +676,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
             .iter()
             .any(|f| f.len() != q || f.iter().any(|&c| c as usize >= size))
         {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "decoded frames must be {q} codes below {size}"
             )));
         }

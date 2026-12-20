@@ -1,6 +1,6 @@
 //! # `Res2Net`
 //!
-//! `Res2Net` ([arXiv:1904.01169](https://arxiv.org/abs/1904.01169)) and
+//! `Res2Net` ([Gao et al. 2019][ref:gao2019res2]) and
 //! `Res2NeXt`, with the checkpoints `timm` publishes: the authors'
 //! `ImageNet`-1k weights. A `Res2Net` is a `ResNet` whose bottlenecks split
 //! their middle channels into `scale` chunks and convolve them in a
@@ -8,12 +8,11 @@
 //! at several receptive fields.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`Res2NetContractConfig`]'s prefabs name the geometries, by timm's
-//! architecture names, generated from timm's own entrypoints
-//! (`tools/gen_resnet_kin_prefabs.py`), and
-//! [`default_res2net_factory`](pretrained::default_res2net_factory) is the
-//! index of timm's hub repos (`timm/res2net50_26w_4s.in1k`), and loads any
-//! other of the prefabs' architectures as `hf:timm/<repo>`.
+//! The built-in catalog's architecture classes, each a
+//! [`Res2NetContractConfig`], name the geometries, by timm's architecture
+//! names, generated from timm's own entrypoints
+//! (by `tools/gen_resnet_kin_prefabs.py`, a script in git history at 56c79ebb), and [`default_res2net_factory`](pretrained::default_res2net_factory) is the
+//! index of timm's hub repos (`timm/res2net50_26w_4s.in1k`).
 //!
 //! # The model
 //!
@@ -27,6 +26,8 @@
 //!
 //! The model's parameter paths are the conv net's own; [`interop`] maps
 //! timm's names onto them ([`res2net_rekey`](interop::timm::res2net_rekey)).
+//!
+//! [ref:gao2019res2]: https://arxiv.org/abs/1904.01169
 
 pub mod pretrained;
 

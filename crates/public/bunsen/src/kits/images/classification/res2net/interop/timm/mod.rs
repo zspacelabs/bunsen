@@ -1,8 +1,8 @@
 //! # `Res2Net` as timm publishes it
 //!
 //! A timm hub repo's `Res2Net` (`timm/res2net50_26w_4s.in1k`): its
-//! `config.json` names the architecture, one of the kit's prefabs, and its
-//! `model.safetensors` holds timm's `ResNet` state dict, its blocks
+//! `config.json` names the architecture, one of the kit's architecture classes,
+//! and its `model.safetensors` holds timm's `ResNet` state dict, its blocks
 //! `Bottle2neck`s.
 //!
 //! - **Conversion:** [`res2net_contract_config`], a timm `config.json` as the

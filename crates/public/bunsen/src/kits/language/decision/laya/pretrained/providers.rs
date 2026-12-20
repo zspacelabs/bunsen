@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Laya kit's name: its rows' `kit` tag.
@@ -38,17 +38,20 @@ pub const DEFAULT_LAYA_MODEL: &str = "laya/laya/laya";
 /// Laya's compiled-in providers: the catalog provider.
 pub fn default_laya_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(LAYA_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(LAYA_CATALOG_CONTRACT),
     )]
 }
 
 /// Laya's factory over [`default_laya_providers`], building through
 /// [`LayaConstructConfig`].
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`].
-pub fn default_laya_factory() -> BunsenResult<BuildFactory<LayaConstructConfig>> {
-    BuildFactory::new().with_providers(default_laya_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_laya_factory() -> BuildFactory<LayaConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_laya_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -65,7 +68,7 @@ mod tests {
     /// revision, each row with all five of its files.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_laya_factory().unwrap();
+        let factory = default_laya_factory();
         assert_eq!(factory.kit(), LAYA_KIT);
         // The builds of the built-in catalog's `laya.yml` (from
         // `validation/catalog_builder/probe_contracts/laya.yml`).
@@ -80,7 +83,7 @@ mod tests {
         for name in names {
             let (_, row) = factory.lookup(name).unwrap();
             let map = &row.resource_set();
-            map.validate().unwrap();
+            map.validate();
             for resource in map.resources.values() {
                 assert!(resource.is_pinned(), "{name}: {}", resource.slot);
                 let urls = resource.urls();

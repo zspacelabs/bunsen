@@ -40,6 +40,7 @@ use crate::{
             },
             patching::{
                 patch_embed::PatchEmbedMeta,
+                pos_embed_resample::PosEmbedResample,
                 prefix_tokens::{
                     PrefixTokens,
                     PrefixTokensConfig,
@@ -69,14 +70,22 @@ pub trait VisionEncoderMeta {
     /// embedding's.
     fn in_channels(&self) -> usize;
 
-    /// The `[height, width]` of the images it takes.
+    /// The `[height, width]` of its own images: the ones its position
+    /// table was learnt for, and the only ones it takes unless the table
+    /// resamples ([`pos_resample`](Self::pos_resample)).
     fn image_size(&self) -> [usize; 2];
 
     /// The patch size, over the backbone's map when there is one.
     fn patch_size(&self) -> usize;
 
-    /// The `[height, width]` of the patch grid.
+    /// The `[height, width]` of its own patch grid, its position table's.
     fn grid(&self) -> [usize; 2];
+
+    /// How the position table meets another grid:
+    /// [`Fixed`](PosEmbedResample::Fixed), the model takes its own
+    /// [`image_size`](Self::image_size) alone; otherwise it takes any
+    /// multiple of the patch size, the table resampled to the input's grid.
+    fn pos_resample(&self) -> PosEmbedResample;
 
     /// The token width.
     fn d_model(&self) -> usize;
@@ -106,7 +115,8 @@ pub trait VisionEncoderMeta {
 /// ## Discussion
 ///
 /// The `ViT` kit's policy, `ViTContractConfig`, lowers to it; the hybrid
-/// `ViT`'s conv net is its [`backbone`](Self::backbone).
+/// `ViT`'s conv net is its [`backbone`](Self::backbone). `CaiT` and `XCiT`
+/// have a [`class_tail`](Self::class_tail).
 #[derive(Config, Debug)]
 pub struct VisionEncoderStructureConfig {
     /// The patch embedding: over the images, or the backbone's map; a
@@ -135,10 +145,9 @@ pub struct VisionEncoderStructureConfig {
     #[config(default = "None")]
     pub backbone: Option<VisionBackboneConfig>,
 
-    /// The class-attention tail after the transformer (`CaiT`'s, `XCiT`'s):
-    /// its class token joins the output tokens there, so the prefix tokens
-    /// have none, and its norm is the final one (the stack's is then
-    /// `Identity`). `None` has none.
+    /// The class-attention tail after the transformer: its class token joins
+    /// the output tokens there, so the prefix tokens have none, and its norm
+    /// is the final one (the stack's is then `Identity`). `None` has none.
     #[config(default = "None")]
     pub class_tail: Option<ClassAttentionTailConfig>,
 }
@@ -166,6 +175,10 @@ impl VisionEncoderMeta for VisionEncoderStructureConfig {
         self.patch_embed.patches_resolution()
     }
 
+    fn pos_resample(&self) -> PosEmbedResample {
+        self.tokens.pos_resample
+    }
+
     fn d_model(&self) -> usize {
         self.stack.d_model()
     }
@@ -190,7 +203,7 @@ impl VisionEncoderStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the patch
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the patch
     /// embedding, the tokens, the transformer and the head are not one
     /// width; when the tokens' patches are not the patch grid's; when the
     /// pool reads more prefix tokens than there are, or the head is distilled
@@ -201,7 +214,10 @@ impl VisionEncoderStructureConfig {
     /// another width; when a cross-covariance stack has prefix tokens (it
     /// runs over the patch grid alone); when a
     /// backbone's map is not the patch embedding's input (its channels and
-    /// size); or as the patch embedding's
+    /// size); when the position table resamples
+    /// ([`pos_resample`](VisionEncoderMeta::pos_resample)) under a conv
+    /// backbone or a conv-stem patch embedding (the patch grid of another
+    /// size is a strided patch conv's); or as the patch embedding's
     /// [`try_validate`](VisionPatchEmbedConfig::try_validate) and the backbone's
     /// [`try_validate`](VisionBackboneConfig::try_validate).
     pub fn try_validate(&self) -> BunsenResult<()> {
@@ -282,6 +298,22 @@ impl VisionEncoderStructureConfig {
                 },
             )
             .into());
+        }
+        if self.tokens.pos_resample.resamples() {
+            let refused = match (&self.backbone, &self.patch_embed) {
+                (Some(_), _) => Some("backbone"),
+                (None, VisionPatchEmbedConfig::ConvStem(_)) => Some("patch_embed"),
+                (None, VisionPatchEmbedConfig::Patches(_)) => None,
+            };
+            if let Some(part) = refused {
+                return Err(ConstraintError::custom(
+                    "VisionEncoderStructureConfig",
+                    part,
+                    "a resampled position table runs on a strided patch conv's grid over the \
+                     images: no conv backbone and no conv stem",
+                )
+                .into());
+            }
         }
         if self.class_tail.is_some() && self.tokens.n_prefix() != 0 {
             return Err(ConstraintError::custom(
@@ -372,8 +404,8 @@ impl ModuleInit<VisionEncoderModel> for VisionEncoderStructureConfig {
 /// The generic vision encoder: a [`VisionPatchEmbed`] (after a
 /// [`VisionBackbone`], for a hybrid), [`PrefixTokens`] with the learnt position
 /// embedding, a [`VisionEncoderStack`] (bidirectional decoder layers, or
-/// cross-covariance blocks), a [`ClassAttentionTail`] for `CaiT` and `XCiT`, a
-/// [`TokenPool`] and a [`ClassifierHead`]: timm's `VisionTransformer`.
+/// cross-covariance blocks), an optional [`ClassAttentionTail`], a
+/// [`TokenPool`] and a [`ClassifierHead`].
 ///
 /// [`forward`](Self::forward) maps `[batch, in_channels, height, width]`
 /// images to `[batch, num_classes]` logits;
@@ -381,14 +413,22 @@ impl ModuleInit<VisionEncoderModel> for VisionEncoderStructureConfig {
 /// [`pooled_features`](Self::pooled_features) and
 /// [`layer_maps`](Self::layer_maps) are the steps on the way.
 ///
-/// The model runs at its own image size: the position embedding is learnt
-/// for its patch grid.
+/// The model runs at its own image size, the position embedding's patch
+/// grid; when its table resamples
+/// ([`pos_resample`](VisionEncoderMeta::pos_resample)), at any multiple of
+/// the patch size, the table resampled to the input's grid
+/// ([`input_grid`](Self::input_grid)).
 ///
 /// Implements [`VisionEncoderMeta`].
 ///
 /// ## Discussion
 ///
-/// Every `ViT` family is this type, built from its policy.
+/// Every `ViT` family is this type, built from its policy; `CaiT` and `XCiT`
+/// have the class-attention tail. It is timm's `VisionTransformer`:
+/// [`feature_tokens`](Self::feature_tokens) is timm's `forward_features`,
+/// [`pooled_features`](Self::pooled_features) its
+/// `forward_head(..., pre_logits=True)`, and [`layer_maps`](Self::layer_maps)
+/// its `forward_intermediates`.
 #[derive(Module, Debug)]
 pub struct VisionEncoderModel {
     /// The conv backbone before the patch embedding, if any.
@@ -436,6 +476,10 @@ impl VisionEncoderMeta for VisionEncoderModel {
         self.patch_embed.patches_resolution()
     }
 
+    fn pos_resample(&self) -> PosEmbedResample {
+        self.tokens.pos_resample()
+    }
+
     fn d_model(&self) -> usize {
         self.stack.d_model()
     }
@@ -481,7 +525,7 @@ impl VisionEncoderModel {
         images: Tensor<4>,
     ) -> Tensor<2> {
         #[cfg(any(debug_assertions, test))]
-        let [batch] = self.unpack_images(&images);
+        let batch = self.unpack_images(&images).0;
         let logits = self.logits(self.feature_tokens(images));
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
@@ -492,24 +536,51 @@ impl VisionEncoderModel {
         logits
     }
 
-    /// The batch of `images`, checked against the model's input:
-    /// `[batch, in_channels, height, width]`.
-    #[cfg(any(debug_assertions, test))]
+    /// The batch of `images` and their patch grid, checked against the
+    /// model's input: `[batch, in_channels, height, width]`, the size as
+    /// [`input_grid`](Self::input_grid) takes it.
     fn unpack_images(
         &self,
         images: &Tensor<4>,
-    ) -> [usize; 1] {
-        let [height, width] = self.image_size();
-        crate::contracts::unpack_shape_contract!(
+    ) -> (usize, [usize; 2]) {
+        let [batch, height, width] = crate::contracts::unpack_shape_contract!(
             ["batch", "in_channels", "height", "width"],
             &images.dims(),
-            &["batch"],
-            &[
-                ("in_channels", self.in_channels()),
-                ("height", height),
-                ("width", width)
-            ]
-        )
+            &["batch", "height", "width"],
+            &[("in_channels", self.in_channels())]
+        );
+        (batch, self.input_grid([height, width]))
+    }
+
+    /// The patch grid of `[height, width]` images: the model's own grid at
+    /// its own image size; when the position table resamples
+    /// ([`pos_resample`](VisionEncoderMeta::pos_resample)), each side over
+    /// the patch size.
+    ///
+    /// # Panics
+    ///
+    /// For another size than the model's own when the table does not
+    /// resample; for a side that is not a positive multiple of the patch
+    /// size when it does.
+    pub fn input_grid(
+        &self,
+        size: [usize; 2],
+    ) -> [usize; 2] {
+        let own = self.image_size();
+        if size == own {
+            return self.grid();
+        }
+        assert!(
+            self.pos_resample().resamples(),
+            "{size:?} images: the model runs at its own size, {own:?} (its position table does \
+             not resample)"
+        );
+        let p = self.patch_size();
+        assert!(
+            size.iter().all(|&side| side > 0 && side.is_multiple_of(p)),
+            "{size:?} images: each side must be a positive multiple of the patch size, {p}"
+        );
+        size.map(|side| side / p)
     }
 
     /// The head's logits of the output tokens: the pool, then the head; for a
@@ -518,23 +589,27 @@ impl VisionEncoderModel {
     ///
     /// # Arguments
     ///
-    /// - `tokens`: `[batch, n_prefix + patches, d_model]`.
+    /// - `tokens`: `[batch, n_prefix + patches, d_model]`: the model's own
+    ///   grid's patches, or any grid's when the position table resamples.
     pub fn logits(
         &self,
         tokens: Tensor<3>,
     ) -> Tensor<2> {
         #[cfg(any(debug_assertions, test))]
         {
-            let [gh, gw] = self.grid();
-            crate::contracts::assert_shape_contract_periodically!(
-                ["batch", "n_prefix" + "grid_h" * "grid_w", "d_model"],
+            let [n] = crate::contracts::unpack_shape_contract!(
+                ["batch", "n_tokens", "d_model"],
                 &tokens.dims(),
-                &[
-                    ("n_prefix", self.n_prefix()),
-                    ("grid_h", gh),
-                    ("grid_w", gw),
-                    ("d_model", self.d_model())
-                ]
+                &["n_tokens"],
+                &[("d_model", self.d_model())]
+            );
+            let [gh, gw] = self.grid();
+            assert!(
+                n == self.n_prefix() + gh * gw
+                    || (self.pos_resample().resamples() && n > self.n_prefix()),
+                "{n} tokens: {} prefix tokens before the patches ({gh}x{gw} at the model's own \
+                 size)",
+                self.n_prefix()
             );
         }
         if self.head.is_distilled() {
@@ -545,28 +620,39 @@ impl VisionEncoderModel {
     }
 
     /// The tokens into the transformer: the patches embedded, the prefix
-    /// tokens before them, the position embedding added.
+    /// tokens before them, the position embedding added (resampled to the
+    /// images' grid when it is not the model's own).
     ///
     /// # Arguments
     ///
-    /// - `images`: `[batch, in_channels, height, width]`.
+    /// - `images`: `[batch, in_channels, height, width]`, at a size
+    ///   [`input_grid`](Self::input_grid) takes.
     ///
     /// # Returns
     ///
     /// `[batch, prefix + patches, d_model]`, with the prefix tokens'
-    /// `prefix` ([`PrefixTokensMeta::n_prefix`]).
+    /// `prefix` ([`PrefixTokensMeta::n_prefix`]), the patches over
+    /// [`input_grid`](Self::input_grid) row by row.
     pub fn embed(
         &self,
         images: Tensor<4>,
     ) -> Tensor<3> {
+        let grid = self.unpack_images(&images).1;
         let x = match &self.backbone {
             Some(backbone) => backbone.forward(images),
             None => images,
         };
-        self.tokens.forward(self.patch_embed.forward(x))
+        match (self.patch_embed.patches(), grid == self.grid()) {
+            // `try_validate` keeps a resampling table on a strided patch conv.
+            (Some(patches), false) => {
+                self.tokens
+                    .forward_at(patches.forward_any_size(x), self.grid(), grid)
+            }
+            _ => self.tokens.forward(self.patch_embed.forward(x)),
+        }
     }
 
-    /// The output tokens, normalised (timm's `forward_features`): the
+    /// The output tokens, normalised: the
     /// transformer's, then a class-attention tail's, its class token first.
     ///
     /// # Arguments
@@ -576,20 +662,20 @@ impl VisionEncoderModel {
     /// # Returns
     ///
     /// `[batch, n_prefix + patches, d_model]`: the prefix tokens, then the
-    /// patch grid, row by row.
+    /// patch grid ([`input_grid`](Self::input_grid)), row by row.
     pub fn feature_tokens(
         &self,
         images: Tensor<4>,
     ) -> Tensor<3> {
-        let tokens = self.stack.forward(self.embed(images), self.grid());
+        let grid = self.unpack_images(&images).1;
+        let tokens = self.stack.forward(self.embed(images), grid);
         match &self.class_tail {
             Some(tail) => tail.forward(tokens),
             None => tokens,
         }
     }
 
-    /// The pooled features, the classifier's input (timm's
-    /// `forward_head(..., pre_logits=True)`).
+    /// The pooled features, the classifier's input.
     ///
     /// # Arguments
     ///
@@ -603,7 +689,7 @@ impl VisionEncoderModel {
         images: Tensor<4>,
     ) -> Tensor<2> {
         #[cfg(any(debug_assertions, test))]
-        let [batch] = self.unpack_images(&images);
+        let batch = self.unpack_images(&images).0;
         let pooled = self
             .head
             .pre_logits(self.pool.forward(self.feature_tokens(images)));
@@ -617,8 +703,8 @@ impl VisionEncoderModel {
     }
 
     /// Each transformer layer's output as a map over the patch grid, its
-    /// prefix tokens left out: timm's `forward_intermediates` (no final norm;
-    /// a class-attention tail's blocks are not among them).
+    /// prefix tokens left out (no final norm; a class-attention tail's blocks
+    /// are not among them).
     ///
     /// # Arguments
     ///
@@ -626,15 +712,17 @@ impl VisionEncoderModel {
     ///
     /// # Returns
     ///
-    /// `n_layers` maps, `[batch, d_model, grid_h, grid_w]` each.
+    /// `n_layers` maps, `[batch, d_model, grid_h, grid_w]` each, over
+    /// [`input_grid`](Self::input_grid).
     pub fn layer_maps(
         &self,
         images: Tensor<4>,
     ) -> Vec<Tensor<4>> {
+        let grid = self.unpack_images(&images).1;
         self.stack
-            .layer_outputs(self.embed(images), self.grid())
+            .layer_outputs(self.embed(images), grid)
             .into_iter()
-            .map(|tokens| self.grid_map(tokens))
+            .map(|tokens| self.grid_map(tokens, grid))
             .collect()
     }
 
@@ -646,6 +734,9 @@ impl VisionEncoderModel {
     /// - `tokens`: `[batch, prefix + patches, d_model]`: the output tokens
     ///   ([`n_prefix`](VisionEncoderMeta::n_prefix)), or the transformer's (the
     ///   prefix tokens' alone, without a class-attention tail's).
+    /// - `grid`: `[grid_h, grid_w]`, the patches' grid: the model's own
+    ///   ([`grid`](VisionEncoderMeta::grid)), or the images'
+    ///   ([`input_grid`](Self::input_grid)).
     ///
     /// # Panics
     ///
@@ -653,8 +744,9 @@ impl VisionEncoderModel {
     pub fn grid_map(
         &self,
         tokens: Tensor<3>,
+        grid: [usize; 2],
     ) -> Tensor<4> {
-        let [gh, gw] = self.grid();
+        let [gh, gw] = grid;
         let n = tokens.dims()[1];
         let n_prefix = n.saturating_sub(gh * gw);
         assert!(

@@ -8,7 +8,9 @@ use super::config::NanoChatGeneration;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ResultContext,
         sys_at,
     },
@@ -60,12 +62,13 @@ impl NanoChatMetaMirror {
     /// Parses a `meta_<step>.json`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it is not a nanochat meta.
     pub fn from_json(json: &str) -> BunsenResult<Self> {
-        serde_json::from_str(json).map_err(|e| {
-            BunsenError::invalid_resource("not a nanochat checkpoint meta").with_cause(e)
-        })
+        serde_json::from_str(json).or_category(
+            BunsenErrorCategory::Malformed,
+            "not a nanochat checkpoint meta",
+        )
     }
 
     /// Reads and parses the `meta_<step>.json` at `path`.
@@ -86,7 +89,7 @@ impl NanoChatMetaMirror {
     /// neither.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) when it has
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) when it has
     /// some of the 2026 parameters and not others, or when the state dict and
     /// the meta disagree: a checkpoint of one of upstream's commits between the
     /// two, which bunsen does not model.

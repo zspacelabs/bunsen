@@ -23,9 +23,9 @@
 //!   cache at all, for a binary that wants nothing else.
 //!
 //! The ONNX reference this was transliterated from, and the cross-checks
-//! against it, live in the `silero-model-validation` crate. There is
-//! *some* bug in the burn CUDA backend, which we see by model divergence
-//! from the golden tests on that backend alone.
+//! against it, live in the `vad-model-validation` (`silero_vad::silero_vad`)
+//! crate. There is *some* bug in the burn CUDA backend, which we see by model
+//! divergence from the golden tests on that backend alone.
 //!
 //! # Example
 //!
@@ -60,8 +60,8 @@
 //! /// Upstream's 16 kHz model on `device`: from the cache, or fetched into
 //! /// it on first use.
 //! fn load_vad(device: &Device) -> BunsenResult<Arc<SileroConstruct>> {
-//!     let cache = ResourceCache::new(ResourceCacheOptions::default())?;
-//!     Ok(default_silero_factory()?
+//!     let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
+//!     Ok(default_silero_factory()
 //!         .load(
 //!             "silero/vad-16k",
 //!             &cache,
@@ -124,7 +124,7 @@
 //!
 //! The Whisper stream driver's real-time emission presets take the model
 //! the same way, attached with
-//! [`with_vad`](crate::kits::speech::asr::whisper::driver::WhisperStreamDriver::with_vad):
+//! [`try_with_vad`](crate::kits::speech::asr::whisper::driver::WhisperStreamDriver::try_with_vad):
 //! the 16 kHz branch, cloned out of the collection, and the construct's
 //! filter. The Whisper kit's
 //! [other ways in](crate::kits::speech::asr::whisper#other-ways-in) show it

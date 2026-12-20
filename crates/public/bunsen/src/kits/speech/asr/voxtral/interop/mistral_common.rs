@@ -22,7 +22,7 @@ use crate::{
 /// padding.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
 /// when the vocabulary does not read (as
 /// [`TekkenMirror::tekken_vocabulary`]), lacks a special token or the
 /// `audio` section, or its frame rate is not a whole number of ms per
@@ -32,17 +32,17 @@ pub fn voxtral_token_layout_config(
 ) -> BunsenResult<VoxtralTokenLayoutConfig> {
     let vocab = tekken.tekken_vocabulary()?;
     let special = |spelling: &str| {
-        vocab.special_id(spelling).ok_or_else(|| {
-            BunsenError::invalid_resource(format!("tekken.json has no {spelling} token"))
-        })
+        vocab
+            .special_id(spelling)
+            .ok_or_else(|| BunsenError::malformed(format!("tekken.json has no {spelling} token")))
     };
     let audio = tekken
         .audio
         .as_ref()
-        .ok_or_else(|| BunsenError::invalid_resource("tekken.json has no `audio` section"))?;
+        .ok_or_else(|| BunsenError::malformed("tekken.json has no `audio` section"))?;
     let position_ms = 1000.0 / audio.frame_rate;
     if position_ms.fract() != 0.0 {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "tekken.json: a frame rate of {} Hz is not whole ms per position",
             audio.frame_rate
         )));
@@ -64,7 +64,7 @@ mod tests {
 
     /// `voxtral_token_layout_config` reads the delay and the left padding from
     /// a `tekken.json`, and refuses one missing a streaming special as
-    /// `InvalidResource`, naming it.
+    /// `Malformed`, naming it.
     #[test]
     fn test_voxtral_token_layout_config() {
         let json = r#"{
@@ -85,7 +85,7 @@ mod tests {
                 .with_delay_ms(960)
                 .with_left_pad_positions(16)
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("[STREAMING_WORD]")
             .assert_err(&voxtral_token_layout_config(
                 &TekkenMirror::from_json(&json.replace("[STREAMING_WORD]", "[OTHER]")).unwrap(),

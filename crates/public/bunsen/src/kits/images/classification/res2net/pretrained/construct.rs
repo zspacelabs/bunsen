@@ -4,7 +4,10 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::res2net::{
@@ -12,13 +15,14 @@ use crate::{
             interop::timm::{
                 load_res2net,
                 res2net_contract_config,
+                try_with_res2net_timm_config,
             },
             pretrained::RES2NET_KIT,
         },
         support::{
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
             timm::interop::TimmModelConfigMirror,
         },
@@ -38,27 +42,35 @@ use crate::{
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
 /// ([`res2net_contract_config`]): its architecture, classes and pool.
-pub type Res2NetConstructConfig = TimmConstructConfig<Res2NetContractConfig>;
+pub type Res2NetConstructConfig = ImageConstructConfig<Res2NetContractConfig>;
 
-impl TimmImageContract for Res2NetContractConfig {
+impl ImageKitContract for Res2NetContractConfig {
     type Model = ConvNetModel;
 
+    const CATALOG_CONTRACT: &'static str = super::RES2NET_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "Res2NetConstructConfig";
     const KIT: &'static str = RES2NET_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.resnet.num_classes
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.resnet.num_classes)
     }
 
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
         res2net_contract_config(config)
     }
 
+    fn try_with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        try_with_res2net_timm_config(self, config)
+    }
+
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<ConvNetModel> {
         load_res2net(loaded, config, device, policy)
     }

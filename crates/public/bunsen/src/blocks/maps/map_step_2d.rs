@@ -2,6 +2,7 @@
 
 use alloc::{
     format,
+    vec,
     vec::Vec,
 };
 
@@ -18,17 +19,7 @@ use burn::{
         },
     },
     prelude::Tensor,
-    tensor::{
-        Device,
-        module::{
-            avg_pool2d,
-            max_pool2d,
-        },
-        ops::{
-            AvgPoolOptions,
-            MaxPoolOptions,
-        },
-    },
+    tensor::Device,
 };
 
 use crate::{
@@ -40,7 +31,6 @@ use crate::{
         conv::{
             ConvBlock2d,
             ConvBlock2dConfig,
-            ConvBlock2dMeta,
             NormAct,
             NormActConfig,
             PreActConv,
@@ -50,15 +40,14 @@ use crate::{
             anti_alias::{
                 BlurPool2d,
                 BlurPool2dConfig,
-                BlurPool2dMeta,
             },
             attention::{
                 ChannelAttention,
                 ChannelAttentionConfig,
+                FrameSelfAttention,
+                FrameSelfAttentionConfig,
                 SpatialSelfAttention,
                 SpatialSelfAttentionConfig,
-                SpatialSelfAttentionMeta,
-                SqueezeExciteMeta,
             },
             mixers::{
                 Res2Conv,
@@ -74,12 +63,14 @@ use crate::{
             ConstantPad2dConfig,
             MapAggregate2d,
             MapAggregate2dConfig,
-            MapAggregate2dMeta,
             MapDrop2d,
             MapDrop2dConfig,
+            MapExpAffine2d,
+            MapExpAffine2dConfig,
             MapResidual2d,
             MapResidual2dConfig,
-            MapResidual2dMeta,
+            MapScale2d,
+            MapScale2dConfig,
             MapSeq2dMeta,
         },
     },
@@ -88,19 +79,16 @@ use crate::{
         BunsenResult,
         ConstraintError,
     },
-    ops::{
-        conv::{
-            get_same_padding,
-            pad_same,
-        },
-        drop::DropBlockOptions,
-    },
+    ops::drop::DropBlockOptions,
 };
 
 /// [`MapStep2d`] Meta: a step's channels and geometry.
 ///
-/// Implemented by [`MapStep2dConfig`] and [`MapStep2d`];
-/// [`MapSeq2dMeta`](super::MapSeq2dMeta) folds it through a sequence.
+/// Implemented by [`MapStep2dConfig`] and [`MapStep2d`], which forward to
+/// their variant's ([`MapStep2dConfig::as_step_meta`],
+/// [`MapStep2d::as_step_meta`]), and by the config and the module of each
+/// step kind; [`MapSeq2dMeta`](super::MapSeq2dMeta) folds it through a
+/// sequence.
 pub trait MapStep2dMeta {
     /// The input channels the step requires; `None` when it takes any (a
     /// pool, a pad, an activation).
@@ -119,15 +107,35 @@ pub trait MapStep2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the input has
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the input has
     /// no legal output (a window that does not fit the padded input).
     fn try_output_resolution(
         &self,
         input_resolution: [usize; 2],
     ) -> BunsenResult<[usize; 2]>;
+
+    /// The window of each frame attention in the step, its nested steps'
+    /// included, in forward order: the
+    /// [`frames`](crate::blocks::images::attention::FrameSelfAttentionMeta::frames)
+    /// of one clip each takes. None for a step that mixes no frames, by
+    /// default.
+    fn frame_windows(&self) -> Vec<usize> {
+        Vec::new()
+    }
 }
 
 /// [`MapStep2d`] Config.
+///
+/// ## Discussion
+///
+/// The pools are burn's, and their SAME padding is timm's
+/// (`MaxPool2dSame`, `AvgPool2dSame`) wherever the two agree: an undilated
+/// max pool, and an average that counts its padding. The two other corners,
+/// a dilated SAME max pool (timm counts the dilation in the padding, burn
+/// does not) and a SAME average that leaves its padding out of the count
+/// (timm pads by hand, so its zeros always count), are refused at
+/// [`try_init`](ModuleInit::try_init). The pools' ceil-mode rule, a last
+/// partial window counted unless it starts in the end padding, is torch's.
 #[derive(Config, Debug)]
 // A few per sequence: the variants' size gap costs nothing worth a box.
 #[allow(clippy::large_enum_variant)]
@@ -145,12 +153,12 @@ pub enum MapStep2dConfig {
     /// An activation.
     Act(BunsenActivationConfig),
 
-    /// A max pool. SAME padding pads `-inf` as timm's `MaxPool2dSame` does,
-    /// for `ceil(size / stride)` outputs.
+    /// A max pool. SAME padding pads `-inf`, for `ceil(size / stride)`
+    /// outputs; a SAME pool is undilated.
     MaxPool(MaxPool2dConfig),
 
-    /// An average pool. SAME padding pads zeros, which count, as timm's
-    /// `AvgPool2dSame` does.
+    /// An average pool. SAME padding pads zeros, which count
+    /// (`count_include_pad`).
     AvgPool(AvgPool2dConfig),
 
     /// A constant pad.
@@ -169,6 +177,10 @@ pub enum MapStep2dConfig {
     /// Self-attention over the map's positions.
     SpatialAttention(SpatialSelfAttentionConfig),
 
+    /// Self-attention over a clip's frames at each position: the batch is
+    /// clips of the config's `frames`.
+    FrameAttention(FrameSelfAttentionConfig),
+
     /// A scale split (a spatial mixer).
     Res2(Res2ConvConfig),
 
@@ -183,146 +195,27 @@ pub enum MapStep2dConfig {
 
     /// An aggregation over a chain of steps ([`MapAggregate2d`]).
     Aggregate(MapAggregate2dConfig),
-}
 
-/// One axis' pool output length: `size` padded by `before` and `after`,
-/// windows of `kernel` taps `dilation` apart, `stride` apart; in ceil mode a
-/// last partial window counts unless it starts in the end padding (torch's
-/// rule). `None` when no window fits.
-fn pool_output_length(
-    size: usize,
-    kernel: usize,
-    stride: usize,
-    [before, after]: [usize; 2],
-    dilation: usize,
-    ceil_mode: bool,
-) -> Option<usize> {
-    let span = dilation * (kernel - 1) + 1;
-    let free = (size + before + after).checked_sub(span)?;
-    let out = if ceil_mode {
-        free.div_ceil(stride) + 1
-    } else {
-        free / stride + 1
-    };
-    Some(if ceil_mode && (out - 1) * stride >= size + before {
-        out - 1
-    } else {
-        out
-    })
-}
+    /// A per-channel affine, exponentiated, after an optional clamp
+    /// ([`MapExpAffine2d`]).
+    ExpAffine(MapExpAffine2dConfig),
 
-/// A pool's `[before, after]` padding on each axis, for an input
-/// resolution.
-fn pool_padding(
-    padding: &PaddingConfig2d,
-    kernel: [usize; 2],
-    stride: [usize; 2],
-    dilation: [usize; 2],
-    input_resolution: [usize; 2],
-) -> [[usize; 2]; 2] {
-    match padding {
-        PaddingConfig2d::Valid => [[0, 0]; 2],
-        PaddingConfig2d::Explicit(top, left, bottom, right) => [[*top, *bottom], [*left, *right]],
-        PaddingConfig2d::Same => core::array::from_fn(|d| {
-            let total = get_same_padding(input_resolution[d], kernel[d], stride[d], dilation[d]);
-            [total / 2, total - total / 2]
-        }),
-    }
-}
-
-/// A pool's output resolution.
-fn pool_resolution(
-    padding: &PaddingConfig2d,
-    kernel: [usize; 2],
-    stride: [usize; 2],
-    dilation: [usize; 2],
-    ceil_mode: bool,
-    input_resolution: [usize; 2],
-) -> BunsenResult<[usize; 2]> {
-    let pads = pool_padding(padding, kernel, stride, dilation, input_resolution);
-    let mut out = [0; 2];
-    for d in 0..2 {
-        out[d] = pool_output_length(
-            input_resolution[d],
-            kernel[d],
-            stride[d],
-            pads[d],
-            dilation[d],
-            ceil_mode,
-        )
-        .ok_or_else(|| {
-            ConstraintError::custom(
-                "MapStep2d",
-                "pool",
-                format!(
-                    "a {kernel:?} pool window (dilation {dilation:?}) does not fit the padded \
-                     {input_resolution:?} input"
-                ),
-            )
-        })?;
-    }
-    Ok(out)
-}
-
-/// A blur's output resolution: the input reflect-padded on each side, then
-/// a `filt_size` window at the stride.
-fn blur_resolution(
-    blur: &impl BlurPool2dMeta,
-    input_resolution: [usize; 2],
-) -> BunsenResult<[usize; 2]> {
-    let pad = blur.padding();
-    let mut out = [0; 2];
-    for d in 0..2 {
-        if input_resolution[d] <= pad {
-            return Err(ConstraintError::custom(
-                "MapStep2d",
-                "blur",
-                format!(
-                    "a {input_resolution:?} input is too small for the blur's reflect padding of \
-                     {pad}"
-                ),
-            )
-            .into());
-        }
-        out[d] = pool_output_length(
-            input_resolution[d],
-            blur.filt_size(),
-            blur.stride(),
-            [pad, pad],
-            1,
-            false,
-        )
-        .expect("a reflect-padded blur window fits");
-    }
-    Ok(out)
-}
-
-/// A norm-and-activation step's channels: its norm's features, or any for
-/// the identity (which has none).
-fn norm_act_channels(features: usize) -> Option<usize> {
-    (features != 0).then_some(features)
+    /// A fixed scale ([`MapScale2d`]).
+    Scale(MapScale2dConfig),
 }
 
 impl MapStep2dMeta for MapStep2dConfig {
     fn in_channels(&self) -> Option<usize> {
+        self.as_step_meta().in_channels()
+    }
+
+    fn frame_windows(&self) -> Vec<usize> {
         match self {
-            Self::Conv(c) => Some(ConvBlock2dMeta::in_channels(c)),
-            Self::PreActConv(c) => Some(ConvBlock2dMeta::in_channels(c)),
-            Self::NormAct(c) => norm_act_channels(c.norm.num_features()),
-            Self::ChannelAttention(ChannelAttentionConfig::Se(c)) => Some(c.channels),
-            Self::SpatialAttention(c) => Some(c.channels()),
-            Self::Res2(c) => Some(c.channels()),
-            Self::SplitAttn(c) => Some(c.in_channels()),
-            Self::SelectiveKernel(c) => Some(c.in_channels()),
-            Self::Residual(c) => MapResidual2dMeta::in_channels(c),
-            Self::Aggregate(c) => Some(MapAggregate2dMeta::in_channels(c)),
-            Self::Drop(c) => c.inner.in_channels(),
-            Self::Act(_)
-            | Self::MaxPool(_)
-            | Self::AvgPool(_)
-            | Self::Pad(_)
-            | Self::Blur(_)
-            | Self::ChannelAttention(ChannelAttentionConfig::Eca(_)) => None,
+            Self::FrameAttention(a) => vec![a.frames],
+            Self::Residual(r) => r.path.frame_windows(),
+            Self::Aggregate(a) => a.chain.frame_windows(),
+            Self::Drop(d) => d.inner.frame_windows(),
+            _ => Vec::new(),
         }
     }
 
@@ -330,80 +223,48 @@ impl MapStep2dMeta for MapStep2dConfig {
         &self,
         in_channels: usize,
     ) -> usize {
-        match self {
-            Self::Conv(c) => ConvBlock2dMeta::out_channels(c),
-            Self::PreActConv(c) => ConvBlock2dMeta::out_channels(c),
-            Self::Res2(c) => c.channels(),
-            Self::SplitAttn(c) => c.out_channels(),
-            Self::SelectiveKernel(c) => c.out_channels(),
-            Self::Residual(c) => MapResidual2dMeta::out_channels_for(c, in_channels),
-            Self::Aggregate(c) => MapAggregate2dMeta::out_channels(c),
-            Self::Drop(c) => c.inner.out_channels_for(in_channels),
-            _ => in_channels,
-        }
+        self.as_step_meta().out_channels_for(in_channels)
     }
 
     fn stride(&self) -> [usize; 2] {
-        match self {
-            Self::Conv(c) => ConvBlock2dMeta::stride(c),
-            Self::PreActConv(c) => ConvBlock2dMeta::stride(c),
-            Self::MaxPool(c) => c.strides,
-            Self::AvgPool(c) => c.strides,
-            Self::Blur(c) => [c.stride; 2],
-            Self::Res2(c) => [c.stride(); 2],
-            Self::SplitAttn(c) => [c.stride(); 2],
-            Self::SelectiveKernel(c) => [c.stride(); 2],
-            Self::Residual(c) => MapResidual2dMeta::stride(c),
-            Self::Aggregate(c) => MapAggregate2dMeta::stride(c),
-            Self::Drop(c) => c.inner.stride(),
-            Self::NormAct(_)
-            | Self::Act(_)
-            | Self::Pad(_)
-            | Self::ChannelAttention(_)
-            | Self::SpatialAttention(_) => [1, 1],
-        }
+        self.as_step_meta().stride()
     }
 
     fn try_output_resolution(
         &self,
         input_resolution: [usize; 2],
     ) -> BunsenResult<[usize; 2]> {
-        match self {
-            Self::Conv(c) => ConvBlock2dMeta::try_output_resolution(c, input_resolution),
-            Self::PreActConv(c) => ConvBlock2dMeta::try_output_resolution(c, input_resolution),
-            Self::MaxPool(c) => pool_resolution(
-                &c.padding,
-                c.kernel_size,
-                c.strides,
-                c.dilation,
-                c.ceil_mode,
-                input_resolution,
-            ),
-            Self::AvgPool(c) => pool_resolution(
-                &c.padding,
-                c.kernel_size,
-                c.strides,
-                [1, 1],
-                c.ceil_mode,
-                input_resolution,
-            ),
-            Self::Pad(c) => Ok(c.init().output_resolution(input_resolution)),
-            Self::Blur(c) => blur_resolution(c, input_resolution),
-            Self::Res2(c) => c.convs[0].try_output_resolution(input_resolution),
-            Self::SplitAttn(c) => c.conv.try_output_resolution(input_resolution),
-            Self::SelectiveKernel(c) => c.paths[0].try_output_resolution(input_resolution),
-            Self::Residual(c) => MapResidual2dMeta::try_output_resolution(c, input_resolution),
-            Self::Aggregate(c) => MapAggregate2dMeta::try_output_resolution(c, input_resolution),
-            Self::Drop(c) => c.inner.try_output_resolution(input_resolution),
-            Self::NormAct(_)
-            | Self::Act(_)
-            | Self::ChannelAttention(_)
-            | Self::SpatialAttention(_) => Ok(input_resolution),
-        }
+        self.as_step_meta().try_output_resolution(input_resolution)
     }
 }
 
 impl MapStep2dConfig {
+    /// The step's kind's own [`MapStep2dMeta`]: the config the variant
+    /// holds.
+    pub fn as_step_meta(&self) -> &dyn MapStep2dMeta {
+        match self {
+            Self::Conv(c) => c,
+            Self::PreActConv(c) => c,
+            Self::NormAct(c) => c,
+            Self::Act(c) => c,
+            Self::MaxPool(c) => c,
+            Self::AvgPool(c) => c,
+            Self::Pad(c) => c,
+            Self::Blur(c) => c,
+            Self::Drop(c) => c,
+            Self::ChannelAttention(c) => c,
+            Self::SpatialAttention(c) => c,
+            Self::FrameAttention(c) => c,
+            Self::Res2(c) => c,
+            Self::SplitAttn(c) => c,
+            Self::SelectiveKernel(c) => c,
+            Self::Residual(c) => c,
+            Self::Aggregate(c) => c,
+            Self::ExpAffine(c) => c,
+            Self::Scale(c) => c,
+        }
+    }
+
     /// The step a drop wraps (the last of its steps, through nested
     /// sequences of one drop each), or this step when it is not a drop.
     pub fn dropped_step(&self) -> &Self {
@@ -418,6 +279,15 @@ impl MapStep2dConfig {
     }
 }
 
+/// Builds the variant's step.
+///
+/// # Errors
+///
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
+/// [`ConstraintError`] cause, for a norm-and-activation step whose norm
+/// states no features (other than the identity), a dilated SAME max pool,
+/// or a SAME average pool that leaves its padding out of the count; as the
+/// variant's own `try_init`.
 impl ModuleInit<MapStep2d> for MapStep2dConfig {
     fn try_init(
         &self,
@@ -426,30 +296,68 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
         Ok(match self {
             Self::Conv(c) => MapStep2d::Conv(c.try_init(device)?),
             Self::PreActConv(c) => MapStep2d::PreActConv(c.try_init(device)?),
-            Self::NormAct(c) => MapStep2d::NormAct(c.try_init(c.norm.num_features(), device)?),
+            Self::NormAct(c) => {
+                // The identity has no features; any other norm states its own.
+                let features = c.norm.num_features();
+                if features == 0 && c.norm.axis().is_some() {
+                    return Err(ConstraintError::zero_or_empty(
+                        "MapStep2dConfig",
+                        "NormAct.norm.num_features",
+                    )
+                    .into());
+                }
+                MapStep2d::NormAct(c.try_init(features, device)?)
+            }
             Self::Act(c) => MapStep2d::Act(c.try_init(device)?),
-            Self::MaxPool(c) => MapStep2d::MaxPool(c.init()),
-            Self::AvgPool(c) => MapStep2d::AvgPool(c.init()),
+            Self::MaxPool(c) => {
+                if c.padding == PaddingConfig2d::Same && c.dilation != [1, 1] {
+                    return Err(ConstraintError::custom(
+                        "MapStep2dConfig",
+                        "MaxPool.dilation",
+                        format!(
+                            "a SAME max pool of dilation {:?}: SAME pads for the undilated \
+                             kernel, so a SAME pool is undilated",
+                            c.dilation
+                        ),
+                    )
+                    .into());
+                }
+                MapStep2d::MaxPool(c.init())
+            }
+            Self::AvgPool(c) => {
+                if c.padding == PaddingConfig2d::Same && !c.count_include_pad {
+                    return Err(ConstraintError::custom(
+                        "MapStep2dConfig",
+                        "AvgPool.count_include_pad",
+                        "a SAME average pool counts its zero padding",
+                    )
+                    .into());
+                }
+                MapStep2d::AvgPool(c.init())
+            }
             Self::Pad(c) => MapStep2d::Pad(c.init()),
             Self::Blur(c) => MapStep2d::Blur(c.try_init(device)?),
             Self::Drop(c) => MapStep2d::Drop(c.try_init(device)?),
             Self::ChannelAttention(c) => MapStep2d::ChannelAttention(c.try_init(device)?),
             Self::SpatialAttention(c) => MapStep2d::SpatialAttention(c.try_init(device)?),
+            Self::FrameAttention(c) => MapStep2d::FrameAttention(c.try_init(device)?),
             Self::Res2(c) => MapStep2d::Res2(c.try_init(device)?),
             Self::SplitAttn(c) => MapStep2d::SplitAttn(c.try_init(device)?),
             Self::SelectiveKernel(c) => MapStep2d::SelectiveKernel(c.try_init(device)?),
             Self::Residual(c) => MapStep2d::Residual(c.try_init(device)?),
             Self::Aggregate(c) => MapStep2d::Aggregate(c.try_init(device)?),
+            Self::ExpAffine(c) => MapStep2d::ExpAffine(c.try_init(device)?),
+            Self::Scale(c) => MapStep2d::Scale(c.try_init(device)?),
         })
     }
 }
 
 /// One step of a [`MapSeq2d`](super::MapSeq2d): a conv block (norm after, or
 /// before), a norm and activation, an activation, a pool, a pad, a blur, a
-/// channel attention, a self-attention over the map's positions, a spatial
-/// mixer, a residual around an inner sequence,
-/// an aggregation over a chain of steps, or a drop block at wrapped steps'
-/// regularizer site.
+/// channel attention, a self-attention over the map's positions or over a
+/// clip's frames, a spatial mixer, a residual around an inner sequence,
+/// an aggregation over a chain of steps, a drop block at wrapped steps'
+/// regularizer site, a per-channel affine, exponentiated, or a fixed scale.
 ///
 /// Built by [`MapStep2dConfig`].
 /// Implements [`MapStep2dMeta`].
@@ -490,6 +398,9 @@ pub enum MapStep2d {
     /// Self-attention over the map's positions.
     SpatialAttention(SpatialSelfAttention),
 
+    /// Self-attention over a clip's frames at each position.
+    FrameAttention(FrameSelfAttention),
+
     /// A scale split.
     Res2(Res2Conv),
 
@@ -504,28 +415,26 @@ pub enum MapStep2d {
 
     /// An aggregation over a chain of steps.
     Aggregate(MapAggregate2d),
+
+    /// A per-channel affine, exponentiated.
+    ExpAffine(MapExpAffine2d),
+
+    /// A fixed scale.
+    Scale(MapScale2d),
 }
 
 impl MapStep2dMeta for MapStep2d {
     fn in_channels(&self) -> Option<usize> {
+        self.as_step_meta().in_channels()
+    }
+
+    fn frame_windows(&self) -> Vec<usize> {
         match self {
-            Self::Conv(b) => Some(ConvBlock2dMeta::in_channels(b)),
-            Self::PreActConv(c) => Some(ConvBlock2dMeta::in_channels(c)),
-            Self::NormAct(n) => norm_act_channels(n.norm.num_features()),
-            Self::ChannelAttention(ChannelAttention::Se(se)) => Some(se.channels()),
-            Self::SpatialAttention(a) => Some(a.channels()),
-            Self::Res2(m) => Some(m.channels()),
-            Self::SplitAttn(m) => Some(m.in_channels()),
-            Self::SelectiveKernel(m) => Some(m.in_channels()),
-            Self::Residual(r) => MapResidual2dMeta::in_channels(r),
-            Self::Aggregate(a) => Some(MapAggregate2dMeta::in_channels(a)),
-            Self::Drop(d) => d.inner.in_channels(),
-            Self::Act(_)
-            | Self::MaxPool(_)
-            | Self::AvgPool(_)
-            | Self::Pad(_)
-            | Self::Blur(_)
-            | Self::ChannelAttention(ChannelAttention::Eca(_)) => None,
+            Self::FrameAttention(a) => vec![a.frames],
+            Self::Residual(r) => r.path.frame_windows(),
+            Self::Aggregate(a) => a.chain.frame_windows(),
+            Self::Drop(d) => d.inner.frame_windows(),
+            _ => Vec::new(),
         }
     }
 
@@ -533,80 +442,61 @@ impl MapStep2dMeta for MapStep2d {
         &self,
         in_channels: usize,
     ) -> usize {
-        match self {
-            Self::Conv(b) => ConvBlock2dMeta::out_channels(b),
-            Self::PreActConv(c) => ConvBlock2dMeta::out_channels(c),
-            Self::Res2(m) => m.channels(),
-            Self::SplitAttn(m) => m.out_channels(),
-            Self::SelectiveKernel(m) => m.out_channels(),
-            Self::Residual(r) => MapResidual2dMeta::out_channels_for(r, in_channels),
-            Self::Aggregate(a) => MapAggregate2dMeta::out_channels(a),
-            Self::Drop(d) => d.inner.out_channels_for(in_channels),
-            _ => in_channels,
-        }
+        self.as_step_meta().out_channels_for(in_channels)
     }
 
     fn stride(&self) -> [usize; 2] {
-        match self {
-            Self::Conv(b) => ConvBlock2dMeta::stride(b),
-            Self::PreActConv(c) => ConvBlock2dMeta::stride(c),
-            Self::MaxPool(p) => p.stride,
-            Self::AvgPool(p) => p.stride,
-            Self::Blur(b) => [b.stride; 2],
-            Self::Res2(m) => [m.stride(); 2],
-            Self::SplitAttn(m) => [m.stride(); 2],
-            Self::SelectiveKernel(m) => [m.stride(); 2],
-            Self::Residual(r) => MapResidual2dMeta::stride(r),
-            Self::Aggregate(a) => MapAggregate2dMeta::stride(a),
-            Self::Drop(d) => d.inner.stride(),
-            Self::NormAct(_)
-            | Self::Act(_)
-            | Self::Pad(_)
-            | Self::ChannelAttention(_)
-            | Self::SpatialAttention(_) => [1, 1],
-        }
+        self.as_step_meta().stride()
     }
 
     fn try_output_resolution(
         &self,
         input_resolution: [usize; 2],
     ) -> BunsenResult<[usize; 2]> {
-        match self {
-            Self::Conv(b) => ConvBlock2dMeta::try_output_resolution(b, input_resolution),
-            Self::PreActConv(c) => ConvBlock2dMeta::try_output_resolution(c, input_resolution),
-            Self::MaxPool(p) => pool_resolution(
-                &p.padding,
-                p.kernel_size,
-                p.stride,
-                p.dilation,
-                p.ceil_mode,
-                input_resolution,
-            ),
-            Self::AvgPool(p) => pool_resolution(
-                &p.padding,
-                p.kernel_size,
-                p.stride,
-                [1, 1],
-                p.ceil_mode,
-                input_resolution,
-            ),
-            Self::Pad(p) => Ok(p.output_resolution(input_resolution)),
-            Self::Blur(b) => blur_resolution(b, input_resolution),
-            Self::Res2(m) => m.convs[0].try_output_resolution(input_resolution),
-            Self::SplitAttn(m) => m.conv.try_output_resolution(input_resolution),
-            Self::SelectiveKernel(m) => m.paths[0].try_output_resolution(input_resolution),
-            Self::Residual(r) => MapResidual2dMeta::try_output_resolution(r, input_resolution),
-            Self::Aggregate(a) => MapAggregate2dMeta::try_output_resolution(a, input_resolution),
-            Self::Drop(d) => d.inner.try_output_resolution(input_resolution),
-            Self::NormAct(_)
-            | Self::Act(_)
-            | Self::ChannelAttention(_)
-            | Self::SpatialAttention(_) => Ok(input_resolution),
-        }
+        self.as_step_meta().try_output_resolution(input_resolution)
     }
 }
 
+/// How a forward runs each frame attention it meets: called with each
+/// [`FrameSelfAttention`] and its input, in forward order, it returns that
+/// step's output.
+///
+/// The forwards that take one ([`MapStep2d::forward_with_frame_attention`]
+/// and its kin on [`MapSeq2d`](super::MapSeq2d), the residual, aggregation
+/// and drop steps, and the pyramid fusion's parts) meet the frame attentions
+/// their [`frame_windows`](MapStep2dMeta::frame_windows) list, in that
+/// order. Their plain forwards run [`FrameSelfAttention::forward`]; a
+/// streaming forward runs each on one frame with its cached history
+/// ([`FrameSelfAttention::forward_streaming`]).
+pub type FrameAttentionRun<'a> = dyn FnMut(&FrameSelfAttention, Tensor<4>) -> Tensor<4> + 'a;
+
 impl MapStep2d {
+    /// The step's kind's own [`MapStep2dMeta`]: the module the variant
+    /// holds.
+    pub fn as_step_meta(&self) -> &dyn MapStep2dMeta {
+        match self {
+            Self::Conv(m) => m,
+            Self::PreActConv(m) => m,
+            Self::NormAct(m) => m,
+            Self::Act(m) => m,
+            Self::MaxPool(m) => m,
+            Self::AvgPool(m) => m,
+            Self::Pad(m) => m,
+            Self::Blur(m) => m,
+            Self::Drop(m) => m,
+            Self::ChannelAttention(m) => m,
+            Self::SpatialAttention(m) => m,
+            Self::FrameAttention(m) => m,
+            Self::Res2(m) => m,
+            Self::SplitAttn(m) => m,
+            Self::SelectiveKernel(m) => m,
+            Self::Residual(m) => m,
+            Self::Aggregate(m) => m,
+            Self::ExpAffine(m) => m,
+            Self::Scale(m) => m,
+        }
+    }
+
     /// Applies the step.
     ///
     /// # Arguments
@@ -626,38 +516,50 @@ impl MapStep2d {
             Self::PreActConv(c) => c.forward(input),
             Self::NormAct(n) => n.forward(input),
             Self::Act(a) => a.forward(input),
-            Self::MaxPool(p) if p.padding == PaddingConfig2d::Same => max_pool2d(
-                pad_same(
-                    input,
-                    p.kernel_size,
-                    p.stride,
-                    p.dilation,
-                    f32::NEG_INFINITY,
-                ),
-                MaxPoolOptions::new(p.kernel_size)
-                    .with_stride(p.stride)
-                    .with_dilation(p.dilation)
-                    .with_ceil_mode(p.ceil_mode),
-            ),
             Self::MaxPool(p) => p.forward(input),
-            Self::AvgPool(p) if p.padding == PaddingConfig2d::Same => avg_pool2d(
-                pad_same(input, p.kernel_size, p.stride, [1, 1], 0.0),
-                AvgPoolOptions::new(p.kernel_size)
-                    .with_stride(p.stride)
-                    .with_count_include_pad(p.count_include_pad)
-                    .with_ceil_mode(p.ceil_mode),
-            ),
             Self::AvgPool(p) => p.forward(input),
             Self::Pad(p) => p.forward(input),
             Self::Blur(b) => b.forward(input),
             Self::Drop(d) => d.forward(input),
             Self::ChannelAttention(a) => a.forward(input),
             Self::SpatialAttention(a) => a.forward(input),
+            Self::FrameAttention(a) => a.forward(input),
             Self::Res2(m) => m.forward(input),
             Self::SplitAttn(m) => m.forward(input),
             Self::SelectiveKernel(m) => m.forward(input),
             Self::Residual(r) => r.forward(input),
             Self::Aggregate(a) => a.forward(input),
+            Self::ExpAffine(e) => e.forward(input),
+            Self::Scale(s) => s.forward(input),
+        }
+    }
+
+    /// Applies the step, each frame attention in it run by `attend`: a frame
+    /// attention step, and those in a residual's path, an aggregation's chain
+    /// and a drop's wrapped steps, in forward order. Every other step is as
+    /// [`forward`](Self::forward), which this is when `attend` is
+    /// [`FrameSelfAttention::forward`].
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, channels, height, width]`.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`forward`](Self::forward), the frame attentions' outputs
+    /// `attend`'s.
+    pub fn forward_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
+        match self {
+            Self::FrameAttention(a) => attend(a, input),
+            Self::Residual(r) => r.forward_with_frame_attention(input, attend),
+            Self::Aggregate(a) => a.forward_with_frame_attention(input, attend),
+            Self::Drop(d) => d.forward_with_frame_attention(input, attend),
+            other => other.forward(input),
         }
     }
 
@@ -683,20 +585,34 @@ impl MapStep2d {
     where
         F: FnOnce(Tensor<4>) -> Tensor<4>,
     {
+        self.map_forward_with_frame_attention(input, f, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`map_forward`](Self::map_forward), each frame attention in the step
+    /// run by `attend` ([`forward_with_frame_attention`](Self::forward_with_frame_attention)).
+    pub fn map_forward_with_frame_attention<F>(
+        &self,
+        input: Tensor<4>,
+        f: F,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4>
+    where
+        F: FnOnce(Tensor<4>) -> Tensor<4>,
+    {
         match self {
             Self::Conv(b) => b.map_forward(input, f),
             Self::PreActConv(c) => c.map_forward(input, f),
             Self::Res2(m) => m.map_forward(input, f),
             Self::SplitAttn(m) => m.map_forward(input, f),
             Self::SelectiveKernel(m) => m.map_forward(input, f),
-            other => f(other.forward(input)),
+            other => f(other.forward_with_frame_attention(input, attend)),
         }
     }
 
     /// Sets the step's drops to `options`: a drop's, and those in a
     /// residual's path, an aggregation's chain or a drop's wrapped steps,
-    /// recursively ([`collect_drops`](Self::collect_drops)'s). Other steps
-    /// are unchanged.
+    /// recursively: the drops [`MapSeq2d::drops`](super::MapSeq2d::drops)
+    /// lists. Other steps are unchanged.
     pub fn with_drop_block(
         self,
         options: &DropBlockOptions,
@@ -721,7 +637,7 @@ impl MapStep2d {
     /// Pushes the step's drops onto `out`, in forward order: a drop, then
     /// those in its wrapped steps; those in a residual's path and an
     /// aggregation's chain.
-    pub fn collect_drops<'a>(
+    pub(crate) fn collect_drops<'a>(
         &'a self,
         out: &mut Vec<&'a MapDrop2d>,
     ) {
@@ -739,7 +655,7 @@ impl MapStep2d {
     /// Pushes the step's residuals onto `out`, in forward order: a residual,
     /// then those in its path; those in an aggregation's chain and in a
     /// drop's wrapped steps.
-    pub fn collect_residuals<'a>(
+    pub(crate) fn collect_residuals<'a>(
         &'a self,
         out: &mut Vec<&'a MapResidual2d>,
     ) {
@@ -755,7 +671,7 @@ impl MapStep2d {
     }
 
     /// The step with `f` applied to each of its residuals, in
-    /// [`collect_residuals`](Self::collect_residuals)' order: a residual
+    /// [`MapSeq2d::residuals`](super::MapSeq2d::residuals)' order: a residual
     /// before those in its path.
     pub fn map_residuals<F>(
         self,
@@ -825,7 +741,8 @@ mod tests {
 
     /// A pool's predicted resolution is the forward's, for max and average
     /// pools across kernels, strides, paddings (SAME too), dilations, ceil
-    /// mode and input sizes.
+    /// mode and input sizes; the two SAME corners refused at init are
+    /// skipped.
     #[test]
     #[serial]
     fn test_pool_geometry_matches_forward() {
@@ -852,7 +769,16 @@ mod tests {
                                     .with_ceil_mode(ceil_mode),
                             )
                         };
-                        for config in [max(1), max(2), avg(true), avg(false)] {
+                        let same = padding == PaddingConfig2d::Same;
+                        for (config, refused) in [
+                            (max(1), false),
+                            (max(2), same),
+                            (avg(true), false),
+                            (avg(false), same),
+                        ] {
+                            if refused {
+                                continue;
+                            }
                             let module = step(config.clone());
                             for size in [5, 6, 7, 8] {
                                 let label = format!("{config:?} on {size}");
@@ -885,8 +811,67 @@ mod tests {
     #[test]
     fn test_pool_too_small() {
         let pool = MapStep2dConfig::MaxPool(MaxPool2dConfig::new([5, 5]));
-        crate::errors::testing::ErrorMatcher::illegal()
+        crate::errors::testing::ErrorMatcher::constraint()
             .assert_err(&pool.try_output_resolution([4, 9]));
+    }
+
+    /// A pool of a zero kernel or stride is refused, not divided by.
+    #[test]
+    fn test_pool_zero_kernel_or_stride() {
+        let zero_kernel = MapStep2dConfig::MaxPool(MaxPool2dConfig::new([0, 3]));
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("try_pool1d_output_size", "kernel_size")
+            .assert_err(&zero_kernel.try_output_resolution([8, 8]));
+        let zero_stride =
+            MapStep2dConfig::AvgPool(AvgPool2dConfig::new([2, 2]).with_strides([2, 0]));
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("try_pool1d_output_size", "stride")
+            .assert_err(&zero_stride.try_output_resolution([8, 8]));
+    }
+
+    /// A pad predicts its resolution from its config; a blur of a side under
+    /// 2 or of no stride, and a scale split or a selective kernel of no
+    /// convs, have no output resolution: an error, not a panic.
+    #[test]
+    fn test_degenerate_geometry_is_refused() {
+        let pad = MapStep2dConfig::Pad(ConstantPad2dConfig::new([1, 0, 0, 2]));
+        assert_eq!(pad.try_output_resolution([1, 2]).unwrap(), [2, 4]);
+        for (blur, field) in [
+            (BlurPool2dConfig::new().with_filt_size(1), "filt_size"),
+            (BlurPool2dConfig::new().with_stride(0), "stride"),
+        ] {
+            crate::errors::testing::ErrorMatcher::constraint()
+                .constraint_on("BlurPool2d", field)
+                .assert_err(&MapStep2dConfig::Blur(blur).try_output_resolution([8, 8]));
+        }
+        let res2 = MapStep2dConfig::Res2(Res2ConvConfig::new(4, alloc::vec![]));
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("Res2Conv", "convs")
+            .assert_err(&res2.try_output_resolution([8, 8]));
+        let sk = MapStep2dConfig::SelectiveKernel(SelectiveKernelConfig::new(
+            alloc::vec![],
+            false,
+            ConvBlock2dConfig::new(burn::nn::conv::Conv2dConfig::new([4, 4], [1, 1])),
+            burn::nn::conv::Conv2dConfig::new([4, 4], [1, 1]),
+        ));
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("SelectiveKernel", "paths")
+            .assert_err(&sk.try_output_resolution([8, 8]));
+    }
+
+    /// A norm-and-activation step whose norm states no features is refused
+    /// at init, unless the norm is the identity, which has none.
+    #[test]
+    #[serial]
+    fn test_norm_act_of_no_features() {
+        let device = cpu_device();
+        let unset = MapStep2dConfig::NormAct(NormActConfig::new(BatchNormConfig::new(0).into()));
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("MapStep2dConfig", "NormAct.norm.num_features")
+            .assert_err(&unset.try_init(&device));
+        let identity =
+            MapStep2dConfig::NormAct(NormActConfig::new(BunsenNormalizationConfig::Identity));
+        assert!(identity.try_init(&device).is_ok());
     }
 
     /// A SAME average pool counts its zero padding, as timm's does: a map of
@@ -896,14 +881,116 @@ mod tests {
     fn test_same_avg_counts_its_zeros() {
         let device = cpu_device();
         let pool = step(MapStep2dConfig::AvgPool(
-            AvgPool2dConfig::new([2, 2])
-                .with_padding(PaddingConfig2d::Same)
-                .with_count_include_pad(false),
+            AvgPool2dConfig::new([2, 2]).with_padding(PaddingConfig2d::Same),
         ));
         let y = pool.forward(Tensor::ones([1, 1, 3, 3], &device));
         assert_eq!(y.dims(), [1, 1, 2, 2]);
         let values = y.into_data().try_to_vec::<f32>().unwrap();
         assert_eq!(values, [1.0, 0.5, 0.5, 0.25]);
+    }
+
+    /// A dilated SAME max pool, and a SAME average pool that leaves its
+    /// padding out of the count, are refused at init, naming the field.
+    #[test]
+    fn test_same_pool_corners_are_refused() {
+        let device = cpu_device();
+        let dilated = MapStep2dConfig::MaxPool(
+            MaxPool2dConfig::new([3, 3])
+                .with_padding(PaddingConfig2d::Same)
+                .with_dilation([1, 2]),
+        );
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("MapStep2dConfig", "MaxPool.dilation")
+            .assert_err(&dilated.try_init(&device));
+        let uncounted = MapStep2dConfig::AvgPool(
+            AvgPool2dConfig::new([3, 3])
+                .with_padding(PaddingConfig2d::Same)
+                .with_count_include_pad(false),
+        );
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("MapStep2dConfig", "AvgPool.count_include_pad")
+            .assert_err(&uncounted.try_init(&device));
+    }
+
+    /// The SAME pools equal a valid pool of the input padded by hand with
+    /// [`pad_same`] (`-inf` for max, counted zeros for average), as timm's
+    /// `MaxPool2dSame` and `AvgPool2dSame` compute them: odd and even kernels
+    /// at strides 1 and 2, floor and ceil mode, odd and even sides, on the
+    /// CPU and on the performance device.
+    #[test]
+    #[serial]
+    fn test_same_pools_equal_hand_padded_pools() {
+        use burn::tensor::{
+            module::{
+                avg_pool2d,
+                max_pool2d,
+            },
+            ops::{
+                AvgPoolOptions,
+                MaxPoolOptions,
+            },
+        };
+
+        use crate::{
+            ops::conv::pad_same,
+            support::testing::{
+                IDENTICAL,
+                ROUNDING,
+                assert_tensors_close,
+                guarded_performance_device,
+            },
+        };
+
+        let (performance, _memory) = guarded_performance_device();
+        for device in [cpu_device(), performance] {
+            for kernel in [2, 3, 4, 5] {
+                for stride in [1, 2] {
+                    for ceil_mode in [false, true] {
+                        let max = step(MapStep2dConfig::MaxPool(
+                            MaxPool2dConfig::new([kernel, kernel])
+                                .with_strides([stride, stride])
+                                .with_padding(PaddingConfig2d::Same)
+                                .with_ceil_mode(ceil_mode),
+                        ));
+                        let avg = step(MapStep2dConfig::AvgPool(
+                            AvgPool2dConfig::new([kernel, kernel])
+                                .with_strides([stride, stride])
+                                .with_padding(PaddingConfig2d::Same)
+                                .with_ceil_mode(ceil_mode),
+                        ));
+                        for [h, w] in [[7, 8], [8, 7], [6, 9]] {
+                            let label = format!(
+                                "kernel {kernel}, stride {stride}, ceil {ceil_mode}, [{h}, {w}] \
+                                 on {device:?}"
+                            );
+                            let x =
+                                seeded_tensor::<4>(5, [2, 3, h, w], Distribution::Default, &device);
+                            let pad = |value| {
+                                pad_same(x.clone(), [kernel; 2], [stride; 2], [1, 1], value)
+                            };
+                            let hand_max = max_pool2d(
+                                pad(f32::NEG_INFINITY),
+                                MaxPoolOptions::new([kernel; 2])
+                                    .with_stride([stride; 2])
+                                    .with_ceil_mode(ceil_mode),
+                            );
+                            let hand_avg = avg_pool2d(
+                                pad(0.0),
+                                AvgPoolOptions::new([kernel; 2])
+                                    .with_stride([stride; 2])
+                                    .with_ceil_mode(ceil_mode),
+                            );
+                            let burn_max = max.forward(x.clone());
+                            assert_eq!(burn_max.dims(), hand_max.dims(), "max: {label}");
+                            assert_tensors_close(&burn_max, &hand_max, IDENTICAL);
+                            let burn_avg = avg.forward(x.clone());
+                            assert_eq!(burn_avg.dims(), hand_avg.dims(), "avg: {label}");
+                            assert_tensors_close(&burn_avg, &hand_avg, ROUNDING);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// A norm-and-activation step takes its norm's channels (any for the
@@ -1096,7 +1183,7 @@ mod tests {
 
         let nested =
             MapDrop2dConfig::around(MapStep2dConfig::Drop(MapDrop2dConfig::around(conv())));
-        crate::errors::testing::ErrorMatcher::illegal()
+        crate::errors::testing::ErrorMatcher::constraint()
             .message_contains("a drop around a drop")
             .assert_err(&nested.try_validate());
     }

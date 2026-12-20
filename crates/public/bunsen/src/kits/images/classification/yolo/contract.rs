@@ -5,7 +5,7 @@ use alloc::vec;
 
 use burn::config::Config;
 
-pub use crate::kits::images::support::ultralytics::{
+pub use crate::kits::images::support::yolo::{
     YoloGeneration,
     YoloScaleConfig,
 };
@@ -23,7 +23,7 @@ use crate::{
         ConstraintError,
         ResultContext,
     },
-    kits::images::support::ultralytics::{
+    kits::images::support::yolo::{
         YoloLayers,
         yolo_backbone_table,
     },
@@ -91,27 +91,12 @@ impl YoloClassifierContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale of no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a scale of no
     /// width, no depth or no cap, nested units on a generation without them,
     /// or no classes; as the structure's validation.
     pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetStructureConfig> {
         const OWNER: &str = "YoloClassifierContractConfig";
-        if !(self.scale.width > 0.0 && self.scale.depth > 0.0) || self.scale.max_channels == 0 {
-            return Err(ConstraintError::custom(
-                OWNER,
-                "scale",
-                "a depth and width multiple above 0, and a cap",
-            )
-            .into());
-        }
-        if self.scale.nested_units && self.generation == YoloGeneration::V8 {
-            return Err(ConstraintError::custom(
-                OWNER,
-                "scale",
-                "nested units on YOLOv8, whose cross-stage blocks have none",
-            )
-            .into());
-        }
+        self.scale.try_validate_for(OWNER, self.generation)?;
         if self.num_classes == 0 {
             return Err(ConstraintError::zero_or_empty(OWNER, "num_classes").into());
         }
@@ -177,6 +162,7 @@ mod tests {
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_close_to_vec,
             cpu_device,
             expect_variant,
         },
@@ -249,21 +235,21 @@ mod tests {
     }
 
     /// A scale of no width, nested units on `YOLOv8`, or no classes, is
-    /// `Illegal`.
+    /// `Constraint`.
     #[test]
     fn test_illegal_policies() {
         let config = |scale| YoloClassifierContractConfig::new(YoloGeneration::V8, scale);
-        ErrorMatcher::illegal()
-            .constraint("YoloClassifierContractConfig", "scale")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloClassifierContractConfig", "scale")
             .assert_err(&config(YoloScaleConfig::new(0.33, 0.0, 1024)).try_to_structure());
-        ErrorMatcher::illegal()
-            .constraint("YoloClassifierContractConfig", "scale")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloClassifierContractConfig", "scale")
             .assert_err(
                 &config(YoloScaleConfig::new(0.33, 0.25, 1024).with_nested_units(true))
                     .try_to_structure(),
             );
-        ErrorMatcher::illegal()
-            .constraint("YoloClassifierContractConfig", "num_classes")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloClassifierContractConfig", "num_classes")
             .assert_err(
                 &config(YoloScaleConfig::new(0.33, 0.25, 1024))
                     .with_num_classes(0)
@@ -290,14 +276,10 @@ mod tests {
             .residuals()
             .map(|r| r.drop_path.as_ref().map_or(0.0, |d| d.drop_prob))
             .collect();
-        let expected = [0.0, 0.02, 0.04, 0.06, 0.08, 0.1];
-        for (got, want) in rates.iter().zip(expected) {
-            assert!((got - want).abs() < 1e-12, "{rates:?}");
-        }
-        assert_eq!(rates.len(), expected.len());
+        assert_close_to_vec(&rates, &[0.0, 0.02, 0.04, 0.06, 0.08, 0.1], 1e-12);
 
-        ErrorMatcher::illegal()
-            .constraint("ConvNetModel", "options")
+        ErrorMatcher::constraint()
+            .constraint_on("ConvNetModel", "options")
             .assert_err(&model.try_with_stochastic_drop_block(0.1));
     }
 }
