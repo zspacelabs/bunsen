@@ -21,6 +21,7 @@ use crate::{
             heads::{
                 PyramidCollapseStepConfig,
                 PyramidMapHeadConfig,
+                PyramidMapStageConfig,
                 PyramidTowerHeadConfig,
                 PyramidTowerSetConfig,
             },
@@ -91,12 +92,14 @@ fn toy_structure(masks: bool) -> DensePredictionStructureConfig {
                     toy_conv([16, 6], 1, 1),
                     PyramidResampleConfig::nearest(2),
                 )],
-                toy_conv([6, 5], 3, 1),
             )
-            .with_upsample(Some(PyramidResampleConfig::Transposed(
-                ConvTranspose2dConfig::new([5, 5], [2, 2]).with_stride([2, 2]),
-            )))
-            .with_post(Some(plain([5, 4]))),
+            .with_pre(Some(toy_conv([6, 5], 3, 1)))
+            .with_stages(vec![PyramidMapStageConfig::new(
+                PyramidResampleConfig::Transposed(
+                    ConvTranspose2dConfig::new([5, 5], [2, 2]).with_stride([2, 2]),
+                ),
+                plain([5, 4]),
+            )]),
         ));
     }
     heads.insert(
@@ -129,7 +132,7 @@ pub fn toy_segmenter() -> DensePredictionModel {
     let DenseHead::Map(head) = &mut model.heads[1] else {
         unreachable!("the toy's second head is its prototype map");
     };
-    let MapStep2d::Conv(block) = &mut head.post.as_mut().expect("a post").steps[0] else {
+    let MapStep2d::Conv(block) = &mut head.stages[0].refine.steps[0] else {
         unreachable!("the prototype head's last step is a conv");
     };
     let shape = block.conv.weight.dims();

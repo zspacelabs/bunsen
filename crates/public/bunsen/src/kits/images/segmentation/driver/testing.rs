@@ -48,12 +48,9 @@ pub fn toy_class_segmenter() -> DensePredictionModel {
     pre.steps.push(MapStep2dConfig::Conv(
         ConvBlock2dConfig::new(Conv2dConfig::new([6, 3], [1, 1])).with_act(None),
     ));
-    toy_dense_structure(vec![DenseHeadConfig::Map(PyramidMapHeadConfig::new(
-        "classes".to_string(),
-        vec![6, 16],
-        vec![],
-        pre,
-    ))])
+    toy_dense_structure(vec![DenseHeadConfig::Map(
+        PyramidMapHeadConfig::new("classes".to_string(), vec![6, 16], vec![]).with_pre(Some(pre)),
+    )])
     .init(&device)
 }
 
