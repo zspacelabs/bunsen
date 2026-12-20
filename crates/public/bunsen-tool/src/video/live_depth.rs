@@ -1,7 +1,19 @@
-//! [`LiveDepthRun`]: a live source's depth, frame by frame, to a sink.
+//! [`LiveDepthRun`]: a live source's depth, paced, to a sink.
 
 use std::{
-    collections::VecDeque,
+    sync::{
+        Arc,
+        Mutex,
+        MutexGuard,
+        PoisonError,
+        mpsc::{
+            Receiver,
+            RecvTimeoutError,
+            Sender,
+            channel,
+        },
+    },
+    thread,
     time::{
         Duration,
         Instant,
@@ -9,10 +21,19 @@ use std::{
 };
 
 use bunsen::{
-    errors::BunsenResult,
+    errors::{
+        BunsenError,
+        BunsenErrorCategory,
+        BunsenResult,
+        ForeignResultExt,
+    },
     kits::images::support::{
-        card::ImageModelCard,
+        card::{
+            DepthKind,
+            ImageModelCard,
+        },
         dense::ImageDensePredictor,
+        frames::ImageFrameSource,
     },
 };
 use burn::tensor::Device;
@@ -20,10 +41,22 @@ use image::RgbImage;
 use serde::Serialize;
 
 use crate::video::{
+    LiveBlockFrames,
+    LiveBlockShape,
+    LiveClock,
+    LiveDepthReport,
     LiveDepthView,
-    LiveFrameCounts,
+    LiveFlowCounts,
     LiveFrameReader,
-    LiveFrames,
+    LiveFrameSlot,
+    LiveFrameStamp,
+    LiveHandedFrames,
+    LivePacedSampler,
+    LivePresentationClock,
+    LiveRateMeter,
+    LiveSamplerCounts,
+    LiveWarmUp,
+    LiveWindowTimeEstimate,
     VideoDepthMode,
 };
 
@@ -43,18 +76,22 @@ pub struct LiveDepthStatus {
     /// The pictures shown, this one counted.
     pub shown: usize,
 
-    /// The pictures a second over the last
-    /// [`LiveRateMeter::SPAN`], once there are two.
+    /// The pictures a second over the last [`LiveRateMeter::SPAN`], once
+    /// there are two.
     pub rate: Option<f64>,
 
-    /// The source's frames so far: read, taken by the model, dropped.
-    pub frames: LiveFrameCounts,
+    /// The maps that came after their time, this one counted.
+    pub late: usize,
+
+    /// This map's latency: from its frame's capture to its time.
+    pub latency: Duration,
 }
 
 /// Where a live run's pictures go: a preview window, or a test's record.
 pub trait LiveDepthSink {
-    /// Shows `picture`, a frame's depth (with the frame, by the view), the
-    /// run's `status` so far.
+    /// Shows `picture`, a frame's depth (with the frame, by the view), at
+    /// `at`, the run's `status` so far: a window waits until then, handling
+    /// its events, and draws it; a record may take it at once.
     ///
     /// # Returns
     /// Whether the run goes on: [`Stop`](LiveDepthControl::Stop) when the
@@ -65,80 +102,94 @@ pub trait LiveDepthSink {
     fn try_show(
         &mut self,
         picture: &RgbImage,
+        at: Instant,
         status: &LiveDepthStatus,
     ) -> BunsenResult<LiveDepthControl>;
+
+    /// Keeps the sink responsive while no picture has come: a window handles
+    /// its events.
+    ///
+    /// # Returns
+    /// Whether the run goes on, as [`try_show`](Self::try_show)'s.
+    ///
+    /// # Errors
+    /// The sink's own.
+    fn try_poll(&mut self) -> BunsenResult<LiveDepthControl>;
 }
 
-/// The rate of events over the last [`SPAN`](Self::SPAN): a live run's
-/// pictures a second.
-#[derive(Clone, Debug, Default)]
-pub struct LiveRateMeter {
-    times: VecDeque<Instant>,
+/// A picture on its way to the display: a map's, its frame's stamp, and
+/// when it was ready.
+struct LivePicture {
+    picture: RgbImage,
+    stamp: LiveFrameStamp,
+    arrived: Instant,
 }
 
-impl LiveRateMeter {
-    /// The span the rate is over.
-    pub const SPAN: Duration = Duration::from_secs(5);
+/// The sampler's progress, as its thread last left it.
+#[derive(Clone, Copy, Debug, Default)]
+struct SamplerProgress {
+    counts: LiveSamplerCounts,
+    window_time: Option<Duration>,
+}
 
-    /// Counts an event at `now`; forgets those older than the span.
-    pub fn tick(
-        &mut self,
-        now: Instant,
-    ) {
-        self.times.push_back(now);
-        while self
-            .times
-            .front()
-            .is_some_and(|&t| now.duration_since(t) > Self::SPAN)
-        {
-            self.times.pop_front();
-        }
+/// A frame source of one frame, repeated: the warm-up's.
+struct RepeatedFrame {
+    frame: RgbImage,
+    left: usize,
+}
+
+impl Iterator for RepeatedFrame {
+    type Item = BunsenResult<RgbImage>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.left = self.left.checked_sub(1)?;
+        Some(Ok(self.frame.clone()))
     }
 
-    /// The events a second, from the first to the last in the span: `None`
-    /// before two, or over no time.
-    pub fn rate(&self) -> Option<f64> {
-        let (first, last) = (self.times.front()?, self.times.back()?);
-        let seconds = last.duration_since(*first).as_secs_f64();
-        (self.times.len() > 1 && seconds > 0.0).then(|| (self.times.len() - 1) as f64 / seconds)
-    }
-}
-
-/// What a live run did: the pictures shown, the source's frames, the time.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-pub struct LiveDepthReport {
-    /// The pictures shown: a depth map each.
-    pub shown: usize,
-
-    /// The source's frames: read, taken by the model, and dropped while it
-    /// was busy (or waiting when it stopped).
-    pub frames: LiveFrameCounts,
-
-    /// The seconds from the first picture to the last.
-    pub seconds: f64,
-}
-
-impl LiveDepthReport {
-    /// The pictures a second, over the run.
-    pub fn rate(&self) -> Option<f64> {
-        (self.shown > 1 && self.seconds > 0.0).then(|| (self.shown - 1) as f64 / self.seconds)
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.left, Some(self.left))
     }
 }
 
-/// A live run: a video depth model over a live source's newest frames
-/// ([`LiveFrames`], fed by a [`LiveFrameReader`]), each depth map composed by
-/// its [`view`](Self::view) and shown on a [`LiveDepthSink`].
+impl ImageFrameSource for RepeatedFrame {}
+
+/// `mutex`'s value, through a poisoned lock too: its updates are whole.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A live run: a video depth model over a live source's frames, paced, each
+/// depth map shown on a [`LiveDepthSink`] at its frame's capture time plus
+/// one delay, in three threads and the caller's.
 ///
-/// - [`Streaming`](VideoDepthMode::Streaming): a frame at a time; each map is
-///   shown as soon as the model has run it, and the frames captured meanwhile
-///   are dropped but the newest.
-/// - [`Windowed`](VideoDepthMode::Windowed): the driver takes frames as they
-///   come until it has a window's new frames (22 after the first window's 32),
-///   runs the window, and yields the window's final maps at once; the frames
-///   captured while it runs are dropped but the newest. A frame's map is shown
-///   after the rest of its window is captured and the window has run, and a
-///   window's last 8 (the blend's) after the next one has too.
-#[derive(Clone, Copy)]
+/// - **The warm-up** (`[lp_warmup]`): the processor takes the source's first
+///   frame and runs a block's frames (W: a window's new frames, 22, which the
+///   windowed driver runs as one full window with its fill; streaming, 1), the
+///   frame repeated, twice: the first run compiles the kernels, its output
+///   discarded; the second, warm, is timed as D0, the window processing time
+///   the pacing starts from ([`LiveWarmUp`]).
+/// - **The sampler** thread
+///   ([`LivePacedSampler::run`](crate::video::LivePacedSampler::run)): the
+///   source's newest frame (kept by the [`LiveFrameReader`]) every D/W, at most
+///   [`max_rate`](Self::max_rate) a second (`--fps`), into blocks of W frames
+///   (a window's new frames; 1 streaming), each frame stamped with its capture
+///   offset; a full block waits for the processor's request.
+/// - **The processor** thread: the model's driver (windowed or streaming,
+///   [`VideoDepthMode::try_estimate`]) over the blocks ([`LiveBlockFrames`]),
+///   which time its run over each block for D; each map paired with its frame's
+///   stamp (and frame, for the [`Dual`](LiveDepthView::Dual) view), composed
+///   ([`LiveDepthView::try_compose`]) and sent to the display.
+/// - **The display**, on the caller's thread: each picture at its capture time
+///   plus the delay L ([`LivePresentationClock`]), a late one at once; between
+///   pictures, the sink is polled, so a window stays responsive.
+///
+/// A frame's map is shown about 2D after its capture, plus the windowed
+/// driver's lag of 8 frames: 2D + 8·D/W while the model's rate W/D binds;
+/// W·interval + D + 8·interval while `--fps` does (its interval `1/fps`
+/// longer than D/W). Streaming is W = 1 (`[lp_streaming]`): 2D.
+///
+/// Every time is the [`clock`](Self::clock)'s.
+#[derive(Clone)]
 pub struct LiveDepthRun<'a> {
     /// The video depth model.
     pub model: &'a dyn ImageDensePredictor,
@@ -157,411 +208,383 @@ pub struct LiveDepthRun<'a> {
 
     /// What is shown of each frame.
     pub view: LiveDepthView,
+
+    /// The most frames sampled a second (`--fps`); none for the model's
+    /// rate alone.
+    pub max_rate: Option<f64>,
+
+    /// The clock the pacing reads and waits on.
+    pub clock: Arc<dyn LiveClock>,
 }
 
 impl LiveDepthRun<'_> {
     /// How often the run logs its progress, under `-v`.
     pub const LOG_EVERY: Duration = Duration::from_secs(5);
+    /// The longest the display waits for a picture before it polls the sink.
+    pub const POLL: Duration = Duration::from_millis(10);
+    /// The processor thread's name.
+    pub const PROCESSOR_THREAD: &'static str = "bunsen-live-processor";
+    /// The sampler thread's name.
+    pub const SAMPLER_THREAD: &'static str = "bunsen-live-sampler";
 
     /// Runs the model over `reader`'s frames, showing each depth map on
     /// `sink`, until the sink stops the run, the reader's slot closes (a
-    /// Ctrl-C), or the source ends; then stops the reader (its source
-    /// dropped and its thread joined) and reports.
+    /// Ctrl-C), or the source ends (every frame sampled is shown); then
+    /// joins the sampler and processor threads, stops the reader (its source
+    /// dropped and its thread joined), and reports.
     ///
-    /// A map made after the stop is not shown. A frame's error after the
-    /// stop is the stop's (a camera's `ffmpeg` gets the terminal's Ctrl-C
-    /// too), and ends the run cleanly.
+    /// Once stopped, no map is shown. A frame's error after the stop is the
+    /// stop's (a camera's `ffmpeg` gets the terminal's Ctrl-C too), and ends
+    /// the run cleanly.
     ///
     /// # Errors
-    /// The driver's ([`VideoDepthMode::try_estimate`]): up front, and a
-    /// frame's before the stop (the source's, the model's); the picture's
-    /// ([`LiveDepthView::try_compose`]); the sink's. The reader is stopped
-    /// on every path.
+    /// - [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported) for
+    ///   a model of single images;
+    /// - [`VideoDepthMode::try_live_block_shape`]'s and the driver's
+    ///   ([`VideoDepthMode::try_estimate`]): up front, and a frame's before the
+    ///   stop (the source's, the model's);
+    /// - the picture's ([`LiveDepthView::try_compose`]); the sink's;
+    /// - [`Sys`](bunsen::errors::BunsenErrorCategory::Sys) for a thread that
+    ///   does not start;
+    ///   [`Invariant`](bunsen::errors::BunsenErrorCategory::Invariant) for one
+    ///   that panics.
+    ///
+    /// The threads are joined and the reader stopped on every path.
     pub fn try_run(
         &self,
         reader: LiveFrameReader,
         sink: &mut dyn LiveDepthSink,
     ) -> BunsenResult<LiveDepthReport> {
+        let run = self.try_run_threads(reader.slot(), sink);
+        let frames = reader.stop();
+        let mut report = run?;
+        report.frames = frames;
+        log::info!(
+            "stopped: {report}; camera: {} frames read, {} sampled, {} dropped",
+            frames.posted,
+            frames.taken,
+            frames.dropped,
+        );
+        Ok(report)
+    }
+
+    /// The run's threads over `slot`, the display on this one, as
+    /// [`try_run`](Self::try_run) says.
+    fn try_run_threads(
+        &self,
+        slot: &Arc<LiveFrameSlot>,
+        sink: &mut dyn LiveDepthSink,
+    ) -> BunsenResult<LiveDepthReport> {
         let kind = self.card.try_depth()?.kind;
-        let slot = reader.slot().clone();
-        let mut frames = LiveFrames::new(slot.clone(), reader.frame_rate());
-        let kept = self.view.shows_frames().then(|| frames.keep_frames());
+        let window = self.model.dense_frames().ok_or_else(|| {
+            BunsenError::unsupported(
+                "a live run needs a video depth model, of clips of frames; this one takes \
+                 single images",
+            )
+        })?;
+        let shape = self.mode.try_live_block_shape(window)?;
+        let (mut frames, handoff) = LiveBlockFrames::new(self.clock.clone());
+        if self.view.shows_frames() {
+            frames.keep_frames();
+        }
+        let handed = frames.handed();
+        let progress = Mutex::new(SamplerProgress::default());
+        let (start_sender, start) = channel::<LivePacedSampler<RgbImage>>();
+        let (picture_sender, pictures) = channel::<LivePicture>();
+        thread::scope(|scope| {
+            let sampler = thread::Builder::new()
+                .name(Self::SAMPLER_THREAD.to_string())
+                .spawn_scoped(scope, {
+                    let (slot, clock, progress) = (slot.clone(), self.clock.clone(), &progress);
+                    move || {
+                        // No sampler comes when the processor stops first.
+                        let sampler = start.recv().ok()?;
+                        Some(sampler.run(&slot, handoff, clock.as_ref(), |sampler| {
+                            *lock(progress) = SamplerProgress {
+                                counts: sampler.counts(),
+                                window_time: Some(sampler.window_time().estimate()),
+                            };
+                        }))
+                    }
+                })
+                .or_category(BunsenErrorCategory::Sys, "starting the live sampler thread")?;
+            let processor = thread::Builder::new()
+                .name(Self::PROCESSOR_THREAD.to_string())
+                .spawn_scoped(scope, {
+                    let slot = slot.clone();
+                    move || {
+                        let processed = self.try_process(
+                            &slot,
+                            frames,
+                            shape,
+                            kind,
+                            start_sender,
+                            picture_sender,
+                        );
+                        if processed.is_err() {
+                            slot.close();
+                        }
+                        processed
+                    }
+                })
+                .or_category(
+                    BunsenErrorCategory::Sys,
+                    "starting the live processor thread",
+                )?;
+            let displayed = self.try_display(slot, pictures, sink, &handed, &progress);
+            if displayed.is_err() {
+                slot.close();
+            }
+            let processed = processor.join();
+            let sampled = sampler.join();
+            let mut report = displayed?;
+            report.warm_up = processed.map_err(|_| {
+                BunsenError::invariant(format!("the {} thread panicked", Self::PROCESSOR_THREAD))
+            })??;
+            let sampled = sampled.map_err(|_| {
+                BunsenError::invariant(format!("the {} thread panicked", Self::SAMPLER_THREAD))
+            })?;
+            if let Some(sampled) = sampled {
+                let taken = handed.total();
+                report.window_time = Some(sampled.window_time);
+                report.flow = LiveFlowCounts {
+                    sampled: sampled.counts.sampled + sampled.counts.resampled,
+                    taken,
+                    resampled: sampled.counts.resampled,
+                    left: (sampled.frames_sent + sampled.frames_unsent).saturating_sub(taken),
+                };
+            }
+            Ok(report)
+        })
+    }
+
+    /// The processor thread: the warm-up on `slot`'s first frame, then the
+    /// sampler started (`start`), and the driver over `frames`, each map's
+    /// picture sent to the display (`pictures`), until the stop, the
+    /// frames' end, or the display's.
+    ///
+    /// # Returns
+    /// The warm-up, once run.
+    fn try_process(
+        &self,
+        slot: &LiveFrameSlot,
+        frames: LiveBlockFrames,
+        shape: LiveBlockShape,
+        kind: DepthKind,
+        start: Sender<LivePacedSampler<RgbImage>>,
+        pictures: Sender<LivePicture>,
+    ) -> BunsenResult<Option<LiveWarmUp>> {
+        let first = match slot.take() {
+            Some(Ok(frame)) => frame,
+            Some(Err(e)) if !slot.is_closed() => return Err(e),
+            _ => return Ok(None),
+        };
+        let warm_up = self.try_warm_up(&first, shape.frames)?;
+        log::info!(
+            "warm-up: a block of the first camera frame ({} frames), run twice: {:.2?} cold, \
+             then D0 {:.2?}",
+            shape.frames,
+            warm_up.cold,
+            warm_up.window_time,
+        );
+        if slot.is_closed() {
+            return Ok(Some(warm_up));
+        }
+        let sampler = LivePacedSampler::new(
+            shape,
+            self.max_rate,
+            LiveWindowTimeEstimate::new(warm_up.window_time),
+            self.clock.now(),
+        );
+        start.send(sampler).map_err(|_| {
+            BunsenError::invariant(format!("the {} thread is gone", Self::SAMPLER_THREAD))
+        })?;
+        let handed = frames.handed();
         let maps =
             self.mode
                 .try_estimate(self.model, self.card, frames, self.device, self.frame_chunk)?;
-        let mut meter = LiveRateMeter::default();
-        let mut first = None;
-        let mut last = Instant::now();
-        let mut logged = Instant::now();
-        let mut shown = 0;
         for map in maps {
             if slot.is_closed() {
                 break;
             }
             let map = match map {
                 Ok(map) => map,
-                // The stop came while the frame was read.
+                // The stop came while the frame was sampled.
                 Err(e) if slot.is_closed() => {
                     log::debug!("after the stop: {e}");
                     break;
                 }
                 Err(e) => return Err(e),
             };
-            let frame = kept.as_ref().and_then(|kept| kept.pop());
-            let picture = self.view.try_compose(frame.as_ref(), &map, kind)?;
-            last = Instant::now();
-            first.get_or_insert(last);
-            meter.tick(last);
-            shown += 1;
-            let status = LiveDepthStatus {
-                shown,
-                rate: meter.rate(),
-                frames: slot.counts(),
+            let frame = handed.pop().ok_or_else(|| {
+                BunsenError::invariant("a depth map of no frame handed to the driver")
+            })?;
+            let picture = self.view.try_compose(frame.frame.as_ref(), &map, kind)?;
+            let picture = LivePicture {
+                picture,
+                stamp: frame.stamp,
+                arrived: self.clock.now(),
             };
-            if last.duration_since(logged) >= Self::LOG_EVERY {
-                logged = last;
-                log::info!(
-                    "{shown} maps shown ({}/s); frames: {} read, {} dropped",
-                    status
-                        .rate
-                        .map_or_else(|| "-".to_string(), |r| format!("{r:.1}")),
-                    status.frames.posted,
-                    status.frames.dropped,
-                );
-            }
-            if sink.try_show(&picture, &status)? == LiveDepthControl::Stop {
-                slot.close();
+            if pictures.send(picture).is_err() {
                 break;
             }
         }
-        let frames = reader.stop();
-        Ok(LiveDepthReport {
-            shown,
-            frames,
-            seconds: first.map_or(0.0, |first| last.duration_since(first).as_secs_f64()),
-        })
+        Ok(Some(warm_up))
+    }
+
+    /// The warm-up: `frames` copies of `frame` through the driver, twice,
+    /// the second timed: one window's run, or one frame's.
+    fn try_warm_up(
+        &self,
+        frame: &RgbImage,
+        frames: usize,
+    ) -> BunsenResult<LiveWarmUp> {
+        let run = || -> BunsenResult<Duration> {
+            let started = self.clock.now();
+            let source = RepeatedFrame {
+                frame: frame.clone(),
+                left: frames,
+            };
+            let maps = self.mode.try_estimate(
+                self.model,
+                self.card,
+                source,
+                self.device,
+                self.frame_chunk,
+            )?;
+            for map in maps {
+                map?;
+            }
+            Ok(self.clock.now().saturating_duration_since(started))
+        };
+        let cold = run()?;
+        let window_time = run()?;
+        Ok(LiveWarmUp { cold, window_time })
+    }
+
+    /// The display, on the caller's thread: each picture from `pictures` on
+    /// `sink` at its time, the sink polled between them, until the stop (the
+    /// sink's, or `slot` closed) or the processor's end; the span's report
+    /// logged every [`LOG_EVERY`](Self::LOG_EVERY).
+    ///
+    /// # Returns
+    /// The run's report, but for the warm-up and the sampler's.
+    fn try_display(
+        &self,
+        slot: &LiveFrameSlot,
+        pictures: Receiver<LivePicture>,
+        sink: &mut dyn LiveDepthSink,
+        handed: &LiveHandedFrames,
+        progress: &Mutex<SamplerProgress>,
+    ) -> BunsenResult<LiveDepthReport> {
+        let mut presentation = LivePresentationClock::new();
+        let mut meter = LiveRateMeter::default();
+        let mut run = LiveSpan::default();
+        let mut span = LiveSpan::default();
+        let mut last_shown = None;
+        let mut logged = self.clock.now();
+        loop {
+            if slot.is_closed() {
+                break;
+            }
+            let control = match pictures.recv_timeout(Self::POLL) {
+                Ok(LivePicture {
+                    picture,
+                    stamp,
+                    arrived,
+                }) => {
+                    let show = presentation.schedule(&stamp, arrived);
+                    meter.tick(show.at);
+                    let status = LiveDepthStatus {
+                        shown: run.report.shown + 1,
+                        rate: meter.rate(),
+                        late: presentation.late(),
+                        latency: show.latency,
+                    };
+                    let control = sink.try_show(&picture, show.at, &status)?;
+                    let shown_at = self.clock.now().max(show.at);
+                    let interval = last_shown.map(|last| shown_at.saturating_duration_since(last));
+                    let latency = shown_at.saturating_duration_since(stamp.captured_at());
+                    for span in [&mut run, &mut span] {
+                        span.observe(shown_at, interval, latency, show.late);
+                    }
+                    last_shown = Some(shown_at);
+                    control
+                }
+                Err(RecvTimeoutError::Timeout) => sink.try_poll()?,
+                Err(RecvTimeoutError::Disconnected) => break,
+            };
+            if control == LiveDepthControl::Stop {
+                slot.close();
+                break;
+            }
+            let now = self.clock.now();
+            if now.saturating_duration_since(logged) >= Self::LOG_EVERY {
+                logged = now;
+                let report = span.report(&presentation, handed, progress);
+                // Nothing to log while the warm-up runs.
+                if report.window_time.is_some() {
+                    log::info!("{report}");
+                }
+                span = LiveSpan::default();
+            }
+        }
+        Ok(run.report(&presentation, handed, progress))
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use std::{
-        sync::Arc,
-        thread,
-        time::Duration,
-    };
+/// The display's measures over a span: the whole run, or since the last
+/// log.
+#[derive(Clone, Copy, Debug, Default)]
+struct LiveSpan {
+    report: LiveDepthReport,
+    first: Option<Instant>,
+}
 
-    use bunsen::{
-        kits::images::{
-            depth::driver::testing::{
-                toy_video_depth_model,
-                toy_video_depth_model_card,
+impl LiveSpan {
+    /// Counts a map shown at `shown_at`, `interval` after the one before,
+    /// `latency` after its capture; `late` when it came after its time.
+    fn observe(
+        &mut self,
+        shown_at: Instant,
+        interval: Option<Duration>,
+        latency: Duration,
+        late: bool,
+    ) {
+        let report = &mut self.report;
+        report.shown += 1;
+        report.late += usize::from(late);
+        if let Some(interval) = interval {
+            report.interval.observe(interval);
+        }
+        report.latency.observe(latency);
+        let first = *self.first.get_or_insert(shown_at);
+        report.seconds = shown_at.saturating_duration_since(first).as_secs_f64();
+    }
+
+    /// The span's report, with the run's estimates and frames' flow now:
+    /// the frames in flight as left.
+    fn report(
+        &self,
+        presentation: &LivePresentationClock,
+        handed: &LiveHandedFrames,
+        progress: &Mutex<SamplerProgress>,
+    ) -> LiveDepthReport {
+        let SamplerProgress {
+            counts,
+            window_time,
+        } = *lock(progress);
+        let taken = handed.total();
+        LiveDepthReport {
+            window_time,
+            delay: presentation.delay(),
+            flow: LiveFlowCounts {
+                sampled: counts.sampled + counts.resampled,
+                taken,
+                resampled: counts.resampled,
+                left: counts.sampled.saturating_sub(taken),
             },
-            support::frames::ImageFrameSource,
-        },
-        support::testing::cpu_device,
-    };
-
-    use super::*;
-    use crate::video::LiveFrameSlot;
-
-    /// A sink that records the pictures' sizes and statuses, and stops after
-    /// `stop_after` pictures when given.
-    #[derive(Default)]
-    struct RecordingSink {
-        sizes: Vec<(u32, u32)>,
-        statuses: Vec<LiveDepthStatus>,
-        stop_after: Option<usize>,
-    }
-
-    impl LiveDepthSink for RecordingSink {
-        fn try_show(
-            &mut self,
-            picture: &RgbImage,
-            status: &LiveDepthStatus,
-        ) -> BunsenResult<LiveDepthControl> {
-            self.sizes.push(picture.dimensions());
-            self.statuses.push(*status);
-            Ok(if self.stop_after.is_some_and(|n| self.sizes.len() >= n) {
-                LiveDepthControl::Stop
-            } else {
-                LiveDepthControl::Continue
-            })
+            ..self.report
         }
-    }
-
-    /// Frames of `[height, width]`, each `pause` apart: `count` of them, or
-    /// endless.
-    struct CameraFrames {
-        size: [u32; 2],
-        count: Option<usize>,
-        read: usize,
-        pause: Duration,
-    }
-
-    impl CameraFrames {
-        fn new(count: Option<usize>) -> Self {
-            Self {
-                size: [20, 31],
-                count,
-                read: 0,
-                pause: Duration::from_millis(2),
-            }
-        }
-    }
-
-    impl Iterator for CameraFrames {
-        type Item = BunsenResult<RgbImage>;
-
-        fn next(&mut self) -> Option<Self::Item> {
-            if self.count.is_some_and(|count| self.read >= count) {
-                return None;
-            }
-            thread::sleep(self.pause);
-            self.read += 1;
-            let [height, width] = self.size;
-            let shade = (self.read * 7 % 256) as u8;
-            Some(Ok(RgbImage::from_fn(width, height, |x, y| {
-                image::Rgb([shade, (x * 8) as u8, (y * 12) as u8])
-            })))
-        }
-    }
-
-    impl ImageFrameSource for CameraFrames {
-        fn frame_rate(&self) -> Option<f64> {
-            Some(500.0)
-        }
-    }
-
-    /// The rate meter: none before two events, then the events a second over
-    /// the span, the older ones forgotten.
-    #[test]
-    fn test_rate_meter() {
-        let mut meter = LiveRateMeter::default();
-        let start = Instant::now();
-        assert_eq!(meter.rate(), None);
-        meter.tick(start);
-        assert_eq!(meter.rate(), None);
-        for i in 1..=10 {
-            meter.tick(start + Duration::from_millis(100 * i));
-        }
-        assert!((meter.rate().unwrap() - 10.0).abs() < 1e-9);
-        meter.tick(start + Duration::from_secs(60));
-        assert_eq!(meter.rate(), None);
-    }
-
-    /// A scripted live source: before each frame the driver asks for, two
-    /// frames are posted to the slot, levels `2i` and `2i + 1`, so the
-    /// driver gets the newer and the older is dropped; after `requests`
-    /// asks, the slot ends.
-    struct ScriptedGaps {
-        frames: LiveFrames,
-        slot: Arc<LiveFrameSlot>,
-        requests: usize,
-        asked: usize,
-    }
-
-    impl Iterator for ScriptedGaps {
-        type Item = BunsenResult<RgbImage>;
-
-        fn next(&mut self) -> Option<Self::Item> {
-            if self.asked < self.requests {
-                for level in [2 * self.asked, 2 * self.asked + 1] {
-                    let frame = RgbImage::from_pixel(31, 20, image::Rgb([level as u8, 0, 0]));
-                    assert!(self.slot.post(Ok(frame)));
-                }
-                self.asked += 1;
-            } else {
-                self.slot.end();
-            }
-            self.frames.next()
-        }
-    }
-
-    impl ImageFrameSource for ScriptedGaps {}
-
-    /// The windowed driver over the live frames, with gaps: it sees the
-    /// newer of each pair; its first maps come out once it has its first
-    /// window (32 frames taken), then in the frames' order, each paired with
-    /// the frame it is of; every frame taken has its map, at the end.
-    #[test]
-    fn test_windowed_driver_over_live_frames() {
-        let device = cpu_device();
-        let (model, card) = (toy_video_depth_model(), toy_video_depth_model_card());
-        let slot = Arc::new(LiveFrameSlot::new());
-        let mut frames = LiveFrames::new(slot.clone(), None);
-        let kept = frames.keep_frames();
-        let source = ScriptedGaps {
-            frames,
-            slot: slot.clone(),
-            requests: 40,
-            asked: 0,
-        };
-        let maps = VideoDepthMode::Windowed
-            .try_estimate(&model, &card, source, &device, 4)
-            .unwrap();
-        let mut levels = vec![];
-        for (index, map) in maps.enumerate() {
-            let map = map.unwrap();
-            if index == 0 {
-                assert_eq!(slot.counts().taken, 32);
-            }
-            assert_eq!(map.size(), [20, 31]);
-            levels.push(kept.pop().unwrap().get_pixel(0, 0).0[0]);
-        }
-        let odd: Vec<u8> = (0..40).map(|i| 2 * i + 1).collect();
-        assert_eq!(levels, odd);
-        assert!(kept.is_empty());
-        assert_eq!(
-            slot.counts(),
-            LiveFrameCounts {
-                posted: 80,
-                taken: 40,
-                dropped: 40,
-            }
-        );
-    }
-
-    /// The live loop, headless, through the toy Video Depth Anything model
-    /// on the CPU: a finite source behind the reader, each mode and view;
-    /// every frame the model took is a picture of the view's size, and
-    /// every frame read was taken or dropped; the reader is stopped.
-    #[test]
-    fn test_live_loop_to_the_source_end() {
-        let device = cpu_device();
-        let (model, card) = (toy_video_depth_model(), toy_video_depth_model_card());
-        for mode in [VideoDepthMode::Streaming, VideoDepthMode::Windowed] {
-            for view in [LiveDepthView::Dual, LiveDepthView::Depth] {
-                let run = LiveDepthRun {
-                    model: &model,
-                    card: &card,
-                    device: &device,
-                    mode,
-                    frame_chunk: 4,
-                    view,
-                };
-                let reader = LiveFrameReader::try_spawn(CameraFrames::new(Some(40))).unwrap();
-                let mut sink = RecordingSink::default();
-                let report = run.try_run(reader, &mut sink).unwrap();
-                let what = format!("{mode:?} {view:?}: {report:?}");
-                assert!(report.shown >= 1, "{what}");
-                assert_eq!(report.shown, sink.sizes.len(), "{what}");
-                assert_eq!(report.frames.posted, 40, "{what}");
-                assert_eq!(report.frames.taken, report.shown, "{what}");
-                assert_eq!(report.frames.taken + report.frames.dropped, 40, "{what}");
-                let [height, width] = view.size([20, 31]);
-                assert!(
-                    sink.sizes
-                        .iter()
-                        .all(|&size| size == (width as u32, height as u32)),
-                    "{what}: {:?}",
-                    sink.sizes
-                );
-                let shown: Vec<usize> = sink.statuses.iter().map(|s| s.shown).collect();
-                assert_eq!(shown, (1..=report.shown).collect::<Vec<_>>(), "{what}");
-            }
-        }
-    }
-
-    /// The sink's stop ends a run over an endless source: the pictures stop
-    /// at the sink's count, the reader is joined, and the counts add up.
-    #[test]
-    fn test_live_loop_stopped_by_the_sink() {
-        let device = cpu_device();
-        let (model, card) = (toy_video_depth_model(), toy_video_depth_model_card());
-        let run = LiveDepthRun {
-            model: &model,
-            card: &card,
-            device: &device,
-            mode: VideoDepthMode::Streaming,
-            frame_chunk: 4,
-            view: LiveDepthView::Dual,
-        };
-        let reader = LiveFrameReader::try_spawn(CameraFrames::new(None)).unwrap();
-        let slot = reader.slot().clone();
-        let mut sink = RecordingSink {
-            stop_after: Some(3),
-            ..Default::default()
-        };
-        let report = run.try_run(reader, &mut sink).unwrap();
-        assert_eq!(report.shown, 3);
-        assert!(slot.is_closed());
-        assert_eq!(report.frames.taken, 3);
-        assert_eq!(report.frames.waiting(), 0);
-        assert_eq!(
-            report.frames.taken + report.frames.dropped,
-            report.frames.posted
-        );
-        // The reader's thread is gone: only the test holds the slot.
-        assert_eq!(Arc::strong_count(&slot), 1);
-    }
-
-    /// The slot's close (a Ctrl-C) ends a windowed run mid-window: the run
-    /// ends cleanly, the reader stopped.
-    #[test]
-    fn test_live_loop_stopped_by_a_close() {
-        let device = cpu_device();
-        let (model, card) = (toy_video_depth_model(), toy_video_depth_model_card());
-        let run = LiveDepthRun {
-            model: &model,
-            card: &card,
-            device: &device,
-            mode: VideoDepthMode::Windowed,
-            frame_chunk: 4,
-            view: LiveDepthView::Depth,
-        };
-        let reader = LiveFrameReader::try_spawn(CameraFrames::new(None)).unwrap();
-        let slot = reader.slot().clone();
-        let closer = {
-            let slot = slot.clone();
-            thread::spawn(move || {
-                thread::sleep(Duration::from_millis(100));
-                slot.close();
-            })
-        };
-        let mut sink = RecordingSink::default();
-        let report = run.try_run(reader, &mut sink).unwrap();
-        closer.join().unwrap();
-        assert_eq!(report.shown, sink.sizes.len());
-        assert_eq!(report.frames.waiting(), 0);
-        assert_eq!(
-            report.frames.taken + report.frames.dropped,
-            report.frames.posted
-        );
-        assert_eq!(Arc::strong_count(&slot), 1);
-    }
-
-    /// The committed clip through `ffmpeg` behind the reader, streaming:
-    /// each picture the clip's frame and its depth, side by side. Skipped,
-    /// saying so, without an `ffmpeg` on the PATH.
-    #[cfg(feature = "ffmpeg")]
-    #[test]
-    fn test_live_loop_over_the_clip_through_ffmpeg() {
-        use bunsen::kits::images::support::frames::FfmpegFrames;
-
-        if let Err(e) = FfmpegFrames::try_ffmpeg_version() {
-            eprintln!("test_live_loop_over_the_clip_through_ffmpeg: skipped: {e}");
-            return;
-        }
-        let clip = bunsen_test_images::CALLE_MORELOS;
-        let device = cpu_device();
-        let (model, card) = (toy_video_depth_model(), toy_video_depth_model_card());
-        let run = LiveDepthRun {
-            model: &model,
-            card: &card,
-            device: &device,
-            mode: VideoDepthMode::Streaming,
-            frame_chunk: 4,
-            view: LiveDepthView::Dual,
-        };
-        let source = FfmpegFrames::try_open_file(clip.path()).unwrap();
-        let reader = LiveFrameReader::try_spawn(source).unwrap();
-        assert!(reader.frame_rate().is_some());
-        let mut sink = RecordingSink::default();
-        let report = run.try_run(reader, &mut sink).unwrap();
-        assert_eq!(report.frames.posted, clip.frames);
-        assert_eq!(report.frames.taken, report.shown);
-        assert_eq!(report.frames.taken + report.frames.dropped, clip.frames);
-        assert!(sink.sizes.iter().all(|&size| size == (1280, 360)));
     }
 }

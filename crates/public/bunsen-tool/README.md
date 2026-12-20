@@ -3617,21 +3617,35 @@ bunsen-tool video depth live --mode streaming -v
 ```
 
 `--camera` names the camera as `ffmpeg`'s capture device does (`/dev/video0` on Linux and `0` on macOS by default;
-Windows has no default); `--fps` and `--size WxH` ask the camera for a rate and a size it offers, its own by default.
-A thread reads the camera as fast as it captures and keeps only the newest frame; the model takes the newest when it
-is ready, and the frames that came while it ran are dropped (`-v` logs the counts every 5 s, and at the end).
+Windows has no default); `--size WxH` asks the camera for a size it offers, its own by default. A thread reads the
+camera as fast as it captures and keeps only its newest frame.
 
-`--mode windowed` (the default, as `video depth run`'s) fills each window with the frames as they come, runs it and
-shows its final maps together, so a frame's map comes after the rest of its window (22 new frames) is captured and the
-window has run, and a window's last 8 frames' after the next window: seconds behind at 30 frames/s. `--mode streaming`
-runs the model a frame at a time, each map shown as soon as it is made: the lag is one frame's run.
-`--frame-chunk` is windowed mode's, as `video depth run`'s; streaming refuses it. Video Depth Anything's rows only: a
-model of single images is refused, with the hint to `images depth run`.
+The run paces itself by D, the model's time over a block of W frames: a window's 22 new frames with `--mode windowed`
+(the default, as `video depth run`'s; the first block is the whole first window, 32), one frame with `--mode
+streaming`. It warms up first: the first camera frame repeated, a block's worth, through the model twice, the first
+run compiling the kernels and the second timed as the first D (a few seconds). Then three threads run:
+
+- a sampler takes the camera's newest frame every D/W, at most `--fps` a second, into blocks of W; a full block waits
+  for the model, and when the model is late its last frame is resampled to the newest;
+- the model runs each block as it is handed over, and D follows its time (rising at once when a block runs long,
+  falling slowly);
+- the window shows each frame's depth at its capture time plus one delay L, so the maps are as evenly spaced as the
+  frames were sampled; a map that comes late is shown at once, and L grows by its lateness, then falls back slowly.
+
+A block is captured while the one before it runs, so a frame's depth is shown about 2D after its capture: 2D + 8·D/W
+windowed, where the stitch holds each window's last 8 maps for the next window (seconds at the model's pace), and 2D
+streaming. `--fps N` binds when 1/N is longer than D/W: the sampler then samples every 1/N, whatever rate the camera
+keeps (`--fps` asks `ffmpeg` for it too), and a block's W frames take W/N to capture, so the latency is W/N + D + 8/N
+windowed (1/N + D streaming); at `--fps 8` windowed, 2.75 s + D + 1 s. `--frame-chunk` is windowed mode's, as `video
+depth run`'s; streaming refuses it. Video Depth Anything's rows only: a model of single images is refused, with the
+hint to `images depth run`. `-v` logs the warm-up, then every 5 s and at the end: D, L, the frames sampled, taken by
+the model, resampled and left, the maps that came late, and the shown maps' interval and latency (mean, least,
+greatest).
 
 `--view depth` (the default) shows the depth alone, `--view dual` the camera's frame and its depth side by side, in
 `--maps color`'s colours over each frame's own range: near bright and warm, far dark and cool. The window's title names
 the model and the mode, and the maps shown a second. Closing the window, Esc, or Ctrl-C stops the run: the camera's
-`ffmpeg` is stopped and reaped, and the reader thread joined. Nothing is recorded.
+`ffmpeg` is stopped and reaped, and the reader, sampler and model threads joined. Nothing is recorded.
 
 ## text: normalization on its own
 

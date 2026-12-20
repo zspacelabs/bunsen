@@ -31,12 +31,16 @@ pub const VIDEO_DEPTH_LIVE_FEATURES: [(&str, bool); 2] = [
 /// Shows a camera's depth as it captures, with Video Depth Anything.
 ///
 /// The camera is read by the `ffmpeg` on the PATH; a thread keeps only its
-/// newest frame, so the frames that come while the model runs are dropped.
-/// The window shows each frame's depth as it comes out: beside the frame
-/// (`--view dual`) or alone (`--view depth`), in colour, near bright and
-/// warm, far dark and cool, over the frame's own range. Closing the window,
-/// Esc, or Ctrl-C stops it. Needs a build with the `ffmpeg` and `preview`
-/// features.
+/// newest frame. The run paces itself by the model's time D over a block of
+/// W frames (a window's 22 new frames; 1 streaming): it samples the newest
+/// frame every D/W (at most `--fps` a second), so each block is captured
+/// while the one before it runs, and shows each frame's depth one steady
+/// delay after its capture, as evenly spaced as the frames were sampled.
+/// It warms up first: a few seconds on the first frame. The window shows
+/// the depth alone (`--view depth`) or beside the frame (`--view dual`), in
+/// colour, near bright and warm, far dark and cool, over the frame's own
+/// range. Closing the window, Esc, or Ctrl-C stops it. Needs a build with
+/// the `ffmpeg` and `preview` features.
 #[derive(clap::Args, Debug)]
 #[command(after_long_help = run_model_help(<VideoDepthTask as ModelTask>::EXAMPLES))]
 pub struct VideoDepthLiveCommand {
@@ -52,11 +56,14 @@ pub struct VideoDepthLiveCommand {
     #[arg(long, value_name = "DEVICE")]
     camera: Option<String>,
 
-    /// The capture rate, frames a second, one the camera offers [default:
-    /// the camera's].
+    /// The most frames a second to sample [default: the model's pace].
     ///
-    /// The model takes the newest frame when it is ready, whatever the
-    /// rate: a lower rate drops fewer frames, and spares the capture.
+    /// It is the capture rate asked of the camera, too (the camera's own by
+    /// default). The run samples the camera's newest frame every D/W, or
+    /// every 1/N when that is longer, whatever rate the camera keeps. While N
+    /// binds, a map is shown W/N + D + 8/N after its frame's capture windowed
+    /// (1/N + D streaming), not 2D + 8·D/W: a block's W frames take W/N to
+    /// capture before it runs.
     #[arg(long, value_name = "N", value_parser = parse_frame_rate)]
     fps: Option<f64>,
 
@@ -68,12 +75,13 @@ pub struct VideoDepthLiveCommand {
     /// How the model runs over the frames: by windows, or a frame at a time.
     ///
     /// `windowed` (the default, as `video depth run`'s): the model's windows
-    /// of 32 frames, 22 new each, stitched; a window's maps come out together
-    /// once it has run, a frame's after the rest of its window is captured,
-    /// and a window's last 8 after the next window: seconds of lag.
-    /// `streaming`: each frame's map as soon as the model has run it, its
-    /// frame attentions over cached earlier frames (Video Depth Anything's
-    /// streaming mode); the lag is one frame's run.
+    /// of 32 frames, 22 new each, stitched. A window's 22 new frames are
+    /// sampled over the time the window before them runs (D), and each map
+    /// is shown 2D + 8·D/22 after its frame's capture: the window's run, its
+    /// frames' capture, and the 8 maps the stitch holds for the next window.
+    /// `streaming`: a frame at a time, its frame attentions over cached
+    /// earlier frames (Video Depth Anything's streaming mode); each map is
+    /// shown 2D after its frame's capture, D one frame's run.
     #[arg(long, value_enum, default_value_t = VideoDepthMode::Windowed)]
     mode: VideoDepthMode,
 
@@ -211,7 +219,10 @@ impl VideoDepthLiveCommand {
         run: ImagesRun,
         settings: &VideoDepthLiveSettings,
     ) -> BunsenResult<()> {
-        use std::time::Instant;
+        use std::{
+            sync::Arc,
+            time::Instant,
+        };
 
         use bunsen::{
             errors::{
@@ -235,6 +246,7 @@ impl VideoDepthLiveCommand {
                 LiveDepthRun,
                 LiveDepthWindow,
                 LiveFrameReader,
+                LiveSystemClock,
                 try_video_window,
             },
         };
@@ -278,7 +290,7 @@ impl VideoDepthLiveCommand {
                 VideoDepthMode::Windowed => "windowed",
             }
         );
-        let mut sink = LiveDepthWindow::try_open(&title, self.view.size(size))?;
+        let window = LiveDepthWindow::try_open(&title, self.view.size(size))?;
         let reader = LiveFrameReader::try_spawn(source)?;
         {
             let slot = reader.slot().clone();
@@ -287,30 +299,22 @@ impl VideoDepthLiveCommand {
                 "could not install the Ctrl-C handler",
             )?;
         }
+        let mut sink = window.with_stop(reader.slot().clone());
         eprintln!(
-            "# {}: close the window, Esc or Ctrl-C to stop",
+            "# {}: warming up, then live; close the window, Esc or Ctrl-C to stop",
             settings.camera
         );
-        let report = LiveDepthRun {
+        LiveDepthRun {
             model: loaded.model.as_ref(),
             card: &loaded.card,
             device: &device,
             mode: self.mode,
             frame_chunk: settings.frame_chunk,
             view: self.view,
+            max_rate: self.fps,
+            clock: Arc::new(LiveSystemClock),
         }
         .try_run(reader, &mut sink)?;
-        log::info!(
-            "stopped: {} maps in {:.1} s ({} maps/s); frames: {} read, {} taken, {} dropped",
-            report.shown,
-            report.seconds,
-            report
-                .rate()
-                .map_or_else(|| "-".to_string(), |r| format!("{r:.2}")),
-            report.frames.posted,
-            report.frames.taken,
-            report.frames.dropped,
-        );
         Ok(())
     }
 

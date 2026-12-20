@@ -1,5 +1,14 @@
 //! [`LiveDepthWindow`]: `video depth live`'s preview window.
 
+use std::{
+    sync::Arc,
+    thread,
+    time::{
+        Duration,
+        Instant,
+    },
+};
+
 use bunsen::errors::{
     BunsenBlame,
     BunsenError,
@@ -17,21 +26,29 @@ use crate::video::{
     LiveDepthControl,
     LiveDepthSink,
     LiveDepthStatus,
+    LiveFrameSlot,
 };
 
 /// A preview window that shows a live run's pictures (`minifb`), its title
 /// the run's and the pictures a second.
 ///
 /// It can be resized; the picture keeps its aspect ratio. Closing it, or
-/// Esc, stops the run. It is drawn only when a picture comes, on the thread
-/// that opened it.
+/// Esc, stops the run, and so does the close of its
+/// [`stop`](Self::with_stop) slot (a Ctrl-C). It shows each picture at its
+/// time, on the system clock, handling its events every
+/// [`POLL`](Self::POLL) while it waits; it draws on the thread that opened
+/// it.
 pub struct LiveDepthWindow {
     window: Window,
     title: String,
     pixels: Vec<u32>,
+    stop: Option<Arc<LiveFrameSlot>>,
 }
 
 impl LiveDepthWindow {
+    /// The longest the window waits between handling its events.
+    pub const POLL: Duration = Duration::from_millis(10);
+
     /// Opens a window titled `title`, of `[height, width]` pixels.
     ///
     /// # Errors
@@ -43,7 +60,7 @@ impl LiveDepthWindow {
         title: &str,
         [height, width]: [usize; 2],
     ) -> BunsenResult<Self> {
-        let window = Window::new(
+        let mut window = Window::new(
             title,
             width,
             height,
@@ -61,11 +78,24 @@ impl LiveDepthWindow {
                      Wayland session's Xwayland",
                 )
         })?;
+        // The run paces the pictures: no wait of the window's own.
+        window.set_target_fps(0);
         Ok(Self {
             window,
             title: title.to_string(),
             pixels: Vec::new(),
+            stop: None,
         })
+    }
+
+    /// The window, stopping the run once `slot` closes: a Ctrl-C's close
+    /// ends a wait for a picture's time.
+    pub fn with_stop(
+        mut self,
+        slot: Arc<LiveFrameSlot>,
+    ) -> Self {
+        self.stop = Some(slot);
+        self
     }
 
     /// The title with the run's `status`: the pictures a second, once known.
@@ -76,6 +106,19 @@ impl LiveDepthWindow {
         match status.rate {
             Some(rate) => format!("{title}, {rate:.1} fps"),
             None => title.to_string(),
+        }
+    }
+
+    /// Whether the run goes on: the window open, no Esc, and the stop slot
+    /// open.
+    fn control(&self) -> LiveDepthControl {
+        let stopped = !self.window.is_open()
+            || self.window.is_key_down(Key::Escape)
+            || self.stop.as_ref().is_some_and(|slot| slot.is_closed());
+        if stopped {
+            LiveDepthControl::Stop
+        } else {
+            LiveDepthControl::Continue
         }
     }
 }
@@ -94,13 +137,24 @@ pub fn rgb_to_0rgb(
 }
 
 impl LiveDepthSink for LiveDepthWindow {
+    /// Waits until `at`, handling the window's events every
+    /// [`POLL`](Self::POLL), then draws `picture`.
     fn try_show(
         &mut self,
         picture: &RgbImage,
+        at: Instant,
         status: &LiveDepthStatus,
     ) -> BunsenResult<LiveDepthControl> {
-        if !self.window.is_open() || self.window.is_key_down(Key::Escape) {
-            return Ok(LiveDepthControl::Stop);
+        loop {
+            if self.control() == LiveDepthControl::Stop {
+                return Ok(LiveDepthControl::Stop);
+            }
+            let wait = at.saturating_duration_since(Instant::now());
+            if wait.is_zero() {
+                break;
+            }
+            thread::sleep(wait.min(Self::POLL));
+            self.window.update();
         }
         rgb_to_0rgb(picture, &mut self.pixels);
         self.window
@@ -112,13 +166,13 @@ impl LiveDepthSink for LiveDepthWindow {
                 picture.height() as usize,
             )
             .map_err(|e| BunsenError::sys(format!("the preview window does not draw: {e}")))?;
-        Ok(
-            if self.window.is_open() && !self.window.is_key_down(Key::Escape) {
-                LiveDepthControl::Continue
-            } else {
-                LiveDepthControl::Stop
-            },
-        )
+        Ok(self.control())
+    }
+
+    /// Handles the window's events.
+    fn try_poll(&mut self) -> BunsenResult<LiveDepthControl> {
+        self.window.update();
+        Ok(self.control())
     }
 }
 
