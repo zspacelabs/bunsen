@@ -31,6 +31,70 @@ use crate::{
 /// The owner of the driver's rules on its inputs, in their errors.
 pub(super) const OWNER: &str = "try_estimate_video_depth";
 
+/// A clip's inputs held to its first: each of its geometry's input size, and
+/// of the first's geometry and size.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ClipInputCheck {
+    owner: &'static str,
+    first: Option<(ImageGeometry, [usize; 3])>,
+}
+
+impl ClipInputCheck {
+    /// A check of a clip's inputs, `owner` the driver whose rule an error
+    /// names.
+    pub fn new(owner: &'static str) -> Self {
+        Self { owner, first: None }
+    }
+
+    /// The clip's first input's geometry, once one is checked.
+    pub fn geometry(&self) -> Option<ImageGeometry> {
+        self.first.map(|(geometry, _)| geometry)
+    }
+
+    /// Checks the clip's input `index`, `[channels, height, width]`: of its
+    /// geometry's input size, and of the first input's geometry and size
+    /// (the first is the clip's).
+    ///
+    /// # Errors
+    ///
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an
+    /// input not of its geometry's size, or of another geometry or size than
+    /// the first.
+    pub fn try_check(
+        &mut self,
+        index: usize,
+        input: &Tensor<3>,
+        geometry: ImageGeometry,
+    ) -> BunsenResult<()> {
+        let dims = input.dims();
+        if dims[1..] != geometry.input {
+            return Err(ConstraintError::custom(
+                self.owner,
+                format!("inputs[{index}]"),
+                format!(
+                    "an input of its geometry's size {:?}, not {:?}",
+                    geometry.input,
+                    &dims[1..]
+                ),
+            )
+            .into());
+        }
+        let (first, first_dims) = *self.first.get_or_insert((geometry, dims));
+        if (geometry, dims) != (first, first_dims) {
+            return Err(ConstraintError::custom(
+                self.owner,
+                format!("inputs[{index}]"),
+                format!(
+                    "a clip's frames share one geometry and input size: frame 0's \
+                     {first:?} ({first_dims:?}), not {geometry:?} ({dims:?})"
+                ),
+            )
+            .into());
+        }
+        Ok(())
+    }
+}
+
 /// One window of a clip: its `[frames, channels, height, width]` model
 /// inputs, and the clip's geometry.
 pub(super) struct VideoDepthWindow {
@@ -56,7 +120,7 @@ pub(super) struct VideoDepthWindows<I> {
     step: usize,
     keys: Vec<Tensor<3>>,
     last: Option<Tensor<3>>,
-    first: Option<(ImageGeometry, [usize; 3])>,
+    check: ClipInputCheck,
     read: usize,
     ended: bool,
     windows: usize,
@@ -80,7 +144,7 @@ where
             step: config.step(frames),
             keys: Vec::new(),
             last: None,
-            first: None,
+            check: ClipInputCheck::new(OWNER),
             read: 0,
             ended: false,
             windows: 0,
@@ -117,7 +181,7 @@ where
         }
         self.keys = self.keyframes.iter().map(|&k| window[k].clone()).collect();
         self.windows += 1;
-        let (geometry, _) = self.first.expect("a window holds a frame");
+        let geometry = self.check.geometry().expect("a window holds a frame");
         Ok(Some(VideoDepthWindow {
             images: Tensor::stack(window, 0),
             geometry,
@@ -134,32 +198,7 @@ where
             return Ok(None);
         };
         let (input, geometry) = item?;
-        let dims = input.dims();
-        let index = self.read;
-        if dims[1..] != geometry.input {
-            return Err(ConstraintError::custom(
-                OWNER,
-                format!("inputs[{index}]"),
-                format!(
-                    "an input of its geometry's size {:?}, not {:?}",
-                    geometry.input,
-                    &dims[1..]
-                ),
-            )
-            .into());
-        }
-        let (first, first_dims) = *self.first.get_or_insert((geometry, dims));
-        if (geometry, dims) != (first, first_dims) {
-            return Err(ConstraintError::custom(
-                OWNER,
-                format!("inputs[{index}]"),
-                format!(
-                    "a clip's frames share one geometry and input size: frame 0's \
-                     {first:?} ({first_dims:?}), not {geometry:?} ({dims:?})"
-                ),
-            )
-            .into());
-        }
+        self.check.try_check(self.read, &input, geometry)?;
         self.read += 1;
         self.last = Some(input.clone());
         Ok(Some(input))

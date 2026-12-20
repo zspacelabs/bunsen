@@ -364,6 +364,11 @@ impl ModuleInit<FrameSelfAttention> for FrameSelfAttentionConfig {
 ///
 /// Its output is the input's shape. Built by [`FrameSelfAttentionConfig`].
 ///
+/// It also runs a frame at a time
+/// ([`forward_streaming`](Self::forward_streaming)): one frame of each of a
+/// batch of streams, its attentions over the cached normed inputs of earlier
+/// frames ([`FrameSelfAttentionCache`]) and its own.
+///
 /// ## Discussion
 ///
 /// This is `AnimateDiff`'s motion module
@@ -373,7 +378,11 @@ impl ModuleInit<FrameSelfAttention> for FrameSelfAttentionConfig {
 /// `GEGLU` feed-forward, whose fused projection's halves are the gated
 /// block's `up_proj` (the first) and `gate_proj` (the second). Upstream
 /// registers its position table as a buffer of `temporal_max_len` rows; here
-/// the window is `frames`, and the table is computed, not loaded. Its
+/// the window is `frames`, and the table is computed, not loaded. The
+/// streaming forward is upstream's `cached_hidden_states` path
+/// (`video_depth_stream.py`): each attention caches its normed input, before
+/// the table, and the frame's query attends over the cached inputs and its
+/// own, the table's first rows added to them all. Its
 /// parameters keep upstream's structure: `norm`, `proj_in`, `layers` (its
 /// `transformer_blocks`), each with `norms`, `attentions` (its
 /// `attention_blocks`), `ff_norm` and `ff`, and `proj_out`.
@@ -442,6 +451,56 @@ impl FrameSelfAttentionLayer {
             });
         x.clone() + self.ff.forward(self.ff_norm.forward(x))
     }
+
+    /// The layer on one frame's `[sequences, 1, channels]` tokens after
+    /// `history`'s frames: each attention sublayer's normed tokens joined
+    /// after the history's at that sublayer (`history[f][first + i]`,
+    /// `[sequences, 1, channels]` each), the `[1, history + 1, channels]`
+    /// `table` added, the frame's token attending over them all. Each
+    /// sublayer's normed tokens are pushed onto `cache`, in order.
+    fn forward_streaming(
+        &self,
+        x: Tensor<3>,
+        table: &Tensor<3>,
+        rotary: &RotaryEmbedding,
+        history: &[&[Tensor<3>]],
+        first: usize,
+        cache: &mut Vec<Tensor<3>>,
+    ) -> Tensor<3> {
+        let x = self.norms.iter().zip(&self.attentions).enumerate().fold(
+            x,
+            |x, (i, (norm, attention))| {
+                let z = norm.forward(x.clone());
+                let mut sequence: Vec<Tensor<3>> =
+                    history.iter().map(|h| h[first + i].clone()).collect();
+                sequence.push(z.clone());
+                cache.push(z);
+                let length = sequence.len();
+                let z = Tensor::cat(sequence, 1) + table.clone();
+                // Every token attends; the frame's, the last, is kept.
+                x + attention
+                    .forward(z, rotary, &mut None)
+                    .narrow(1, length - 1, 1)
+            },
+        );
+        x.clone() + self.ff.forward(self.ff_norm.forward(x))
+    }
+}
+
+/// One frame's cache at a [`FrameSelfAttention`], for its streaming forward
+/// ([`forward_streaming`](FrameSelfAttention::forward_streaming)): what
+/// each attention sublayer's later frames attend to.
+///
+/// It is each attention sublayer's input for the frame, normed (the
+/// sublayer's norm of its tokens, before the position table), layer by
+/// layer: `[streams · positions, 1, channels]` each, a sequence per stream
+/// and position of the frame's maps. The keys and values are not cached: the
+/// position table a frame's tokens take moves as the history slides.
+#[derive(Debug, Clone)]
+pub struct FrameSelfAttentionCache {
+    /// Each attention sublayer's normed input, `[streams · positions, 1,
+    /// channels]`, the layers' sublayers in order.
+    pub tokens: Vec<Tensor<3>>,
 }
 
 impl FrameSelfAttentionMeta for FrameSelfAttention {
@@ -533,6 +592,107 @@ impl FrameSelfAttention {
             .permute([0, 2, 3, 1])
             .reshape([clips * frames, channels, height, width]);
         x + input
+    }
+
+    /// Applies the attention to one frame of each of a batch of streams,
+    /// after its earlier frames: Video-Depth-Anything's streaming mode, a
+    /// frame at a time with the frames before it cached.
+    ///
+    /// Each attention sublayer's sequence is the history's normed inputs at
+    /// that sublayer ([`FrameSelfAttentionCache`]), oldest first, then the
+    /// frame's own; the position table's first `history + 1` rows are added
+    /// to it, and the frame's token attends over the whole sequence. The
+    /// residual stream, the feed-forward and the projections are the frame's
+    /// alone. With no history, it is [`forward`](Self::forward) over a clip
+    /// of one frame.
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[streams, channels, height, width]`, a frame of each stream.
+    /// - `history`: the caches of the frames it attends to, oldest first; at
+    ///   most [`frames`](FrameSelfAttentionMeta::frames)` - 1`, each of a frame
+    ///   of the same streams and map size.
+    ///
+    /// # Returns
+    ///
+    /// The frame's output, `[streams, channels, height, width]`, and its
+    /// cache, for the frames after it.
+    ///
+    /// # Panics
+    ///
+    /// When the channels are not the attention's, the history holds
+    /// `frames` caches or more, or a cache is not of this attention's
+    /// sublayers, streams and map size.
+    pub fn forward_streaming(
+        &self,
+        input: Tensor<4>,
+        history: &[&FrameSelfAttentionCache],
+    ) -> (Tensor<4>, FrameSelfAttentionCache) {
+        let channels = self.channels();
+        let [streams, height, width] = unpack_shape_contract!(
+            ["streams", "channels", "height", "width"],
+            &input.dims(),
+            &["streams", "height", "width"],
+            &[("channels", channels)]
+        );
+        let length = history.len() + 1;
+        assert!(
+            length <= self.frames,
+            "a frame attention over {} frames attends to at most {} earlier ones, not {}",
+            self.frames,
+            self.frames - 1,
+            history.len()
+        );
+        let positions = height * width;
+        let sequences = streams * positions;
+        let sublayers = self.layers() * self.attentions();
+        let history: Vec<&[Tensor<3>]> = history.iter().map(|h| h.tokens.as_slice()).collect();
+        for (f, tokens) in history.iter().enumerate() {
+            assert_eq!(
+                tokens.len(),
+                sublayers,
+                "history[{f}]: a cache of each of the {sublayers} attention sublayers"
+            );
+            for t in tokens.iter() {
+                assert_eq!(
+                    t.dims(),
+                    [sequences, 1, channels],
+                    "history[{f}]: a cache of {streams} streams of {height}x{width} maps"
+                );
+            }
+        }
+
+        // `[streams · positions, 1, channels]`: a sequence per stream and
+        // position.
+        let x = self
+            .norm
+            .forward(input.clone())
+            .reshape([streams, channels, positions])
+            .swap_dims(1, 2)
+            .reshape([sequences, 1, channels]);
+        let x = self.proj_in.forward(x);
+
+        let device = x.device();
+        let table = self
+            .position_table((&device, x.dtype()))
+            .narrow(0, 0, length)
+            .unsqueeze_dim::<3>(0);
+        let rotary: RotaryEmbedding = RotaryEmbeddingConfig::new(length, self.head_dim())
+            .with_rotary_dim(Some(0))
+            .init(&device);
+        let mut tokens = Vec::with_capacity(sublayers);
+        let attentions = self.attentions();
+        let x = self.layers.iter().enumerate().fold(x, |x, (l, layer)| {
+            layer.forward_streaming(x, &table, &rotary, &history, l * attentions, &mut tokens)
+        });
+
+        let x = self
+            .proj_out
+            .forward(x)
+            .reshape([streams, positions, channels])
+            .swap_dims(1, 2)
+            .reshape([streams, channels, height, width]);
+        (x + input, FrameSelfAttentionCache { tokens })
     }
 }
 
@@ -661,6 +821,152 @@ mod tests {
         }
         let x = seeded_tensor::<4>(3, [4, 24, 3, 5], Distribution::Default, &cpu_device());
         assert_eq!(step.forward(x).dims(), [4, 24, 3, 5]);
+    }
+
+    /// With no history, the streaming forward is the forward over a clip of
+    /// one frame (a window of 1, the same weights); its cache is each
+    /// attention sublayer's normed tokens, a sequence per stream and
+    /// position.
+    #[test]
+    #[serial]
+    fn test_streaming_without_history_is_one_frame() {
+        let device = cpu_device();
+        let attn: FrameSelfAttention = non_default().init(&device);
+        let one = FrameSelfAttention {
+            frames: 1,
+            ..attn.clone()
+        };
+        let x = seeded_tensor::<4>(11, [2, 24, 2, 3], Distribution::Default, &device);
+        let (y, cache) = attn.forward_streaming(x.clone(), &[]);
+        assert_tensors_close(&y, &one.forward(x), crate::support::testing::ROUNDING);
+        assert_eq!(cache.tokens.len(), 2 * 3);
+        assert!(cache.tokens.iter().all(|t| t.dims() == [2 * 6, 1, 24]));
+    }
+
+    /// A frame streamed after its clip's earlier frames is the windowed
+    /// forward's last frame, where the cache of an earlier frame does not
+    /// depend on its own history: one layer of one attention, whose normed
+    /// input is the frame's alone. Two streams at once are two clips, each
+    /// its own.
+    #[test]
+    #[serial]
+    fn test_streaming_one_attention_is_the_windows_last_frame() {
+        let device = cpu_device();
+        let config = FrameSelfAttentionConfig::new(24, 3, 4)
+            .with_attentions(1)
+            .with_map_norm(GroupNormConfig::new(6, 0).into());
+        let attn: FrameSelfAttention = config.init(&device);
+        // Two clips of 4 frames, clip-major.
+        let clips = seeded_tensor::<4>(12, [8, 24, 2, 3], Distribution::Default, &device);
+        let windowed = attn.forward(clips.clone());
+
+        let mut caches: Vec<FrameSelfAttentionCache> = Vec::new();
+        let mut last = None;
+        for f in 0..4 {
+            // Frame `f` of each clip: one per stream.
+            let frame = Tensor::cat(
+                (0..2)
+                    .map(|c| clips.clone().narrow(0, c * 4 + f, 1))
+                    .collect(),
+                0,
+            );
+            let history: Vec<&FrameSelfAttentionCache> = caches.iter().collect();
+            let (y, cache) = attn.forward_streaming(frame, &history);
+            caches.push(cache);
+            last = Some(y);
+        }
+        let expected = Tensor::cat(
+            (0..2)
+                .map(|c| windowed.clone().narrow(0, c * 4 + 3, 1))
+                .collect(),
+            0,
+        );
+        assert_tensors_close(&last.unwrap(), &expected, crate::support::testing::ROUNDING);
+    }
+
+    /// A history of the window's frames or more, or of caches of another
+    /// attention's sublayers, panics.
+    #[test]
+    #[serial]
+    fn test_streaming_refusals() {
+        let device = cpu_device();
+        let attn: FrameSelfAttention = non_default().init(&device);
+        let x = seeded_tensor::<4>(13, [1, 24, 2, 3], Distribution::Default, &device);
+        let (_, cache) = attn.forward_streaming(x.clone(), &[]);
+        let full = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            attn.forward_streaming(x.clone(), &[&cache; 4])
+        }));
+        assert!(
+            full.is_err(),
+            "a window of 4 attends to at most 3 earlier frames"
+        );
+        let short = FrameSelfAttentionCache {
+            tokens: cache.tokens[..1].to_vec(),
+        };
+        let other = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            attn.forward_streaming(x.clone(), &[&short])
+        }));
+        assert!(other.is_err(), "a cache of each of the 6 sublayers");
+    }
+
+    /// A map sequence's frame attentions, the nested ones in a residual's
+    /// path, a drop's steps and an aggregation's chain too, meet
+    /// `forward_with_frame_attention`'s `attend` once each, in
+    /// `frame_windows`' order; run by their own forward, it is the plain
+    /// forward.
+    #[test]
+    #[serial]
+    fn test_forward_with_frame_attention_meets_each_in_order() {
+        use burn::nn::conv::Conv2dConfig;
+
+        use crate::blocks::{
+            conv::ConvBlock2dConfig,
+            maps::{
+                MapAggregate2dConfig,
+                MapAggregateEntryConfig,
+                MapDrop2dConfig,
+                MapResidual2dConfig,
+                MapSeq2d,
+                MapSeq2dConfig,
+                MapSeq2dMeta,
+                MapStep2dConfig,
+            },
+        };
+
+        let attention = |frames: usize| {
+            MapStep2dConfig::FrameAttention(
+                FrameSelfAttentionConfig::new(24, 3, frames)
+                    .with_map_norm(GroupNormConfig::new(6, 0).into()),
+            )
+        };
+        let conv =
+            |channels: [usize; 2]| ConvBlock2dConfig::new(Conv2dConfig::new(channels, [1, 1]));
+        let config = MapSeq2dConfig::new(vec![
+            attention(2),
+            MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::new(vec![
+                attention(2),
+            ]))),
+            MapStep2dConfig::Drop(MapDrop2dConfig::around(attention(2))),
+            MapStep2dConfig::Aggregate(MapAggregate2dConfig::new(
+                MapAggregateEntryConfig::Whole(conv([24, 24])),
+                MapSeq2dConfig::new(vec![attention(2)]),
+                conv([48, 24]),
+            )),
+        ]);
+        let device = cpu_device();
+        let seq: MapSeq2d = config.init(&device);
+        assert_eq!(seq.frame_windows(), [2, 2, 2, 2]);
+        let x = seeded_tensor::<4>(14, [4, 24, 2, 3], Distribution::Default, &device);
+        let mut met: Vec<usize> = Vec::new();
+        let y = seq.forward_with_frame_attention(x.clone(), &mut |a, x| {
+            met.push(core::ptr::from_ref(a) as usize);
+            a.forward(x)
+        });
+        assert_eq!(met.len(), 4);
+        met.sort_unstable();
+        met.dedup();
+        assert_eq!(met.len(), 4, "each frame attention once");
+        assert_tensors_close(&y, &seq.forward(x), IDENTICAL);
     }
 
     /// No width, heads, window, layers, attentions or feed-forward; an odd

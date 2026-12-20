@@ -37,8 +37,12 @@ use num_traits::Float;
 
 use crate::{
     blocks::{
-        images::pyramid::assert_pyramid_levels,
+        images::{
+            attention::FrameSelfAttention,
+            pyramid::assert_pyramid_levels,
+        },
         maps::{
+            FrameAttentionRun,
             MapSeq2d,
             MapSeq2dConfig,
             MapSeq2dMeta,
@@ -472,8 +476,21 @@ impl PyramidResample {
         input: Tensor<4>,
         size: [usize; 2],
     ) -> Tensor<4> {
+        self.forward_to_with_frame_attention(input, size, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`forward_to`](Self::forward_to), each frame attention in a
+    /// [`Steps`](Self::Steps) resample run by `attend`
+    /// ([`MapSeq2d::forward_with_frame_attention`]).
+    pub fn forward_to_with_frame_attention(
+        &self,
+        input: Tensor<4>,
+        size: [usize; 2],
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
         match self {
             Self::Resize(resize) => resize.forward(input, size),
+            Self::Steps(steps) => steps.forward_with_frame_attention(input, attend),
             _ => self.forward(input),
         }
     }
@@ -673,10 +690,24 @@ impl PyramidStep {
         carried: Tensor<4>,
         level: Tensor<4>,
     ) -> Tensor<4> {
+        self.forward_with_frame_attention(carried, level, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`forward`](Self::forward), each frame attention in the step run by
+    /// `attend`, in forward order: its resample's, its carry's, its fuse's
+    /// ([`MapSeq2d::forward_with_frame_attention`]).
+    pub fn forward_with_frame_attention(
+        &self,
+        carried: Tensor<4>,
+        level: Tensor<4>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Tensor<4> {
         let [_, _, height, width] = level.dims();
-        let carried = self.resample.forward_to(carried, [height, width]);
+        let carried =
+            self.resample
+                .forward_to_with_frame_attention(carried, [height, width], attend);
         let carried = match &self.carry {
-            Some(carry) => carry.forward(carried),
+            Some(carry) => carry.forward_with_frame_attention(carried, attend),
             None => carried,
         };
         #[cfg(any(debug_assertions, test))]
@@ -692,10 +723,13 @@ impl PyramidStep {
                 &[("batch", batch), ("height", height), ("width", width)]
             );
         }
-        self.fuse.forward(match self.merge {
-            PyramidMerge::Concat => Tensor::cat(vec![carried, level], 1),
-            PyramidMerge::Add => carried + level,
-        })
+        self.fuse.forward_with_frame_attention(
+            match self.merge {
+                PyramidMerge::Concat => Tensor::cat(vec![carried, level], 1),
+                PyramidMerge::Add => carried + level,
+            },
+            attend,
+        )
     }
 }
 
@@ -892,6 +926,17 @@ impl PyramidPass {
         &self,
         levels: Vec<Tensor<4>>,
     ) -> Vec<Tensor<4>> {
+        self.forward_with_frame_attention(levels, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`forward`](Self::forward), each frame attention in the steps run by
+    /// `attend`, step by step in the walk's order
+    /// ([`PyramidStep::forward_with_frame_attention`]).
+    pub fn forward_with_frame_attention(
+        &self,
+        levels: Vec<Tensor<4>>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Vec<Tensor<4>> {
         assert_eq!(
             levels.len(),
             self.steps.len() + 1,
@@ -906,7 +951,7 @@ impl PyramidPass {
                 .clone()
                 .expect("the carried level is present");
             let this = out[level].take().expect("each level is updated once");
-            out[level] = Some(step.forward(carried, this));
+            out[level] = Some(step.forward_with_frame_attention(carried, this, attend));
         }
         out.into_iter()
             .map(|t| t.expect("every level is present"))
@@ -1098,6 +1143,27 @@ impl PyramidFusion {
         &self,
         levels: Vec<Tensor<4>>,
     ) -> Vec<Tensor<4>> {
+        self.forward_with_frame_attention(levels, &mut FrameSelfAttention::forward)
+    }
+
+    /// [`forward`](Self::forward), each frame attention in the fusion run by
+    /// `attend`, in forward order: the laterals', finest level first, then
+    /// each pass's steps', in the walk's order: the order of
+    /// [`frame_windows`](PyramidFusionMeta::frame_windows).
+    ///
+    /// # Arguments
+    ///
+    /// - `levels`: as [`forward`](Self::forward)'s.
+    /// - `attend`: runs each frame attention on its input.
+    ///
+    /// # Returns
+    ///
+    /// As [`forward`](Self::forward).
+    pub fn forward_with_frame_attention(
+        &self,
+        levels: Vec<Tensor<4>>,
+        attend: &mut FrameAttentionRun<'_>,
+    ) -> Vec<Tensor<4>> {
         assert_pyramid_levels("PyramidFusion", &levels, &self.in_channels);
         let levels = if self.laterals.is_empty() {
             levels
@@ -1105,12 +1171,12 @@ impl PyramidFusion {
             levels
                 .into_iter()
                 .zip(&self.laterals)
-                .map(|(x, lateral)| lateral.forward(x))
+                .map(|(x, lateral)| lateral.forward_with_frame_attention(x, attend))
                 .collect()
         };
-        self.passes
-            .iter()
-            .fold(levels, |levels, pass| pass.forward(levels))
+        self.passes.iter().fold(levels, |levels, pass| {
+            pass.forward_with_frame_attention(levels, attend)
+        })
     }
 }
 

@@ -57,6 +57,21 @@ Each holds:
     `.float()`) and each motion module's tables computed in float64, the float64 check's
     reference.
 
+`video_depth_anything_stream_toy.safetensors`
+    The same model through upstream's streaming mode (`video_depth_anything/
+    video_depth_stream.py`): its weights the `.pth`'s (checked against it, name by name, the
+    position tables aside), its four motion modules at the streaming mode's window of 32
+    frames (`INFER_LEN`; their tables computed in float64). `infer_video_depth_one(frame,
+    device="cpu", fp32=True)` runs on 44 frames in turn, past upstream's `gap` (41), so the
+    second entry of its cache list moves off the first frame's copies for the last two. Each
+    frame's model input is handed to it as its transform's output (the transform stubbed), a
+    `[3, 28, 42]` mix of five seeded bases, `bases[k % 5] + (k / 16) · bases[(k + 2) % 5]` for
+    frame `k`; each source frame is blank, 20x30, the size each depth map is resized to
+    (bilinear, corner-aligned). The run is float64 throughout, as the model toy's `exact_*`
+    run: the position table resampled and the head's last convs fed in float64. It holds
+    `io.bases` `[5, 3, 28, 42]` and `io.maps` `[44, 20, 30]`, the frames' depth maps, in
+    float64.
+
 Run from the repository root, with a checkout of the upstream repository at 4f5ae23 (its
 `video_depth_anything/` and `utils/`, and `LICENSE`):
 
@@ -65,8 +80,9 @@ Run from the repository root, with a checkout of the upstream repository at 4f5a
 
 Upstream imports xFormers when it can; the venv has none, so the module takes its plain
 attention path (`_attention`: `baddbmm`, softmax, `bmm`), as does `DINOv2`'s
-`MemEffAttention`. `video_depth.py` imports OpenCV, torchvision and tqdm for its video
-inference, and `dpt_temporal.py` easydict. The head runs its last convs on `out.float()`, to
+`MemEffAttention`. `video_depth.py` and `video_depth_stream.py` import OpenCV and
+torchvision (`video_depth.py` tqdm too) for their video inference, and `dpt_temporal.py`
+easydict. The head runs its last convs on `out.float()`, to
 leave fp16 autocast; the float64 toy feeds them the same interpolate in float64 instead (a
 hook), so nothing rounds to float32.
 
@@ -82,6 +98,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
 from toy_fixture import (  # noqa: E402
@@ -289,9 +306,8 @@ def model_answers(model, capture: Capture, images: torch.Tensor, toy: dict) -> d
 
 
 @torch.no_grad()
-def make_model_toy(name: str, toy: dict) -> None:
-    from video_depth_anything.dinov2 import DinoVisionTransformer
-
+def seeded_model(toy: dict):
+    """The toy's upstream model, its weights seeded as the docs say and rounded to float32."""
     model = build(lambda: toy_model(toy), seed=toy["seed"])
     init_weights(model, norm_bias=0.1)
     torch.manual_seed(toy["seed"] + 1)
@@ -300,19 +316,13 @@ def make_model_toy(name: str, toy: dict) -> None:
     model.head.scratch.output_conv2[2].bias.abs_()
     for p in model.parameters():
         p.copy_(p.float().double())
-    frames, tables = toy["frames"], []
-    for n, b in model.named_buffers():
-        if n.endswith("pos_encoder.pe"):
-            tables.append(b)
-    assert len(tables) == 4 * 2, len(tables)
+    return model
 
-    capture = Capture()
-    model.head.register_forward_pre_hook(
-        lambda _m, args: capture.values.__setitem__("features", args[0])
-    )
-    # The head runs `output_conv2` on `out.float()`, to leave fp16 autocast: the identity in
-    # a float32 run, a rounding in this float64 one. Its input is instead the head's own
-    # interpolate of `output_conv1`'s output, in float64.
+
+def float64_head(model, capture: Capture) -> None:
+    """Feeds the head's last convs its own interpolate of `output_conv1`'s output, in float64:
+    the head runs them on `out.float()`, to leave fp16 autocast, the identity in a float32 run
+    and a rounding in a float64 one."""
     capture.output("output_conv1", model.head.scratch.output_conv1)
     model.head.scratch.output_conv2.register_forward_pre_hook(
         lambda _m, args: (
@@ -324,6 +334,24 @@ def make_model_toy(name: str, toy: dict) -> None:
             ),
         )
     )
+
+
+@torch.no_grad()
+def make_model_toy(name: str, toy: dict) -> None:
+    from video_depth_anything.dinov2 import DinoVisionTransformer
+
+    model = seeded_model(toy)
+    frames, tables = toy["frames"], []
+    for n, b in model.named_buffers():
+        if n.endswith("pos_encoder.pe"):
+            tables.append(b)
+    assert len(tables) == 4 * 2, len(tables)
+
+    capture = Capture()
+    model.head.register_forward_pre_hook(
+        lambda _m, args: capture.values.__setitem__("features", args[0])
+    )
+    float64_head(model, capture)
     for i, layer in enumerate(model.head.resize_layers):
         capture.output(f"reassembled_{i}", layer)
 
@@ -360,6 +388,86 @@ def make_model_toy(name: str, toy: dict) -> None:
     print(len(stored), "weights")
 
 
+# The streaming toy: the whole model's toy at upstream's streaming window, its stream's frames,
+# the frames' sources' size, and the bases they are mixed from.
+STREAM_TOY = dict(MODEL_TOY, frames=32, stream=44, source=(20, 30), bases=5)
+
+
+def stream_frame(bases: torch.Tensor, k: int) -> torch.Tensor:
+    """The stream's frame `k`: `bases[k % n] + (k / 16) · bases[(k + 2) % n]`, its weight exact
+    in binary, so the frame is the same float64 values wherever it is computed this way."""
+    n = bases.shape[0]
+    return bases[k % n] + bases[(k + 2) % n] * (k / 16)
+
+
+@torch.no_grad()
+def make_stream_toy(name: str, toy: dict, committed: pathlib.Path) -> None:
+    """The whole model's toy at a 32-frame window, through upstream's streaming mode."""
+    import video_depth_anything.video_depth_stream as vds
+    from video_depth_anything.dinov2 import DinoVisionTransformer
+
+    model = seeded_model(toy)
+    state = model.state_dict()
+    stored = torch.load(committed, map_location="cpu", weights_only=True)
+    assert state.keys() == stored.keys(), "the stream toy's names are the model toy's"
+    for k, v in stored.items():
+        if not k.endswith("pos_encoder.pe"):
+            assert torch.equal(state[k], v.double()), f"{k}: not the committed toy's"
+
+    class ToyStream(vds.VideoDepthAnything):
+        def __init__(self):
+            torch.nn.Module.__init__(self)
+            self.intermediate_layer_idx = model.intermediate_layer_idx
+            self.encoder = model.encoder
+            self.pretrained = model.pretrained
+            self.head = model.head
+            self.transform = None
+            self.frame_id_list = []
+            self.frame_cache_list = []
+            self.gap = (vds.INFER_LEN - vds.OVERLAP) * 2 - 1 - (vds.OVERLAP - vds.INTERP_LEN)
+            assert self.gap == 41
+            self.id = -1
+
+    stream = ToyStream().eval()
+    assert vds.INFER_LEN == toy["frames"]
+    for n, b in stream.named_buffers():
+        if n.endswith("pos_encoder.pe"):
+            b.copy_(exact_table(toy["frames"], b.shape[-1]).unsqueeze(0))
+    capture = Capture()
+    float64_head(stream, capture)
+
+    # The frames: the bases' mixes, handed to `infer_video_depth_one` as its transform's
+    # output (its transform stubbed), each with a blank source frame of the source's size.
+    torch.manual_seed(toy["seed"] + 3)
+    h, w = toy["size"]
+    bases = torch.randn(toy["bases"], 3, h, w, dtype=torch.float64)
+    inputs = [stream_frame(bases, k).numpy() for k in range(toy["stream"])]
+    compose = vds.Compose
+    vds.Compose = lambda _transforms: (lambda _sample: {"image": inputs.pop(0)})
+    resample = DinoVisionTransformer.interpolate_pos_encoding
+    DinoVisionTransformer.interpolate_pos_encoding = interpolate_pos_encoding_f64
+    try:
+        source = np.zeros((*toy["source"], 3), dtype=np.uint8)
+        maps = [
+            torch.from_numpy(stream.infer_video_depth_one(source, device="cpu", fp32=True))
+            for _ in range(toy["stream"])
+        ]
+    finally:
+        vds.Compose = compose
+        DinoVisionTransformer.interpolate_pos_encoding = resample
+    assert not inputs
+    # Past the gap: the list holds 42 caches, its second the frame 41 before the next.
+    assert len(stream.frame_cache_list) == stream.gap + 1, len(stream.frame_cache_list)
+    assert stream.frame_id_list[1] == toy["stream"] - stream.gap, stream.frame_id_list[:3]
+    maps = torch.stack(maps)
+    assert maps.dtype == torch.float64 and maps.shape == (toy["stream"], *toy["source"])
+    assert maps.min() > 0, "a positive map: every depth compared"
+    print(f"{name}: depths {float(maps.min()):.4f} to {float(maps.max()):.4f}")
+    io = {"io.bases": bases.contiguous(), "io.maps": maps.contiguous()}
+    write(OUT / f"{name}.safetensors", io)
+    print(name, shapes(io))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
@@ -375,6 +483,11 @@ def main() -> None:
     for name, toy in TOYS.items():
         make_toy(name, toy, TemporalModule)
     make_model_toy("video_depth_anything_toy", MODEL_TOY)
+    make_stream_toy(
+        "video_depth_anything_stream_toy",
+        STREAM_TOY,
+        OUT / "video_depth_anything_toy.pth",
+    )
 
 
 if __name__ == "__main__":

@@ -35,6 +35,8 @@
 //! frames, a residual) and a gated `GELU` feed-forward; the tokens projected
 //! back and added to the input. It is a step kind of a map sequence
 //! ([`MapStep2d::FrameAttention`](crate::blocks::maps::MapStep2d::FrameAttention)).
+//! It also streams, a frame at a time, over the cached normed inputs of
+//! earlier frames ([`FrameSelfAttentionCache`]).
 //!
 //! ## Discussion
 //!
