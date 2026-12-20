@@ -11,7 +11,12 @@ use bunsen::{
 };
 use serde::Serialize;
 
-use crate::video::LiveWindowTimeEstimate;
+use crate::video::{
+    LiveBlockHandoff,
+    LiveClock,
+    LiveWindowTimeEstimate,
+    NewestFrameSlot,
+};
 
 /// How a live run's sampled frames group into blocks, a block per run of the
 /// processor: the first block's frames, each later block's (W, a window's
@@ -186,6 +191,28 @@ pub struct LiveSamplerCounts {
     pub blocks: usize,
 }
 
+/// What a sampler thread's loop ([`LivePacedSampler::run`]) did: the
+/// sampler's counts and estimate at its end, and where its frames went.
+///
+/// Every frame sampled into a block is in a block sent or not:
+/// `counts.sampled == frames_sent + frames_unsent` (a resample replaces a
+/// frame in its block).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct LiveSamplerReport {
+    /// The sampler's counts.
+    pub counts: LiveSamplerCounts,
+
+    /// The window processing time D at the end.
+    pub window_time: Duration,
+
+    /// The frames of the blocks sent to the processor.
+    pub frames_sent: usize,
+
+    /// The frames of the blocks never sent: the block in hand at a stop, or a
+    /// block the processor was gone for.
+    pub frames_unsent: usize,
+}
+
 /// The plan of the block being sampled.
 #[derive(Clone, Copy, Debug)]
 struct BlockPlan {
@@ -228,8 +255,10 @@ struct BlockPlan {
 ///    when one is new ([`try_take`](crate::video::NewestFrameSlot::try_take)),
 ///    to [`sample`](Self::sample), in the last frame's place. Send the block
 ///    from [`hand_over`](Self::hand_over), given the request's measured time.
-/// 3. At the camera's end or a stop, send what [`finish`](Self::finish) leaves,
-///    and the camera's error if it ended on one.
+/// 3. At the camera's end, send what [`finish`](Self::finish) leaves, and the
+///    camera's error if it ended on one; at a stop, send nothing more.
+///
+/// [`run`](Self::run) is that loop.
 #[derive(Clone, Debug)]
 pub struct LivePacedSampler<T> {
     shape: LiveBlockShape,
@@ -380,6 +409,98 @@ impl<T> LivePacedSampler<T> {
     /// The block, stamped; `None` when it has no frame.
     pub fn finish(mut self) -> Option<LiveCaptureBlock<T>> {
         (!self.frames.is_empty()).then(|| self.take_block())
+    }
+
+    /// The sampler thread's loop, as the type's docs list it: the newest of
+    /// `slot`'s frames sampled on `clock`, into blocks sent through
+    /// `handoff` at the processor's requests; `on_step` called with the
+    /// sampler after each sample and hand-over (a run's progress).
+    ///
+    /// It ends:
+    /// - at the camera's end (`slot` ended and spent): the block in hand is
+    ///   sent, cut off;
+    /// - at the camera's error: the block in hand is sent, then the error;
+    /// - at a stop (`slot` closed): nothing more is sent, and the block in hand
+    ///   is dropped; a block full and waiting for a request is dropped at the
+    ///   request;
+    /// - when the processor is gone (no request comes, or a send fails).
+    ///
+    /// The hand-over ends with the loop: the frames end after the blocks
+    /// sent.
+    pub fn run(
+        mut self,
+        slot: &NewestFrameSlot<BunsenResult<T>>,
+        mut handoff: LiveBlockHandoff<T>,
+        clock: &dyn LiveClock,
+        mut on_step: impl FnMut(&Self),
+    ) -> LiveSamplerReport {
+        let mut frames_unsent = 0;
+        let mut error = None;
+        loop {
+            match self.next_step() {
+                LiveSamplerStep::SampleAt(at) => {
+                    clock.sleep_until(at);
+                    match slot.take() {
+                        Some(Ok(frame)) => self.sample(frame, clock.now()),
+                        Some(Err(e)) => error = Some(e),
+                        None => break,
+                    }
+                }
+                LiveSamplerStep::HandOver => {
+                    let request = match handoff.try_request() {
+                        Some(request) => request,
+                        None => {
+                            let Some(request) = handoff.wait_request() else {
+                                break;
+                            };
+                            // A late request: the newest frame, if newer,
+                            // in the last one's place.
+                            match slot.try_take() {
+                                Some(Ok(frame)) => self.sample(frame, clock.now()),
+                                Some(Err(e)) => error = Some(e),
+                                None => {}
+                            }
+                            request
+                        }
+                    };
+                    if slot.is_closed() {
+                        break;
+                    }
+                    if let Some(block) = self.hand_over(request.measured) {
+                        let frames = block.frames.len();
+                        if !handoff.send(Ok(block)) {
+                            frames_unsent += frames;
+                            break;
+                        }
+                    }
+                }
+            }
+            on_step(&self);
+            if error.is_some() {
+                break;
+            }
+        }
+        let counts = self.counts();
+        let window_time = self.window_time().estimate();
+        let stopped = slot.is_closed();
+        if let Some(block) = self.finish() {
+            let frames = block.frames.len();
+            if stopped || !handoff.send(Ok(block)) {
+                frames_unsent += frames;
+            }
+        }
+        if let Some(e) = error
+            && !stopped
+        {
+            handoff.send(Err(e));
+        }
+        handoff.end();
+        LiveSamplerReport {
+            counts,
+            window_time,
+            frames_sent: handoff.frames_sent(),
+            frames_unsent,
+        }
     }
 
     /// The block's frames, stamped, taken.

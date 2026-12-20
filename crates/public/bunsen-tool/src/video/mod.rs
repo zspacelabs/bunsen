@@ -14,10 +14,11 @@
 //!   (a directory, image files, or with the `ffmpeg` feature a video file), and
 //!   the files it writes per frame.
 //! - A live run's parts: [`LiveFrameReader`], a thread that keeps a live
-//!   source's newest frame in a [`NewestFrameSlot`]; [`LiveFrames`], the frame
-//!   source a driver reads it through; [`LiveDepthView`], the picture of each
-//!   frame's depth; [`LiveDepthRun`], the loop, to a [`LiveDepthSink`]; and
-//!   with the `preview` feature `LiveDepthWindow`, the window it shows in.
+//!   source's newest frame in a [`NewestFrameSlot`]; [`LiveDepthView`], the
+//!   picture of each frame's depth; [`LiveDepthRun`], the run's sampler,
+//!   processor and display, to a [`LiveDepthSink`], and its
+//!   [`LiveDepthReport`]; and with the `preview` feature `LiveDepthWindow`, the
+//!   window it shows in.
 //! - A live run's pacing, each part apart from its thread, its time read from a
 //!   [`LiveClock`] or passed in:
 //!   - [`LiveWindowTimeEstimate`]: the window processing time D, from the times
@@ -25,7 +26,8 @@
 //!   - [`LivePacedSampler`]: when to take the newest camera frame (every D/W,
 //!     at most `--fps`), into blocks of W frames ([`LiveBlockShape`]), each
 //!     frame stamped with its offset in its block ([`LiveFrameStamp`]), a full
-//!     block held for the processor;
+//!     block held for the processor; and its thread's loop
+//!     ([`LivePacedSampler::run`]);
 //!   - [`LiveBlockFrames`]: the blocks as the driver's frame source, through a
 //!     [`LiveBlockHandoff`], timing the processor's run over each block and
 //!     keeping each frame's stamp for its map ([`LiveHandedFrames`]);
@@ -37,6 +39,7 @@ mod frames;
 mod live_block_frames;
 mod live_clock;
 mod live_depth;
+mod live_depth_report;
 mod live_frames;
 mod live_presentation;
 mod live_sampler;
@@ -50,12 +53,15 @@ mod video_depth_mode;
 mod video_depth_task;
 
 #[cfg(test)]
+mod live_depth_tests;
+#[cfg(test)]
 mod live_pacing_tests;
 
 pub use frames::*;
 pub use live_block_frames::*;
 pub use live_clock::*;
 pub use live_depth::*;
+pub use live_depth_report::*;
 pub use live_frames::*;
 pub use live_presentation::*;
 pub use live_sampler::*;

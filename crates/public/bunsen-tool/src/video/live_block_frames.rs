@@ -58,6 +58,7 @@ pub type LiveBlockItem<T> = BunsenResult<LiveCaptureBlock<T>>;
 pub struct LiveBlockHandoff<T> {
     requests: Receiver<LiveBlockRequest>,
     blocks: Option<Sender<LiveBlockItem<T>>>,
+    frames_sent: usize,
 }
 
 impl<T> LiveBlockHandoff<T> {
@@ -77,14 +78,27 @@ impl<T> LiveBlockHandoff<T> {
     /// Sends `item`: a block, or the error that ends the blocks.
     ///
     /// # Returns
-    /// `false` once the processor is gone, or after the [`end`](Self::end).
+    /// `false` once the processor is gone, or after the [`end`](Self::end):
+    /// the item is dropped.
     pub fn send(
-        &self,
+        &mut self,
         item: LiveBlockItem<T>,
     ) -> bool {
-        self.blocks
+        let frames = item.as_ref().map_or(0, |block| block.frames.len());
+        let sent = self
+            .blocks
             .as_ref()
-            .is_some_and(|blocks| blocks.send(item).is_ok())
+            .is_some_and(|blocks| blocks.send(item).is_ok());
+        if sent {
+            self.frames_sent += frames;
+        }
+        sent
+    }
+
+    /// The frames of the blocks sent so far: each one the driver took, or
+    /// left unread at the end.
+    pub fn frames_sent(&self) -> usize {
+        self.frames_sent
     }
 
     /// Sends no more: the frames end after the blocks sent.
@@ -114,13 +128,20 @@ pub struct LiveHandedFrame {
 /// delays maps; it never reorders them.
 #[derive(Clone, Debug, Default)]
 pub struct LiveHandedFrames {
-    frames: Arc<Mutex<VecDeque<LiveHandedFrame>>>,
+    state: Arc<Mutex<HandedState>>,
+}
+
+/// The state behind a [`LiveHandedFrames`]' lock.
+#[derive(Debug, Default)]
+struct HandedState {
+    frames: VecDeque<LiveHandedFrame>,
+    total: usize,
 }
 
 impl LiveHandedFrames {
-    /// The frames, through a poisoned lock too: each update is whole.
-    fn lock(&self) -> MutexGuard<'_, VecDeque<LiveHandedFrame>> {
-        self.frames.lock().unwrap_or_else(PoisonError::into_inner)
+    /// The state, through a poisoned lock too: each update is whole.
+    fn lock(&self) -> MutexGuard<'_, HandedState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Keeps `frame`, the newest.
@@ -128,22 +149,29 @@ impl LiveHandedFrames {
         &self,
         frame: LiveHandedFrame,
     ) {
-        self.lock().push_back(frame);
+        let mut state = self.lock();
+        state.frames.push_back(frame);
+        state.total += 1;
     }
 
     /// The oldest frame unclaimed: the next map's.
     pub fn pop(&self) -> Option<LiveHandedFrame> {
-        self.lock().pop_front()
+        self.lock().frames.pop_front()
     }
 
     /// The count of frames unclaimed.
     pub fn len(&self) -> usize {
-        self.lock().len()
+        self.lock().frames.len()
     }
 
     /// Whether every frame is claimed.
     pub fn is_empty(&self) -> bool {
-        self.lock().is_empty()
+        self.lock().frames.is_empty()
+    }
+
+    /// The count of frames handed to the driver, claimed or not.
+    pub fn total(&self) -> usize {
+        self.lock().total
     }
 }
 
@@ -202,6 +230,7 @@ impl LiveBlockFrames {
             LiveBlockHandoff {
                 requests,
                 blocks: Some(block_sender),
+                frames_sent: 0,
             },
         )
     }
@@ -366,7 +395,7 @@ mod tests {
     fn test_timing_under_a_scripted_driver() {
         let clock = LiveManualClock::default();
         let start = clock.now();
-        let (mut frames, handoff) = LiveBlockFrames::new(Arc::new(clock.clone()));
+        let (mut frames, mut handoff) = LiveBlockFrames::new(Arc::new(clock.clone()));
         let handed = frames.handed();
         for block in blocks(&[32, 22, 22], start) {
             assert!(handoff.send(Ok(block)));
@@ -385,7 +414,8 @@ mod tests {
             clock.advance(ms(500));
         }
         assert_eq!(taken, (0..76).collect::<Vec<_>>());
-        assert_eq!(handed.len(), 76);
+        assert_eq!((handed.len(), handed.total()), (76, 76));
+        assert_eq!(handoff.frames_sent(), 76);
         let stamps: Vec<(usize, usize)> = std::iter::from_fn(|| handed.pop())
             .map(|h| (h.stamp.block.index, h.stamp.position))
             .collect();
@@ -444,6 +474,7 @@ mod tests {
             .map(|h| (h.stamp.block.index, id(&h.frame.unwrap())))
             .collect();
         assert_eq!(kept, [(0, 0), (1, 1)]);
+        assert_eq!((handed.total(), handoff.frames_sent()), (2, 2));
         drop(frames);
         assert_eq!(handoff.wait_request(), None);
     }

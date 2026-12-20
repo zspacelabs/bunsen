@@ -1,10 +1,7 @@
-//! A live source's newest frame, and the source a driver reads it from.
+//! A live source's newest frame, kept by a reader thread.
 
 use std::{
-    cell::RefCell,
-    collections::VecDeque,
     fmt,
-    rc::Rc,
     sync::{
         Arc,
         Condvar,
@@ -64,9 +61,11 @@ struct SlotState<T> {
 /// wins. A post replaces an item not yet taken, which is counted dropped; a
 /// take waits for an item, and takes it.
 ///
-/// It is how a live source's frames reach a model slower than the source:
-/// the reader thread posts every frame, the model takes the newest when it is
-/// ready, and the frames in between are dropped.
+/// It is how a live source's frames reach a live run's sampler, which
+/// samples slower than the source: the reader thread posts every frame, the
+/// sampler takes the newest at its pace
+/// ([`LivePacedSampler`](crate::video::LivePacedSampler)), and the frames in
+/// between are dropped.
 ///
 /// - [`end`](Self::end): the producer has no more; a take gets the item left,
 ///   then `None`.
@@ -308,95 +307,6 @@ impl Drop for LiveFrameReader {
     }
 }
 
-/// The frames a [`LiveFrames`] handed out and no one has claimed: for
-/// pairing each depth map with the frame it is of, the driver yielding maps
-/// in its frames' order.
-#[derive(Clone, Debug, Default)]
-pub struct LiveKeptFrames {
-    frames: Rc<RefCell<VecDeque<RgbImage>>>,
-}
-
-impl LiveKeptFrames {
-    /// Keeps `frame`, the newest.
-    fn push(
-        &self,
-        frame: RgbImage,
-    ) {
-        self.frames.borrow_mut().push_back(frame);
-    }
-
-    /// The oldest frame kept, no longer kept.
-    pub fn pop(&self) -> Option<RgbImage> {
-        self.frames.borrow_mut().pop_front()
-    }
-
-    /// The count of frames kept.
-    pub fn len(&self) -> usize {
-        self.frames.borrow().len()
-    }
-
-    /// Whether no frame is kept.
-    pub fn is_empty(&self) -> bool {
-        self.frames.borrow().is_empty()
-    }
-}
-
-/// A live source's frames, as a video depth driver reads them: an
-/// [`ImageFrameSource`] over a [`LiveFrameSlot`], each frame the newest when
-/// the driver asks, waiting for one when none is new. The driver sees the
-/// source's frames with gaps where frames were dropped while it was busy.
-///
-/// It ends when the slot ends (the source's end) or closes (a stop), and
-/// knows no count of frames left. With [`keep_frames`](Self::keep_frames),
-/// each frame handed out is also kept, in order, for its depth map.
-#[derive(Debug)]
-pub struct LiveFrames {
-    slot: Arc<LiveFrameSlot>,
-    frame_rate: Option<f64>,
-    kept: Option<LiveKeptFrames>,
-}
-
-impl LiveFrames {
-    /// The frames of `slot`, of a source of `frame_rate`.
-    pub fn new(
-        slot: Arc<LiveFrameSlot>,
-        frame_rate: Option<f64>,
-    ) -> Self {
-        Self {
-            slot,
-            frame_rate,
-            kept: None,
-        }
-    }
-
-    /// Keeps each frame handed out, in order, in the frames returned.
-    pub fn keep_frames(&mut self) -> LiveKeptFrames {
-        self.kept.get_or_insert_default().clone()
-    }
-}
-
-impl Iterator for LiveFrames {
-    type Item = BunsenResult<RgbImage>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let frame = self.slot.take()?;
-        if let (Some(kept), Ok(frame)) = (&self.kept, &frame) {
-            kept.push(frame.clone());
-        }
-        Some(frame)
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        (0, None)
-    }
-}
-
-impl ImageFrameSource for LiveFrames {
-    fn frame_rate(&self) -> Option<f64> {
-        self.frame_rate
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::{
@@ -569,10 +479,8 @@ mod tests {
         })
         .unwrap();
         assert_eq!(reader.frame_rate(), Some(1000.0));
-        let mut frames = LiveFrames::new(reader.slot().clone(), reader.frame_rate());
-        assert_eq!(frames.frames_left(), None);
         let mut taken = vec![];
-        for frame in frames.by_ref() {
+        while let Some(frame) = reader.slot().take() {
             taken.push(level(&frame.unwrap()));
             thread::sleep(Duration::from_millis(3));
         }
@@ -596,12 +504,12 @@ mod tests {
             yielded: yielded.clone(),
         })
         .unwrap();
-        let mut frames = LiveFrames::new(reader.slot().clone(), None);
+        let slot = reader.slot().clone();
         for _ in 0..3 {
-            frames.next().unwrap().unwrap();
+            slot.take().unwrap().unwrap();
         }
         let counts = reader.stop();
-        assert_eq!(frames.next().map(|f| f.is_ok()), None);
+        assert!(slot.take().is_none());
         assert_eq!(counts.taken, 3);
         assert_eq!(counts.waiting(), 0);
         // The frame read as the slot closed is refused, not posted.
@@ -630,30 +538,10 @@ mod tests {
         }
         impl ImageFrameSource for Script {}
         let reader = LiveFrameReader::try_spawn(Script(source.into_iter())).unwrap();
-        let frames = LiveFrames::new(reader.slot().clone(), None);
-        let last = frames.last().unwrap();
+        let last = std::iter::from_fn(|| reader.slot().take()).last().unwrap();
         ErrorMatcher::sys()
             .message_contains("the camera is gone")
             .assert_err(&last);
         assert_eq!(reader.stop().posted, 2);
-    }
-
-    /// Kept frames are the frames handed out, in order, until popped.
-    #[test]
-    fn test_kept_frames() {
-        let slot = Arc::new(LiveFrameSlot::new());
-        let mut frames = LiveFrames::new(slot.clone(), None);
-        let kept = frames.keep_frames();
-        assert!(kept.is_empty());
-        for level in [3, 5] {
-            slot.post(Ok(frame(level)));
-            frames.next().unwrap().unwrap();
-        }
-        slot.post(Err(BunsenError::sys("a bad frame")));
-        assert!(frames.next().unwrap().is_err());
-        assert_eq!(kept.len(), 2);
-        assert_eq!(kept.pop().map(|f| level(&f)), Some(3));
-        assert_eq!(kept.pop().map(|f| level(&f)), Some(5));
-        assert_eq!(kept.pop(), None);
     }
 }
