@@ -6,11 +6,19 @@
 //! its named sets of raw maps. [`DensePredictionStructureConfig`] builds it,
 //! and [`DensePredictionMeta`] answers the same questions of both.
 //!
-//! `testing` (behind the `testing` feature) holds `toy_conv` and
-//! `toy_dense_structure`, the toy dense models tests build on.
+//! The backbone ([`DenseBackbone`]) is a headless conv net (its stage maps),
+//! or a headless vision encoder ([`VisionEncoderDenseBackbone`]: each
+//! transformer layer's patch tokens as a map, through the final norm when
+//! asked, the prefix tokens dropped).
+//!
+//! `testing` (behind the `testing` feature) holds `toy_conv`,
+//! `toy_dense_structure`, `toy_vision_encoder` and
+//! `toy_vision_encoder_dense_structure`, the toy dense models tests build on.
 
 mod model;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+mod vision_encoder_backbone;
 
 pub use model::*;
+pub use vision_encoder_backbone::*;

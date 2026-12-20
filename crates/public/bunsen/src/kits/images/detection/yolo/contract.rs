@@ -592,7 +592,10 @@ mod tests {
                 "{what}: the fusion's blocks nested"
             );
             assert_eq!(fuse(1, 1).chain.steps.len(), 1, "{what}: one last unit");
-            let DenseBackboneConfig::ConvNet(net) = &structure.backbone;
+            expect_variant!(
+                let DenseBackboneConfig::ConvNet(net) = &structure.backbone,
+                "{what}: a conv net backbone",
+            );
             expect_variant!(
                 let MapStep2dConfig::Residual(pool) = &net.stages[3].steps[2],
                 "{what}: a residual pooling aggregation",

@@ -259,7 +259,10 @@ mod tests {
             assert_tensors_close(&map, want, ROUNDING);
         }
 
-        let DenseBackbone::ConvNet(net) = &model.backbone;
+        expect_variant!(
+            let DenseBackbone::ConvNet(net) = &model.backbone,
+            "a conv net backbone",
+        );
         expect_variant!(
             let ImageFeatures::Spatial(features) = predictor.forward_features(images.clone()),
             "a map",
