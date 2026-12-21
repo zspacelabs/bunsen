@@ -479,7 +479,7 @@ page = "f-qwen3"
 cites = ["yang2025qwen3"]
 items = [
     "bunsen::kits::language::generation::qwen3",
-    "bunsen::kits::language::generation::qwen3::Qwen3ContractConfig",
+    "bunsen::kits::language::generation::attention_lm::AttentionLmContractConfig",
 ]
 
 [gemma]

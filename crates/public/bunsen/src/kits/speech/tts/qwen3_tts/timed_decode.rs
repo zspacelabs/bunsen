@@ -164,9 +164,10 @@ mod tests {
 
     use super::*;
     use crate::{
+        blocks::transformers::attention::csa::QkNormPlacement,
         burner::module::ModuleInit,
         kits::{
-            language::generation::qwen3::Qwen3ContractConfig,
+            language::generation::attention_lm::AttentionLmContractConfig,
             speech::tts::qwen3_tts::{
                 blocks::{
                     Qwen3TtsCodePredictorConfig,
@@ -221,13 +222,23 @@ mod tests {
         let device = cpu_device();
         let model: Qwen3TtsModel = Qwen3TtsModelConfig::new(
             Qwen3TtsTalkerConfig::new(
-                Qwen3ContractConfig::new(11, 8, 1, 2, 1, 4, 12),
+                AttentionLmContractConfig::new(11, 8, 1, 2, 1, 4, 12)
+                    .with_rope_theta(1_000_000.0)
+                    .with_tied_head(true)
+                    .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
                 1000,
                 6,
                 release_text_projection(6, 8),
                 4,
             ),
-            Qwen3TtsCodePredictorConfig::new(Qwen3ContractConfig::new(7, 4, 1, 2, 1, 2, 6), 8, 3),
+            Qwen3TtsCodePredictorConfig::new(
+                AttentionLmContractConfig::new(7, 4, 1, 2, 1, 2, 6)
+                    .with_rope_theta(1_000_000.0)
+                    .with_tied_head(true)
+                    .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
+                8,
+                3,
+            ),
         )
         .init(&device);
         let len = 3;
@@ -283,13 +294,23 @@ mod tests {
         let device = cpu_device();
         let model: Qwen3TtsModel = Qwen3TtsModelConfig::new(
             Qwen3TtsTalkerConfig::new(
-                Qwen3ContractConfig::new(11, 8, 1, 2, 1, 4, 12),
+                AttentionLmContractConfig::new(11, 8, 1, 2, 1, 4, 12)
+                    .with_rope_theta(1_000_000.0)
+                    .with_tied_head(true)
+                    .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
                 1000,
                 6,
                 release_text_projection(6, 8),
                 4,
             ),
-            Qwen3TtsCodePredictorConfig::new(Qwen3ContractConfig::new(7, 4, 1, 2, 1, 2, 6), 8, 3),
+            Qwen3TtsCodePredictorConfig::new(
+                AttentionLmContractConfig::new(7, 4, 1, 2, 1, 2, 6)
+                    .with_rope_theta(1_000_000.0)
+                    .with_tied_head(true)
+                    .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
+                8,
+                3,
+            ),
         )
         .init(&device);
         let _ = model.timed_state(2, 8, KVCacheStorage::Auto, &device);

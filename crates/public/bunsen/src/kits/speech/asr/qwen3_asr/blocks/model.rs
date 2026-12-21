@@ -37,7 +37,7 @@ use crate::{
         BunsenError,
         BunsenResult,
     },
-    kits::language::generation::qwen3::Qwen3ContractConfig,
+    kits::language::generation::attention_lm::AttentionLmContractConfig,
 };
 
 /// The audio placeholder of `Qwen3-ASR-0.6B`'s vocabulary, `<|audio_pad|>`.
@@ -66,8 +66,9 @@ pub struct Qwen3AsrConfig {
     /// The audio encoder.
     pub audio: Qwen3AsrAudioEncoderConfig,
 
-    /// The text model.
-    pub text: Qwen3ContractConfig,
+    /// The text model: a Qwen3, its QK-norm before the rotary embedding and
+    /// its head tied.
+    pub text: AttentionLmContractConfig,
 
     /// The token whose positions the audio frames take in a prompt.
     #[config(default = "QWEN3_ASR_AUDIO_TOKEN")]
@@ -297,9 +298,12 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        assert_meta,
-        cpu_device,
+    use crate::{
+        blocks::transformers::attention::csa::QkNormPlacement,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     /// A config non-default in every field, and the model built from it,
@@ -309,7 +313,10 @@ mod tests {
     fn test_meta() {
         let config = Qwen3AsrConfig::new(
             Qwen3AsrAudioEncoderConfig::new(16, 32, 4, 64, 1, 8),
-            Qwen3ContractConfig::new(50, 24, 1, 4, 2, 8, 48),
+            AttentionLmContractConfig::new(50, 24, 1, 4, 2, 8, 48)
+                .with_rope_theta(1_000_000.0)
+                .with_tied_head(true)
+                .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
         )
         .with_audio_token(7);
         let model: Qwen3Asr = config.init(&cpu_device());

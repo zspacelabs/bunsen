@@ -3,13 +3,16 @@
 use std::path::Path;
 
 use crate::{
-    blocks::transformers::models::language_decoder::LmSparseMoeConfig,
+    blocks::transformers::{
+        attention::csa::QkNormPlacement,
+        models::language_decoder::LmSparseMoeConfig,
+    },
     errors::{
         BunsenError,
         BunsenResult,
     },
     kits::{
-        language::generation::qwen3::Qwen3ContractConfig,
+        language::generation::attention_lm::AttentionLmContractConfig,
         support::transformers::interop::{
             TransformersConfigJson,
             TransformersDecoderSection,
@@ -19,7 +22,7 @@ use crate::{
     },
 };
 
-/// The [`Qwen3ContractConfig`] of a `transformers` `Qwen3ForCausalLM` or
+/// The [`AttentionLmContractConfig`] of a `transformers` `Qwen3ForCausalLM` or
 /// `Qwen3MoeForCausalLM` `config.json`: what a `transformers` repo's geometry
 /// is.
 ///
@@ -28,7 +31,7 @@ use crate::{
 ///
 /// # Errors
 /// As [`config_from_str`] and [`qwen3_config`].
-pub fn qwen3_config_from_str(json: &str) -> BunsenResult<Qwen3ContractConfig> {
+pub fn qwen3_config_from_str(json: &str) -> BunsenResult<AttentionLmContractConfig> {
     config_from_str(json, |t| qwen3_config(t, false))
 }
 
@@ -37,28 +40,30 @@ pub fn qwen3_config_from_str(json: &str) -> BunsenResult<Qwen3ContractConfig> {
 ///
 /// # Errors
 /// As [`config_from_path`] and [`qwen3_config`].
-pub fn qwen3_config_from_path(path: &Path) -> BunsenResult<Qwen3ContractConfig> {
+pub fn qwen3_config_from_path(path: &Path) -> BunsenResult<AttentionLmContractConfig> {
     config_from_path(path, |t| qwen3_config(t, false))
 }
 
-/// The [`Qwen3ContractConfig`] of a `transformers` Qwen3 text config: a whole
-/// `Qwen3ForCausalLM` `config.json`, or the `text_config` section of a model
-/// a Qwen3 is the text model of. `tie_default` is whether the head is tied
-/// when the section does not say.
+/// The [`AttentionLmContractConfig`] of a `transformers` Qwen3 text config: a
+/// whole `Qwen3ForCausalLM` `config.json`, or the `text_config` section of a
+/// model a Qwen3 is the text model of. `tie_default` is whether the head is
+/// tied when the section does not say.
 ///
 /// The sizes, the norm epsilon, the rotary base and scaling
 /// ([`TransformersConfigJson::rope`]: none as Qwen3 ships, or the `YaRN` its
 /// model cards turn on for long contexts), and whether the head is tied come
-/// from the section. What bunsen's model fixes is checked: `model_type`
-/// `qwen3` or `qwen3_moe`, `SiLU`, no attention bias, and no sliding window.
+/// from the section. Every Qwen3 normalizes its queries and keys per head
+/// before the rotary embedding ([`QkNormPlacement::BeforeRope`]), at the
+/// norm epsilon. What bunsen's model fixes is checked: `model_type` `qwen3`
+/// or `qwen3_moe`, `SiLU`, no attention bias, and no sliding window.
 ///
 /// A `qwen3_moe` section's experts are [`LmSparseMoeConfig`]'s:
 /// `num_experts` (as the published checkpoints write it; `transformers` 5
 /// writes its alias, `num_local_experts`), `num_experts_per_tok`,
 /// `moe_intermediate_size`, and `norm_topk_prob` at `transformers`' default
 /// (off) when absent; its sparse layers are
-/// [`sparse_step`](Qwen3ContractConfig::sparse_step) and
-/// [`dense_layers`](Qwen3ContractConfig::dense_layers)'s,
+/// [`sparse_step`](AttentionLmContractConfig::sparse_step) and
+/// [`dense_layers`](AttentionLmContractConfig::dense_layers)'s,
 /// `decoder_sparse_step` and `mlp_only_layers` at `transformers`' defaults
 /// (1, none) when absent.
 ///
@@ -70,7 +75,7 @@ pub fn qwen3_config_from_path(path: &Path) -> BunsenResult<Qwen3ContractConfig> 
 pub fn qwen3_config(
     t: &TransformersConfigJson,
     tie_default: bool,
-) -> BunsenResult<Qwen3ContractConfig> {
+) -> BunsenResult<AttentionLmContractConfig> {
     let (moe, sparse_step, dense_layers) = match t.str("model_type")? {
         "qwen3" => (None, 1, Vec::new()),
         "qwen3_moe" => (
@@ -100,7 +105,7 @@ pub fn qwen3_config(
     t.check_eq("attention_bias", d.attention_bias, false)?;
     t.check_eq("sliding_window", d.sliding_window, None)?;
     let (rope_theta, rope_scaling) = t.rope(None, None)?;
-    Ok(Qwen3ContractConfig::new(
+    Ok(AttentionLmContractConfig::new(
         t.usize("vocab_size")?,
         d.hidden_size,
         d.num_hidden_layers,
@@ -113,6 +118,7 @@ pub fn qwen3_config(
     .with_rope_theta(rope_theta)
     .with_rope_scaling(rope_scaling)
     .with_tied_head(t.bool_or("tie_word_embeddings", tie_default)?)
+    .with_qk_norm(Some(QkNormPlacement::BeforeRope))
     .with_moe(moe)
     .with_sparse_step(sparse_step)
     .with_dense_layers(dense_layers))

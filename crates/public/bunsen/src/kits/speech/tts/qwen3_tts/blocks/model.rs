@@ -117,8 +117,9 @@ mod tests {
 
     use super::*;
     use crate::{
+        blocks::transformers::attention::csa::QkNormPlacement,
         kits::{
-            language::generation::qwen3::Qwen3ContractConfig,
+            language::generation::attention_lm::AttentionLmContractConfig,
             speech::tts::qwen3_tts::blocks::release_text_projection,
         },
         support::testing::{
@@ -135,13 +136,23 @@ mod tests {
     fn test_model_meta() {
         let config = Qwen3TtsModelConfig::new(
             Qwen3TtsTalkerConfig::new(
-                Qwen3ContractConfig::new(11, 8, 1, 2, 1, 4, 12),
+                AttentionLmContractConfig::new(11, 8, 1, 2, 1, 4, 12)
+                    .with_rope_theta(1_000_000.0)
+                    .with_tied_head(true)
+                    .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
                 13,
                 6,
                 release_text_projection(6, 8),
                 4,
             ),
-            Qwen3TtsCodePredictorConfig::new(Qwen3ContractConfig::new(7, 4, 1, 2, 1, 2, 6), 8, 3),
+            Qwen3TtsCodePredictorConfig::new(
+                AttentionLmContractConfig::new(7, 4, 1, 2, 1, 2, 6)
+                    .with_rope_theta(1_000_000.0)
+                    .with_tied_head(true)
+                    .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
+                8,
+                3,
+            ),
         );
         let model: Qwen3TtsModel = config.init(&cpu_device());
         assert_meta!([config, model] => { d_model: 8, code_groups: 4, control_rows: 4 });

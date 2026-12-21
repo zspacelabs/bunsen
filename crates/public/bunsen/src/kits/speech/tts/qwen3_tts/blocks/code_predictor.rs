@@ -9,7 +9,7 @@ use crate::{
     },
     burner::module::ToStructureConfig,
     errors::BunsenResult,
-    kits::language::generation::qwen3::Qwen3ContractConfig,
+    kits::language::generation::attention_lm::AttentionLmContractConfig,
 };
 
 /// Config for Qwen3-TTS's code predictor: a Qwen3 stack (QK-norm before the
@@ -23,9 +23,10 @@ use crate::{
 #[derive(Config, Debug)]
 pub struct Qwen3TtsCodePredictorConfig {
     /// The stack's geometry; its `n_vocab` is the codes per codebook. Only
-    /// the stack is built from it: the tables and heads are the depth
-    /// decoder's own.
-    pub lm: Qwen3ContractConfig,
+    /// the stack is built from it
+    /// ([`dense_stack`](AttentionLmContractConfig::dense_stack)): the tables
+    /// and heads are the depth decoder's own.
+    pub lm: AttentionLmContractConfig,
 
     /// The talker's width: the rows the predictor is given, and its tables'.
     pub talker_width: usize,
@@ -71,7 +72,10 @@ mod tests {
 
     use super::*;
     use crate::{
-        blocks::transformers::decoders::depth::DepthDecoder,
+        blocks::transformers::{
+            attention::csa::QkNormPlacement,
+            decoders::depth::DepthDecoder,
+        },
         burner::module::ModuleInit,
         support::testing::{
             assert_meta,
@@ -86,7 +90,10 @@ mod tests {
     fn test_lowering_agrees() {
         let device = cpu_device();
         let config = Qwen3TtsCodePredictorConfig::new(
-            Qwen3ContractConfig::new(11, 8, 2, 2, 1, 4, 16),
+            AttentionLmContractConfig::new(11, 8, 2, 2, 1, 4, 16)
+                .with_rope_theta(1_000_000.0)
+                .with_tied_head(true)
+                .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
             12,
             3,
         );

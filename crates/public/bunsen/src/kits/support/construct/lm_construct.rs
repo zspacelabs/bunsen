@@ -167,7 +167,7 @@ mod tests {
     use crate::{
         blocks::transformers::models::language_decoder::LmDecoderModel,
         burner::module::ModuleInit,
-        kits::language::generation::qwen3::Qwen3ContractConfig,
+        kits::language::generation::attention_lm::AttentionLmContractConfig,
         support::testing::cpu_device,
     };
 
@@ -177,7 +177,7 @@ mod tests {
     #[serial]
     fn test_files_by_key() {
         let model: LmDecoderModel =
-            Qwen3ContractConfig::new(40, 12, 1, 3, 1, 6, 20).init(&cpu_device());
+            AttentionLmContractConfig::new(40, 12, 1, 3, 1, 6, 20).init(&cpu_device());
         let bundle = LmConstruct::new(model)
             .with_max_positions(Some(512))
             .with_file(TOKENIZER, "/x/tokenizer.json");

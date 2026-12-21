@@ -59,8 +59,8 @@ fermion:
           n_kv_heads: 8
           n_layers: 28
           n_vocab: 151936
+          qk_norm: BeforeRope
           qk_norm_eps: null
-          qk_norm_placement: BeforeRope
           rms_eps: 1.0e-6
           rope_scaling: None
           rope_theta: 1000000.0
@@ -124,8 +124,8 @@ fermion:
           n_kv_heads: 8
           n_layers: 28
           n_vocab: 151936
+          qk_norm: BeforeRope
           qk_norm_eps: null
-          qk_norm_placement: BeforeRope
           rms_eps: 1.0e-6
           rope_scaling: None
           rope_theta: 1000000.0
@@ -189,8 +189,8 @@ fermion:
           n_kv_heads: 8
           n_layers: 28
           n_vocab: 151936
+          qk_norm: BeforeRope
           qk_norm_eps: null
-          qk_norm_placement: BeforeRope
           rms_eps: 1.0e-6
           rope_scaling: None
           rope_theta: 1000000.0
