@@ -57,6 +57,17 @@ release_always = false
 name = "bunsen"
 release = true
 version_group = "bunsen"
+# The semver check's features: every feature the published release also has,
+# but `cuda`. cargo-semver-checks builds each crate unlocked, and `cuda` reaches
+# LLVM (`cubecl-cuda` -> `cubecl-llvm` -> `pliron-llvm` -> `llvm-sys`), which
+# needs an LLVM install and breaks with `llvm-sys`'s own releases (231.0.6 failed
+# every check from 2026-12-15). A feature newer than the release has no baseline
+# to compare; add it here once it is published.
+semver_check_features = [[
+    "audio", "audit", "cache", "default", "fetch", "flex", "images", "indicatif", "kits",
+    "metal", "reflection", "sims", "speech", "std", "store", "testing", "tokenizer", "train",
+    "vulkan", "wgpu", "zyphra-textnorm",
+]]
 
 [[package]]
 name = "bunsen-errors"
@@ -97,8 +108,14 @@ version_group = "bunsen"
 name = "bunsen-app"
 release = true
 version_group = "bunsen"
+# As `bunsen`'s: every published feature but `cuda`.
+semver_check_features = [["metal", "tui", "vulkan", "wgpu"]]
 
 [[package]]
 name = "bunsen-tool"
 release = true
 version_group = "bunsen"
+# As `bunsen`'s: every published feature but `cuda`.
+semver_check_features = [[
+    "default", "live", "metal", "mqtt", "speech", "vulkan", "webhook", "wgpu",
+]]
