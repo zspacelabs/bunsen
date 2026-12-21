@@ -3,7 +3,8 @@
 //!
 //! - [`LanguageCommandGroup`]: `language <chat|generate|decide|probe>`.
 //!   - [`chat`]: `language chat <run|repl|list|fetch>`, chat with a Qwen3,
-//!     Qwen3.5, Gemma, Llama, nanochat or `OLMoE` checkpoint
+//!     Qwen3.5, Gemma, Llama, Llama 3.2 Vision (text only), nanochat or `OLMoE`
+//!     checkpoint
 //!     ([`LanguageChatCommandGroup`](chat::LanguageChatCommandGroup)).
 //!   - [`generate`]: `language generate <run|list|fetch>`, a text continued by
 //!     a base model

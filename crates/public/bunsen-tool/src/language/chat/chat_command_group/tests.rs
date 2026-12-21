@@ -22,6 +22,8 @@ fn test_family_and_thinking_flags() {
     assert!(parse(&["repl", "--no-think"]).is_ok());
     assert!(parse(&["list", "--family", "olmo", "--urls"]).is_ok());
     assert!(parse(&["fetch", "--family", "llama", "a"]).is_ok());
+    assert!(parse(&["list", "--family", "mllama"]).is_ok());
+    assert!(parse(&["run", "--family", "mllama", "hi"]).is_ok());
     assert!(parse(&["run", "--family", "phi", "hi"]).is_err());
     assert!(parse(&["family", "qwen3", "run", "hi"]).is_err());
     assert!(parse(&["chat"]).is_err(), "the conversation is `repl`");

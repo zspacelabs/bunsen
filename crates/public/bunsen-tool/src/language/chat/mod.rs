@@ -2,7 +2,8 @@
 //! loaded by whichever kit builds it: Qwen3, Llama and `OLMoE`
 //! ([`bunsen::kits::language::generation::attention_lm`]), Qwen3.5
 //! ([`bunsen::kits::language::generation::hybrid_lm`]), Gemma
-//! ([`bunsen::kits::language::generation::gemma`]) or nanochat
+//! ([`bunsen::kits::language::generation::gemma`]), Llama 3.2 Vision, text
+//! only ([`bunsen::kits::language::generation::mllama`]), or nanochat
 //! ([`bunsen::kits::language::generation::nanochat`]): what turns a
 //! conversation into the ids the model reads and its ids back into text, and
 //! the driver that holds a conversation in the model's decode state.
@@ -21,9 +22,10 @@
 //!   with an output's length and its KV cache, as chat and generate take them.
 //! - Every family's tokenizer is a
 //!   [`BunsenTokenizer`](bunsen::kits::support::tokens::BunsenTokenizer):
-//!   Qwen3's, Qwen3.5's, Gemma's, Llama's and `OLMoE`'s from their
-//!   `tokenizer.json`, nanochat's from its `tokenizer.pkl`; a chat holds it as
-//!   a [`Tokenizer`](bunsen::kits::support::tokens::Tokenizer).
+//!   Qwen3's, Qwen3.5's, Gemma's, Llama's (Llama 3.2 Vision's too) and
+//!   `OLMoE`'s from their `tokenizer.json`, nanochat's from its
+//!   `tokenizer.pkl`; a chat holds it as a
+//!   [`Tokenizer`](bunsen::kits::support::tokens::Tokenizer).
 //! - [`ChatTemplate`] and [`ChatMessage`]: a checkpoint's chat template, a
 //!   conversation rendered as `transformers` renders it.
 //! - [`NanoChatLayout`]: a nanochat checkpoint's chat, through its tokenizer,
@@ -36,8 +38,9 @@
 //!
 //! `bunsen-tool language chat` runs them. Its `list`, `fetch`, `run` and
 //! `repl` take a checkpoint of any family by its name, or with `--family`
-//! (`qwen3`, `qwen3_5`, `gemma`, `llama`, `nanochat`, `olmo`) one family's,
-//! its own default by default:
+//! (`qwen3`, `qwen3_5`, `gemma`, `llama`, `nanochat`, `olmo`, `mllama`) one
+//! family's, its own default by default. A Llama 3.2 Vision (`mllama`) chats
+//! in text: no command gives it an image.
 //!
 //! ```text
 //! bunsen-tool language chat list
@@ -46,6 +49,7 @@
 //! bunsen-tool language chat repl --device wgpu --model qwen3-4b-instruct-2507 --stats
 //! bunsen-tool language chat list --family nanochat --urls
 //! bunsen-tool language chat repl --family nanochat --device cuda
+//! bunsen-tool language chat run --family mllama --device cuda "What is the capital of France?"
 //! ```
 
 mod backend;

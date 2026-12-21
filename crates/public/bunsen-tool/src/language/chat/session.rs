@@ -418,23 +418,51 @@ mod tests {
         },
         burner::module::ModuleInit,
         kits::{
-            language::generation::attention_lm::{
-                AttentionLmConstruct,
-                AttentionLmContractConfig,
-                TOKENIZER,
-                TOKENIZER_CONFIG,
+            language::generation::{
+                attention_lm::{
+                    AttentionLmConstruct,
+                    AttentionLmContractConfig,
+                    TOKENIZER,
+                    TOKENIZER_CONFIG,
+                },
+                mllama::{
+                    MllamaConstruct,
+                    blocks::{
+                        Mllama,
+                        MllamaConfig,
+                        MllamaVisionConfig,
+                    },
+                },
             },
-            support::tokens::testing::toy_byte_level_json,
+            support::{
+                construct::{
+                    LmConstruct,
+                    LmPolicy,
+                },
+                model_config::{
+                    ChatTemplateSource,
+                    MessageContent,
+                },
+                tokens::testing::toy_byte_level_json,
+            },
         },
         support::testing::cpu_device,
     };
 
     use super::*;
 
-    /// A chat over an untrained toy Qwen3, with the toy tokenizer, a `ChatML`
-    /// template, and greedy defaults, its files in `dir`.
-    fn toy_chat(dir: &std::path::Path) -> Arc<ChatModel> {
-        let template = "{%- for m in messages %}{{- '<|im_start|>' + m.role + '\\n' + m.content + '<|im_end|>\\n' }}{%- endfor %}{%- if add_generation_prompt %}{{- '<|im_start|>assistant\\n' }}{%- endif %}";
+    /// A chat over `construct`, an untrained toy, with the toy tokenizer,
+    /// `template` (reading each message's content as `content` says) and
+    /// greedy defaults, its files in `dir`.
+    fn toy_chat_over<M>(
+        construct: LmConstruct<M>,
+        template: &str,
+        content: MessageContent,
+        dir: &std::path::Path,
+    ) -> Arc<ChatModel>
+    where
+        LmConstruct<M>: DynCachedLm + 'static,
+    {
         let files = [
             (TOKENIZER, "tokenizer.json", toy_byte_level_json()),
             (
@@ -443,27 +471,20 @@ mod tests {
                 serde_json::json!({ "chat_template": template }).to_string(),
             ),
         ];
-        let device = cpu_device();
-        let model: LmDecoderModel = AttentionLmContractConfig::new(310, 12, 2, 3, 1, 6, 20)
-            .with_rope_theta(1_000_000.0)
-            .with_tied_head(true)
-            .with_qk_norm(Some(QkNormPlacement::BeforeRope))
-            .init(&device);
         // Greedy, stopping at 301, the template its `tokenizer_config.json`'s:
         // what a `generation_config.json` of `{"eos_token_id": 301}` and the
         // `chat_template` probe find.
-        let policy = bunsen::kits::support::construct::LmPolicy {
+        let policy = LmPolicy {
             generation: GenerationPolicy {
                 stop_ids: vec![301],
-                chat_template: Some(
-                    bunsen::kits::support::model_config::ChatTemplateSource::File {
-                        file: TOKENIZER_CONFIG.to_string(),
-                    },
-                ),
+                chat_template: Some(ChatTemplateSource::File {
+                    file: TOKENIZER_CONFIG.to_string(),
+                }),
+                message_content: content,
                 ..Default::default()
             },
         };
-        let mut bundle = AttentionLmConstruct::new(model)
+        let mut bundle = construct
             .with_max_positions(Some(256))
             .with_policy(policy, Default::default());
         for (key, name, body) in files {
@@ -472,6 +493,47 @@ mod tests {
             bundle = bundle.with_file(key, path);
         }
         Arc::new(ChatModel::try_with_template(Arc::new(bundle)).unwrap())
+    }
+
+    /// A chat over an untrained toy Qwen3, with a `ChatML` template, its
+    /// files in `dir` ([`toy_chat_over`]).
+    fn toy_chat(dir: &std::path::Path) -> Arc<ChatModel> {
+        let template = "{%- for m in messages %}{{- '<|im_start|>' + m.role + '\\n' + m.content + '<|im_end|>\\n' }}{%- endfor %}{%- if add_generation_prompt %}{{- '<|im_start|>assistant\\n' }}{%- endif %}";
+        let device = cpu_device();
+        let model: LmDecoderModel = AttentionLmContractConfig::new(310, 12, 2, 3, 1, 6, 20)
+            .with_rope_theta(1_000_000.0)
+            .with_tied_head(true)
+            .with_qk_norm(Some(QkNormPlacement::BeforeRope))
+            .init(&device);
+        toy_chat_over(
+            AttentionLmConstruct::new(model),
+            template,
+            MessageContent::Text,
+            dir,
+        )
+    }
+
+    /// A chat over an untrained toy Mllama (Llama 3.2 Vision), text only:
+    /// cross-attention layers 1 and 3 of 5, the image token the first
+    /// embedding row past the toy vocabulary, and a template shaped as the
+    /// Vision Instruct model's, reading each message's content as parts; its
+    /// files in `dir` ([`toy_chat_over`]).
+    fn toy_mllama_chat(dir: &std::path::Path) -> Arc<ChatModel> {
+        let template = "{%- for message in messages %}{{- '<|start_header_id|>' + message['role'] + '<|end_header_id|>\\n\\n' }}{%- for content in message['content'] %}{%- if content['type'] == 'image' %}{{- '<|image|>' }}{%- elif content['type'] == 'text' %}{{- content['text'] }}{%- endif %}{%- endfor %}{{- '<|eot_id|>' }}{%- endfor %}{%- if add_generation_prompt %}{{- '<|start_header_id|>assistant<|end_header_id|>\\n\\n' }}{%- endif %}";
+        let device = cpu_device();
+        let model: Mllama = MllamaConfig::new(
+            MllamaVisionConfig::new(16, 2, 32, 4, 2, 28, 14, vec![1, 3]),
+            AttentionLmContractConfig::new(310, 24, 5, 4, 2, 6, 48),
+            vec![1, 3],
+            310,
+        )
+        .init(&device);
+        toy_chat_over(
+            MllamaConstruct::new(model),
+            template,
+            MessageContent::Parts,
+            dir,
+        )
     }
 
     /// Two turns: each reply streams as it is decoded, joins the
@@ -495,6 +557,42 @@ mod tests {
         assert!(!first.ids.is_empty() && first.ids.len() <= 6);
         assert_eq!(session.messages().len(), 2);
 
+        let second = session.send("again", &mut |_| {}).unwrap();
+        assert!(
+            second.prefilled_tokens < second.prompt_tokens,
+            "{} of {} prefilled",
+            second.prefilled_tokens,
+            second.prompt_tokens
+        );
+        assert_eq!(session.messages().len(), 4);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A text-only chat with a Llama 3.2 Vision (`--family mllama`), as
+    /// with the other families: two turns, each reply joining the
+    /// conversation, the second prefilling only what the cache does not
+    /// hold.
+    #[test]
+    fn test_a_mllama_chats_text_only() {
+        let dir =
+            std::env::temp_dir().join(format!("bunsen-tool-chat-mllama-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let chat = toy_mllama_chat(&dir);
+        // The template reads the text part: a string would render no text.
+        let backend = chat.backend();
+        let prompt = backend.render(&[ChatMessage::user("hello")], None).unwrap();
+        let text = backend.tokenizer().detokenize(&prompt).unwrap();
+        assert!(
+            text.contains("user<|end_header_id|>\n\nhello<|eot_id|>"),
+            "{text}"
+        );
+        let config = ChatSessionConfig::new().with_max_new_tokens(6);
+        let mut session = chat.session(config, &cpu_device());
+        assert_eq!(session.context(), 256);
+
+        let first = session.send("hello", &mut |_| {}).unwrap();
+        assert_eq!(first.prefilled_tokens, first.prompt_tokens, "a cold cache");
+        assert!(!first.ids.is_empty() && first.ids.len() <= 6);
         let second = session.send("again", &mut |_| {}).unwrap();
         assert!(
             second.prefilled_tokens < second.prompt_tokens,

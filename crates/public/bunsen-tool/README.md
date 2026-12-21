@@ -2772,6 +2772,19 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
   steps are its revisions.
 
+# contract: mllama-lm
+# A Llama 3.2 Vision model, as transformers lays it out
+# (`MllamaForConditionalGeneration`): its geometry from `config.json`.
+# publisher: meta - Meta, Llama's authors.
+
+* meta/mllama/llama-3.2-11b-vision: [21.30 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 11B Vision: the pretrained model, images (448-pixel tiles) and
+  text in, text out.
+
+* meta/mllama/llama-3.2-11b-vision-instruct: [21.35 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 11B Vision Instruct: dialogue about images (560-pixel tiles)
+  and text.
+
 # bunsen-tool language generate ...
 # Text Continuation
 
@@ -3053,6 +3066,19 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; {thinking: no-thinking}]
   OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
   steps are its revisions.
+
+# contract: mllama-lm
+# A Llama 3.2 Vision model, as transformers lays it out
+# (`MllamaForConditionalGeneration`): its geometry from `config.json`.
+# publisher: meta - Meta, Llama's authors.
+
+* meta/mllama/llama-3.2-11b-vision: [21.30 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 11B Vision: the pretrained model, images (448-pixel tiles) and
+  text in, text out.
+
+* meta/mllama/llama-3.2-11b-vision-instruct: [21.35 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 11B Vision Instruct: dialogue about images (560-pixel tiles)
+  and text.
 
 # bunsen-tool language decide ...
 # Typed Decisions
@@ -3417,7 +3443,7 @@ bunsen-tool speech speak run --voice-reference ada.voice-ref -o out.wav "..."   
 A stock voice's name wins over a voice file's: name a cloned voice so that it differs from the model's (`speech speak
 voices`).
 
-## language chat: Qwen3, Qwen3.5, Gemma, Llama, nanochat and OLMoE
+## language chat: Qwen3, Qwen3.5, Gemma, Llama, Llama 3.2 Vision, nanochat and OLMoE
 
 ```sh
 bunsen-tool language chat run --no-think "What is the capital of France?"
@@ -3425,11 +3451,13 @@ bunsen-tool language chat repl --model qwen3-4b-instruct-2507 --stats
 bunsen-tool language chat run --model gemma-3-270m-it "What is the capital of France?"
 bunsen-tool language chat run --family nanochat "What is the capital of France?"
 bunsen-tool language chat run --family olmo --device cuda "What is the capital of France?"
+bunsen-tool language chat run --family mllama --device cuda "What is the capital of France?"
 ```
 
 `run` answers one prompt; `repl` holds a conversation, prefilling only what the KV cache does not already hold;
-`--family` chooses among one family's checkpoints, its default by default. The
-chat driver is also a library, [`bunsen_tool::language::chat`](https://docs.rs/bunsen-tool/latest/bunsen_tool/language/chat/).
+`--family` chooses among one family's checkpoints, its default by default. A Llama 3.2 Vision (`--family mllama`) chats
+in text alone: no command gives it an image. The chat driver is also a library,
+[`bunsen_tool::language::chat`](https://docs.rs/bunsen-tool/latest/bunsen_tool/language/chat/).
 
 ## language generate: a text continued by a base model
 
@@ -3442,10 +3470,11 @@ bunsen-tool language generate run --model olmoe-1b-7b-0924@step10000-tokens41B -
 
 A base model has no chat template: `language generate run` encodes the prompt as the model's tokenizer does a document
 (its BOS, for a Llama) and streams the continuation, until a stop token or `--max-new-tokens`. Any text family's
-checkpoint runs (Olmicro by default; an OLMoE, a Llama, Qwen or Gemma); a row's training checkpoints are its revisions,
-`row@revision` (`bunsen-tool catalog revisions allenai/olmicro/olmicro-275m-base` lists them). `language generate list`
-and `fetch` are the checkpoints that continue text, `--family` one family's. It decodes as chat does: the sampling
-flags, `--stats`, `--context` and `--kv-storage`.
+checkpoint runs (Olmicro by default; an OLMoE, a Llama, Qwen or Gemma; a Llama 3.2 Vision, its text alone); a row's
+training checkpoints are its revisions, `row@revision`
+(`bunsen-tool catalog revisions allenai/olmicro/olmicro-275m-base` lists them). `language generate list` and `fetch` are
+the checkpoints that continue text, `--family` one family's. It decodes as chat does: the sampling flags, `--stats`,
+`--context` and `--kv-storage`.
 
 ## language decide: typed questions answered by Laya
 

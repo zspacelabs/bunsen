@@ -47,7 +47,8 @@ use clap::{
 /// computes their features, finds the objects in them, labels their pixels and
 /// estimates their depth; `bunsen-tool video` estimates the depth of a
 /// video's frames, or shows a camera's as it captures; `bunsen-tool language`
-/// chats with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or `OLMoE` checkpoint,
+/// chats with a Qwen3, Qwen3.5, Gemma, Llama, Llama 3.2 Vision (text only),
+/// nanochat or `OLMoE` checkpoint,
 /// continues a text with a base model, and answers typed questions about a
 /// context with a Laya decision model; `bunsen-tool speech` transcribes speech,
 /// by preset or by model family, says who spoke when, and speaks a text with
