@@ -25,6 +25,7 @@ use crate::{
     blocks::transformers::{
         attention::cross_attention::CrossSides,
         decoders::stack::DecoderStackCache,
+        models::language_decoder::LmDecoderOps,
     },
     kits::{
         language::generation::driver::{
@@ -300,6 +301,8 @@ impl CachedLm for Mllama {
 
 #[cfg(test)]
 mod tests {
+    use alloc::sync::Arc;
+
     use burn::tensor::{
         Distribution,
         TensorData,
@@ -308,16 +311,21 @@ mod tests {
 
     use super::*;
     use crate::{
+        blocks::transformers::models::language_decoder::LmDecoderMeta,
         burner::module::ModuleInit,
         kits::{
             language::generation::{
                 attention_lm::AttentionLmContractConfig,
+                driver::DynCachedLm,
                 mllama::blocks::{
                     MllamaConfig,
                     MllamaVisionConfig,
                 },
             },
-            support::decoding::CachedStep,
+            support::{
+                construct::LmConstruct,
+                decoding::CachedStep,
+            },
         },
         support::testing::{
             assert_tensors_close,
@@ -328,14 +336,23 @@ mod tests {
 
     const IMAGE: i64 = 64;
 
+    /// A toy Mllama whose cross-attention layers' gates are open (`0.5`, not
+    /// the initial `0`, at which a cross layer is the identity), so its
+    /// images reach the logits.
     fn model(device: &Device) -> Mllama {
-        MllamaConfig::new(
+        let config = MllamaConfig::new(
             MllamaVisionConfig::new(16, 2, 32, 4, 2, 28, 14, vec![1, 3]),
             AttentionLmContractConfig::new(64, 24, 5, 4, 2, 6, 48),
             vec![1, 3],
             IMAGE as usize,
-        )
-        .init(device)
+        );
+        let mut text = config.try_text_structure().unwrap();
+        for &i in &config.cross_layers {
+            text.decoder.stack.layers[i].tanh_gate = Some(0.5);
+        }
+        let mut model: Mllama = config.init(device);
+        model.language_model = text.init(device);
+        model
     }
 
     /// One image of `tiles` tiles (of 4), its pixels by `seed`.
@@ -469,5 +486,149 @@ mod tests {
             &expected.slice_dim(0, ids.len() - 1..ids.len()),
             Tolerance::rel_abs(1e-4, 1e-5),
         );
+    }
+
+    /// The greedy token after `logits`, `[1, n_logits]`.
+    fn greedy(logits: &Tensor<2>) -> i64 {
+        logits.clone().argmax(1).into_scalar::<i64>()
+    }
+
+    /// What a greedy decode of `turns` yields: each turn rewinds onto the
+    /// conversation so far and the turn's ids, prefills what is left, then
+    /// steps `steps` greedy tokens. Every logits row, and every token
+    /// chosen.
+    struct Decoded {
+        logits: Vec<TensorData>,
+        tokens: Vec<i64>,
+        prefilled: Vec<usize>,
+    }
+
+    /// The steps of a turn.
+    const STEPS: usize = 3;
+
+    /// The positions a decode holds.
+    const POSITIONS: usize = 32;
+
+    /// [`Decoded`] through the model's own [`CachedLm`], `images` given to
+    /// its state.
+    fn decode_typed(
+        model: &Mllama,
+        images: Option<(Vec<u64>, MllamaImageInputs)>,
+        turns: &[&[i64]],
+        device: &Device,
+    ) -> Decoded {
+        let mut state = model.decode_state(1, POSITIONS, KVCacheStorage::Auto, device);
+        if images.is_some() {
+            model.set_images(&mut state, images);
+        }
+        let mut history = CachedHistory::new();
+        let mut out = Decoded {
+            logits: Vec::new(),
+            tokens: Vec::new(),
+            prefilled: Vec::new(),
+        };
+        let mut pending: Vec<i64> = Vec::new();
+        for turn in turns {
+            let next = [history.tokens(), &pending, turn].concat();
+            let todo = CachedLm::rewind(model, &mut history, &mut state, &next, device);
+            out.prefilled.push(todo.len());
+            let mut logits = model.prefill_ids(row(todo, device), &mut state);
+            history.extend(todo);
+            for _ in 0..STEPS {
+                let token = greedy(&logits);
+                out.logits.push(logits.into_data());
+                out.tokens.push(token);
+                logits = model.step(row(&[token], device), &mut state);
+                history.extend(&[token]);
+            }
+            let token = greedy(&logits);
+            out.logits.push(logits.into_data());
+            out.tokens.push(token);
+            pending = vec![token];
+        }
+        out
+    }
+
+    /// [`Decoded`] through `lm` as a [`DynCachedLm`], `images` given to its
+    /// boxed state ([`DynLmState::state_mut`](crate::kits::language::generation::driver::DynLmState::state_mut))
+    /// by `model`, the Mllama inside it.
+    fn decode_dyn(
+        lm: &dyn DynCachedLm,
+        model: &Mllama,
+        images: Option<(Vec<u64>, MllamaImageInputs)>,
+        turns: &[&[i64]],
+        device: &Device,
+    ) -> Decoded {
+        let mut state = DynCachedLm::decode_state(lm, 1, POSITIONS, KVCacheStorage::Auto, device);
+        if images.is_some() {
+            model.set_images(state.state_mut(), images);
+        }
+        let mut history = CachedHistory::new();
+        let mut out = Decoded {
+            logits: Vec::new(),
+            tokens: Vec::new(),
+            prefilled: Vec::new(),
+        };
+        let mut pending: Vec<i64> = Vec::new();
+        for turn in turns {
+            let next = [history.tokens(), &pending, turn].concat();
+            let todo = DynCachedLm::rewind(lm, &mut history, &mut state, &next, device);
+            out.prefilled.push(todo.len());
+            let mut logits = DynCachedLm::prefill_ids(lm, row(todo, device), &mut state);
+            history.extend(todo);
+            for _ in 0..STEPS {
+                let token = greedy(&logits);
+                out.logits.push(logits.into_data());
+                out.tokens.push(token);
+                logits = DynCachedLm::step(lm, row(&[token], device), &mut state);
+                history.extend(&[token]);
+            }
+            let token = greedy(&logits);
+            out.logits.push(logits.into_data());
+            out.tokens.push(token);
+            pending = vec![token];
+        }
+        out
+    }
+
+    /// An [`Mllama`] held as an `Arc<dyn DynCachedLm>` (an
+    /// [`LmConstruct`] of it, as the kit table loads one) decodes as its own
+    /// [`CachedLm`] does, bit for bit: two turns text-only, and two turns
+    /// with an image set on the boxed state; the second turn prefills only
+    /// what follows the first. Its meta is the text decoder's.
+    #[test]
+    fn test_as_a_dyn_cached_lm() {
+        let device = cpu_device();
+        let construct = Arc::new(LmConstruct::new(model(&device)));
+        let lm: Arc<dyn DynCachedLm> = construct.clone();
+        let model = &construct.model;
+        assert_eq!((lm.n_logits(), model.n_vocab()), (64, 72));
+        assert_eq!(lm.float_dtype(), model.language_model.float_dtype());
+
+        let cases: [(&[&[i64]], Option<u64>); 2] = [
+            (&[&[1, 2, 3, 4, 5], &[6, 7]], None),
+            (&[&[1, 2, IMAGE, 5, 6], &[8, 9]], Some(3)),
+        ];
+        for (turns, seed) in cases {
+            let images = || seed.map(|seed| (vec![seed], image(seed, 2, &device)));
+            let typed = decode_typed(model, images(), turns, &device);
+            let erased = decode_dyn(lm.as_ref(), model, images(), turns, &device);
+            if seed.is_some() {
+                // The image reaches the logits.
+                let blind = decode_dyn(lm.as_ref(), model, None, turns, &device);
+                assert_ne!(blind.logits[0], erased.logits[0]);
+            }
+            assert_eq!(erased.tokens, typed.tokens, "{seed:?}");
+            assert_eq!(erased.prefilled, typed.prefilled, "{seed:?}");
+            assert_eq!(
+                typed.prefilled,
+                [turns[0].len(), 1 + turns[1].len()],
+                "{seed:?}"
+            );
+            assert_eq!(erased.logits.len(), typed.logits.len());
+            for (got, want) in erased.logits.iter().zip(&typed.logits) {
+                assert_eq!(got, want, "{seed:?}");
+            }
+        }
     }
 }

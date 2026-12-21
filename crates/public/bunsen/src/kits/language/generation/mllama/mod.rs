@@ -23,10 +23,17 @@
 //!   [`MllamaDecodeState`](decode::MllamaDecodeState): the images set once
 //!   ([`Mllama::set_images`](blocks::Mllama::set_images)), a prompt prefilled,
 //!   then a token at a time, as a
-//!   [`CachedLm`](crate::kits::language::generation::driver::CachedLm).
+//!   [`CachedLm`](crate::kits::language::generation::driver::CachedLm), and so,
+//!   loaded, a [`DynCachedLm`](crate::kits::language::generation::driver::DynCachedLm):
+//!   the [`Mllama`](blocks::Mllama) is its text decoder's
+//!   [`LmDecoderMeta`](crate::blocks::transformers::models::language_decoder::LmDecoderMeta)
+//!   and [`LmDecoderOps`](crate::blocks::transformers::models::language_decoder::LmDecoderOps).
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
 //!   Llama 3.2 11B Vision and its Instruct model (the default), and the factory
-//!   that loads one into an [`MllamaConstruct`].
+//!   that loads one into an [`MllamaConstruct`]; an entry of the language model
+//!   kits' table
+//!   ([`lm_kit_factories`](crate::kits::language::generation::pretrained::lm_kit_factories)),
+//!   for `MllamaForConditionalGeneration`.
 
 pub mod blocks;
 pub mod decode;

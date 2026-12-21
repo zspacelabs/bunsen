@@ -1,7 +1,10 @@
 pub(crate) use std::collections::BTreeMap;
 
 pub(crate) use bunsen::{
-    blocks::transformers::attention::cross_attention::CrossSides,
+    blocks::transformers::{
+        attention::cross_attention::CrossSides,
+        models::language_decoder::LmDecoderOps,
+    },
     burner::module::ModuleInit,
     data::formats::LoadPolicy,
     kits::language::generation::mllama::{

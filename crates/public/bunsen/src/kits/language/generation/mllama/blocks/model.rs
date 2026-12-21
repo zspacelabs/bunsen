@@ -18,7 +18,10 @@ use burn::{
         Bool,
         Int,
     },
-    tensor::Device,
+    tensor::{
+        DType,
+        Device,
+    },
 };
 
 use super::{
@@ -44,6 +47,7 @@ use crate::{
             models::language_decoder::{
                 LmDecoderMeta,
                 LmDecoderModel,
+                LmDecoderOps,
                 LmDecoderStructureConfig,
             },
         },
@@ -296,10 +300,65 @@ impl Mllama {
             },
         )
     }
+}
 
-    /// The logits over the vocabulary (the image token and the rows past it
-    /// excluded).
-    pub fn logits(
+/// Its text decoder's meta: [`n_vocab`](LmDecoderMeta::n_vocab) is the
+/// embedding's rows, [`MLLAMA_EXTRA_EMBEDDINGS`] past the vocabulary, and
+/// [`n_logits`](LmDecoderMeta::n_logits) the head's, the vocabulary's.
+impl LmDecoderMeta for Mllama {
+    fn n_vocab(&self) -> usize {
+        self.language_model.n_vocab()
+    }
+
+    fn n_logits(&self) -> usize {
+        self.language_model.n_logits()
+    }
+
+    fn d_model(&self) -> usize {
+        self.language_model.d_model()
+    }
+
+    fn n_layers(&self) -> usize {
+        self.language_model.n_layers()
+    }
+
+    fn n_kv_heads(&self) -> usize {
+        self.language_model.n_kv_heads()
+    }
+
+    fn head_dim(&self) -> usize {
+        self.language_model.head_dim()
+    }
+}
+
+/// Its text decoder's call API that says nothing of the forward: the token
+/// embedding, the head (the logits over the vocabulary, the image token and
+/// the rows past it excluded), the rotary tables and the dtype. An
+/// [`Mllama`]'s forward is its own
+/// ([`forward_hidden`](Mllama::forward_hidden), with the image tokens beside
+/// the stack's input), so it is not an
+/// [`LmPlainStackOps`](crate::blocks::transformers::models::language_decoder::LmPlainStackOps).
+impl LmDecoderOps for Mllama {
+    fn float_dtype(&self) -> DType {
+        self.language_model.float_dtype()
+    }
+
+    fn rotary(
+        &self,
+        seq_len: usize,
+        device: &Device,
+    ) -> RotarySet {
+        self.language_model.rotary(seq_len, device)
+    }
+
+    fn embed(
+        &self,
+        tokens: Tensor<2, Int>,
+    ) -> Tensor<3> {
+        self.language_model.embed(tokens)
+    }
+
+    fn logits(
         &self,
         hidden: Tensor<3>,
     ) -> Tensor<3> {

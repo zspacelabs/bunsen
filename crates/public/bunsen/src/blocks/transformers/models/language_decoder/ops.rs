@@ -32,7 +32,8 @@ use crate::blocks::transformers::{
 ///
 /// ## Discussion
 ///
-/// nanochat's model, with inputs beside the stack's, implements it by hand.
+/// nanochat's model and Mllama's, with inputs beside the stack's (nanochat's
+/// smear, Mllama's image tokens), implement it by hand.
 pub trait LmDecoderOps {
     /// The float dtype the weights are held, and computed, in.
     fn float_dtype(&self) -> DType;
