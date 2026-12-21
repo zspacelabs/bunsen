@@ -29,6 +29,7 @@ use crate::{
     blocks::transformers::{
         attention::cross_attention::CrossSides,
         decoders::causal::DecoderSideInputs,
+        models::language_decoder::LmDecoderOps,
     },
     burner::module::ModuleInit,
     kits::{

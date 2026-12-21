@@ -57,6 +57,10 @@ use crate::{
                 default_olmicro_factory,
                 default_qwen3_5_factory,
             },
+            mllama::pretrained::{
+                DEFAULT_MLLAMA_MODEL,
+                default_mllama_factory,
+            },
             nanochat::pretrained::{
                 DEFAULT_NANOCHAT_MODEL,
                 default_nanochat_factory,
@@ -178,9 +182,14 @@ where
 /// ([`attention_lm`](crate::kits::language::generation::attention_lm)) is
 /// three entries, Qwen3's, Llama's and `OLMoE`'s, and the hybrid LM kit
 /// ([`hybrid_lm`](crate::kits::language::generation::hybrid_lm)) two,
-/// Qwen3.5's and Olmicro's. A new kit is one entry here per loader. The
-/// language model families ([`lm_families`](super::lm_families)) are not
-/// entries: a family's rows are found among every entry's.
+/// Qwen3.5's and Olmicro's. Mllama's kit
+/// ([`mllama`](crate::kits::language::generation::mllama)) is one: its model
+/// decodes text through the table, its cross-attention layers skipped until
+/// a caller gives the state images
+/// ([`Mllama::set_images`](crate::kits::language::generation::mllama::blocks::Mllama::set_images)).
+/// A new kit is one entry here per loader. The language model families
+/// ([`lm_families`](super::lm_families)) are not entries: a family's rows are
+/// found among every entry's.
 ///
 /// # Errors
 /// When a kit's factory doesn't build.
@@ -230,6 +239,11 @@ pub fn lm_kit_factories() -> BunsenResult<Vec<Box<dyn LmKitFactory>>> {
             factory: default_olmoe_factory(),
             default_model: DEFAULT_OLMOE_MODEL,
             architectures: &["OlmoeForCausalLM"],
+        }),
+        Box::new(LmKitEntry {
+            factory: default_mllama_factory(),
+            default_model: DEFAULT_MLLAMA_MODEL,
+            architectures: &["MllamaForConditionalGeneration"],
         }),
     ])
 }

@@ -54,8 +54,8 @@ use crate::language::chat::{
 /// them ([`kits`](Self::kits)). Chat runs every family; generate, those that
 /// continue text ([`generates`](Self::generates)).
 ///
-/// The table's `mllama` family (Llama 3.2 Vision) has no value here: no
-/// entry of bunsen's table loads its rows.
+/// The table's `mllama` family (Llama 3.2 Vision) has no value here, and
+/// so its rows, which the table's Mllama entry loads, are no family's.
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LmFamily {
     /// Qwen's Qwen3.
@@ -343,9 +343,9 @@ mod tests {
     }
 
     /// Every family is one of bunsen's [`lm_families`], and every one of
-    /// those but `mllama`, which no entry of the table loads, is a family;
-    /// the families' kits are the table's entries, each one family's, and a
-    /// family's rows are its kits' rows.
+    /// those but `mllama` is a family; the families' kits are the table's
+    /// entries but Mllama's (whose rows are all `mllama`'s), each one
+    /// family's, and a family's rows are its kits' rows.
     #[test]
     fn test_the_families_are_the_tables() {
         let names: Vec<&str> = LmFamily::ALL.iter().map(|f| f.spec().name).collect();
@@ -371,11 +371,21 @@ mod tests {
                 .collect();
             assert_eq!(rows, kit_rows, "{}", family.name());
         }
+        let mllama = lm_families().iter().find(|f| f.name == "mllama").unwrap();
         let entries: Vec<&str> = lm_kit_factories()
             .unwrap()
             .iter()
+            .filter(|kit| {
+                let rows = kit.rows().unwrap();
+                !rows.iter().all(|(_, row)| mllama.selects(row))
+            })
             .map(|kit| kit.default_model())
             .collect();
         assert_eq!(served, entries);
+        assert_eq!(
+            entries.len() + 1,
+            lm_kit_factories().unwrap().len(),
+            "one entry, Mllama's, serves no family here"
+        );
     }
 }

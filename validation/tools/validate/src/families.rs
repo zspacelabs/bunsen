@@ -95,10 +95,7 @@ use bunsen::{
                 },
                 mllama::{
                     blocks::Mllama,
-                    pretrained::{
-                        MllamaConstructConfig,
-                        default_mllama_factory,
-                    },
+                    pretrained::MllamaConstructConfig,
                 },
                 nanochat::{
                     blocks::NanoChatGpt,
@@ -296,8 +293,7 @@ pub fn kit_group_of(kit: &str) -> Option<&'static str> {
     KIT_GROUPS.iter().find(|k| k.kit == kit).map(|k| k.group)
 }
 
-/// Every task's kits: the factories of each kit table, and Mllama's, which
-/// the LM table leaves out.
+/// Every task's kits: the factories of each kit table.
 ///
 /// # Errors
 /// As a kit table's.
@@ -315,7 +311,6 @@ pub fn every_kit() -> BunsenResult<Vec<Box<dyn KitFactory>>> {
         segmenter_kit_factories(),
         depth_kit_factories(),
         lm_kit_factories(),
-        Ok::<_, bunsen::errors::BunsenError>(vec![Box::new(default_mllama_factory())]),
         decision_kit_factories(),
         asr_kit_factories(),
         diarizer_kit_factories(),

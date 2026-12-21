@@ -133,37 +133,18 @@ pub fn lm_family_of(build: &ResolvedBuild) -> Option<&'static LmFamilySpec> {
 
 #[cfg(test)]
 mod tests {
-    use alloc::{
-        boxed::Box,
-        vec::Vec,
-    };
+    use alloc::vec::Vec;
 
     use super::*;
-    use crate::{
-        data::builds::KitFactory,
-        kits::language::generation::{
-            mllama::pretrained::default_mllama_factory,
-            pretrained::lm_kit_factories,
-        },
-    };
+    use crate::kits::language::generation::pretrained::lm_kit_factories;
 
-    /// Every language model kit's factory, Mllama's beside the table's.
-    fn every_lm_kit() -> Vec<Box<dyn KitFactory>> {
-        let mut kits: Vec<Box<dyn KitFactory>> = lm_kit_factories()
-            .unwrap()
-            .into_iter()
-            .map(|kit| -> Box<dyn KitFactory> { kit })
-            .collect();
-        kits.push(Box::new(default_mllama_factory()));
-        kits
-    }
-
-    /// Every row of every language model kit is selected by exactly one
-    /// family, and every family selects a row; family names are distinct.
+    /// Every row of every language model kit's entry is selected by exactly
+    /// one family, and every family selects a row; family names are
+    /// distinct.
     #[test]
     fn test_every_row_is_one_familys() {
         let mut selecting: Vec<&str> = Vec::new();
-        for kit in every_lm_kit() {
+        for kit in lm_kit_factories().unwrap() {
             for (id, row) in kit.rows().unwrap() {
                 let families: Vec<&str> = lm_families()
                     .iter()
@@ -186,7 +167,7 @@ mod tests {
     /// continue text.
     #[test]
     fn test_defaults_are_the_familys_own() {
-        let kits = every_lm_kit();
+        let kits = lm_kit_factories().unwrap();
         let row = |name: &str| {
             kits.iter()
                 .find_map(|kit| kit.lookup(name).ok())
