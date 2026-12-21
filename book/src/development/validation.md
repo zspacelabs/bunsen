@@ -148,7 +148,7 @@ names a stream driver's:
   holds them to `transformers`' run of the same few tokens, the full check of
   a model too large to check whole;
 - a slice check (`slice::qwen3_5_35b_a3b`) loads a model's first layers alone
-  (`Qwen3_5ContractConfig::first_layers`), reading only their tensors from
+  (`HybridLmContractConfig::first_layers`), reading only their tensors from
   the whole checkpoint, and holds the last one's output to `transformers`'
   run of the same cut, on a card: there the model's real weights meet the
   backend's own limits (wgpu's 2 GiB buffers, past which the experts run in

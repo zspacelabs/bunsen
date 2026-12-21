@@ -9,7 +9,7 @@
 //!
 //! [`default_qwen3_5_factory`] is the index a caller holds, over its catalog
 //! rows: the built-in catalog's builds of [`QWEN3_5_CATALOG_CONTRACT`], each
-//! read into a [`Qwen3_5ContractConfig`](crate::kits::language::generation::qwen3_5::Qwen3_5ContractConfig) from its `config.json`;
+//! read into a [`HybridLmContractConfig`](crate::kits::language::generation::hybrid_lm::HybridLmContractConfig) from its `config.json`;
 //! each is a `transformers` checkpoint in
 //! bf16 (a `Qwen3_5ForConditionalGeneration`'s, whose text model alone is
 //! loaded), its `config.json`, `tokenizer.json` and `tokenizer_config.json`,

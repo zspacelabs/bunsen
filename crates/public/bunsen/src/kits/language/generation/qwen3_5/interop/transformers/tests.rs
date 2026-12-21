@@ -1,13 +1,19 @@
 use super::*;
 use crate::{
-    blocks::transformers::attention::csa::AttentionOutputGate,
+    blocks::transformers::{
+        attention::csa::{
+            AttentionOutputGate,
+            QkNormPlacement,
+        },
+        embedding::RotaryDirection,
+    },
     burner::module::testing::assert_rekeys,
     errors::testing::ErrorMatcher,
-    kits::language::generation::qwen3_5::Qwen3_5ContractConfig,
+    kits::language::generation::hybrid_lm::HybridLmContractConfig,
 };
 
 /// `Qwen3.5-0.8B`'s geometry, as its `config.json` gives it.
-fn qwen3_5_0_8b() -> Qwen3_5ContractConfig {
+fn qwen3_5_0_8b() -> HybridLmContractConfig {
     qwen3_5_config_from_str(QWEN3_5_0_8B).unwrap()
 }
 
@@ -170,8 +176,31 @@ fn test_reads_the_0_8b() {
     assert!(config.tied_head && config.attn_output_gate == Some(AttentionOutputGate::Elementwise));
     assert_eq!(
         config.layer_kinds,
-        Qwen3_5ContractConfig::every_nth_full(24, 4)
+        HybridLmContractConfig::every_nth_full(24, 4)
     );
+}
+
+/// The contract read has Qwen3.5's policy, stated: the QK-norm before the
+/// rotary embedding, `1 + w` norms, and none of Olmicro's (a plain
+/// embedding, the write strength unscaled, the gated norm at the RMS
+/// epsilon, no peri-norms).
+#[test]
+fn test_states_qwen3_5s_policy() {
+    let config = qwen3_5_0_8b();
+    assert_eq!(config.qk_norm_placement, QkNormPlacement::BeforeRope);
+    assert_eq!(config.rotary_direction, RotaryDirection::Forward);
+    assert!(config.zero_centered_norms);
+    assert_eq!(config.beta_scale, 1.0);
+    assert_eq!(
+        (
+            config.linear_norm_eps,
+            config.embed_scale,
+            config.embed_norm_eps
+        ),
+        (None, None, None)
+    );
+    assert!(!config.post_norms);
+    assert!(config.moe.is_none());
 }
 
 /// A file that omits the layer types, the tie and the rotary share takes
@@ -193,7 +222,7 @@ fn test_defaults() {
     assert_eq!(config.rotary_dim(), 64);
     assert_eq!(
         config.layer_kinds,
-        Qwen3_5ContractConfig::every_nth_full(24, 3)
+        HybridLmContractConfig::every_nth_full(24, 3)
     );
 }
 

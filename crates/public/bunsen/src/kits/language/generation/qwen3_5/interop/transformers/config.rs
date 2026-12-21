@@ -4,8 +4,14 @@ use std::path::Path;
 
 use crate::{
     blocks::transformers::{
-        attention::csa::AttentionOutputGate,
-        embedding::RopeScaling,
+        attention::csa::{
+            AttentionOutputGate,
+            QkNormPlacement,
+        },
+        embedding::{
+            RopeScaling,
+            RotaryDirection,
+        },
         models::language_decoder::LmSparseMoeConfig,
     },
     errors::{
@@ -13,7 +19,7 @@ use crate::{
         BunsenResult,
     },
     kits::{
-        language::generation::qwen3_5::Qwen3_5ContractConfig,
+        language::generation::hybrid_lm::HybridLmContractConfig,
         support::transformers::interop::{
             TransformersConfigJson,
             TransformersDecoderSection,
@@ -23,7 +29,7 @@ use crate::{
     },
 };
 
-/// The [`Qwen3_5ContractConfig`] of a `transformers` Qwen3.5 `config.json`: a
+/// The [`HybridLmContractConfig`] of a `transformers` Qwen3.5 `config.json`: a
 /// `Qwen3_5ForConditionalGeneration`'s (`model_type` `qwen3_5`, read from its
 /// `text_config`; its vision tower is not part of bunsen's model), or a bare
 /// text model's (`qwen3_5_text`); and their mixtures of experts'
@@ -32,6 +38,15 @@ use crate::{
 /// `moe_intermediate_size`, `shared_expert_intermediate_size`), the chosen
 /// experts' weights renormalized, as `transformers`' Qwen3.5-MoE always
 /// renormalizes them.
+///
+/// The contract has Qwen3.5's policy, stated: a sigmoid gate per output value
+/// from the query projection
+/// ([`Elementwise`](AttentionOutputGate::Elementwise), unless
+/// `attn_output_gate` is false), the QK-norm before the rotary embedding,
+/// `1 + w` norms ([`zero_centered_norms`](HybridLmContractConfig::zero_centered_norms)),
+/// a plain embedding, the `DeltaNet`'s write strength unscaled and its gated
+/// norm at `rms_norm_eps`, and no peri-norms
+/// ([`post_norms`](HybridLmContractConfig::post_norms)).
 ///
 /// The layer kinds come from `layer_types`, or without them from
 /// `full_attention_interval` (4 by default) as `transformers` derives them;
@@ -51,7 +66,7 @@ use crate::{
 /// naming the field, when the file lacks one or does not parse;
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Qwen3.5 is not.
-pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5ContractConfig> {
+pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<HybridLmContractConfig> {
     let root = c.clone();
     let tie_default = root.bool_or("tie_word_embeddings", false)?;
     let (t, architecture) = match root.str("model_type")? {
@@ -120,7 +135,7 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
     };
 
     let n_layers = d.num_hidden_layers;
-    let config = Qwen3_5ContractConfig::new(
+    let config = HybridLmContractConfig::new(
         t.usize("vocab_size")?,
         d.hidden_size,
         n_layers,
@@ -134,18 +149,24 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
         t.usize("linear_value_head_dim")?,
     )
     .with_linear_conv_kernel(t.usize_opt("linear_conv_kernel_dim")?.unwrap_or(4))
+    .with_beta_scale(1.0)
+    .with_linear_norm_eps(None)
     .with_rms_eps(d.required_rms_norm_eps(&t)?)
+    .with_embed_scale(None)
+    .with_embed_norm_eps(None)
     .with_rope_theta(rope_theta)
     .with_partial_rotary_factor(factor)
     .with_attn_output_gate(
         t.bool_or("attn_output_gate", true)?
             .then_some(AttentionOutputGate::Elementwise),
     )
+    .with_zero_centered_norms(true)
+    .with_rotary_direction(RotaryDirection::Forward)
+    .with_qk_norm_placement(QkNormPlacement::BeforeRope)
+    .with_post_norms(false)
     .with_tied_head(t.bool_or("tie_word_embeddings", tie_default)?)
     .with_moe(moe);
-    let interval = t
-        .usize_opt("full_attention_interval")?
-        .unwrap_or(config.full_attention_interval);
+    let interval = t.usize_opt("full_attention_interval")?.unwrap_or(4);
     let config = config.with_full_attention_interval(interval);
     let config = match d.hybrid_kinds(&t)? {
         Some(kinds) => config.with_layer_kinds(kinds),
@@ -168,7 +189,7 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
 ///
 /// # Errors
 /// As [`config_from_str`] and [`qwen3_5_config`].
-pub fn qwen3_5_config_from_str(json: &str) -> BunsenResult<Qwen3_5ContractConfig> {
+pub fn qwen3_5_config_from_str(json: &str) -> BunsenResult<HybridLmContractConfig> {
     config_from_str(json, qwen3_5_config)
 }
 
@@ -177,6 +198,6 @@ pub fn qwen3_5_config_from_str(json: &str) -> BunsenResult<Qwen3_5ContractConfig
 ///
 /// # Errors
 /// As [`config_from_path`] and [`qwen3_5_config`].
-pub fn qwen3_5_config_from_path(path: &Path) -> BunsenResult<Qwen3_5ContractConfig> {
+pub fn qwen3_5_config_from_path(path: &Path) -> BunsenResult<HybridLmContractConfig> {
     config_from_path(path, qwen3_5_config)
 }

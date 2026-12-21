@@ -16,12 +16,14 @@ use bunsen::{
     burner::device::max_buffer_bytes,
     data::builds::CONFIG,
     kits::{
-        language::generation::qwen3_5::{
-            Qwen3_5ContractConfig,
-            interop::transformers::qwen3_5_config_from_path,
-            pretrained::{
-                Qwen3_5ConstructConfig,
-                default_qwen3_5_factory,
+        language::generation::{
+            hybrid_lm::HybridLmContractConfig,
+            qwen3_5::{
+                interop::transformers::qwen3_5_config_from_path,
+                pretrained::{
+                    Qwen3_5ConstructConfig,
+                    default_qwen3_5_factory,
+                },
             },
         },
         support::pretrained::TransformersLmKit,
@@ -48,7 +50,7 @@ fn check_slice(row: &str) {
         .plan(&cache)
         .unwrap();
     let loaded = cache.load(&map).unwrap();
-    let config: Qwen3_5ContractConfig = qwen3_5_config_from_path(loaded.try_path(CONFIG).unwrap())
+    let config: HybridLmContractConfig = qwen3_5_config_from_path(loaded.try_path(CONFIG).unwrap())
         .unwrap()
         .first_layers(record.layers);
     let model = Qwen3_5ConstructConfig::load(
