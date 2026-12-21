@@ -15,7 +15,10 @@
 //!   policy. It is also the text model of
 //!   [`speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr).
 //! - [`gemma`]: Google's Gemma, generations 1 to 3 (their text models).
-//! - [`hybrid_lm`]: the hybrid linear/full-attention decoder line's one
+//! - [`hybrid_lm`]: the hybrid linear/full-attention decoder line, gated
+//!   `DeltaNet` (linear-attention) and gated full-attention layers: the Qwen3.5
+//!   decoders (dense, and their mixtures of experts) and Ai2's Olmicro base
+//!   models, each read from its `transformers` checkpoint into the line's one
 //!   contract, [`HybridLmContractConfig`](hybrid_lm::HybridLmContractConfig):
 //!   `transformers`' `Qwen3_5TextConfig` with Olmicro's write-strength scale,
 //!   gated-norm epsilon, embedding scale and norm, peri-norms and `NoPE` as
@@ -25,11 +28,6 @@
 //! - [`nanochat`]: the GPT in karpathy's nanochat, upstream's 2025 and 2026
 //!   models: the community checkpoints of both, loaded from upstream's own
 //!   files, and the corpus it trains on.
-//! - [`olmo`]: Ai2's `OLMo` family: the Olmicro base models, a hybrid of gated
-//!   `DeltaNet` (linear-attention) and gated full-attention layers without
-//!   positions.
-//! - [`qwen3_5`]: the dense Qwen3.5 decoder, a hybrid of gated `DeltaNet`
-//!   (linear-attention) and gated full-attention layers.
 //! - [`pretrained`]: every kit's pretrained pathway as one table,
 //!   [`lm_kit_factories`](pretrained::lm_kit_factories) (feature `store`): each
 //!   entry's default checkpoint, the `transformers` architectures it builds,
@@ -51,6 +49,4 @@ pub mod gemma;
 pub mod hybrid_lm;
 pub mod mllama;
 pub mod nanochat;
-pub mod olmo;
 pub mod pretrained;
-pub mod qwen3_5;

@@ -1,18 +1,23 @@
-//! # Constructing a Qwen3.5 pretrained
+//! # Constructing a hybrid language model pretrained
 use super::{
     CHECKPOINT,
+    DEFAULT_OLMICRO_MODEL,
     DEFAULT_QWEN3_5_MODEL,
+    HYBRID_LM_KIT,
+    OLMICRO_CATALOG_CONTRACT,
     QWEN3_5_CATALOG_CONTRACT,
-    QWEN3_5_KIT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
     burner::module::Rekey,
+    data::builds::CONFIG,
     errors::BunsenResult,
     kits::{
         language::generation::hybrid_lm::{
             HybridLmContractConfig,
             interop::transformers::{
+                olmicro_config,
+                olmicro_rekey,
                 qwen3_5_config,
                 qwen3_5_rekey,
             },
@@ -39,7 +44,7 @@ pub const END_OF_TEXT: &str = "<|endoftext|>";
 /// `config.json` says it was trained on, and every file of the checkpoint by
 /// its key.
 ///
-/// The Qwen3.5 kit's construct config: its
+/// The hybrid LM kit's Qwen3.5 construct config: its
 /// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
 /// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
 /// it has as a [`TransformersLmDecoderKit`].
@@ -54,7 +59,7 @@ impl TransformersLmDecoderKit for Qwen3_5ConstructConfig {
     const CATALOG_CONTRACT: &'static str = QWEN3_5_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
     const DEFAULT_MODEL: &'static str = DEFAULT_QWEN3_5_MODEL;
-    const KIT: &'static str = QWEN3_5_KIT;
+    const KIT: &'static str = HYBRID_LM_KIT;
     const NAME: &'static str = "Qwen3.5";
 
     fn config(c: &TransformersConfigJson) -> BunsenResult<HybridLmContractConfig> {
@@ -84,6 +89,67 @@ impl TransformersLmDecoderKit for Qwen3_5ConstructConfig {
     }
 }
 
+/// How an Olmicro pretrained is built: its safetensors checkpoint (one file or
+/// shards) read into the geometry its `config.json` gives
+/// ([`olmicro_config`]), in the dtype the
+/// load policy resolves; bundled with the positions the `config.json` says
+/// it was trained on, and every file of the checkpoint by its key.
+///
+/// The hybrid LM kit's Olmicro construct config: its
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`].
+/// [`default_olmicro_factory`](super::default_olmicro_factory) attaches it; a
+/// caller never builds one.
+#[derive(Clone, Debug, Default)]
+pub struct OlmicroConstructConfig;
+
+impl TransformersLmDecoderKit for OlmicroConstructConfig {
+    type Config = HybridLmContractConfig;
+
+    const CATALOG_CONTRACT: &'static str = OLMICRO_CATALOG_CONTRACT;
+    const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_OLMICRO_MODEL;
+    const KIT: &'static str = HYBRID_LM_KIT;
+    const NAME: &'static str = "Olmicro";
+
+    fn config(c: &TransformersConfigJson) -> BunsenResult<HybridLmContractConfig> {
+        olmicro_config(c)
+    }
+
+    /// [`olmicro_rekey`].
+    fn rekey(
+        _config: &HybridLmContractConfig,
+        _model: &LmDecoderModel,
+    ) -> Rekey {
+        olmicro_rekey()
+    }
+
+    /// Its `config.json` read as a `generation_config.json` (its
+    /// `eos_token_id`, the stop token, and the argmax), as `transformers`
+    /// derives the generation config of a repo that has none from the
+    /// model's; probed into the base.
+    fn probes() -> Vec<ProbeSpec> {
+        vec![ProbeSpec::into_base("generation_config", CONFIG)]
+    }
+}
+
+pub use crate::kits::support::construct::{
+    CHAT_TEMPLATE,
+    GENERATION_CONFIG,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
+
+/// A hybrid language model, the positions it was trained on, and its
+/// checkpoint's other files, unread: what a pretrained of any of the kit's
+/// layouts loads to ([`LmConstruct`]).
+///
+/// [`default_qwen3_5_factory`](super::default_qwen3_5_factory) and
+/// [`default_olmicro_factory`](super::default_olmicro_factory) build one from
+/// a name.
+pub type HybridLmConstruct = LmConstruct<LmDecoderModel>;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,7 +157,10 @@ mod tests {
         data::builds::ConstructInit,
         errors::testing::ErrorMatcher,
         kits::{
-            language::generation::qwen3_5::pretrained::default_qwen3_5_factory,
+            language::generation::hybrid_lm::pretrained::{
+                default_olmicro_factory,
+                default_qwen3_5_factory,
+            },
             support::construct::LmPolicy,
         },
     };
@@ -99,7 +168,7 @@ mod tests {
     /// A small and a larger Qwen3.5 row's resources pick the hook; a sharded
     /// checkpoint of another format (`gguf`) is `Unsupported`.
     #[test]
-    fn test_the_hook_follows_the_kind() {
+    fn test_the_qwen3_5_hook_follows_the_kind() {
         Qwen3_5ConstructConfig::for_resource_set(
             &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
@@ -134,7 +203,7 @@ mod tests {
     /// for it: the 0.8B and 2B answer at once, the 4B and 9B think; the
     /// `thinking-mode` axis switches either.
     #[test]
-    fn test_the_generation_presets() {
+    fn test_the_qwen3_5_generation_presets() {
         let factory = default_qwen3_5_factory();
         let resolve = |spec: &str| {
             factory
@@ -171,15 +240,39 @@ mod tests {
         assert!(!thinks(&quick));
         assert_eq!(top_p(&quick), Some(1.0));
     }
+
+    /// A small and a large Olmicro row's resources pick the hook.
+    #[test]
+    fn test_the_olmicro_hook_follows_the_kind() {
+        let catalog = crate::data::catalog::ProcessCatalog::get().unwrap();
+        for row in [
+            "allenai/olmicro/olmicro-275m-base",
+            "allenai/olmicro/olmicro-2.7b-base",
+        ] {
+            OlmicroConstructConfig::for_resource_set(&catalog.build(row).unwrap().resource_set())
+                .unwrap();
+        }
+    }
+
+    /// Every Olmicro row stops at its `config.json`'s `eos_token_id`,
+    /// `<|endoftext|>` (100257), and has no chat template; a revision of a
+    /// row has its presets.
+    #[test]
+    fn test_the_olmicro_generation_presets() {
+        let factory = default_olmicro_factory();
+        for row in [
+            "olmicro-275m-base",
+            "olmicro-810m-base",
+            "olmicro-2.7b-base",
+            "olmicro-275m-base@stage1-step0161186",
+        ] {
+            let generation = factory
+                .resolve_presets(row, &LmPolicy::default())
+                .unwrap_or_else(|e| panic!("{row}: {e}"))
+                .config
+                .generation;
+            assert_eq!(generation.stop_ids, [100_257], "{row}");
+            assert!(generation.chat_template.is_none(), "{row}");
+        }
+    }
 }
-
-pub use crate::kits::support::construct::{
-    CHAT_TEMPLATE,
-    GENERATION_CONFIG,
-    TOKENIZER,
-    TOKENIZER_CONFIG,
-};
-
-/// A Qwen3.5 model, the positions it was trained on, and its checkpoint's
-/// other files, unread: what a pretrained loads to ([`LmConstruct`]).
-pub type Qwen3_5Construct = LmConstruct<LmDecoderModel>;

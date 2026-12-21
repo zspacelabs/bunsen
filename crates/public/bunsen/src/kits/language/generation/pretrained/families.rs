@@ -9,10 +9,12 @@ use crate::{
             DEFAULT_QWEN3_MODEL,
         },
         gemma::pretrained::DEFAULT_GEMMA_MODEL,
+        hybrid_lm::pretrained::{
+            DEFAULT_OLMICRO_MODEL,
+            DEFAULT_QWEN3_5_MODEL,
+        },
         mllama::pretrained::DEFAULT_MLLAMA_MODEL,
         nanochat::pretrained::DEFAULT_NANOCHAT_MODEL,
-        olmo::pretrained::DEFAULT_OLMICRO_MODEL,
-        qwen3_5::pretrained::DEFAULT_QWEN3_5_MODEL,
     },
 };
 

@@ -1,15 +1,14 @@
-//! The toy models against `transformers`' own forward.
+//! The Olmicro toy models against `transformers`' own forward.
 //!
-//! `testdata/qwen3_5/` holds two tiny seeded
-//! `Qwen3_5ForConditionalGeneration`s' weights and their answers, computed in
-//! float64 (`validation/tools/gen_qwen3_5_toy_fixtures.py`), saved as the
-//! published checkpoints are (a `text_config`, a vision tower and `mtp.`
-//! tensors beside the text model): `toy` (three linear layers to one full,
-//! equal linear key and value heads, a tied head and a decoy `lm_head.weight`)
-//! and `toy_untied` (linear and full alternating, twice the value heads, one
-//! key/value head, a head of its own), over 72 tokens, past the delta rule's
-//! chunk of 64. Each loads through [`LmToy::load_with`], so the kit's reader
-//! and loader are under test too.
+//! `testdata/olmo/` holds two tiny seeded `OlmicroForCausalLM`s' weights and
+//! their answers, computed in float64 by the checkpoints' remote code
+//! (`validation/tools/gen_olmicro_toy_fixtures.py`), saved as the published
+//! checkpoints are: `olmicro_toy` (equal attention heads, the default 4:1
+//! pattern over ten layers, β · 2) and `olmicro_toy_gqa` (four query heads to
+//! two key/value heads, twice the linear value heads, an irregular pattern,
+//! β unscaled), over 72 tokens, past the delta rule's chunk of 64. Each
+//! loads through [`LmToy::load`], so the reader and the loader (its joins
+//! among them) are under test too.
 
 use burn::{
     prelude::*,
@@ -31,18 +30,17 @@ use crate::{
     kits::{
         language::generation::{
             driver::CachedLm,
-            hybrid_lm::interop::transformers::qwen3_5_config_from_path,
-            qwen3_5::pretrained::Qwen3_5ConstructConfig,
+            hybrid_lm::{
+                interop::transformers::olmicro_config_from_path,
+                pretrained::OlmicroConstructConfig,
+            },
         },
         support::{
             decoding::{
                 CachedStep,
                 StackedLm,
             },
-            pretrained::{
-                TransformersLmKit,
-                testing::LmToyLoadOptions,
-            },
+            pretrained::TransformersLmKit,
         },
     },
     ops::transformers::attention::{
@@ -59,12 +57,10 @@ use crate::{
     },
 };
 
-/// The toys' tolerance: relative `1e-3`, absolute `5e-4`. `transformers`
-/// runs the norms, the delta rule and the rotary angles in float32 whatever
-/// the model's dtype, so the reference is float32's, not float64's, and the
-/// toys' 72 positions of random recurrence carry its rounding: the worst
-/// value is off by 8.2e-5 on one CPU, 1.03e-4 on another (GitHub's runner),
-/// over the shared `1e-4`.
+/// The toys' tolerance: relative `1e-3`, absolute `5e-4`, Qwen3.5's toys'.
+/// `transformers` runs the norms and the delta rule in float32 whatever the
+/// model's dtype, so the reference is float32's, not float64's, and the
+/// toys' 72 positions of random recurrence carry its rounding.
 const TOLERANCE: (f32, f32) = (1e-3, 5e-4);
 
 /// [`assert_io_close_within`] the toys' [`TOLERANCE`].
@@ -76,28 +72,17 @@ fn close<const D: usize>(
     let (rel, abs) = TOLERANCE;
     assert_io_close_within(what, actual, expected, Tolerance::rel_abs(rel, abs));
 }
-/// The toys: their names under `testdata/qwen3_5/`; the dense ones, and the
-/// Qwen3.5-MoE toys (`validation/tools/gen_qwen3_5_moe_toy_fixtures.py`: the
-/// dense toys' geometry, every feed-forward eight experts, two per token,
-/// beside a gated shared expert, the experts packed as the published checkpoint
-/// stores them).
-const TOYS: [&str; 4] = ["toy", "toy_untied", "toy_moe", "toy_moe_untied"];
 
-/// The toy `name` under `testdata/qwen3_5/`, on `device`, its weights loaded
-/// ([`LmToy::load_with`]); unused, beside a tied toy's decoy head, the
-/// dropped vision tower and prediction head, which every toy carries.
+/// The toys: their names under `testdata/olmo/`.
+const TOYS: [&str; 2] = ["olmicro_toy", "olmicro_toy_gqa"];
+
+/// The toy `name` under `testdata/olmo/`, on `device`, its weights loaded
+/// ([`LmToy::load`]); every tensor used.
 fn load_toy(
     name: &str,
     device: &Device,
 ) -> LmToy {
-    LmToy::load_with::<Qwen3_5ConstructConfig>(
-        &testdata!("qwen3_5"),
-        name,
-        device,
-        &LmToyLoadOptions::default()
-            .with_dropped("model.visual.")
-            .with_dropped("mtp."),
-    )
+    LmToy::load::<OlmicroConstructConfig>(&testdata!("olmo"), name, device)
 }
 
 /// The first full-attention layer's index.
@@ -110,8 +95,10 @@ fn first_full(toy: &LmToy) -> usize {
         .position(|&a| a)
         .expect("a full layer")
 }
-/// An uncached pass is `transformers`' forward: the first (linear) layer,
-/// the first full layer, the normalized hidden states, and the logits.
+
+/// An uncached pass is `transformers`' forward: the embedding (scaled, then
+/// normalized), the first (linear) layer, the first full layer, the
+/// normalized hidden states, and the logits.
 #[test]
 #[serial]
 fn test_toy_forward() {
@@ -120,6 +107,11 @@ fn test_toy_forward() {
         let toy = load_toy(name, &device);
         let model = &toy.model;
         let embeds = model.embed(toy.ids());
+        close(
+            &format!("{name} embedding"),
+            embeds.clone(),
+            toy.fixture.io("embed"),
+        );
         let r_emb = model.rotary(embeds.dims()[1], &toy.device);
         let full = first_full(&toy);
         let mut x = embeds.clone();
@@ -153,7 +145,7 @@ fn test_toy_forward() {
 }
 
 /// A toy's first layers alone ([`first_layers`]) load from its whole
-/// checkpoint, and are its forward that far: `toy_moe_untied`'s first two
+/// checkpoint, and are its forward that far: `olmicro_toy_gqa`'s first two
 /// (linear, then full) end at `transformers`' first full layer's output.
 ///
 /// [`first_layers`]: crate::blocks::transformers::models::language_decoder::LmContractMeta::first_layers
@@ -161,15 +153,15 @@ fn test_toy_forward() {
 #[serial]
 fn test_a_slice_is_the_forward_that_far() {
     let device = cpu_device();
-    let dir = testdata!("qwen3_5");
-    let name = "toy_moe_untied";
-    let config = qwen3_5_config_from_path(&dir.join(format!("{name}.config.json")))
+    let dir = testdata!("olmo");
+    let name = "olmicro_toy_gqa";
+    let config = olmicro_config_from_path(&dir.join(format!("{name}.config.json")))
         .unwrap()
         .first_layers(2);
     let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), &device);
     let mut model: LmDecoderModel = config.init(&device);
     let applied =
-        Qwen3_5ConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+        OlmicroConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
             .unwrap();
     assert!(applied.unused.iter().any(|n| n.contains("layers.3.")));
     assert_eq!(model.decoder.stack.layers.len(), 2);
@@ -185,7 +177,8 @@ fn test_a_slice_is_the_forward_that_far() {
 /// A prefill and then one step per token, through a decode state under every
 /// KV storage, is `transformers`' uncached forward: each step's logits are
 /// the forward's at that position. The prefill runs the delta rule a chunk at
-/// a time, the steps one position, and the decode crosses the chunk.
+/// a time, the steps one position, and the decode crosses the chunk; the
+/// attention layers, without positions, see only the cache.
 #[test]
 #[serial]
 fn test_toy_cached_decode() {
@@ -216,24 +209,24 @@ fn check_cached_decode(
         &mut state,
     );
     let at = |pos: usize| expected.clone().slice_dim(1, pos..=pos).reshape([1, -1]);
-    close(&format!("{storage:?} prefill"), first, at(prefill - 1));
+    let name = &toy.name;
+    close(
+        &format!("{name} {storage:?} prefill"),
+        first,
+        at(prefill - 1),
+    );
     for pos in prefill..n {
         let logits = model.step(ids.clone().slice_dim(1, pos..=pos), &mut state);
-        close(&format!("{storage:?} step {pos}"), logits, at(pos));
+        close(&format!("{name} {storage:?} step {pos}"), logits, at(pos));
     }
 }
 
 /// How far `transformers`' own forward of each toy in bf16 lands from its
-/// float64 logits (the largest absolute difference; `toy`'s logits reach
-/// 3.7, `toy_untied`'s 4.0, the MoE toys' 4.0 and 3.8): the toys' random
-/// recurrences amplify bf16's rounding, so a fixed share of the logits is no
-/// bound.
-const TRANSFORMERS_BF16_GAP: [(&str, f32); 4] = [
-    ("toy", 1.40),
-    ("toy_untied", 0.44),
-    ("toy_moe", 1.56),
-    ("toy_moe_untied", 1.59),
-];
+/// float64 logits (the largest absolute difference; the logits reach 3.7
+/// and 3.8), as the generator prints it: the toys' random recurrences
+/// amplify bf16's rounding, so a fixed share of the logits is no bound.
+const TRANSFORMERS_BF16_GAP: [(&str, f32); 2] =
+    [("olmicro_toy", 2.843), ("olmicro_toy_gqa", 1.937)];
 
 /// bf16 parameters on an f32 CPU device, as a `LoadPolicy::as_stored` load
 /// places them: the model runs end to end with no mixed op, which burn-flex
@@ -267,11 +260,11 @@ fn test_toy_mixed_dtype() {
 #[cfg(feature = "cache")]
 fn test_toy_header_check() {
     use crate::kits::{
-        language::generation::qwen3_5::pretrained::Qwen3_5ConstructConfig,
+        language::generation::hybrid_lm::pretrained::OlmicroConstructConfig,
         support::pretrained::testing::assert_toy_header_checks,
     };
 
     for name in TOYS {
-        assert_toy_header_checks::<Qwen3_5ConstructConfig>(&testdata!("qwen3_5"), name);
+        assert_toy_header_checks::<OlmicroConstructConfig>(&testdata!("olmo"), name);
     }
 }

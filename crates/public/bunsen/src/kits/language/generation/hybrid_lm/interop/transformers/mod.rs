@@ -20,8 +20,8 @@
 //!   names by [`olmicro_rekey`], its layers by [`olmicro_layer_rekey`].
 //! - **Loading** (feature `store`): each layout's construct config's
 //!   [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
-//!   ([`Qwen3_5ConstructConfig`](crate::kits::language::generation::qwen3_5::pretrained::Qwen3_5ConstructConfig),
-//!   [`OlmicroConstructConfig`](crate::kits::language::generation::olmo::pretrained::OlmicroConstructConfig)),
+//!   ([`Qwen3_5ConstructConfig`](crate::kits::language::generation::hybrid_lm::pretrained::Qwen3_5ConstructConfig),
+//!   [`OlmicroConstructConfig`](crate::kits::language::generation::hybrid_lm::pretrained::OlmicroConstructConfig)),
 //!   which loads and checks a checkpoint under that layout's rekey.
 //!
 //! [`LmDecoderModel`]: crate::blocks::transformers::models::language_decoder::LmDecoderModel

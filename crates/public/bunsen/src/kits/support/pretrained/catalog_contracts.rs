@@ -151,6 +151,10 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                     GEMMA_CONTRACT,
                     GEMMA_KIT,
                 },
+                hybrid_lm::pretrained::{
+                    HYBRID_LM_CONTRACT,
+                    HYBRID_LM_KIT,
+                },
                 mllama::pretrained::{
                     MLLAMA_CONTRACT,
                     MLLAMA_KIT,
@@ -158,14 +162,6 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                 nanochat::pretrained::{
                     NANOCHAT_CONTRACT,
                     NANOCHAT_KIT,
-                },
-                olmo::pretrained::{
-                    OLMO_CONTRACT,
-                    OLMO_KIT,
-                },
-                qwen3_5::pretrained::{
-                    QWEN3_5_CONTRACT,
-                    QWEN3_5_KIT,
                 },
             },
         },
@@ -209,10 +205,9 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(DEPTH_ANYTHING_KIT, DEPTH_ANYTHING_CONTRACT),
         contract(ATTENTION_LM_KIT, ATTENTION_LM_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),
+        contract(HYBRID_LM_KIT, HYBRID_LM_CONTRACT),
         contract(MLLAMA_KIT, MLLAMA_CONTRACT),
         contract(NANOCHAT_KIT, NANOCHAT_CONTRACT),
-        contract(OLMO_KIT, OLMO_CONTRACT),
-        contract(QWEN3_5_KIT, QWEN3_5_CONTRACT),
     ];
     #[cfg(feature = "speech")]
     {
@@ -453,7 +448,7 @@ mod tests {
     }
 
     /// Every compiled kit's tag is snake case: lowercase letters and digits
-    /// in words joined by single underscores, a letter first (`qwen3_5`).
+    /// in words joined by single underscores, a letter first (`swin_v1`).
     #[test]
     fn test_every_kit_tag_is_snake_case() {
         for contract in kit_catalog_contracts() {

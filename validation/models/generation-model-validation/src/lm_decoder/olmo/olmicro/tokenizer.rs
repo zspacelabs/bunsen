@@ -1,7 +1,7 @@
 //! bunsen's tokenizer (`BunsenTokenizer`) against `transformers`'.
 
 use bunsen::kits::{
-    language::generation::olmo::{
+    language::generation::hybrid_lm::{
         TOKENIZER,
         TOKENIZER_CONFIG,
         pretrained::default_olmicro_factory,
