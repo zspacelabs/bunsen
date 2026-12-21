@@ -8,18 +8,22 @@
 //! of that corpus as a [`data::datasets`](crate::data::datasets) shard set.
 //!
 //! - [`attention_lm`]: the softmax-attention decoder line: Meta's Llama 2 to
-//!   3.2, the Qwen3 decoders (dense, and their mixtures of experts) and Ai2's
-//!   `OLMoE`, each read from its `transformers` checkpoint into the line's one
-//!   contract, [`AttentionLmContractConfig`](attention_lm::AttentionLmContractConfig):
+//!   3.2 and Llama Guard 3, the Qwen3 decoders (dense, and their mixtures of
+//!   experts) and Ai2's `OLMoE`, each upstream layout read from its
+//!   `transformers` checkpoint into the line's one contract,
+//!   [`AttentionLmContractConfig`](attention_lm::AttentionLmContractConfig):
 //!   `transformers`' `LlamaConfig` with the query/key norm and the experts as
-//!   policy. It is also the text model of
-//!   [`speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr).
+//!   policy. The contract is also the text model of [`mllama`] and of
+//!   [`speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr), and the
+//!   talker and code predictor stacks of
+//!   [`speech::tts::qwen3_tts`](crate::kits::speech::tts::qwen3_tts).
 //! - [`gemma`]: Google's Gemma, generations 1 to 3 (their text models).
 //! - [`hybrid_lm`]: the hybrid linear/full-attention decoder line, gated
 //!   `DeltaNet` (linear-attention) and gated full-attention layers: the Qwen3.5
 //!   decoders (dense, and their mixtures of experts) and Ai2's Olmicro base
-//!   models, each read from its `transformers` checkpoint into the line's one
-//!   contract, [`HybridLmContractConfig`](hybrid_lm::HybridLmContractConfig):
+//!   models, each upstream layout read from its `transformers` checkpoint into
+//!   the line's one contract,
+//!   [`HybridLmContractConfig`](hybrid_lm::HybridLmContractConfig):
 //!   `transformers`' `Qwen3_5TextConfig` with Olmicro's write-strength scale,
 //!   gated-norm epsilon, embedding scale and norm, peri-norms and `NoPE` as
 //!   policy.
@@ -33,7 +37,10 @@
 //!   entry's default checkpoint, the `transformers` architectures it builds,
 //!   and a load to a type-erased model; and the language model families,
 //!   [`lm_families`](pretrained::lm_families), each a set of the catalog's
-//!   family groups with its defaults.
+//!   family groups with its defaults. A family is not a kit: its checkpoints
+//!   are loaded by whichever kits build them (`olmo`'s Olmicro rows by
+//!   [`hybrid_lm`], its `OLMoE` rows by [`attention_lm`]), and one kit builds
+//!   several families' (`attention_lm` the `llama`, `qwen3` and `olmo` rows).
 //! - [`driver`]: the model-generic parts of a driver that streams a model's
 //!   output: text deltas, stop strings, and the cached prefix a multi-turn
 //!   session keeps.

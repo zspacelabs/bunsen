@@ -1,4 +1,4 @@
-//! The kits whose checkpoints continue text.
+//! The language model families whose checkpoints continue text.
 
 use std::sync::Arc;
 

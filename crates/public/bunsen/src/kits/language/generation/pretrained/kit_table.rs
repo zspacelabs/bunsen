@@ -66,18 +66,19 @@ use crate::{
     },
 };
 
-/// One language model kit's pretrained pathway, type-erased: a
-/// [`KitFactory`] with its default checkpoint and the `transformers`
-/// architectures it builds, that loads its checkpoints as a
+/// One language model kit's pretrained pathway for one upstream layout,
+/// type-erased: a [`KitFactory`] with its default checkpoint and the
+/// `transformers` architectures it builds, that loads its checkpoints as a
 /// [`DynCachedLm`].
 pub trait LmKitFactory: KitFactory {
     /// The checkpoint a caller loads from this entry when it names none.
     fn default_model(&self) -> &'static str;
 
     /// The `transformers` classes it builds, as a repo's `config.json`
-    /// names them in `architectures` (`Qwen3ForCausalLM`): what picks its
-    /// kit when a repo is probed ([`lm_kit_for_architectures`]). None for a
-    /// kit whose checkpoints are not `transformers`'.
+    /// names them in `architectures` (`Qwen3ForCausalLM`): what picks this
+    /// entry, and so its kit and contract, when a repo is probed
+    /// ([`lm_kit_for_architectures`]). None for a kit whose checkpoints are
+    /// not `transformers`'.
     fn architectures(&self) -> &'static [&'static str];
 
     /// The checkpoint `name`, loaded on `device` under `policy`, as any
@@ -172,10 +173,14 @@ where
 }
 
 /// Every language model kit's entry, in the order a listing shows them and
-/// a name is looked up in them. An entry is one loader's factory: the
-/// attention LM kit is three entries, Qwen3's, Llama's and `OLMoE`'s, and
-/// the hybrid LM kit two, Qwen3.5's and Olmicro's. A new kit is one entry
-/// here per loader.
+/// a name is looked up in them. An entry is one loader's factory, one per
+/// upstream layout a kit reads: the attention LM kit
+/// ([`attention_lm`](crate::kits::language::generation::attention_lm)) is
+/// three entries, Qwen3's, Llama's and `OLMoE`'s, and the hybrid LM kit
+/// ([`hybrid_lm`](crate::kits::language::generation::hybrid_lm)) two,
+/// Qwen3.5's and Olmicro's. A new kit is one entry here per loader. The
+/// language model families ([`lm_families`](super::lm_families)) are not
+/// entries: a family's rows are found among every entry's.
 ///
 /// # Errors
 /// When a kit's factory doesn't build.

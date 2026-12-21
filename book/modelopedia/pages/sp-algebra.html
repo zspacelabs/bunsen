@@ -3,7 +3,7 @@
 Qwen3-ASR, Voxtral Realtime, Parakeet) puts an <b>audio encoder</b> in front of a decoder; a synthesizer (Qwen3-TTS,
 ZONOS3) puts a <b>codec</b> after one. Between the signal and the decoder sits a <b>bridge</b>, and that is where the
 recognizers differ most. Inside, the decoders are the ones Part III describes: Qwen3-ASR's text
-model and Qwen3-TTS's talker are the Qwen3 kit, Voxtral's is a Mistral decoder built from the same block, and
+model and Qwen3-TTS's talker are Qwen3, built by the <code>attention_lm</code> kit's contract, Voxtral's is a Mistral decoder built from the same block, and
 ZONOS3's is a gated-DeltaNet hybrid like Qwen3.5's.</p>
 </div>
 

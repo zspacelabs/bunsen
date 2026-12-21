@@ -78,8 +78,9 @@ its chapter); dashed sockets are empty.</p>
 differ from. It combined PaLM's choices{{cite:chowdhery2022}} into one recipe: RMSNorm before
 each sublayer, a SwiGLU feed-forward, rotary positions, no biases anywhere, and (from Llama 2{{cite:touvron2023b}})
 grouped-query attention. The family chapters draw their circuits against it: Qwen3 is this board with one socket
-filled, and Gemma 1 changes four. bunsen's <a href="f-llama.html">Llama kit</a> builds the template itself, at each
-generation's settings.</p>
+filled, and Gemma 1 changes four. bunsen's <code>attention_lm</code> kit builds the template itself, at each
+<a href="f-llama.html">Llama</a> generation's settings, and reads Qwen3 and OLMoE into the same policy with their
+sockets switched on.</p>
 {{circuit:llama|The board every family chapter starts from.}}
 </section>
 
@@ -91,8 +92,11 @@ policy, which unrolls to one block config per layer, which builds the generic mo
 <p>Each kit's config (<code>AttentionLmContractConfig</code>, <code>GemmaContractConfig</code>,
 <code>HybridLmContractConfig</code>,
 <code>NanoChatGptContractConfig</code>,
-<code>ModernBertContractConfig</code>) is a <i>policy</i>: the fields its
-upstream config has, with its defaults. Lowering turns it into a stack in one of two shapes:</p>
+<code>ModernBertContractConfig</code>) is a <i>policy</i>: the fields of the upstream configs it reads, with its
+defaults. Two of them are one policy for several families: <code>AttentionLmContractConfig</code> holds Llama, Qwen3
+and OLMoE, at Llama's defaults with the QK-norm and the experts as switches, and <code>HybridLmContractConfig</code>
+holds Qwen3.5 and Olmicro, at Qwen3.5's defaults with Olmicro's five choices as switches. Lowering turns a policy into
+a stack in one of two shapes:</p>
 <ul>
 <li><b>Uniform</b>: one layer config repeated <span class="math">L</span> times (Llama, Qwen3, Gemma 1, Laya's
 head).</li>

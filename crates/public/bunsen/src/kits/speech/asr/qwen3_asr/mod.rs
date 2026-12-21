@@ -7,8 +7,9 @@
 //! re-quantized derivatives with the same architecture.
 //!
 //! - [`blocks`]: the model, [`Qwen3Asr`], built from a [`Qwen3AsrConfig`]; its
-//!   text model is
-//!   [`kits::language::generation::attention_lm`](crate::kits::language::generation::attention_lm).
+//!   text model is a Qwen3 decoder,
+//!   [`kits::language::generation::attention_lm`](crate::kits::language::generation::attention_lm)'
+//!   s contract as Qwen3 sets it.
 //! - [`Qwen3AsrFrontEnd`](blocks::Qwen3AsrFrontEnd): the feature extractor,
 //!   Whisper's.
 //! - [`Qwen3AsrGreedyDecoderConfig`]: greedy decoding through a KV cache.

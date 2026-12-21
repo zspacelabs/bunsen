@@ -1,4 +1,5 @@
-# The qwen3 kit's builds: a probe-contract source of the built-in catalog.
+# The Qwen3 family's builds, which the attention_lm kit loads (contract `qwen3-lm`): a
+# probe-contract source of the built-in catalog.
 $description: The Qwen3 checkpoints bunsen knows by name.
 qwen:
   $kind: namespace

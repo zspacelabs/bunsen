@@ -32,7 +32,7 @@
 //!
 //! [`speech::asr::whisper::decode`](crate::kits::speech::asr::whisper::decode)
 //! runs its own loop over these parts (its cache is grouped across beams);
-//! [`language::generation::attention_lm`](crate::kits::language::generation::attention_lm) is a [`CachedStep`],
+//! [`language::generation::attention_lm`](crate::kits::language::generation::attention_lm)'s model is a [`CachedStep`],
 //! decoded by [`decode_cached`].
 
 mod beam;

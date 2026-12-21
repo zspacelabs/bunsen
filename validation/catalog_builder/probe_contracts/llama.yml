@@ -1,4 +1,5 @@
-# The llama kit's builds: a probe-contract source of the built-in catalog.
+# The Llama family's builds, which the attention_lm kit loads (contract `llama-lm`): a
+# probe-contract source of the built-in catalog.
 $description: The Llama checkpoints bunsen knows by name.
 meta:
   $kind: namespace

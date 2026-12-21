@@ -21,9 +21,10 @@ use crate::support::{
 /// Writes a catalog extension for a Hub repo's language model, to load with
 /// `--catalog-ext-path`.
 ///
-/// The repo's `config.json` `architectures` pick the kit, and so the
-/// contract. Its build is named for the repo under a publisher for its org,
-/// joins its kit's family, is pinned at the commit the revision is, takes
+/// The repo's `config.json` `architectures` pick the kit's loader for that
+/// upstream layout, and so the contract. Its build is named for the repo
+/// under a publisher for its org, joins the family its contract's builds are
+/// in, is pinned at the commit the revision is, takes
 /// its license from the repo's card and its parameters from its safetensors
 /// headers, binds its files to its contract's slots, and runs its template
 /// class's probes over them. The extension is checked over the catalog

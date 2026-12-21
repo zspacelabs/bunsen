@@ -33,7 +33,7 @@ projection, then RoPE 10⁴ · FFN = sparse MoE, 64 experts, 8 per token, weight
 residual sublayers, with the token mixer opened up in the middle panel. Solid chips are injected components (click
 one for its chapter); dashed sockets are empty. <b>Δ</b> marks the sockets a variant changes relative to its parent.</p>
 {{circuit:olmoe|Two sockets: a QK-norm over the whole projection, and a mixture of experts in the feed-forward.}}
-<p><b>Variants that are not architecture.</b> The kit's six checkpoints are two releases, 0924 and 0125, each as a
+<p><b>Variants that are not architecture.</b> bunsen's six OLMoE checkpoints are two releases, 0924 and 0125, each as a
 pretrained model and as chat-tuned ones. They share one geometry.</p>
 <div class="callout defer"><span class="t">Structure deferred to</span>
 <a href="c-moe.html">mixtures of experts</a> · <a href="c-moe.html#router">the router</a> ·

@@ -1,9 +1,11 @@
-//! Chat with bunsen's Qwen3 or Llama
-//! ([`bunsen::kits::language::generation::attention_lm`]), Gemma
+//! Chat with a checkpoint of any of bunsen's language model families, each
+//! loaded by whichever kit builds it: Qwen3, Llama and `OLMoE`
+//! ([`bunsen::kits::language::generation::attention_lm`]), Qwen3.5
+//! ([`bunsen::kits::language::generation::hybrid_lm`]), Gemma
 //! ([`bunsen::kits::language::generation::gemma`]) or nanochat
 //! ([`bunsen::kits::language::generation::nanochat`]): what turns a
 //! conversation into the ids the model reads and its ids back into text, and
-//! the driver that holds a conversation on the KV cache.
+//! the driver that holds a conversation in the model's decode state.
 //!
 //! - [`ChatModel`] and [`ChatSession`]: the shared, immutable half of a chat (a
 //!   loaded checkpoint and its files) and one conversation (its messages and

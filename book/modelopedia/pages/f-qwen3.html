@@ -1,7 +1,9 @@
 <div class="prose">
 <p>Qwen3 is the plainest modern decoder in the kits: the Llama template, with one socket filled. It is also the
-most reused: it is the text model of Qwen3-ASR and the talker stack of Qwen3-TTS. The kit covers the dense Qwen3
-checkpoints up to 8B and the family's <a href="#moe">mixture-of-experts models</a>{{cite:yang2025qwen3}}.</p>
+most reused: it is the text model of Qwen3-ASR and the talker stack of Qwen3-TTS. bunsen builds it in the
+<code>attention_lm</code> kit, beside <a href="f-llama.html">Llama</a> and <a href="f-olmoe.html">OLMoE</a>, as one
+contract's policy, and covers the dense Qwen3 checkpoints up to 8B and the family's
+<a href="#moe">mixture-of-experts models</a>{{cite:yang2025qwen3}}.</p>
 </div>
 
 <section>
@@ -48,7 +50,7 @@ published model is sparse throughout.</p>
 
 <section>
 <h2 id="variants">Variants that are not architecture</h2>
-<p>The kit's checkpoints differ in training, not in circuit. None of them needs a circuit of its own:</p>
+<p>The family's checkpoints differ in training, not in circuit. None of them needs a circuit of its own:</p>
 <ul>
 <li><b>-Base</b> checkpoints are the pretrained models; the unsuffixed ones are tuned to chat with a thinking mode
 that the chat template switches on and off.</li>

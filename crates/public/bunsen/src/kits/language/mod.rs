@@ -13,7 +13,8 @@
 //! - [`decision`]: models that answer typed questions about a state, in
 //!   probabilities over each question's options: an encoder and a head.
 //!
-//! The speech kits build on these: the Qwen3 decoder is
+//! The speech kits build on these: the Qwen3 decoder, the
+//! [`generation::attention_lm`] contract as Qwen3 sets it, is
 //! [`speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr)'s text
 //! model and the Qwen3-TTS talker's stack, and the ASR kits decode through
 //! [`generation::driver`]. A language kit never depends on a speech one.

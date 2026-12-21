@@ -119,10 +119,11 @@
 //!     to [`SubsampledEncoderConfig`].
 //!   - A model family's policy over a *generic* model is
 //!     `{Family}ContractConfig`, though it has no structure config of its own:
-//!     `ResNetContractConfig` lowers onto the conv net,
-//!     `AttentionLmContractConfig` onto the language decoder. A family that
-//!     builds its own model keeps the Simple name (`LayaConfig` builds
-//!     `LayaModel`).
+//!     `ResNetContractConfig` lowers onto the conv net. A policy that several
+//!     families' upstream layouts read into is named for their architecture
+//!     line: `AttentionLmContractConfig` (Llama, Qwen3, `OLMoE`) lowers onto
+//!     the language decoder. A family that builds its own model keeps the
+//!     Simple name (`LayaConfig` builds `LayaModel`).
 //!   - Promote a Simple family to Stacked when its user-facing knobs diverge
 //!     from the implementation's parameters, when a second default policy
 //!     appears, or when loaders and tooling need the unrolled tree.

@@ -97,15 +97,19 @@ use crate::{
 /// `text_config`'s, where it has one), an [`LmPolicy`] from the ref's presets
 /// over the probed ones, and every file of the checkpoint by its key.
 ///
-/// What tells such kits apart is this trait's: the config, the model, the
-/// kit's interop rungs (its `config.json` conversion and its tensor loader)
-/// and probes, and its catalog facts (its contract and default row, which
-/// [`default_lm_providers`] and [`default_lm_factory`] serve).
+/// One impl is one loader: a kit that reads several upstream layouts into
+/// one contract has one per layout, sharing the kit's [`KIT`](Self::KIT)
+/// and config (the `attention_lm` kit's Llama, Qwen3 and `OLMoE` loaders).
+/// What tells such loaders apart is this trait's: the config, the model, the
+/// layout's interop rungs (its `config.json` conversion and its tensor
+/// loader) and probes, and its catalog facts (its contract and default row,
+/// which [`default_lm_providers`] and [`default_lm_factory`] serve).
 /// [`load`](Self::load), a checkpoint's whole load, is the same for every
-/// kit. Its weights' converted copy, where the cache keeps one, is the built
-/// model as a burnpack, loaded into the model `config.json` builds. Each
-/// kit's construct config implements it, and is its [`ConstructInit`] hook
-/// by a blanket impl. The hook reads `config.json` once, through
+/// loader. Its weights' converted copy, where the cache keeps one, is the
+/// built model as a burnpack, loaded into the model `config.json` builds.
+/// Each loader's construct config implements it, and is its
+/// [`ConstructInit`] hook by a blanket impl. The hook reads `config.json`
+/// once, through
 /// [`config_from_path`](crate::kits::support::transformers::interop::config_from_path).
 ///
 /// A kit whose model is an [`LmDecoderModel`] implements the narrower
@@ -115,7 +119,7 @@ pub trait TransformersLmKit: Default {
     /// The kit's name ([`ConstructInit::KIT`]).
     const KIT: &'static str;
 
-    /// The kit's name, in errors: `"Qwen3"`.
+    /// The loader's name, in errors: its upstream layout's (`"Qwen3"`).
     const NAME: &'static str;
 
     /// The checkpoint's key in the resource set.
@@ -231,7 +235,7 @@ pub trait TransformersLmDecoderKit: Default {
     /// The kit's name ([`TransformersLmKit::KIT`]).
     const KIT: &'static str;
 
-    /// The kit's name, in errors ([`TransformersLmKit::NAME`]).
+    /// The loader's name, in errors ([`TransformersLmKit::NAME`]).
     const NAME: &'static str;
 
     /// The checkpoint's key in the resource set

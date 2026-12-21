@@ -29,10 +29,10 @@
 //! | [`images::classification::swin::v2`] | Swin Transformer V2 image classifiers, the generic staged vision encoder, with 12 `timm` checkpoints by name. |
 //! | [`images::classification::yolo`] | Ultralytics' YOLO image classifiers (preview), `YOLOv8`'s, `YOLO11`'s and `YOLO26`'s, as the generic conv net, with the release files by name. |
 //! | [`language::generation::nanochat`] | karpathy's nanochat GPT, upstream's 2025 and 2026 models: a pretrained index of community checkpoints (`nanochat-students/rl-d20` by default), upstream's own checkpoint files loaded as they are, cached decoding, and the corpus it trains on. |
-//! | [`language::generation::attention_lm`] | The softmax-attention decoder line, one contract with the query/key norm and the experts as policy: pretrained indexes of Meta's Llama 2 to 3.2 and Llama Guard 3 (`meta/llama-3.2-1b-instruct` by default), the Qwen3 checkpoints, dense and mixtures of experts (`qwen/qwen3-0.6b` by default), and Ai2's `OLMoE` mixtures of experts, a QK-norm over each projection's width; loaded from their `transformers` checkpoints; cached decoding through a KV cache; and the text model of [`speech::asr::qwen3_asr`]. |
-//! | [`language::generation::hybrid_lm`] | The hybrid linear/full-attention decoder line, gated `DeltaNet` and gated full-attention layers, one contract with the gate, the positions, the embedding's scale and norm, the peri-norms and the experts as policy: pretrained indexes of the Qwen3.5 checkpoints' text models, dense and mixtures of experts (`qwen/qwen3.5-0.8b` by default), and Ai2's Olmicro base models, without positions, peri-norm (`allenai/olmicro/olmicro-275m-base` by default); loaded from their `transformers` checkpoints; cached decoding through a KV cache and the linear layers' states. |
+//! | [`language::generation::attention_lm`] | The softmax-attention decoder line, one contract with the query/key norm and the experts as policy: pretrained indexes, one per upstream layout, of Meta's Llama 2 to 3.2 and Llama Guard 3 (`meta/llama/llama-3.2-1b-instruct` by default), the Qwen3 checkpoints, dense and mixtures of experts (`qwen/qwen3/qwen3-0.6b` by default), and Ai2's `OLMoE` mixtures of experts, a QK-norm over each projection's width (`allenai/olmoe/olmoe-1b-7b-0125-instruct` by default); loaded from their `transformers` checkpoints; cached decoding through a KV cache; and the text model of [`speech::asr::qwen3_asr`]. |
+//! | [`language::generation::hybrid_lm`] | The hybrid linear/full-attention decoder line, gated `DeltaNet` and gated full-attention layers, one contract with the gate, the positions, the embedding's scale and norm, the peri-norms and the experts as policy: pretrained indexes, one per upstream layout, of the Qwen3.5 checkpoints' text models, dense and mixtures of experts (`qwen/qwen3.5/qwen3.5-0.8b` by default), and Ai2's Olmicro base models, without positions, peri-norm (`allenai/olmicro/olmicro-275m-base` by default); loaded from their `transformers` checkpoints; cached decoding through a KV cache and the linear layers' states. |
 //! | [`language::generation::gemma`] | Google's Gemma decoder, generations 1, 2 and 3 (their text models): a pretrained index of the Gemma checkpoints up to 9B. |
-//! | [`language::generation::mllama`] | Meta's Llama 3.2 Vision: a vision encoder over an image's tiles, a Llama decoder that cross-attends to them, the image processor, and a pretrained index of its 11B checkpoints (`meta/llama-3.2-11b-vision-instruct` by default). |
+//! | [`language::generation::mllama`] | Meta's Llama 3.2 Vision: a vision encoder over an image's tiles, a Llama decoder that cross-attends to them, the image processor, and a pretrained index of its 11B checkpoints (`meta/mllama/llama-3.2-11b-vision-instruct` by default). |
 //! | [`speech::asr::whisper`] | `OpenAI`'s Whisper: the model, a pretrained index, decoders, and a stream driver. |
 //! | [`speech::asr::parakeet`] | NVIDIA's Parakeet TDT: the model, a pretrained index (`FermionResearch`'s Phonon-2 by default), and greedy decoding. |
 //! | [`speech::diarization::sortformer`] | NVIDIA's Sortformer speaker diarizers (`Nemotron-3-Diarization`, the streaming Sortformer v2 and v2.1): the model, its streaming through a speaker cache, and a pretrained index of `transformers` and `.nemo` checkpoints. |
@@ -161,9 +161,13 @@
 //!   the two shapes; `{KIT}_KIT`; a `contract.yml` beside its providers
 //!   (`{KIT}_CATALOG_CONTRACT`); `default_{kit}_providers()`; a
 //!   `{Kit}ConstructConfig` hook that builds a `{Kit}Construct`; and
-//!   `default_{kit}_factory()`. There is no registry. A name to a model is one
-//!   call, and the catalog builder and tools find every kit the same way
-//!   ([`images::classification::resnet::pretrained`],
+//!   `default_{kit}_factory()`. A kit that reads several upstream layouts into
+//!   one contract has a loader per layout, each named for its layout
+//!   (`LlamaConstructConfig`, `LLAMA_CATALOG_CONTRACT`,
+//!   `default_llama_factory()`), and shares the rest: the tag, the
+//!   `contract.yml`, the config and the construct. There is no registry. A name
+//!   to a model is one call, and the catalog builder and tools find every kit
+//!   the same way ([`images::classification::resnet::pretrained`],
 //!   [`language::generation::attention_lm::pretrained`]).
 //! - **A kit's tag (`{KIT}_KIT`) is snake case**: `swin_v1`, `hybrid_lm`,
 //!   `yolo_det`. Its rows, factory, errors and converted copies carry it.
@@ -183,9 +187,12 @@
 //!   more than one domain share, and simulations are [`crate::sims`], not kits.
 //!   A kit's module is named for its model, as close to the model's own name as
 //!   a Rust identifier allows, even when that repeats its group
-//!   ([`speech::asr::qwen3_asr`]). An op that only one kit uses lives in that
-//!   kit's `ops`. A kit is found by what it is, and kit-only code stays out of
-//!   the shared layers.
+//!   ([`speech::asr::qwen3_asr`]); a kit that several model families' layouts
+//!   read into, one contract for an architecture line, is named for the line
+//!   ([`language::generation::attention_lm`]), and the families stay the
+//!   catalog's and the layouts' names. An op that only one kit uses lives in
+//!   that kit's `ops`. A kit is found by what it is, and kit-only code stays
+//!   out of the shared layers.
 //! - **A kit's own tensor code checks its shapes with
 //!   [`contracts`](crate::contracts)**, as
 //!   [`blocks`](crate::blocks#design-rules) does, and keeps them when it moves
@@ -231,11 +238,13 @@
 //!   config nor a `From` / `TryFrom` impl, and it takes the parsed form, never
 //!   raw text. The bunsen config then knows nothing about the upstream.
 //! - **An upstream flag whose values bunsen's blocks all build is a config
-//!   field**, its default the value the kit's checkpoints use, and the
-//!   conversion carries it (Olmicro's `use_attention_gate` is
-//!   [`attn_output_gate`](language::generation::hybrid_lm::HybridLmContractConfig::attn_output_gate)).
-//!   A flag whose other value they do not build has no field: the conversion
-//!   checks it and refuses another value as
+//!   field**, at the default the config documents, and each layout's conversion
+//!   states the value its checkpoints use (Olmicro's `use_attention_gate` is
+//!   [`attn_output_gate`](language::generation::hybrid_lm::HybridLmContractConfig::attn_output_gate),
+//!   whose default is Qwen3.5's gate, the line's base, and which
+//!   [`olmicro_config`](language::generation::hybrid_lm::interop::transformers::olmicro_config)
+//!   sets from the file). A flag whose other value they do not build has no
+//!   field: the conversion checks it and refuses another value as
 //!   [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
 //!   the field and the value (`OLMoE`'s `clip_qkv`). A config then states every
 //!   model its blocks can build, and a conversion never drops what it cannot.

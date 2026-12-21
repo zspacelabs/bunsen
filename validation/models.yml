@@ -10,10 +10,12 @@
 #   families    its families, each by its test path in the crate:
 #               `group::family`, the group the model its kit builds
 #               (`lm_decoder` for an `LmDecoderModel`; a kit whose model is its
-#               own, its own group) and the kit (`qwen3`); a family whose
-#               checks are suites of their own, `group::family::suite`
-#               (`lm_decoder::olmo::olmicro`). `cargo validate check` holds
-#               each to its rows' kit.
+#               own, its own group) and, for a language model's rows, their
+#               language model family (`qwen3`, `olmo`), else the kit
+#               (`resnet`); a family whose checks are suites of their own,
+#               `group::family::suite` (`lm_decoder::olmo::olmicro`).
+#               `cargo validate check` holds each to its rows' kit and
+#               family.
 #
 # Per family:
 #   reference   the feature that builds the family's ONNX reference, turned
