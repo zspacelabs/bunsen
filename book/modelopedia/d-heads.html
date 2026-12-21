@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dense Heads · The Bunsen Modelopedia</title>
+<meta name="description" content="Towers, map heads and fused heads; boxes from grid points and distributions; suppression, and one-to-one heads without it.">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('mp-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<details class="mobile-nav"><summary>The Bunsen Modelopedia — contents</summary><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li><li><a href="references.html">References</a></li></ol></details>
+<div class="layout">
+<nav class="side" aria-label="Book contents">
+<a class="brand" href="index.html">The Bunsen Modelopedia</a>
+<div class="tag">bunsen's image, language and speech models, as one modular algebra</div><div class="tag"><a href="../index.html">← The Bunsen Book</a></div>
+<h4>Orientation</h4><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li></ol><h4>I · Conv nets</h4><ol><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li></ol><h4>I · Conv families</h4><ol><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li></ol><h4>II · Vision transformers</h4><ol><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li></ol><h4>II · Vision families</h4><ol><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li></ol><h4>III · Language models</h4><ol><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li></ol><h4>III · Language families</h4><ol><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li></ol><h4>IV · Speech</h4><ol><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li></ol><h4>IV · Speech families</h4><ol><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li></ol><h4>V · Dense prediction</h4><ol><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html" class=here>Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li></ol><h4>V · Dense families</h4><ol><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li></ol><h4>Back matter</h4><ol><li><a href="references.html">References</a></li></ol>
+<div class="theme"><button type="button" id="theme">toggle theme</button></div>
+</nav>
+<main>
+<header class="page"><div class="kicker">Combinator</div><h1>Dense Heads</h1><p class="lede">Towers, map heads and fused heads; boxes from grid points and distributions; suppression, and one-to-one heads without it.</p></header>
+<div class="prose">
+<p>A <b>head</b> is where a dense model stops. It reads the fused levels and returns
+named sets of raw maps, each map at a stride of the input. It is one of three
+kinds: <b>towers</b>, a sequence of steps on every level, one map per level; a
+<b>map head</b>, one map from all the levels, raised stage by stage toward the
+input’s resolution; and a <b>fused head</b>, a pyramid fusion of its own, then
+heads over its levels.</p>
+<p>A detector’s maps are not yet detections. Its box towers give, at every <b>grid
+point</b> of every level, the distances to the four sides of a box, as numbers or
+as distributions over a few bins; its class towers give a logit per class. A
+decoder outside the model makes each point a box and scores it, then
+<b>selects</b>: one box per object, out of thousands of points.</p>
+<p>detections = select(decode(boxes), σ(classes))</p>
+<p>How a detector selects depends on how its head was trained. A head trained to
+fire at several points per object needs <b>suppression</b>, which keeps a box
+only if no better box of its class overlaps it. A head trained to fire at one
+point per object needs only its best scores, the <b>top-k</b>. YOLO26 carries a
+head of each kind.</p>
+</div>
+
+<section>
+<h2 id="towers">Towers and decoupled heads</h2>
+<p>A <b>tower</b> is a sequence of steps that keeps its level’s resolution and ends
+in the map a set predicts. A <b>tower set</b> names what it predicts (<code>boxes</code>,
+<code>classes</code>) and has one tower per level, so it returns one raw map per level, at
+the level’s stride. No weights are shared across levels: each level’s tower
+learns the objects of its own scale. FCOS<sup class="cite">[<a href="#ref-1" title="FCOS: Fully Convolutional One-Stage Object Detection (2019)">1</a>]</sup> shares one tower
+across its levels instead; YOLO gives every level towers of its own.</p>
+<p>A head is <b>decoupled</b> when the box and the class have towers of their own
+from the level on, not one shared trunk with two final convs. The two tasks
+pull a shared trunk apart: a class score should hold steady across an object,
+and a box side should change sharply at its edge. A detector’s head is then two
+tower sets, and every further thing it predicts per point is one more:</p>
+<div class="tbl-wrap"><table><thead><tr><th>set</th><th>tower, on each level</th><th>channels out</th></tr></thead><tbody>
+<tr><td><code>boxes</code></td><td>two <code>3x3</code> conv blocks to b, then a <code>1x1</code> conv</td><td>4 · bins: 64 for YOLOv8 and YOLO11 (16 bins), 4 for YOLO26 (1)</td></tr>
+<tr><td><code>classes</code></td><td>YOLOv8: two <code>3x3</code> conv blocks to k; YOLO11, YOLO26: depthwise, below; then a <code>1x1</code> conv</td><td>one logit per class</td></tr>
+<tr><td><code>mask_coefficients</code></td><td>two <code>3x3</code> conv blocks to max(c₁ / 4, m), then a <code>1x1</code> conv</td><td>m: 32 for YOLO26</td></tr>
+</tbody></table>
+</div>
+<p>Each conv block is a conv, a batch norm and an activation; each tower’s last
+<code>1x1</code> conv is plain, with a bias and nothing after it, since it emits raw
+values. The widths are set by the finest level’s width <code>c₁</code> and hold on every
+level: b = max(16, c₁ / 4, 4 · bins) and k = max(c₁, min(classes, 100)). From
+YOLO11 on, a class tower is two pairs of a depthwise <code>3x3</code> conv block and a
+<code>1x1</code> conv block, a cheaper tower for the wider set. The mask coefficients
+meet a map head’s prototypes (<a href="d-masks.html">Mask Prototypes</a>), and
+YOLO26 has two copies of each set
+(<a href="d-heads.html#one_to_one">one-to-one heads</a>).</p>
+</section>
+
+<section>
+<h2 id="maps">Map heads and their stages</h2>
+<p>A <b>map head</b> returns one map, built in three parts:</p>
+<ul>
+<li>the <b>collapse</b>: each coarser level refined by steps of its own, at its own
+resolution, then upsampled exactly to the finest level’s resolution and added
+to it. Each level comes straight from its own map, with nothing carried from
+level to level as a pass carries it. A head may collapse only the levels next
+to the finest, or none and read the finest alone;</li>
+<li><b>pre</b>: steps over the collapsed map, at its resolution;</li>
+<li><b>stages</b>, in order, each a <b>resample</b> and then steps at the new
+resolution. A stage’s resample is an exact upsample (a nearest one, an
+interpolation by whole factors, or a transposed conv whose kernel is its
+stride), or a <b>resize to the input’s size</b>, which at most one stage has.</li>
+</ul>
+<p>map = stageₙ ∘ ⋯ ∘ stage₁ ∘ pre ∘ collapse</p>
+<p>The map’s stride is the finest level’s, divided by each stage’s factor, and
+exactly 1 after a resize to the input. The heads in bunsen:</p>
+<div class="tbl-wrap"><table><thead><tr><th>head</th><th>collapse</th><th>pre</th><th>stages</th><th>stride</th></tr></thead><tbody>
+<tr><td>YOLO26’s prototypes</td><td>the two coarser levels: a <code>1x1</code> conv block, nearest ×2 and ×4</td><td>two <code>3x3</code> conv blocks</td><td>a ×2 transposed conv, a <code>3x3</code> conv block, a <code>1x1</code> conv block</td><td>4</td></tr>
+<tr><td>YOLO26’s class map</td><td>none</td><td>a <code>3x3</code> conv block, a <code>1x1</code> conv</td><td>none</td><td>8</td></tr>
+<tr><td>YOLO26’s depth, in a fused head</td><td>none</td><td>a <code>3x3</code> conv block</td><td>a ×2 transposed conv, a <code>3x3</code> conv block, a <code>1x1</code> conv, an exponential</td><td>4</td></tr>
+<tr><td>DPT’s depth, Depth Anything’s</td><td>none</td><td>none</td><td>bilinear ×2, a <code>3x3</code> conv; a resize to the input, a <code>3x3</code> conv, an activation, a <code>1x1</code> conv, the output’s activation</td><td>1</td></tr>
+</tbody></table>
+</div>
+<p>DPT<sup class="cite">[<a href="#ref-2" title="Vision Transformers for Dense Prediction (2021)">2</a>]</sup>’s head is sized to the input. Its first stage’s ×2 is
+the finest fusion block’s upsample, which a pass list leaves to the head
+(<a href="d-pyramid.html#refine">DPT’s refine</a>), and a <code>3x3</code> conv to half the width.
+Its second resizes, bilinearly with the corners aligned, to the input’s size,
+and ends in one channel. On a patch-14 ViT the finest level sits at stride 7/2,
+and the first stage takes it to 7/4. No whole factor reaches the input from
+there: a 518-pixel image has 37 patches a side, the map 296 rows after the ×2,
+and 296 · 7/4 = 518. A resize reaches it at any input the backbone takes. A
+head with fixed factors, as YOLO’s, ends at a stride of the levels. What each
+map holds is its own page’s: <a href="d-masks.html">Mask Prototypes</a>,
+<a href="d-classmaps.html">Class Maps</a> and <a href="d-depth.html">Depth Outputs</a>.</p>
+</section>
+
+<section>
+<h2 id="fused">The fused head</h2>
+<p>A <b>fused head</b> is a pyramid fusion of its own, then heads over the levels it
+returns, their sets in turn. A fusion returns as many levels as it reads, at
+the same strides, so the heads inside read what any head reads, and a fused
+head can hold another.</p>
+<p>It lets one task fuse again without changing the body the tasks share. YOLO’s
+detector, instance segmenter and depth estimator are built on one body, the same
+backbone and neck. The depth estimator’s head then builds a feature pyramid
+network of its own over the neck’s three levels, at its own width <code>c</code>: a <code>1x1</code>
+conv block on each level to <code>c</code>, then one top-down pass that upsamples by
+bilinear ×2, adds, and fuses each sum with two <code>3x3</code> conv blocks. A map head
+reads the finest result alone: a <code>3x3</code> conv block to <code>c / 2</code>, a ×2 transposed
+conv to stride 4, a <code>3x3</code> conv block to <code>c / 4</code>, and a <code>1x1</code> conv to one
+channel, the log-depth (<a href="d-depth.html#exp">Depth Outputs</a>).</p>
+<p>A map head’s collapse and a fusion’s pass both bring the coarser levels into
+the finest, in different ways. A collapse adds each coarser level once, from
+its own map, with nothing between the adds. A pass carries each sum on to
+the next level and refines it there, so the finest level sees the coarsest
+through every level between. YOLO26’s prototypes are a collapse; its depth is
+a pass, then a map head.</p>
+</section>
+
+<section>
+<h2 id="decode">Decode: points to boxes</h2>
+<p>A detector’s box and class sets have a map per level, and every cell of every
+level is a <b>grid point</b>. The point of cell (i, j), on a level of stride s,
+sits at the cell’s centre, in input pixels:</p>
+<p>(x, y) = ((j + ½) · s, (i + ½) · s)</p>
+<p>There are no anchor boxes, preset shapes for each point to adjust: the point
+and its level’s stride are all the prior a box has. Following
+FCOS<sup class="cite">[<a href="#ref-1" title="FCOS: Fully Convolutional One-Stage Object Detection (2019)">1</a>]</sup>, the box tower gives the point’s distances to the four
+sides of its box, left, top, right and bottom, in the level’s cells, and the
+box is</p>
+<p>box = (x − l · s, y − t · s, x + r · s, y + b · s)</p>
+<p>So one tower output means a box twice as large one level coarser, and each
+level’s towers can learn distances of a few cells. A distance is the
+tower’s output itself, one channel per side (YOLO26), or the expectation of a
+distribution over bins (<a href="d-heads.html#distances">distributions</a>).</p>
+<p>The decoder flattens every level’s points into one list, finest first, each
+level row by row, so a point’s index names its level and cell. The class maps
+flatten in the same order and pass through a sigmoid: each class scores on its
+own, with no softmax across them. Each further set, such as the mask
+coefficients, flattens the same way, so a selected point’s index reads its
+values too. A grid point needs a whole stride, and a decoder refuses a level
+at a fraction (<a href="dense-algebra.html#strides">exact strides</a>). The boxes
+come out in the input’s pixels, and the eval transform’s geometry maps them
+back to the source image, out of a letterbox.</p>
+</section>
+
+<section>
+<h2 id="distances">Distribution box regression</h2>
+<p>One number per side asks the tower for a point estimate where the image is
+often ambiguous: an occluded, blurred or shadowed edge has several plausible
+places. Generalized Focal Loss<sup class="cite">[<a href="#ref-3" title="Generalized Focal Loss: Learning Qualified and Distributed Bounding Boxes for Dense Object Detection (2020)">3</a>]</sup> (GFL) predicts a distribution
+instead. For each side the tower gives n logits, one for each of the distances
+0, 1, …, n − 1 cells; a softmax makes them probabilities, and the distance is
+their expectation:</p>
+<p>d = Σᵢ i · softmax(z)ᵢ,  i = 0 … n − 1</p>
+<p>So the box tower emits 4n channels: 64 for YOLOv8 and YOLO11, at n = 16. The
+expectation is smooth in the logits, and it is not limited to whole cells: two
+neighbouring bins that share the mass give any value between them. It is
+bounded: a side reaches at most n − 1 cells, 15 cells or 120 pixels at stride
+8, and 480 at stride 32, where the large objects are.</p>
+<p>GFL trains the distribution with its <b>Distribution Focal Loss</b> (DFL), which
+puts the mass on the two bins either side of the true distance. Where an edge
+is clear the distribution is one sharp peak; where it is not, the mass spreads
+over the places it might be. Inference needs only the expectation, not the
+loss. YOLO26 goes back to one number per side, unbounded: its towers emit the
+four distances themselves.</p>
+<figure class="fig"><svg viewBox="0 0 960 336" role="img" aria-label="A grid point's box, from four distributions"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker></defs><text x="216.0" y="18" class="ttl" text-anchor="middle" dominant-baseline="middle" >a level at stride s</text><rect x="184" y="136" width="32" height="32" rx="0" class="on3" /><path d="M56,40 L56,264" class="grid"/><path d="M88,40 L88,264" class="grid"/><path d="M120,40 L120,264" class="grid"/><path d="M152,40 L152,264" class="grid"/><path d="M184,40 L184,264" class="grid"/><path d="M216,40 L216,264" class="grid"/><path d="M248,40 L248,264" class="grid"/><path d="M280,40 L280,264" class="grid"/><path d="M312,40 L312,264" class="grid"/><path d="M344,40 L344,264" class="grid"/><path d="M376,40 L376,264" class="grid"/><path d="M56,40 L376,40" class="grid"/><path d="M56,72 L376,72" class="grid"/><path d="M56,104 L376,104" class="grid"/><path d="M56,136 L376,136" class="grid"/><path d="M56,168 L376,168" class="grid"/><path d="M56,200 L376,200" class="grid"/><path d="M56,232 L376,232" class="grid"/><path d="M56,264 L376,264" class="grid"/><path d="M126.4,100.8 L286.4,100.8 L286.4,228.83878949341562 L126.4,228.83878949341562 L126.4,100.8" class="ar hi"/><path d="M200.0,152.0 L129.4,152.0" class="ar" marker-end="url(#ah)"/><text x="163.2" y="143.0" class="mt" text-anchor="middle" dominant-baseline="middle" >l</text><path d="M200.0,152.0 L200.0,103.8" class="ar" marker-end="url(#ah)"/><text x="209.0" y="126.4" class="mt" text-anchor="middle" dominant-baseline="middle" >t</text><path d="M200.0,152.0 L283.4,152.0" class="ar" marker-end="url(#ah)"/><text x="243.2" y="143.0" class="mt" text-anchor="middle" dominant-baseline="middle" >r</text><path d="M200.0,152.0 L200.0,225.83878949341562" class="ar" marker-end="url(#ah)"/><text x="209.0" y="190.4193947467078" class="mt" text-anchor="middle" dominant-baseline="middle" >b</text><circle cx="200.0" cy="152.0" r="3.5" class="dot"/><text x="210.0" y="164.0" class="xs" text-anchor="start" dominant-baseline="middle" >(x, y)</text><text x="216.0" y="278" class="xs" text-anchor="middle" dominant-baseline="middle" >the point: its cell's centre, ((j + ½)·s, (i + ½)·s)</text><text x="216.0" y="292" class="xs" text-anchor="middle" dominant-baseline="middle" >the box: (x − l·s, y − t·s, x + r·s, y + b·s)</text><text x="700" y="18" class="ttl" text-anchor="middle" dominant-baseline="middle" >the box tower: per side, 16 logits → softmax → expectation</text><rect x="503.5" y="60.0" width="9" height="64.0" rx="0" class="on2" /><rect x="515.5" y="96.5714285714286" width="9" height="27.428571428571406" rx="0" class="on2" /><path d="M478,124 L670,124" class="line"/><text x="484.0" y="134" class="xs" text-anchor="middle" dominant-baseline="middle" >0</text><text x="544.0" y="134" class="xs" text-anchor="middle" dominant-baseline="middle" >5</text><text x="604.0" y="134" class="xs" text-anchor="middle" dominant-baseline="middle" >10</text><text x="664.0" y="134" class="xs" text-anchor="middle" dominant-baseline="middle" >15</text><path d="M511.6,56 L511.6,124" class="ar hi"/><text x="515.6" y="56" class="xs" text-anchor="start" dominant-baseline="middle" >l = 2.3</text><text x="478" y="40" class="sm" text-anchor="start" dominant-baseline="middle" >left</text><text x="574" y="148" class="xs" text-anchor="middle" dominant-baseline="middle" >a sharp edge: two bins share it</text><rect x="737.5" y="81.33333333333334" width="9" height="42.66666666666665" rx="0" class="on2" /><rect x="749.5" y="60.0" width="9" height="64.0" rx="0" class="on2" /><path d="M724,124 L916,124" class="line"/><text x="730.0" y="134" class="xs" text-anchor="middle" dominant-baseline="middle" >0</text><text x="790.0" y="134" class="xs" text-anchor="middle" dominant-baseline="middle" >5</text><text x="850.0" y="134" class="xs" text-anchor="middle" dominant-baseline="middle" >10</text><text x="910.0" y="134" class="xs" text-anchor="middle" dominant-baseline="middle" >15</text><path d="M749.2,56 L749.2,124" class="ar hi"/><text x="753.2" y="56" class="xs" text-anchor="start" dominant-baseline="middle" >t = 1.6</text><text x="724" y="40" class="sm" text-anchor="start" dominant-baseline="middle" >top</text><text x="820" y="148" class="xs" text-anchor="middle" dominant-baseline="middle" >a sharp edge: two bins share it</text><rect x="503.5" y="226.57142857142858" width="9" height="27.428571428571406" rx="0" class="on2" /><rect x="515.5" y="190.0" width="9" height="64.0" rx="0" class="on2" /><path d="M478,254 L670,254" class="line"/><text x="484.0" y="264" class="xs" text-anchor="middle" dominant-baseline="middle" >0</text><text x="544.0" y="264" class="xs" text-anchor="middle" dominant-baseline="middle" >5</text><text x="604.0" y="264" class="xs" text-anchor="middle" dominant-baseline="middle" >10</text><text x="664.0" y="264" class="xs" text-anchor="middle" dominant-baseline="middle" >15</text><path d="M516.4,186 L516.4,254" class="ar hi"/><text x="520.4" y="186" class="xs" text-anchor="start" dominant-baseline="middle" >r = 2.7</text><text x="478" y="170" class="sm" text-anchor="start" dominant-baseline="middle" >right</text><text x="574" y="278" class="xs" text-anchor="middle" dominant-baseline="middle" >a sharp edge: two bins share it</text><rect x="725.5" y="251.98202817399888" width="9" height="2.0179718260011184" rx="0" class="on2" /><rect x="737.5" y="232.93164877634084" width="9" height="21.068351223659167" rx="0" class="on2" /><rect x="749.5" y="190.0" width="9" height="64.0" rx="0" class="on2" /><rect x="761.5" y="197.43297075765693" width="9" height="56.567029242343075" rx="0" class="on2" /><rect x="773.5" y="239.45275538523532" width="9" height="14.54724461476467" rx="0" class="on2" /><rect x="785.5" y="252.9114908475475" width="9" height="1.088509152452494" rx="0" class="on2" /><path d="M724,254 L916,254" class="line"/><text x="730.0" y="264" class="xs" text-anchor="middle" dominant-baseline="middle" >0</text><text x="790.0" y="264" class="xs" text-anchor="middle" dominant-baseline="middle" >5</text><text x="850.0" y="264" class="xs" text-anchor="middle" dominant-baseline="middle" >10</text><text x="910.0" y="264" class="xs" text-anchor="middle" dominant-baseline="middle" >15</text><path d="M758.8145460600308,186 L758.8145460600308,254" class="ar hi"/><text x="762.8145460600308" y="186" class="xs" text-anchor="start" dominant-baseline="middle" >b = 2.4</text><text x="724" y="170" class="sm" text-anchor="start" dominant-baseline="middle" >bottom</text><text x="820" y="278" class="xs" text-anchor="middle" dominant-baseline="middle" >an unsure edge: spread</text><text x="480" y="322" class="sm" text-anchor="middle" dominant-baseline="middle" >d = Σ i · softmax(z)ᵢ over i = 0 … n − 1, in cells, times the stride in pixels · YOLOv8 and YOLO11: n = 16 · YOLO26: the distance itself</text></svg>
+<figcaption><b>A grid point’s box, from four distributions.</b> On a level of stride s, the
+point sits at its cell’s centre. The box tower gives, for each side, a
+distribution over the distances 0 to 15 cells; its expectation, the
+highlighted line, is the side’s distance, times s in pixels. Three sides are
+clear edges, their mass on two neighbouring bins; the bottom side’s mass
+spreads, an edge the tower is unsure of.</figcaption></figure>
+</section>
+
+<section>
+<h2 id="suppression">Greedy suppression and its fixed point</h2>
+<p>A head trained with a <b>one-to-many</b> assignment fires at several points per
+object: in training, every point near an object’s centre that predicted it
+well was told to predict it. So a detector of that kind finds each object
+several times, and its selection must keep one box of each.</p>
+<p><b>Greedy non-maximum suppression</b> (NMS) does it. Each point takes its best
+class and that class’s score, and the points above a confidence threshold are
+the candidates. Their <b>overlap</b> is the intersection of two boxes over their
+union. Walk the candidates best first, and keep each one unless a kept, better
+candidate of its class overlaps it by more than a threshold. Greedy NMS is
+sequential: a candidate’s fate depends on the decisions about every better
+one, so it runs one candidate at a time.</p>
+<p>The same rule, applied to every candidate at once, runs on the device. Let S
+be the <b>suppression matrix</b>: Sᵢⱼ = 1 when candidate i is better than j, of
+its class, and overlaps it by more than the threshold. Start with every
+candidate kept, and in each round keep a candidate unless a kept candidate
+suppresses it:</p>
+<p>kₜ₊₁ = c ∧ ¬(kₜ S &gt; 0)</p>
+<p>where c marks the candidates. Each round is one product of a vector and the
+matrix. Its fixed point is the greedy result. The best candidate has nothing
+better, so round 1 settles it; a candidate’s rule reads only the better ones,
+so once those are settled, the next round settles it too. After r rounds the r
+best are final, and the greedy decisions satisfy the rule, so the iteration
+stops at them, at most one round per candidate. Most chains of overlapping
+boxes are short, and a few rounds suffice. One round alone suppresses by every
+better box, even one that was itself suppressed, and removes too many. This
+is Cluster-NMS<sup class="cite">[<a href="#ref-4" title="Enhancing Geometric Factors in Model Learning and Inference for Object Detection and Instance Segmentation (2022)">4</a>]</sup>.</p>
+<figure class="fig"><svg viewBox="0 0 960 330" role="img" aria-label="Suppression rounds over a chain of five boxes"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker></defs><text x="178.0" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >five candidates of one class</text><text x="178.0" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >each overlaps the next by more than 0.5</text><path d="M30,84 L190,84 L190,204 L30,204 L30,84" class="ar hi"/><text x="34" y="93" class="xs" text-anchor="start" dominant-baseline="middle" >A .92</text><path d="M64,100 L224,100 L224,220 L64,220 L64,100" class="ar"/><text x="68" y="109" class="xs" text-anchor="start" dominant-baseline="middle" >B .88</text><path d="M98,116 L258,116 L258,236 L98,236 L98,116" class="ar hi"/><text x="102" y="125" class="xs" text-anchor="start" dominant-baseline="middle" >C .81</text><path d="M132,132 L292,132 L292,252 L132,252 L132,132" class="ar"/><text x="136" y="141" class="xs" text-anchor="start" dominant-baseline="middle" >D .74</text><path d="M166,148 L326,148 L326,268 L166,268 L166,148" class="ar hi"/><text x="322" y="260" class="xs" text-anchor="end" dominant-baseline="middle" >E .66</text><text x="178.0" y="288" class="xs" text-anchor="middle" dominant-baseline="middle" >kept by greedy NMS: highlighted</text><text x="437.0" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >suppression matrix S</text><text x="437.0" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >Sᵢⱼ: i better, same class, overlapping j</text><text x="377.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >A</text><text x="407.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >B</text><text x="437.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >C</text><text x="467.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >D</text><text x="497.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >E</text><text x="350" y="99.0" class="sm" text-anchor="middle" dominant-baseline="middle" >A</text><rect x="362" y="84" width="30" height="30" rx="0" class="grid" /><rect x="392" y="84" width="30" height="30" rx="0" class="cell" /><rect x="398" y="90" width="18" height="18" rx="2" class="on" /><rect x="422" y="84" width="30" height="30" rx="0" class="cell" /><rect x="452" y="84" width="30" height="30" rx="0" class="cell" /><rect x="482" y="84" width="30" height="30" rx="0" class="cell" /><text x="350" y="129.0" class="sm" text-anchor="middle" dominant-baseline="middle" >B</text><rect x="362" y="114" width="30" height="30" rx="0" class="grid" /><rect x="392" y="114" width="30" height="30" rx="0" class="grid" /><rect x="422" y="114" width="30" height="30" rx="0" class="cell" /><rect x="428" y="120" width="18" height="18" rx="2" class="on" /><rect x="452" y="114" width="30" height="30" rx="0" class="cell" /><rect x="482" y="114" width="30" height="30" rx="0" class="cell" /><text x="350" y="159.0" class="sm" text-anchor="middle" dominant-baseline="middle" >C</text><rect x="362" y="144" width="30" height="30" rx="0" class="grid" /><rect x="392" y="144" width="30" height="30" rx="0" class="grid" /><rect x="422" y="144" width="30" height="30" rx="0" class="grid" /><rect x="452" y="144" width="30" height="30" rx="0" class="cell" /><rect x="458" y="150" width="18" height="18" rx="2" class="on" /><rect x="482" y="144" width="30" height="30" rx="0" class="cell" /><text x="350" y="189.0" class="sm" text-anchor="middle" dominant-baseline="middle" >D</text><rect x="362" y="174" width="30" height="30" rx="0" class="grid" /><rect x="392" y="174" width="30" height="30" rx="0" class="grid" /><rect x="422" y="174" width="30" height="30" rx="0" class="grid" /><rect x="452" y="174" width="30" height="30" rx="0" class="grid" /><rect x="482" y="174" width="30" height="30" rx="0" class="cell" /><rect x="488" y="180" width="18" height="18" rx="2" class="on" /><text x="350" y="219.0" class="sm" text-anchor="middle" dominant-baseline="middle" >E</text><rect x="362" y="204" width="30" height="30" rx="0" class="grid" /><rect x="392" y="204" width="30" height="30" rx="0" class="grid" /><rect x="422" y="204" width="30" height="30" rx="0" class="grid" /><rect x="452" y="204" width="30" height="30" rx="0" class="grid" /><rect x="482" y="204" width="30" height="30" rx="0" class="grid" /><text x="437.0" y="250" class="xs" text-anchor="middle" dominant-baseline="middle" >row i suppresses column j</text><text x="437.0" y="264" class="xs" text-anchor="middle" dominant-baseline="middle" >below the diagonal: never</text><text x="752.0" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >rounds: kₜ₊₁ = c ∧ ¬(kₜ S &gt; 0)</text><text x="752.0" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >start with every candidate kept</text><text x="672.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >A</text><text x="712.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >B</text><text x="752.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >C</text><text x="792.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >D</text><text x="832.0" y="72" class="sm" text-anchor="middle" dominant-baseline="middle" >E</text><text x="642" y="99.0" class="xs" text-anchor="end" dominant-baseline="middle" >start</text><rect x="652" y="84" width="40" height="30" rx="0" class="cell" /><circle cx="672.0" cy="99.0" r="3.5" class="dot"/><rect x="692" y="84" width="40" height="30" rx="0" class="cell" /><circle cx="712.0" cy="99.0" r="3.5" class="dot"/><rect x="732" y="84" width="40" height="30" rx="0" class="cell" /><circle cx="752.0" cy="99.0" r="3.5" class="dot"/><rect x="772" y="84" width="40" height="30" rx="0" class="cell" /><circle cx="792.0" cy="99.0" r="3.5" class="dot"/><rect x="812" y="84" width="40" height="30" rx="0" class="cell" /><circle cx="832.0" cy="99.0" r="3.5" class="dot"/><text x="642" y="129.0" class="xs" text-anchor="end" dominant-baseline="middle" >round 1</text><rect x="652" y="114" width="40" height="30" rx="0" class="cell" /><rect x="652" y="114" width="40" height="30" rx="0" class="on3" /><circle cx="672.0" cy="129.0" r="3.5" class="dot"/><rect x="692" y="114" width="40" height="30" rx="0" class="cell" /><rect x="732" y="114" width="40" height="30" rx="0" class="cell" /><rect x="772" y="114" width="40" height="30" rx="0" class="cell" /><rect x="812" y="114" width="40" height="30" rx="0" class="cell" /><text x="642" y="159.0" class="xs" text-anchor="end" dominant-baseline="middle" >round 2</text><rect x="652" y="144" width="40" height="30" rx="0" class="cell" /><rect x="652" y="144" width="40" height="30" rx="0" class="on3" /><circle cx="672.0" cy="159.0" r="3.5" class="dot"/><rect x="692" y="144" width="40" height="30" rx="0" class="cell" /><rect x="692" y="144" width="40" height="30" rx="0" class="on3" /><rect x="732" y="144" width="40" height="30" rx="0" class="cell" /><circle cx="752.0" cy="159.0" r="3.5" class="dot"/><rect x="772" y="144" width="40" height="30" rx="0" class="cell" /><circle cx="792.0" cy="159.0" r="3.5" class="dot"/><rect x="812" y="144" width="40" height="30" rx="0" class="cell" /><circle cx="832.0" cy="159.0" r="3.5" class="dot"/><text x="642" y="189.0" class="xs" text-anchor="end" dominant-baseline="middle" >round 3</text><rect x="652" y="174" width="40" height="30" rx="0" class="cell" /><rect x="652" y="174" width="40" height="30" rx="0" class="on3" /><circle cx="672.0" cy="189.0" r="3.5" class="dot"/><rect x="692" y="174" width="40" height="30" rx="0" class="cell" /><rect x="692" y="174" width="40" height="30" rx="0" class="on3" /><rect x="732" y="174" width="40" height="30" rx="0" class="cell" /><rect x="732" y="174" width="40" height="30" rx="0" class="on3" /><circle cx="752.0" cy="189.0" r="3.5" class="dot"/><rect x="772" y="174" width="40" height="30" rx="0" class="cell" /><rect x="812" y="174" width="40" height="30" rx="0" class="cell" /><text x="642" y="219.0" class="xs" text-anchor="end" dominant-baseline="middle" >round 4</text><rect x="652" y="204" width="40" height="30" rx="0" class="cell" /><rect x="652" y="204" width="40" height="30" rx="0" class="on3" /><circle cx="672.0" cy="219.0" r="3.5" class="dot"/><rect x="692" y="204" width="40" height="30" rx="0" class="cell" /><rect x="692" y="204" width="40" height="30" rx="0" class="on3" /><rect x="732" y="204" width="40" height="30" rx="0" class="cell" /><rect x="732" y="204" width="40" height="30" rx="0" class="on3" /><circle cx="752.0" cy="219.0" r="3.5" class="dot"/><rect x="772" y="204" width="40" height="30" rx="0" class="cell" /><rect x="772" y="204" width="40" height="30" rx="0" class="on3" /><rect x="812" y="204" width="40" height="30" rx="0" class="cell" /><circle cx="832.0" cy="219.0" r="3.5" class="dot"/><text x="642" y="249.0" class="xs" text-anchor="end" dominant-baseline="middle" >round 5</text><rect x="652" y="234" width="40" height="30" rx="0" class="cell" /><rect x="652" y="234" width="40" height="30" rx="0" class="on3" /><circle cx="672.0" cy="249.0" r="3.5" class="dot"/><rect x="692" y="234" width="40" height="30" rx="0" class="cell" /><rect x="692" y="234" width="40" height="30" rx="0" class="on3" /><rect x="732" y="234" width="40" height="30" rx="0" class="cell" /><rect x="732" y="234" width="40" height="30" rx="0" class="on3" /><circle cx="752.0" cy="249.0" r="3.5" class="dot"/><rect x="772" y="234" width="40" height="30" rx="0" class="cell" /><rect x="772" y="234" width="40" height="30" rx="0" class="on3" /><rect x="812" y="234" width="40" height="30" rx="0" class="cell" /><rect x="812" y="234" width="40" height="30" rx="0" class="on3" /><circle cx="832.0" cy="249.0" r="3.5" class="dot"/><text x="856" y="249.0" class="xs" text-anchor="start" dominant-baseline="middle" >= round 4: fixed</text><text x="856" y="129.0" class="xs" text-anchor="start" dominant-baseline="middle" >one round alone</text><text x="856" y="141.0" class="xs" text-anchor="start" dominant-baseline="middle" >removes too many</text><text x="480" y="316" class="sm" text-anchor="middle" dominant-baseline="middle" >a dot is a kept candidate · shaded: decisions already final, one more each round · the fixed point is greedy NMS's result: A, C, E</text></svg>
+<figcaption><b>Suppression rounds over a chain of five boxes.</b> Five candidates of one
+class, best first, each overlapping the next: the suppression matrix has a
+mark above its diagonal for each overlapping pair. Every round keeps a
+candidate unless a candidate kept in the round before suppresses it. Round 1
+keeps only A, round 2 brings back C, D and E, and each round settles one more
+candidate (the shaded prefix) until round 5 repeats round 4: A, C and E, the
+greedy result.</figcaption></figure>
+<p>The candidates are each image’s best points, a fixed number of them, before
+the threshold. The matrix compares every pair, so its cost is the square of
+that number, and the selection is exact when no more points than that pass
+the threshold. After the rounds, the kept candidates are read back, best first,
+up to a cap.</p>
+</section>
+
+<section>
+<h2 id="one_to_one">One-to-one heads without NMS</h2>
+<p>The duplicates that suppression removes come from training, and training can
+remove them instead. A <b>one-to-one</b> assignment names a single point per
+object as its positive and every other point a negative, so the head learns to
+score the duplicates low, and the selection needs no suppression: it takes the
+<b>top-k</b>, the best scores. It costs the
+same whatever the image holds, and it has no overlap threshold to tune. But one
+positive per object is little to learn from, and a head trained that way alone
+learns slowly.</p>
+<p>YOLOv10<sup class="cite">[<a href="#ref-5" title="YOLOv10: Real-Time End-to-End Object Detection (2024)">5</a>]</sup> trains both: <b>dual assignment</b> gives the
+model two heads of the same structure over one backbone and neck, one assigned
+one-to-many for its rich supervision, the other one-to-one. A consistent
+matching metric makes the one-to-one head’s positive the point the
+one-to-many head ranks best. At inference only the one-to-one head runs, and
+NMS is gone.</p>
+<p>YOLO26 ships both heads: its box and class towers twice, as the sets <code>boxes</code>
+and <code>classes</code> (and its segmenter’s <code>mask_coefficients</code>), and a second copy of
+each, trained one-to-one, <code>boxes_one_to_one</code> and the like. Its model card names
+two ways to select: top-k on the second copy, the default, and suppression on
+the first. The two copies share the body, so the model runs once for either.</p>
+<p>The top-k selection is over pairs of a point and a class: the k best pairs,
+where k is the fewer of a cap and the points, best first, then those above the
+confidence threshold. Unlike suppression, a point can appear under several
+classes. It takes two sorts: the k points with the best best-class scores,
+then the k best pairs among their k · classes. A pair outside those points
+cannot outrank k pairs inside them, since each of the k points’ best pair
+already scores higher.</p>
+</section>
+
+<section><div class="callout api"><span class="t">In bunsen</span><a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/images/heads/index.html" title="bunsen::blocks::images::heads"><code>blocks::<wbr>images::<wbr>heads</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/images/heads/struct.PyramidTowerHead.html" title="bunsen::blocks::images::heads::PyramidTowerHead"><code>PyramidTowerHead</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/images/heads/struct.PyramidMapHead.html" title="bunsen::blocks::images::heads::PyramidMapHead"><code>PyramidMapHead</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/ops/images/boxes/index.html" title="bunsen::ops::images::boxes"><code>ops::<wbr>images::<wbr>boxes</code></a></div></section><section><div class="callout defer"><span class="t">Elsewhere in the Bunsen Modelopedia</span><a href="d-pyramid.html">Pyramid Fusion</a> (the levels heads read, and the fusion inside a fused head) · <a href="d-maps.html">The Map Algebra</a> (the steps towers, collapses and stages are made of) · <a href="c-head.html">The Head</a> (the conv net&#x27;s head: one vector, where a dense head returns maps) · <a href="d-masks.html">Mask Prototypes</a> (what a segmenter&#x27;s prototypes and mask coefficients make) · <a href="d-classmaps.html">Class Maps</a> (what a semantic segmenter&#x27;s class map holds) · <a href="d-depth.html">Depth Outputs</a> (what a depth head&#x27;s map holds) · <a href="f-yolo.html">YOLO</a> (the towers each YOLO generation chooses)</div></section>
+<section><h2>Cited on this page</h2><ol class="refs-page"><li id="ref-1">Z. Tian, C. Shen, H. Chen, T. He. <a href="references.html#tian2019fcos">FCOS: Fully Convolutional One-Stage Object Detection</a>. ICCV 2019. <a href="https://arxiv.org/abs/1904.01355">↗</a></li><li id="ref-2">R. Ranftl, A. Bochkovskiy, V. Koltun. <a href="references.html#ranftl2021dpt">Vision Transformers for Dense Prediction</a>. ICCV 2021. <a href="https://arxiv.org/abs/2103.13413">↗</a></li><li id="ref-3">X. Li, W. Wang, L. Wu, S. Chen, X. Hu, J. Li, J. Tang, J. Yang. <a href="references.html#li2020gfl">Generalized Focal Loss: Learning Qualified and Distributed Bounding Boxes for Dense Object Detection</a>. NeurIPS 2020. <a href="https://arxiv.org/abs/2006.04388">↗</a></li><li id="ref-4">Z. Zheng, P. Wang, D. Ren, W. Liu, R. Ye, Q. Hu, W. Zuo. <a href="references.html#zheng2022cluster">Enhancing Geometric Factors in Model Learning and Inference for Object Detection and Instance Segmentation</a>. IEEE Transactions on Cybernetics 2022. <a href="https://arxiv.org/abs/2005.03572">↗</a></li><li id="ref-5">A. Wang, H. Chen, L. Liu, K. Chen, Z. Lin, J. Han, G. Ding. <a href="references.html#wang2024yolov10">YOLOv10: Real-Time End-to-End Object Detection</a>. NeurIPS 2024. <a href="https://arxiv.org/abs/2405.14458">↗</a></li></ol></section>
+<div class="pager"><a href="d-pyramid.html"><span class="d">← previous</span>Pyramid Fusion</a><a href="d-masks.html" style="text-align:right"><span class="d">next →</span>Mask Prototypes</a></div>
+</main>
+</div>
+<script src="book.js"></script>
+</body>
+</html>

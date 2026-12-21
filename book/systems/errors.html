@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../searchindex-01be3e51.js";
+            window.path_to_searchindex_js = "../searchindex-b5684675.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-cb0295e5.js"></script>
@@ -183,27 +183,34 @@
                         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.4/dist/katex.min.css">
 <h1 id="errors"><a class="header" href="#errors">Errors</a></h1>
 <p>Every fallible bunsen function returns a
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/bunsen_error/type.BunsenResult.html" title="type bunsen::errors::bunsen_error::BunsenResult"><code>BunsenResult</code></a>, and every failure is a
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/bunsen_error/struct.BunsenError.html" title="struct bunsen::errors::bunsen_error::BunsenError"><code>BunsenError</code></a>. This section explains how the
+<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/bunsen_error/type.BunsenResult.html" title="type bunsen_errors::bunsen_error::BunsenResult"><code>BunsenResult</code></a>, and every failure is a
+<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/bunsen_error/struct.BunsenError.html" title="struct bunsen_errors::bunsen_error::BunsenError"><code>BunsenError</code></a>. This section explains how the
 error is shaped and why, from three points of view, one per chapter:</p>
 <ul>
 <li><a href="./errors/consumers.html">Consuming errors</a>: code that calls bunsen and
 receives errors. It needs to know what to do with one, and how to show one
 to a person.</li>
 <li><a href="./errors/producers.html">Producing errors</a>: code that builds errors. It
-needs to know which kind to pick, what to put in the message, and what
-belongs in a cause.</li>
+needs to know which category to pick, who to blame, what to put in the
+message, and what belongs in a cause.</li>
 <li><a href="./errors/handlers.html">Complex handlers</a>: subsystems with a recovery
 strategy of their own, such as the cache that tries another mirror. They
 need typed facts that generic code never reads.</li>
 </ul>
-<p>The reference for all of it, with compiled examples, is the
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/index.html" title="mod bunsen::errors"><code>bunsen::errors</code></a> module docs.</p>
+<p>The reference for all of it, with compiled examples, is the docs of
+<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/index.html" title="mod bunsen_errors"><code>bunsen_errors</code></a>, the burn-free crate that holds the error model.
+<a href="https://docs.rs/bunsen/0.48.0/bunsen/errors/index.html" title="mod bunsen::errors"><code>bunsen::errors</code></a> re-exports it, the same types under both paths, and adds
+bunsen’s own cause types and <code>try_x</code> pairs.</p>
 <h2 id="the-shape-of-an-error"><a class="header" href="#the-shape-of-an-error">The shape of an error</a></h2>
-<p>An error has five parts:</p>
+<p>An error has six parts:</p>
 <ul>
-<li>a <strong>kind</strong>, a <a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/kind/enum.BunsenErrorKind.html" title="enum bunsen::errors::kind::BunsenErrorKind"><code>BunsenErrorKind</code></a>, which
-says what a generic consumer should do;</li>
+<li>a <strong>category</strong>, a
+<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/category/enum.BunsenErrorCategory.html" title="enum bunsen_errors::category::BunsenErrorCategory"><code>BunsenErrorCategory</code></a>, which says
+what happened: a rule broke, a key is absent, a resource is malformed, the
+network is down;</li>
+<li>a <strong>blame</strong>, a <a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/blame/enum.BunsenBlame.html" title="enum bunsen_errors::blame::BunsenBlame"><code>BunsenBlame</code></a>, which says who
+must change for the operation to succeed: the calling code, bunsen, the
+user, a resource, the environment;</li>
 <li>a one-line <strong>message</strong>, which says what went wrong;</li>
 <li>optional multi-line <strong>details</strong>, the evidence: a diff, a dump, a list;</li>
 <li>the <strong>frames</strong> of context it gathered on its way up, each saying what a
@@ -211,26 +218,36 @@ layer was doing, with that layer’s source location;</li>
 <li>an optional <strong>cause</strong>: a typed fact, such as which key a lookup missed, or
 the foreign error underneath.</li>
 </ul>
-<p>The kind is the only part generic code branches on. Kinds are reaction
-classes, not descriptions of a failure. There are few of them on purpose: a
-generic consumer must be able to handle each one without knowing which
-subsystem raised it. What went wrong in detail is the job of the message and
-the cause.</p>
-<h2 id="why-kinds-and-not-a-variant-per-failure"><a class="header" href="#why-kinds-and-not-a-variant-per-failure">Why kinds, and not a variant per failure</a></h2>
+<p>The category and the blame are the only parts generic code branches on. What
+a generic consumer does derives from the pair: a bug, blamed on the caller or
+on bunsen, is escalated; a transient failure is retried; an absent key or an
+unsupported request falls back; the rest is reported to whoever the blame
+names. There are few categories on purpose: a generic consumer must be able
+to handle each one without knowing which subsystem raised it. What went wrong
+in detail is the job of the message and the cause.</p>
+<h2 id="why-two-axes"><a class="header" href="#why-two-axes">Why two axes</a></h2>
+<p>What happened and who is at fault are different questions, and they are
+known in different places. The check that a stride is not zero knows a rule
+broke; it cannot know whether a program built the config, or a person typed
+it. The layer that read the config from a file knows that. So the raising
+site states the category, with its usual blame, and a boundary that knows
+where a value came from changes the blame: it never has to rebuild the error
+to do it.</p>
+<h2 id="why-categories-and-not-a-variant-per-failure"><a class="header" href="#why-categories-and-not-a-variant-per-failure">Why categories, and not a variant per failure</a></h2>
 <p>A variant per failure grows with every subsystem. It forces each consumer to
 know every subsystem’s vocabulary, and turns every new failure into a
 breaking change. It also invites a catch-all variant that ends up holding
 unrelated failures, which callers then tell apart by reading message text.</p>
 <p>Bunsen’s errors separate the two questions. <em>What should I do about it?</em> is
-the kind, which is small and stable. <em>What exactly happened?</em> is the cause,
-which a subsystem defines for itself and only the code that wants it reads.
-The <a href="./errors/handlers.html">complex handlers</a> chapter shows the second
+the category and blame, which are small. <em>What exactly happened?</em> is the
+cause, which a subsystem defines for itself and only the code that wants it
+reads. The <a href="./errors/handlers.html">complex handlers</a> chapter shows the second
 question at work.</p>
 <h2 id="why-context-is-separate-from-the-message"><a class="header" href="#why-context-is-separate-from-the-message">Why context is separate from the message</a></h2>
 <p>An error passes through several layers on its way to a person, and each
 layer knows something the layer below it does not: the model being loaded,
 the shard set, the block index. Adding that knowledge by formatting the
-error into a new message loses the original kind and cause, and the result
+error into a new message loses the original category, blame and cause, and the result
 cannot be matched or retried correctly. Frames add the knowledge without
 touching the error itself. Together they make the report a <em>logical
 traceback</em>: the layers that chose to say something, with their source

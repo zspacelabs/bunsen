@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../searchindex-01be3e51.js";
+            window.path_to_searchindex_js = "../searchindex-b5684675.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-cb0295e5.js"></script>
@@ -190,13 +190,13 @@ reference implementations; nothing the main workspace runs builds it.</p>
 <pre><code class="language-text">crates/public/      the published crates (released together, one version)
 crates/dev/         development tooling: upstream bug repros, benches, test audio
 examples/           runnable programs, one per kit or system
-tools/              one-shot fixture generators and repo checks (Python, stdlib-first)
+tools/              repo checks and source generators (Python, stdlib-first)
 
 validation/         a workspace of its own (validation/Cargo.toml, validation/Cargo.lock)
   onnx/             the ONNX references and checkpoints, fetched at build time
   models.yml        the validation schedule: the models the validation crates check, which a profile chooses from
   models/           cross-checks of bunsen models against those references
-  tools/            the fixture generators whose output lands in models/
+  tools/            every fixture generator: the kits' testdata/ and models/*/testdata
 </code></pre>
 <h2 id="published-crates"><a class="header" href="#published-crates">Published crates</a></h2>
 <p>All published crates share the workspace version and are released together
@@ -207,13 +207,14 @@ by release-plz (<a href="../development/release.html">Releasing</a>).</p>
 <tr><th>Crate</th><th>What it is</th></tr>
 </thead>
 <tbody>
-<tr><td><a href="https://docs.rs/bunsen/0.47.0/bunsen/index.html" title="mod bunsen"><code>bunsen</code></a></td><td>The library: contracts, ops, blocks, kits, the pretrained-model machinery, audits. Most users depend on this alone. See <a href="./crate.html">the bunsen crate</a>.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-contracts-macros"><code>bunsen-contracts-macros</code></a></td><td>The proc macro behind <a href="https://docs.rs/bunsen/0.47.0/bunsen/contracts/index.html#macros-and-methods" title="mod bunsen::contracts"><code>shape_contract!</code></a>. Never a direct dependency; <code>bunsen</code> re-exports it.</td></tr>
-<tr><td><a href="https://docs.rs/bunsen-firehose/0.47.0/bunsen_firehose/index.html" title="mod bunsen_firehose"><code>bunsen-firehose</code></a></td><td>A column-oriented data-processing pipeline that feeds burn’s <code>Batcher</code>. Independent of <code>bunsen</code>. See <a href="../systems/firehose.html">Firehose</a>.</td></tr>
-<tr><td><a href="https://docs.rs/bunsen-firehose-image/0.47.0/bunsen_firehose_image/index.html" title="mod bunsen_firehose_image"><code>bunsen-firehose-image</code></a></td><td>Image operators for firehose: loading, augmentation, conversion to tensor data.</td></tr>
-<tr><td><a href="https://docs.rs/bunsen-arrow-dataloaders/0.47.0/bunsen_arrow_dataloaders/index.html" title="mod bunsen_arrow_dataloaders"><code>bunsen-arrow-dataloaders</code></a></td><td><em>Preview.</em> Parquet shards to tokenized training batches, for language-model training. See <a href="../systems/data/datasets.html">Datasets</a>.</td></tr>
+<tr><td><a href="https://docs.rs/bunsen/0.48.0/bunsen/index.html" title="mod bunsen"><code>bunsen</code></a></td><td>The library: contracts, ops, blocks, kits, the pretrained-model machinery, audits. Most users depend on this alone. See <a href="./crate.html">the bunsen crate</a>.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-errors"><code>bunsen-errors</code></a></td><td>The error model, without burn: <code>BunsenError</code>, its categories and blame, typed causes, reports, and the <code>ErrorMatcher</code> test matcher. <code>bunsen</code> re-exports it as <a href="https://docs.rs/bunsen/0.48.0/bunsen/errors/index.html" title="mod bunsen::errors"><code>bunsen::errors</code></a>, the same types; a crate that needs bunsen’s errors but not its tensors depends on it alone.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-contracts-macros"><code>bunsen-contracts-macros</code></a></td><td>The proc macro behind <a href="https://docs.rs/bunsen/0.48.0/bunsen/contracts/index.html#macros-and-methods" title="mod bunsen::contracts"><code>shape_contract!</code></a>. Never a direct dependency; <code>bunsen</code> re-exports it.</td></tr>
+<tr><td><a href="https://docs.rs/bunsen-firehose/0.48.0/bunsen_firehose/index.html" title="mod bunsen_firehose"><code>bunsen-firehose</code></a></td><td>A column-oriented data-processing pipeline that feeds burn’s <code>Batcher</code>. Independent of <code>bunsen</code>. See <a href="../systems/firehose.html">Firehose</a>.</td></tr>
+<tr><td><a href="https://docs.rs/bunsen-firehose-image/0.48.0/bunsen_firehose_image/index.html" title="mod bunsen_firehose_image"><code>bunsen-firehose-image</code></a></td><td>Image operators for firehose: loading, augmentation, conversion to tensor data.</td></tr>
+<tr><td><a href="https://docs.rs/bunsen-arrow-dataloaders/0.48.0/bunsen_arrow_dataloaders/index.html" title="mod bunsen_arrow_dataloaders"><code>bunsen-arrow-dataloaders</code></a></td><td><em>Preview.</em> Parquet shards to tokenized training batches, for language-model training. See <a href="../systems/data/datasets.html">Datasets</a>.</td></tr>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-app"><code>bunsen-app</code></a></td><td>Shared command-line plumbing for bunsen’s binaries: device flags, the precision flags (<code>--min-precision</code>, <code>--init-dtype</code>), logging, shard selection, and the weights cache’s flags and <code>cache</code> commands. The examples and <code>bunsen-tool</code> are built on it.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-tool"><code>bunsen-tool</code></a></td><td>A binary, <code>cargo install bunsen-tool</code>: <code>asr</code>, speech to text by preset (<code>en</code>, <code>multi</code>, <code>translate-en</code>) or with Parakeet, Qwen3-ASR, Voxtral Realtime or Whisper directly, each through its <a href="../systems/streaming.html">stream driver</a>, and who spoke when with Sortformer; <code>tts</code>, text to speech with ZONOS3-Mini or Qwen3-TTS; <code>chat</code>, chat with Qwen3, Qwen3.5, Gemma or nanochat, whose driver is also a library (<code>bunsen_tool::chat</code>); <code>decide</code>, typed decisions with Laya; and <code>cache</code> and <code>catalog</code>, over the weights cache and the model catalog.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-tool"><code>bunsen-tool</code></a></td><td>A binary, <code>cargo install bunsen-tool</code>, a command group per kit area: <code>images</code>, classification, features, objects, pixel classes and depth; <code>video</code>, depth over a video’s frames with Video Depth Anything; <code>language</code>, chat with Qwen3, Qwen3.5, Gemma, Llama, Llama 3.2 Vision (text only), nanochat or OLMoE, whose driver is also a library (<code>bunsen_tool::language::chat</code>), text continued by a base model, and typed decisions with Laya; <code>speech</code>, speech to text by preset (<code>en</code>, <code>multi</code>, <code>translate-en</code>) or with Parakeet, Qwen3-ASR, Voxtral Realtime or Whisper directly, each through its <a href="../systems/streaming.html">stream driver</a>, who spoke when with Sortformer, and text to speech with ZONOS3-Mini or Qwen3-TTS; and <code>cache</code> and <code>catalog</code>, over the weights cache and the model catalog.</td></tr>
 </tbody>
 </table>
 </div>
@@ -227,7 +228,7 @@ by release-plz (<a href="../development/release.html">Releasing</a>).</p>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/dev/burn_bug_repro"><code>burn_bug_repro</code></a></td><td>Reproductions of defects in burn and its ecosystem, each paired with a pin on today’s behaviour. See <a href="../development/repros.html">Upstream bug reproductions</a>.</td></tr>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/dev/silero-bench"><code>silero-bench</code></a></td><td>A benchmark CLI for Silero VAD. See <a href="../development/benchmarks.html">Benchmarks</a>.</td></tr>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/dev/bunsen-test-audio"><code>bunsen-test-audio</code></a></td><td>The audio clips the tests, the validation suites and the fixture scripts read, with their provenance and ground truth. A leaf crate, so <code>bunsen</code> takes it as a dev-dependency.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/dev/bunsen-test-images"><code>bunsen-test-images</code></a></td><td>The open images basic tests read: CC0 photos of <code>ImageNet</code>-1k classes, with their provenance. A leaf crate, so <code>bunsen</code> takes it as a dev-dependency.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/dev/bunsen-test-images"><code>bunsen-test-images</code></a></td><td>The open images and clips basic tests read: CC0 photos of <code>ImageNet</code>-1k classes and a CC0 video clip, with their provenance. A leaf crate, so <code>bunsen</code> takes it as a dev-dependency.</td></tr>
 </tbody>
 </table>
 </div>
@@ -253,25 +254,23 @@ runs turn them on
 </table>
 </div>
 <h3 id="validation-crates"><a class="header" href="#validation-crates">Validation crates</a></h3>
+<p>One per problem, the kits’ task; under each, a test’s path is the group (the model type its kit builds), the family (a language model’s family, else the kit), then the check: <code>generation</code>’s <code>lm_decoder::qwen3::greedy::qwen3_0_6b</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Crate</th><th>Validates</th></tr>
 </thead>
 <tbody>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/gemma-model-validation"><code>gemma-model-validation</code></a></td><td>Gemma 2 and 3 against <code>transformers</code>’ own greedy decodes, past each row’s sliding window, at the end of a long conversation and in chat sessions, in float32 and, on CUDA, in bf16.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/llama-model-validation"><code>llama-model-validation</code></a></td><td>Llama 2, 3, 3.1 and 3.2, Llama Guard 3 and Llama 3.2 Vision against <code>transformers</code>’ own greedy decodes, in float32 and, for the 8B models and the 11B Vision on CUDA, in bf16; and in chat: the tokenizer, the chat templates and sessions.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/nanochat-model-validation"><code>nanochat-model-validation</code></a></td><td>nanochat against upstream’s own code at the pinned commit of each model, on the community d20 and d18 checkpoints: prefill logits and greedy decodes, in float32 and, on CUDA, in bf16.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/timm-model-validation"><code>timm-model-validation</code></a></td><td>The timm image families (<code>ResNet</code> first) against timm itself, on <code>ImageNet</code>’s validation images pulled at run time from a gated Hub mirror and never committed: each row’s logits and pooled features on timm’s preprocessed input, and bunsen’s own preprocessing against timm’s.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/parakeet-model-validation"><code>parakeet-model-validation</code></a></td><td>Parakeet TDT against an independent implementation generated from <code>NeMo</code>’s own ONNX export, stage by stage.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/qwen3-asr-model-validation"><code>qwen3-asr-model-validation</code></a></td><td>Qwen3-ASR against an implementation generated from an ONNX export, and against <code>transformers</code>’ own decode of real speech.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/qwen3-tts-model-validation"><code>qwen3-tts-model-validation</code></a></td><td>Qwen3-TTS-12Hz-0.6B-CustomVoice against <code>qwen_tts</code>, Qwen’s own package, at a pinned release: the tokenizer exactly, every request’s prompt and the talker’s and code predictor’s logits over a take dictated upstream’s greedy codes in float32 and, on CUDA, in bf16 against <code>qwen_tts</code>’ own bf16, the greedy take code for code, and the codec’s audio from fixed codes through the chunked decode, past one chunk.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/qwen3-model-validation"><code>qwen3-model-validation</code></a></td><td>Qwen3 against an implementation generated from the published ONNX export, and against <code>transformers</code>’ own greedy decodes, long conversation and chat sessions, in float32 and, on CUDA, in bf16.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/silero-model-validation"><code>silero-model-validation</code></a></td><td>Silero VAD against the ONNX graph it was transliterated from, and against a committed golden trace.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/sortformer-model-validation"><code>sortformer-model-validation</code></a></td><td>Sortformer diarization against ONNX exports of the same checkpoints (<code>Nemotron-3-Diarization</code>, Sortformer v2.1), each held itself to onnxruntime’s run of the published graph, and against <code>NeMo</code>’s own diarization of an AMI excerpt by each model.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/voxtral-model-validation"><code>voxtral-model-validation</code></a></td><td>Voxtral Realtime against an implementation generated from the published ONNX export, and against <code>transformers</code>’ own greedy decodes of real speech.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/whisper-model-validation"><code>whisper-model-validation</code></a></td><td>Whisper against an ONNX export, stage by stage, and against <code>openai-whisper</code>’s own decode of real speech.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/zonos3-model-validation"><code>zonos3-model-validation</code></a></td><td>ZONOS3-Mini against Zyphra’s own reference code at a pinned commit, and its codec against the <code>-hf</code> release’s: the tokenizer and every request’s prompt exactly, the language model’s prefill and teacher-forced decode logits in float32 and, on CUDA, in bf16, the codec’s audio from fixed codes, and the driver’s takes of a stock voice, ending on the end of audio and understood word for word by Whisper.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/classification-model-validation"><code>classification-model-validation</code></a></td><td>Image classification, by the block family each kit builds: the timm families (<code>conv_net</code>: ResNet and its kin, RegNet; <code>vision_encoder</code>: ViT, DeiT, BEiT, CaiT, XCiT; <code>staged_vision_encoder</code>: Swin V1 and V2) against timm itself, and the Ultralytics classifiers (<code>conv_net::yolo_cls</code>) against the <code>ultralytics</code> package, on <code>ImageNet</code>’s validation images pulled at run time from a gated Hub mirror and never committed: each row’s logits and pooled features on the reference’s preprocessed input, and bunsen’s own preprocessing against it.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/detection-model-validation"><code>detection-model-validation</code></a></td><td>Object detection and instance segmentation (<code>dense_prediction::yolo_det</code>) against the <code>ultralytics</code> package, on <code>bunsen-test-images</code>’ photos.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/segmentation-model-validation"><code>segmentation-model-validation</code></a></td><td>Semantic segmentation (<code>dense_prediction::yolo_sem</code>) against the <code>ultralytics</code> package.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/depth-model-validation"><code>depth-model-validation</code></a></td><td>Depth estimation (<code>dense_prediction::yolo_depth</code>, <code>dense_prediction::depth_anything</code>) against the <code>ultralytics</code> package, <code>transformers</code> and upstream Video-Depth-Anything.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/generation-model-validation"><code>generation-model-validation</code></a></td><td>Text generation. <code>lm_decoder</code>: Qwen3 (against an implementation generated from the published ONNX export, too), Qwen3.5, Gemma 2 and 3, Llama 2, 3, 3.1 and 3.2 and Llama Guard 3, and OLMo’s Olmicro and OLMoE, against <code>transformers</code>’ own greedy decodes, long conversations and chat sessions, in float32 and, on CUDA, in bf16; <code>mllama</code>: Llama 3.2 Vision, the same from an image and a question, and its chat template and a text-only chat session in bf16; <code>nanochat</code>: nanochat against upstream’s own code at each model’s pinned commit.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/decision-model-validation"><code>decision-model-validation</code></a></td><td>Typed decisions (<code>laya</code>) against its upstream encoder and decision head.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/asr-model-validation"><code>asr-model-validation</code></a></td><td>Speech recognition: Whisper against an ONNX export, stage by stage, and against <code>openai-whisper</code>’s own decode of real speech; Parakeet TDT against an implementation generated from <code>NeMo</code>‘s own ONNX export, stage by stage; Qwen3-ASR and Voxtral Realtime against implementations generated from ONNX exports, and against <code>transformers</code>’ own decodes of real speech.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/diarization-model-validation"><code>diarization-model-validation</code></a></td><td>Sortformer diarization against ONNX exports of the same checkpoints (<code>Nemotron-3-Diarization</code>, Sortformer v2.1), each held itself to onnxruntime’s run of the published graph, and against <code>NeMo</code>’s own diarization of an AMI excerpt by each model.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/vad-model-validation"><code>vad-model-validation</code></a></td><td>Silero VAD against the ONNX graph it was transliterated from, and against a committed golden trace.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/tts-model-validation"><code>tts-model-validation</code></a></td><td>Speech synthesis: Qwen3-TTS-12Hz-0.6B-CustomVoice against <code>qwen_tts</code>, Qwen’s own package, and ZONOS3-Mini against Zyphra’s own reference code: the tokenizers and prompts exactly, the language models’ logits in float32 and, on CUDA, in bf16, the codecs’ audio from fixed codes, and the drivers’ takes.</td></tr>
 </tbody>
 </table>
 </div>
@@ -279,11 +278,14 @@ runs turn them on
 how a kit earns trust. See <a href="../development/validation.html">Validation against reference implementations</a>.</p>
 <h2 id="examples-and-tools"><a class="header" href="#examples-and-tools">Examples and tools</a></h2>
 <p>The <a href="./examples.html">examples</a> are runnable programs, one or more per kit or
-system. <code>tools/</code> holds the Python scripts that generate bunsen’s committed
-test fixtures from reference implementations, and the repository checks CI
-runs; <code>validation/tools/</code> holds those that generate the validation crates’
-fixtures. Each fixture script is run once by hand, never by CI
-(<a href="../development/validation.html">Validation</a>).</p>
+system. <code>validation/tools/</code> holds every Python script that generates a
+committed fixture from a reference implementation: the kits’ toy and op
+fixtures under <code>crates/public/bunsen/testdata/</code>, and the validation crates’
+fixtures. Each is run once by hand, never by CI
+(<a href="../development/validation.html">Validation</a>). The scripts that import an
+AGPL-3.0 reference sit in <code>validation/tools/agpl/</code>, under that licence (the
+directory’s own <code>LICENSE</code>). <code>tools/</code> holds the repository
+checks CI runs and the scripts that generate Rust source (prefab tables).</p>
 
                     </main>
 

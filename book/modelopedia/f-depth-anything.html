@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depth Anything · The Bunsen Modelopedia</title>
+<meta name="description" content="DPT on DINOv2, as one policy of size, output and frames: V1&#x27;s pseudo-labels, V2&#x27;s synthetic teacher and metric heads, Video Depth Anything.">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('mp-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<details class="mobile-nav"><summary>The Bunsen Modelopedia — contents</summary><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li><li><a href="references.html">References</a></li></ol></details>
+<div class="layout">
+<nav class="side" aria-label="Book contents">
+<a class="brand" href="index.html">The Bunsen Modelopedia</a>
+<div class="tag">bunsen's image, language and speech models, as one modular algebra</div><div class="tag"><a href="../index.html">← The Bunsen Book</a></div>
+<h4>Orientation</h4><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li></ol><h4>I · Conv nets</h4><ol><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li></ol><h4>I · Conv families</h4><ol><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li></ol><h4>II · Vision transformers</h4><ol><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li></ol><h4>II · Vision families</h4><ol><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li></ol><h4>III · Language models</h4><ol><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li></ol><h4>III · Language families</h4><ol><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li></ol><h4>IV · Speech</h4><ol><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li></ol><h4>IV · Speech families</h4><ol><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li></ol><h4>V · Dense prediction</h4><ol><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li></ol><h4>V · Dense families</h4><ol><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html" class=here>Depth Anything</a></li></ol><h4>Back matter</h4><ol><li><a href="references.html">References</a></li></ol>
+<div class="theme"><button type="button" id="theme">toggle theme</button></div>
+</nav>
+<main>
+<header class="page"><div class="kicker">Family</div><h1>Depth Anything</h1><p class="lede">DPT on DINOv2, as one policy of size, output and frames: V1&#x27;s pseudo-labels, V2&#x27;s synthetic teacher and metric heads, Video Depth Anything.</p></header>
+<div class="prose">
+<p><b>Depth Anything</b> is DPT’s depth model on a DINOv2 encoder, and a line of
+releases that change its training more than its layers. DPT<sup class="cite">[<a href="#ref-1" title="Vision Transformers for Dense Prediction (2021)">1</a>]</sup>
+made a vision transformer a dense predictor: four of its layers reassembled into
+a pyramid, refined top-down, and read by one map head. Depth Anything put that
+model on DINOv2 and trained it on tens of millions of pseudo-labelled images. V2
+trained its teacher on synthetic images and added metric heads, and Video Depth
+Anything added frame attention to the fusion. bunsen builds V2 and Video Depth
+Anything as one policy of three choices: the encoder’s <b>size</b>, small, base or
+large; the head’s <b>output</b>, relative inverse depth or metres; and whether the
+model is <b>temporal</b>, its fusion mixing a clip’s frames.</p>
+<p>model = lower(DPT(DINOv2(size)), output, temporal)</p>
+<p>Every release is the dense model on a vision transformer (<a href="dense-algebra.html">The Dense-Prediction
+Algebra</a>). The mechanisms are the dense pages’: the
+reassemble and refine of <a href="d-pyramid.html">Pyramid Fusion</a>, the map head of
+<a href="d-heads.html">Dense Heads</a>, the tails of <a href="d-depth.html">Depth Outputs</a>
+and the four sites of <a href="d-frames.html">Frame Attention</a>.</p>
+</div>
+
+<section>
+<h2 id="dpt">DPT: a dense transformer</h2>
+<p><b>Design.</b> A ViT keeps one resolution from its patch embedding to its last
+layer. DPT reads four of its layers: 3, 6, 9 and 12 of ViT-Base’s twelve, or 5,
+12, 18 and 24 of ViT-Large’s twenty-four. DPT-Hybrid embeds its patches from a
+ResNet-50’s map instead and taps two of its stages and layers 9 and 12. Each tap
+is <b>reassembled</b> into a level: its readout token, the class token, dropped,
+added to every patch token, or concatenated to each and projected back; the
+tokens laid out on the patch grid; then a projection and a resample to a
+quarter, a half, one and two times the patch stride, so strides 4, 8, 16 and 32
+on 16-pixel patches (<a href="d-pyramid.html#reassemble">Reassemble</a>). Fusion blocks
+after RefineNet<sup class="cite">[<a href="#ref-2" title="RefineNet: Multi-Path Refinement Networks for High-Resolution Semantic Segmentation (2017)">2</a>]</sup> merge the levels top-down at 256
+channels, each upsampling ×2 (<a href="d-pyramid.html#refine">DPT’s refine</a>), and a
+head of three convs halves the width and resizes to the input after its first
+(<a href="d-heads.html#maps">Map heads</a>). The decoder has no batch norm. As a conv net
+does, it runs at sizes other than its training’s, the position table
+interpolated to the grid.</p>
+<p><b>Why.</b> A conv net downsamples to grow its receptive field, and the resolution
+it gives up is lost to the maps it ends with. A transformer keeps its resolution
+and sees the whole image at every layer, so each of DPT’s levels comes from a
+layer that saw everything. Transformers want data, and depth has it: DPT trained
+on about 1.4 million images, MiDaS<sup class="cite">[<a href="#ref-3" title="Towards Robust Monocular Depth Estimation: Mixing Datasets for Zero-shot Cross-dataset Transfer (2020)">3</a>]</sup>’s datasets and five
+more, with MiDaS’s scale-and-shift-invariant loss on inverse depth (<a href="d-depth.html#alignment">scale and
+shift</a>). On datasets it never saw, its depth beat
+MiDaS’s conv net by up to 28%, and the same model set the state of the art in
+semantic segmentation on ADE20K.</p>
+</section>
+
+<section>
+<h2 id="v1">Depth Anything</h2>
+<p><b>Design.</b> DPT on <a href="f-dino.html#dinov2">DINOv2</a>: an encoder trained without
+labels, its patches 14 pixels, at three sizes, ViT-S, ViT-B and ViT-L (24.8M,
+97.5M and 335.3M parameters in all). The class token is dropped. The model
+predicts relative inverse depth: its labels are disparity, normalized on each
+image, and its loss is MiDaS’s, after aligning prediction and label each by its
+median and its mean absolute deviation.</p>
+<p><b>Why: the data.</b> Labelled depth is scarce, and Depth
+Anything<sup class="cite">[<a href="#ref-4" title="Depth Anything: Unleashing the Power of Large-Scale Unlabeled Data (2024)">4</a>]</sup> scaled with images that have none. A teacher,
+trained on 1.5 million labelled images from six public datasets, labelled 62
+million unlabelled images from eight, and a student trained on both, one
+labelled image to two pseudo-labelled. Plain self-training did not help: a
+student of the teacher’s architecture and pretraining learned what the teacher
+knew. Two changes made it learn more. Strong perturbations of the unlabelled
+images, colour jitter, Gaussian blur and CutMix, gave the student a harder task
+than the teacher’s. And a <b>feature alignment</b> loss held the encoder near a
+frozen DINOv2’s features by cosine similarity, ignoring each pixel already
+within a margin (a similarity above 0.85): DINOv2 gives the parts of an object
+like features, where depth needs to tell them apart. The metric models put
+ZoeDepth’s metric head on the encoder, fine-tuned on indoor and driving scenes.
+bunsen builds none of V1’s releases.</p>
+</section>
+
+<section>
+<h2 id="v2">Depth Anything V2</h2>
+<p><b>Design.</b> V1’s model, layer for layer: V2 changes how it is trained. The
+relative models’ head ends in a ReLU, relative inverse depth (<a href="d-depth.html#relu">the ReLU
+heads</a>). The metric models fine-tune the encoder to
+metres on synthetic scenes, their head ending in a sigmoid times a largest
+depth: 20 m indoors, on Hypersim, and 80 m outdoors, on Virtual KITTI 2 (<a href="d-depth.html#bounded">the
+bounded metric head</a>).</p>
+<p><b>Why: synthetic labels.</b> Real depth labels are noisy and coarse. A depth
+sensor misses glass, stereo matching fails on repeated patterns, structure from
+motion on moving objects, and none resolves thin structures. Synthetic labels
+are exact, even on transparent and reflective surfaces, but synthetic images are
+too clean and cover few scenes. Of the encoders Depth Anything
+V2<sup class="cite">[<a href="#ref-5" title="Depth Anything V2 (2024)">5</a>]</sup> tried, only DINOv2’s giant (1.3B parameters) transferred
+from synthetic images to real ones. So a giant teacher learns from 595K
+synthetic images of five datasets alone, labels V1’s 62 million real images, and
+the small, base and large students learn from those pseudo-labels alone; the
+synthetic images are not needed in that step. Each pseudo-labelled image’s 10%
+of pixels with the largest loss are ignored as likely noise, a gradient matching
+loss sharpens the edges, and V1’s feature alignment stays.</p>
+</section>
+
+<section>
+<h2 id="vda">Video Depth Anything</h2>
+<p><b>Design.</b> Depth Anything V2’s encoder and head, with four frame attentions in
+the fusion: at the head of the two coarsest laterals, and in the carry of the
+two coarsest fusion steps (<a href="d-frames.html#clips">clips and windows</a>). The
+model reads clips of 32 frames, and only its frame attentions see more than one.
+A clip of any length runs as windows, each re-feeding two keyframes and the last
+window’s final eight frames, aligned and blended into one sequence of maps
+(<a href="d-depth.html#video">windows of a clip</a>). A stream runs a frame at a time
+against a cache of earlier frames (<a href="d-frames.html#stream">the streaming frame
+cache</a>). The relative models end in V2’s ReLU; Metric
+Video Depth Anything keeps the ReLU and gives metres, with no largest depth
+(<a href="d-depth.html#relu">the ReLU heads</a>).</p>
+<p><b>Why.</b> A model of single images flickers on video: each frame’s depth has its
+own scale and shift. Video Depth Anything<sup class="cite">[<a href="#ref-6" title="Video Depth Anything: Consistent Depth Estimation for Super-Long Videos (2025)">6</a>]</sup> freezes V2’s
+encoder and trains the head alone, its frame attentions new, on 730K video
+frames with depth labels and 0.62 million unlabelled images pseudo-labelled as
+V2’s were, so single images keep V2’s quality. A <b>temporal gradient matching</b>
+loss asks that the change of depth at each position from one frame to the next
+match the labels’ change, |dᵢ₊₁ − dᵢ| against |gᵢ₊₁ − gᵢ|, with no optical flow.
+The keyframes keep a clip of minutes on one scale. The streaming mode and the
+metric models came after the paper, in upstream’s releases: the metric models
+trained on Virtual KITTI and IRS, and the stream run with no training of its
+own, at a cost in accuracy (δ₁, the share of pixels within 25% of the truth,
+falls from 0.926 to 0.836 on ScanNet).</p>
+</section>
+
+<section>
+<h2 id="policy">One model, three choices</h2>
+<p>Every release bunsen builds is one model, lowered from the three choices. The
+encoder is DINOv2’s at the release’s size: a class token, layer scale, 14-pixel
+patches at 518 pixels, a 37 × 37 grid. Its four taps each pass through the
+encoder’s final norm, lose the class token, and are reassembled ×4, ×2, ×1 and
+×½, to levels at strides 7/2, 7, 14 and 28. The size sets the taps and the
+widths:</p>
+<div class="tbl-wrap"><table><thead><tr><th>size</th><th>encoder</th><th>taps, by layer</th><th>reassembled widths</th><th>fusion</th><th>parameters, V2 and video</th></tr></thead><tbody>
+<tr><td>small</td><td>ViT-S/14: 384 wide, 12 layers of 6 heads</td><td>3, 6, 9, 12</td><td>48, 96, 192, 384</td><td>64</td><td>24.8M, 28.4M</td></tr>
+<tr><td>base</td><td>ViT-B/14: 768 wide, 12 layers of 12 heads</td><td>3, 6, 9, 12</td><td>96, 192, 384, 768</td><td>128</td><td>97.5M, 113.1M</td></tr>
+<tr><td>large</td><td>ViT-L/14: 1024 wide, 24 layers of 16 heads</td><td>5, 12, 18, 24</td><td>256, 512, 1024, 1024</td><td>256</td><td>335.3M, 381.8M</td></tr>
+</tbody></table>
+</div>
+<p>The large model taps DPT-Large’s layers. The fusion is DPT’s at the fusion
+width, and the head’s first conv halves it; its hidden width is 32 at every
+size.</p>
+<figure class="fig"><svg viewBox="0 0 960 366" role="img" aria-label="One model, three choices"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker></defs><text x="200" y="18" class="ttl" text-anchor="middle" dominant-baseline="middle" >size</text><text x="200" y="34" class="xs" text-anchor="middle" dominant-baseline="middle" >small · base · large: the encoder, its taps, the widths</text><text x="470" y="18" class="ttl" text-anchor="middle" dominant-baseline="middle" >temporal</text><text x="470" y="34" class="xs" text-anchor="middle" dominant-baseline="middle" >four frame attentions (FA), clips of 32</text><text x="880.0" y="18" class="ttl" text-anchor="middle" dominant-baseline="middle" >output</text><text x="880.0" y="34" class="xs" text-anchor="middle" dominant-baseline="middle" >the head's last steps</text><rect x="14" y="152.0" width="56" height="56" rx="2" class="cell" /><path d="M33,152.0 L33,208.0 M14,171.0 L70,171.0" class="line"/><path d="M52,152.0 L52,208.0 M14,190.0 L70,190.0" class="line"/><text x="42" y="222.0" class="sm" text-anchor="middle" dominant-baseline="middle" >image</text><path d="M74,180.0 L94,180.0" class="ar" marker-end="url(#ah)"/><rect x="96" y="68" width="104" height="224" rx="6" class="b attn" /><text x="148.0" y="172.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >DINOv2 ViT</text><text x="148.0" y="189.0" class="sm" text-anchor="middle" dominant-baseline="middle" >patch 14, 518 px</text><text x="213" y="180.0" class="xs" text-anchor="middle" dominant-baseline="middle" >taps</text><text x="266" y="60" class="xs" text-anchor="middle" dominant-baseline="middle" >reassemble</text><text x="340" y="60" class="xs" text-anchor="middle" dominant-baseline="middle" >levels</text><rect x="470" y="60" width="160" height="240" rx="6" class="b mix" /><text x="574" y="142" class="ttl" text-anchor="middle" dominant-baseline="middle" >DPT's refine</text><text x="574" y="160" class="xs" text-anchor="middle" dominant-baseline="middle" >top-down: resize,</text><text x="574" y="173" class="xs" text-anchor="middle" dominant-baseline="middle" >add, fuse</text><text x="574" y="228" class="xs" text-anchor="middle" dominant-baseline="middle" >the carried level</text><text x="574" y="241" class="xs" text-anchor="middle" dominant-baseline="middle" >highlighted</text><path d="M200,84 L222,84" class="ar" marker-end="url(#ah)"/><rect x="224" y="71" width="84" height="26" rx="6" class="b conv"/><text x="266.0" y="84.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 · ×½</text><path d="M308,84 L329.0,84" class="ar" marker-end="url(#ah)"/><rect x="333.0" y="77.0" width="14" height="14" rx="2" class="b mix" /><text x="340" y="101.0" class="xs" text-anchor="middle" dominant-baseline="middle" >28</text><path d="M351.0,84 L382,84" class="ar" marker-end="url(#ah)"/><rect x="384" y="73" width="44" height="22" rx="5" class="b slot" /><text x="406" y="84" class="xs" text-anchor="middle" dominant-baseline="middle" >FA</text><path d="M428,84 L494,84" class="ar" marker-end="url(#ah)"/><path d="M200,148 L222,148" class="ar" marker-end="url(#ah)"/><rect x="224" y="135" width="84" height="26" rx="6" class="b conv"/><text x="266.0" y="148.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 · ×1</text><path d="M308,148 L326.0,148" class="ar" marker-end="url(#ah)"/><rect x="330.0" y="138.0" width="20" height="20" rx="2" class="b mix" /><text x="340" y="168.0" class="xs" text-anchor="middle" dominant-baseline="middle" >14</text><path d="M354.0,148 L382,148" class="ar" marker-end="url(#ah)"/><rect x="384" y="137" width="44" height="22" rx="5" class="b slot" /><text x="406" y="148" class="xs" text-anchor="middle" dominant-baseline="middle" >FA</text><path d="M428,148 L488,148" class="ar" marker-end="url(#ah)"/><path d="M200,212 L222,212" class="ar" marker-end="url(#ah)"/><rect x="224" y="199" width="84" height="26" rx="6" class="b conv"/><text x="266.0" y="212.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 · ×2</text><path d="M308,212 L322.0,212" class="ar" marker-end="url(#ah)"/><rect x="326.0" y="198.0" width="28" height="28" rx="2" class="b mix" /><text x="340" y="236.0" class="xs" text-anchor="middle" dominant-baseline="middle" >7</text><path d="M358.0,212 L488,212" class="ar" marker-end="url(#ah)"/><path d="M200,276 L222,276" class="ar" marker-end="url(#ah)"/><rect x="224" y="263" width="84" height="26" rx="6" class="b conv"/><text x="266.0" y="276.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 · ×4</text><path d="M308,276 L317.0,276" class="ar" marker-end="url(#ah)"/><rect x="321.0" y="257.0" width="38" height="38" rx="2" class="b mix" /><text x="340" y="305.0" class="xs" text-anchor="middle" dominant-baseline="middle" >7/2</text><path d="M363.0,276 L488,276" class="ar" marker-end="url(#ah)"/><circle cx="500" cy="84" r="3.5" class="dot"/><path d="M500,88 L500,106.0" class="ar hi"/><rect x="480" y="106.0" width="40" height="20" rx="5" class="b slot" /><text x="500" y="116.0" class="xs" text-anchor="middle" dominant-baseline="middle" >FA</text><path d="M500,126.0 L500,136" class="ar hi" marker-end="url(#ahh)"/><circle cx="500" cy="148" r="9" class="add"/><text x="500" y="149" class="ttl" text-anchor="middle" dominant-baseline="middle" >+</text><path d="M500,157 L500,170.0" class="ar hi"/><rect x="480" y="170.0" width="40" height="20" rx="5" class="b slot" /><text x="500" y="180.0" class="xs" text-anchor="middle" dominant-baseline="middle" >FA</text><path d="M500,190.0 L500,200" class="ar hi" marker-end="url(#ahh)"/><circle cx="500" cy="212" r="9" class="add"/><text x="500" y="213" class="ttl" text-anchor="middle" dominant-baseline="middle" >+</text><path d="M500,221 L500,264" class="ar hi" marker-end="url(#ahh)"/><circle cx="500" cy="276" r="9" class="add"/><text x="500" y="277" class="ttl" text-anchor="middle" dominant-baseline="middle" >+</text><path d="M509,276 L650,276" class="ar" marker-end="url(#ah)"/><rect x="652" y="250" width="126" height="52" rx="6" class="b pool" /><text x="715.0" y="268.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >map head</text><text x="715.0" y="285.0" class="sm" text-anchor="middle" dominant-baseline="middle" >×2 · resize to input</text><path d="M778,276 L806,101" class="ar" marker-end="url(#ah)"/><rect x="808" y="76" width="144" height="50" rx="4" class="b act" /><text x="880.0" y="88" class="lbl" text-anchor="middle" dominant-baseline="middle" >ReLU</text><text x="880.0" y="103" class="xs" text-anchor="middle" dominant-baseline="middle" >relative inverse depth</text><text x="880.0" y="116" class="xs" text-anchor="middle" dominant-baseline="middle" >V2 · Video Depth Anything</text><path d="M778,276 L806,181" class="ar" marker-end="url(#ah)"/><rect x="808" y="156" width="144" height="50" rx="4" class="b act" /><text x="880.0" y="168" class="lbl" text-anchor="middle" dominant-baseline="middle" >σ × 20 m or 80 m</text><text x="880.0" y="183" class="xs" text-anchor="middle" dominant-baseline="middle" >metres, bounded</text><text x="880.0" y="196" class="xs" text-anchor="middle" dominant-baseline="middle" >V2 metric: indoor · outdoor</text><path d="M778,276 L806,261" class="ar" marker-end="url(#ah)"/><rect x="808" y="236" width="144" height="50" rx="4" class="b act" /><text x="880.0" y="248" class="lbl" text-anchor="middle" dominant-baseline="middle" >ReLU</text><text x="880.0" y="263" class="xs" text-anchor="middle" dominant-baseline="middle" >metres, unbounded</text><text x="880.0" y="276" class="xs" text-anchor="middle" dominant-baseline="middle" >Metric Video Depth Anything</text><text x="480" y="332" class="sm" text-anchor="middle" dominant-baseline="middle" >four taps, each through the encoder's final norm, reassembled to levels at strides 7/2 to 28; the head resizes the finest to the input: stride 1</text><text x="480" y="352" class="sm" text-anchor="middle" dominant-baseline="middle" >FA: a frame attention, in a temporal model alone; the dashed sites are empty in Depth Anything V2, and the rest of the model is the same</text></svg>
+<figcaption><b>One model, three choices.</b> The size picks the encoder and the widths. The
+output picks the head’s tail: a ReLU for relative inverse depth, a sigmoid times
+20 m or 80 m for V2’s metric models, a ReLU read in metres for Metric Video
+Depth Anything. A temporal model fills four dashed sites with frame attentions
+and reads clips of 32 frames; the rest of the model is the same.</figcaption></figure>
+<p>The <b>output</b> is the head’s last steps (<a href="d-depth.html">Depth Outputs</a>). A
+V2 release’s <code>config.json</code> names it, relative or metric, and a metric head’s
+largest depth. The <b>temporal</b> choice puts frame attentions at the two coarsest
+levels and the two fusion steps below them, so a temporal model has at least
+three levels, and a sigmoid head is refused for it: Video Depth Anything’s head
+ends in its ReLU, relative or in metres. Everything else, the encoder, the taps,
+the reassemble, and the fusion’s and the head’s convs, has the same structure
+with or without them.</p>
+</section>
+
+<section>
+<h2 id="releases">The releases bunsen builds</h2>
+<p>bunsen knows 15 Depth Anything releases by name, each a release file checked
+against its digest, at all three sizes:</p>
+<div class="tbl-wrap"><table><thead><tr><th>family</th><th>output</th><th>checkpoint</th><th>metric data</th></tr></thead><tbody>
+<tr><td>Depth Anything V2</td><td>relative inverse depth</td><td><code>transformers</code>’ conversion: safetensors and a <code>config.json</code></td><td></td></tr>
+<tr><td>Depth Anything V2, metric indoor</td><td>metres, to 20</td><td>the same</td><td>Hypersim</td></tr>
+<tr><td>Depth Anything V2, metric outdoor</td><td>metres, to 80</td><td>the same</td><td>Virtual KITTI 2</td></tr>
+<tr><td>Video Depth Anything</td><td>relative inverse depth, over clips of 32 frames</td><td>upstream’s <code>.pth</code>, in a geometry its build states</td><td></td></tr>
+<tr><td>Metric Video Depth Anything</td><td>metres, over clips of 32 frames</td><td>the same</td><td>Virtual KITTI and IRS</td></tr>
+</tbody></table>
+</div>
+<p>Each line prepares its images as its own reference does, and a release
+reproduces its reference only on the same input. Both resize to 518 pixels,
+keeping the aspect ratio, each side a multiple of 14, and normalize by
+ImageNet’s mean and standard deviation. V2 resizes as <code>transformers</code> does: the
+scale nearer 1 of the two sides’, each side to its nearest multiple, bicubic, so
+one side may end below 518, and its position table is resized to the grid. Video
+Depth Anything resizes as upstream does: the larger scale, each side at least
+518, OpenCV’s bicubic without antialiasing, and its position table resampled by
+a scale with an offset of 0.1, as upstream’s DINOv2 does it. A 1080 × 1920 frame
+goes in at 518 × 924 to both; a 375 × 500 image goes in at 392 × 518 to V2 and
+at 518 × 686 to Video Depth Anything. The map comes back to the source by each
+reference’s resize, V2’s bicubic and Video Depth Anything’s bilinear (<a href="d-depth.html#source">back to
+the source</a>).</p>
+<p>Upstream releases more than bunsen builds: V1’s models, relative and metric;
+V2’s own checkpoints, where bunsen reads the <code>transformers</code> conversions; and a
+giant V2, listed and not yet released.</p>
+</section>
+
+<section><div class="callout api"><span class="t">In bunsen</span><a href="https://docs.rs/bunsen/0.48.0/bunsen/kits/images/depth/depth_anything/index.html" title="bunsen::kits::images::depth::depth_anything"><code>kits::<wbr>images::<wbr>depth::<wbr>depth_anything</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/kits/images/depth/depth_anything/struct.DepthAnythingContractConfig.html" title="bunsen::kits::images::depth::depth_anything::DepthAnythingContractConfig"><code>DepthAnythingContractConfig</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/kits/images/depth/depth_anything/struct.DepthAnythingTemporalConfig.html" title="bunsen::kits::images::depth::depth_anything::DepthAnythingTemporalConfig"><code>DepthAnythingTemporalConfig</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/kits/images/depth/depth_anything/enum.DepthAnythingOutput.html" title="bunsen::kits::images::depth::depth_anything::DepthAnythingOutput"><code>DepthAnythingOutput</code></a></div></section><section><div class="callout defer"><span class="t">Elsewhere in the Bunsen Modelopedia</span><a href="dense-algebra.html">The Dense-Prediction Algebra</a> (the dense model every release lowers to) · <a href="d-pyramid.html">Pyramid Fusion</a> (DPT&#x27;s reassemble and refine) · <a href="d-heads.html">Dense Heads</a> (DPT&#x27;s map head, which resizes to the input) · <a href="d-depth.html">Depth Outputs</a> (relative inverse depth, the bounded and ReLU tails, a clip in windows) · <a href="d-frames.html">Frame Attention</a> (the frame attentions, their windows, keyframes and stream) · <a href="f-dino.html">DINOv2 &amp; Registers</a> (DINOv2, the encoder) · <a href="tx-algebra.html">From Units to Blocks</a> (the vision encoder, the backbone) · <a href="f-yolo.html">YOLO</a> (the other dense family, on a conv net)</div></section>
+<section><h2>Cited on this page</h2><ol class="refs-page"><li id="ref-1">R. Ranftl, A. Bochkovskiy, V. Koltun. <a href="references.html#ranftl2021dpt">Vision Transformers for Dense Prediction</a>. ICCV 2021. <a href="https://arxiv.org/abs/2103.13413">↗</a></li><li id="ref-2">G. Lin, A. Milan, C. Shen, I. Reid. <a href="references.html#lin2017refinenet">RefineNet: Multi-Path Refinement Networks for High-Resolution Semantic Segmentation</a>. CVPR 2017. <a href="https://arxiv.org/abs/1611.06612">↗</a></li><li id="ref-3">R. Ranftl, K. Lasinger, D. Hafner, K. Schindler, V. Koltun. <a href="references.html#ranftl2020midas">Towards Robust Monocular Depth Estimation: Mixing Datasets for Zero-shot Cross-dataset Transfer</a>. TPAMI 2020. <a href="https://arxiv.org/abs/1907.01341">↗</a></li><li id="ref-4">L. Yang, B. Kang, Z. Huang, X. Xu, J. Feng, H. Zhao. <a href="references.html#yang2024dav1">Depth Anything: Unleashing the Power of Large-Scale Unlabeled Data</a>. CVPR 2024. <a href="https://arxiv.org/abs/2401.10891">↗</a></li><li id="ref-5">L. Yang, B. Kang, Z. Huang, Z. Zhao, X. Xu, J. Feng, H. Zhao. <a href="references.html#yang2024dav2">Depth Anything V2</a>. NeurIPS 2024. <a href="https://arxiv.org/abs/2406.09414">↗</a></li><li id="ref-6">S. Chen, H. Guo, S. Zhu, F. Zhang, Z. Huang, J. Feng, B. Kang. <a href="references.html#chen2025vda">Video Depth Anything: Consistent Depth Estimation for Super-Long Videos</a>. CVPR 2025. <a href="https://arxiv.org/abs/2501.12375">↗</a></li></ol></section>
+<div class="pager"><a href="f-yolo.html"><span class="d">← previous</span>YOLO</a><a href="references.html" style="text-align:right"><span class="d">next →</span>References</a></div>
+</main>
+</div>
+<script src="book.js"></script>
+</body>
+</html>

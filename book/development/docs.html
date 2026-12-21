@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../searchindex-01be3e51.js";
+            window.path_to_searchindex_js = "../searchindex-b5684675.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-cb0295e5.js"></script>
@@ -217,7 +217,14 @@ says where that prose goes instead, and CI enforces it with
 </tbody>
 </table>
 </div>
-<p>Macros are the one exception to linking the item itself. rustdoc can’t
+<p>An item bunsen re-exports from another published crate resolves only under
+the path of the crate that defines it: the error model is <code>bunsen-errors</code>,
+which bunsen re-exports as <code>bunsen::errors</code>, so a link to <code>BunsenError</code> is
+<code>[`BunsenError`](bunsen_errors::BunsenError)</code>. The module itself,
+<code>[`bunsen::errors`]</code>, is bunsen’s. Likewise <code>FetchFailure</code>, which bunsen
+re-exports in <code>bunsen::data::cache</code>, is
+<code>[`FetchFailure`](bunsen_fetch::FetchFailure)</code>.</p>
+<p>Macros are the other exception to linking the item itself. rustdoc can’t
 resolve a path to a <code>macro_rules!</code> macro that another crate re-exports
 (<code>bunsen::contracts::shape_contract!</code> reports “no item named <code>bunsen</code> in
 scope”), so a book link to a bunsen macro goes to the module section that
@@ -303,8 +310,16 @@ the kits, is hand-built HTML and SVG, not chapters of this book. Its sources
 are in <code>book/modelopedia/</code> (its <code>README.md</code> maps them). An mdBook
 preprocessor, <code>modelopedia/preprocess.py</code>, regenerates it into
 <code>book/src/modelopedia/</code> (gitignored) on every build, and mdBook copies it into
-the published book as static files. Every task above builds it, and it needs
-only Python 3. To build it alone, run <code>python3 book/modelopedia/build.py</code>.</p>
+the published book as static files. Every task above builds it. It needs
+Python 3, and cargo: it renders bunsen’s architecture fragments to HTML with
+<code>source-checks doc-links --render</code> first, with the URLs of the registry’s
+items in the API docs, for each page’s “In bunsen” box. Those point at
+docs.rs, pinned as the book’s own API links are: to bunsen’s version when
+<code>CI</code> is set, to <code>latest</code> otherwise. To build it alone, run <code>build.py</code> with
+<code>--snippets</code> (its <code>README.md</code> explains). The figures the fragments show are
+committed SVG files in bunsen, which docs.rs embeds too: after changing a
+figure’s generator or the modelopedia’s stylesheet, run
+<code>cargo make modelopedia-figures</code>, or CI’s book job fails.</p>
 <h2 id="writing-a-page"><a class="header" href="#writing-a-page">Writing a page</a></h2>
 <p>Open each page with a sentence or two on what it covers. Say what a thing is
 for and when to reach for it, and stop when the <em>why</em> is told: one good

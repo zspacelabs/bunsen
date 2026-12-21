@@ -35,7 +35,7 @@
             const path_to_root = "../../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../../searchindex-01be3e51.js";
+            window.path_to_searchindex_js = "../../searchindex-b5684675.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-cb0295e5.js"></script>
@@ -182,69 +182,102 @@
                     <main>
                         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.4/dist/katex.min.css">
 <h1 id="complex-handlers"><a class="header" href="#complex-handlers">Complex handlers</a></h1>
-<p>Most code handles an error by its kind alone
+<p>Most code handles an error by its category and blame alone
 (<a href="./consumers.html">Consuming errors</a>). Some code has a recovery strategy of
-its own, and needs facts that the kind does not carry. The disk cache, for
+its own, and needs facts that those do not carry. The disk cache, for
 example, decides between retrying a URL and moving to the next mirror. This
 chapter is about that code.</p>
-<h2 id="kind-and-cause-together"><a class="header" href="#kind-and-cause-together">Kind and cause together</a></h2>
+<h2 id="category-and-cause-together"><a class="header" href="#category-and-cause-together">Category and cause together</a></h2>
 <p>A specialist reads two things:</p>
 <ul>
-<li>the <strong>kind</strong>, which it shares with every other consumer;</li>
+<li>the <strong>category</strong>, which it shares with every other consumer;</li>
 <li>a <strong>cause type</strong> it knows, which it reaches with
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/bunsen_error/struct.BunsenError.html#method.find" title="method bunsen::errors::bunsen_error::BunsenError::find"><code>find</code></a>. <code>find</code> walks the cause chain
+<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/bunsen_error/struct.BunsenError.html#method.find" title="method bunsen_errors::bunsen_error::BunsenError::find"><code>find</code></a>. <code>find</code> walks the cause chain
 and returns the first error of the requested type.</li>
 </ul>
-<p>The kind keeps the ontology small. Generic consumers never see a
+<p>The category keeps the ontology small. Generic consumers never see a
 subsystem’s cause types, so a subsystem can define them freely without
-growing the set of kinds everyone has to handle. The cause gives the
+growing the set of categories everyone has to handle. The cause gives the
 specialist a precise vocabulary that only it reads.</p>
 <h2 id="the-caches-mirror-loop"><a class="header" href="#the-caches-mirror-loop">The cache’s mirror loop</a></h2>
-<p>The cache fetches a file from one or more URLs. Each failure is a
-<code>BunsenError</code> whose cause is the cache’s own
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/data/cache/fetch/enum.FetchFailure.html" title="enum bunsen::data::cache::fetch::FetchFailure"><code>FetchFailure</code></a>, and the loop reads kind
-and cause together:</p>
+<p>The cache fetches a file from one or more URLs, through <code>bunsen-fetch</code>. Each
+failure is a <code>BunsenError</code> whose cause is that crate’s
+<a href="https://docs.rs/bunsen-fetch/0.48.0/bunsen_fetch/fetch_failure/enum.FetchFailure.html" title="enum bunsen_fetch::fetch_failure::FetchFailure"><code>FetchFailure</code></a>, and the loop reads category and
+cause together:</p>
 <ul>
-<li>An <code>Unavailable</code> failure, such as a timeout, a server error or a
+<li>A <code>Transient</code> failure, such as a timeout, a server error or a
 truncated transfer, retries the same URL, within the cache’s retry budget,
 and waits as long as a <code>Retry-After</code> header asked.</li>
-<li>A <code>Lookup</code> failure means the URL is missing or forbidden. The loop moves to
+<li>An <code>Absent</code> failure means the URL is missing or forbidden. The loop moves to
 the next mirror.</li>
-<li>A download whose digest does not match the pin is <code>InvalidResource</code> to
+<li>A download whose digest does not match the pin is a <code>Mismatch</code> to
 everyone else. To the cache, its cause says “this mirror served the wrong
 bytes”, and the loop moves to the next mirror instead of retrying the same
 one.</li>
-<li>Anything else, such as <code>Policy</code> or <code>Sys</code>, stops the loop. No other mirror
+<li>Anything else, such as <code>Refused</code> or <code>Sys</code>, stops the loop. No other mirror
 would help.</li>
 </ul>
-<p>If every mirror fails, the loop returns one error that holds each mirror’s
-error, labelled by URL. Outside the cache, a consumer sees only the kind of
-that aggregate: it is <code>Unavailable</code> only if every mirror was unavailable, so
-a generic retry happens only when a retry could help.</p>
+<p>If every mirror fails, the loop reports them under the summary “could not
+fetch” the file: one mirror’s error as itself, several as one error that holds
+each mirror’s error, each naming its URL. Outside the cache, a consumer sees
+only the category and blame of that aggregate: it is <code>Transient</code> only if every
+mirror was unavailable, so a generic retry happens only when a retry could
+help.</p>
 <h2 id="defining-a-cause-type"><a class="header" href="#defining-a-cause-type">Defining a cause type</a></h2>
 <p>A subsystem that needs this kind of handling defines a cause type next to
 the code that uses it:</p>
 <ul>
-<li><strong>It owns its kind mapping.</strong> It provides <code>From&lt;Cause&gt; for BunsenError</code>,
-which picks the kind from the variant in one place. A site cannot then
-build an error whose kind and cause disagree, and <code>?</code> works.</li>
-<li><strong>It prints once.</strong> The <code>From</code> impl builds the error with
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/bunsen_error/struct.BunsenError.html#method.from_cause" title="associated function bunsen::errors::bunsen_error::BunsenError::from_cause"><code>from_cause</code></a>, so the cause’s
-text becomes the message and is not repeated in the report. A cause with
-more to say than one line implements
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/detailed/trait.Detailed.html" title="trait bunsen::errors::detailed::Detailed"><code>Detailed</code></a>.</li>
+<li><strong>It owns its category mapping.</strong> It implements
+<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/bunsen_cause/trait.BunsenCause.html" title="trait bunsen_errors::bunsen_cause::BunsenCause"><code>BunsenCause</code></a>, whose <code>category</code> (and
+<code>blame</code>, where it is not the category’s default) is chosen from the variant
+in one place. Every <code>BunsenCause</code> converts into a <code>BunsenError</code> with
+<code>From</code>, so <code>?</code> works, and a site cannot build an error whose category and
+cause disagree.</li>
+<li><strong>It prints once.</strong> Its <code>Display</code> is one line, and becomes the error’s
+message; the report does not repeat it. Evidence with more to say than one
+line is its <code>details</code>, which become the error’s details.</li>
 <li><strong>It is public, <code>#[non_exhaustive]</code>, and documented</strong> in the <code># Errors</code>
 sections of the functions that return it, so callers can find it.</li>
 </ul>
-<p>The shared cause types in <a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/index.html" title="mod bunsen::errors"><code>bunsen::errors</code></a>, such as
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/lookup_error/struct.LookupError.html" title="struct bunsen::errors::lookup_error::LookupError"><code>LookupError</code></a> and
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/digest_mismatch/struct.DigestMismatch.html" title="struct bunsen::errors::digest_mismatch::DigestMismatch"><code>DigestMismatch</code></a>, follow the same rules.</p>
+<p>The shared cause types in <a href="https://docs.rs/bunsen/0.48.0/bunsen/errors/index.html" title="mod bunsen::errors"><code>bunsen::errors</code></a>, such as
+<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/lookup_error/struct.LookupError.html" title="struct bunsen_errors::lookup_error::LookupError"><code>LookupError</code></a> and
+<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/digest_mismatch/struct.DigestMismatch.html" title="struct bunsen_errors::digest_mismatch::DigestMismatch"><code>DigestMismatch</code></a>, follow the same rules.</p>
 <h2 id="aggregates"><a class="header" href="#aggregates">Aggregates</a></h2>
-<p>A batch reports its failures as one error with a
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/errors/multiple/struct.Multiple.html" title="struct bunsen::errors::multiple::Multiple"><code>Multiple</code></a> cause, whose members are the
-<code>BunsenError</code>s themselves, each labelled. The aggregate’s kind is derived
-from the members. A specialist reads each member’s kind and cause, for
-example to retry only the parts of a batch that can succeed.</p>
+<p>A batch that goes on past its first failure records each one against its
+subject in a <a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/violations/struct.Violations.html" title="struct bunsen_errors::violations::Violations"><code>Violations</code></a>, and reports them with
+<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/multiple/struct.Multiple.html#method.collect" title="associated function bunsen_errors::multiple::Multiple::collect"><code>Multiple::collect</code></a>, under a summary the
+caller writes: what the batch could not do, with no count in it. One collapse
+rule applies everywhere:</p>
+<ul>
+<li>no failure is <code>Ok(())</code>;</li>
+<li>one failure is that error itself, under frames of its subject and the
+summary, with its own category, blame and cause;</li>
+<li>more are one error with a <a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/multiple/struct.Multiple.html" title="struct bunsen_errors::multiple::Multiple"><code>Multiple</code></a> cause,
+whose members are the <code>BunsenError</code>s themselves, each labelled by its
+subject, and whose message is the summary.</li>
+</ul>
+<p>The aggregate’s category and blame are one member’s pair: the members’ shared
+pair when they all agree, and otherwise the most extreme member’s, a bunsen
+bug first. A blame change on the aggregate changes its own pair, not its
+members’. A specialist reads each member’s category and cause, for example to
+retry only the parts of a batch that can succeed.</p>
+<p>The report prints the aggregate as a tree: each member’s label, then the
+member’s own report indented under it, so the reasons of a nested batch (the
+mirrors of each file of a resource set) reach the reader:</p>
+<pre><code class="language-text">error[Transient/Environment]: not every remote resource landed
+  at src/data/resources/cache.rs:1022:20
+  | weights:
+  |   error[Transient/Environment]: could not fetch /cache/model.safetensors
+  |     at src/data/cache/disk_cache.rs:385:19
+  |     | error[Transient/Environment]: https://a/model.safetensors: HTTP status 503
+  |     |   at bunsen-fetch/src/fetch.rs:326:10
+  |     | error[Transient/Environment]: https://b/model.safetensors: timed out
+  |     |   at bunsen-fetch/src/fetch.rs:310:14
+  | config:
+  |   error[Transient/Environment]: skipped: an earlier failure stopped the batch
+  |     at src/data/resources/cache.rs:1001:25
+  while whisper (src/data/resources/cache.rs:1022:34)
+</code></pre>
 <h2 id="keep-the-chain-intact"><a class="header" href="#keep-the-chain-intact">Keep the chain intact</a></h2>
 <p><code>find</code> sees only what is still a typed error. Text loses it:</p>
 <ul>
@@ -260,13 +293,13 @@ semver-incompatible copy of bunsen in the same build is a different type,
 and is not found.</p>
 <h2 id="run-containers"><a class="header" href="#run-containers">Run containers</a></h2>
 <p>A long-running service, or one that loads and runs graphs dynamically, calls
-the <code>try_x</code> half of bunsen’s operations, and treats <code>Illegal</code> and <code>Internal</code>
-as the failure of one job, not the process: it logs the report and moves on.
-To contain the panics of code that does panic, it wraps the job in a
-<code>catch_unwind</code> boundary and turns the panic into an <code>Illegal</code> error, with the
-panic text as its message. Re-marking applies at that boundary like any
-other. The container knows whether a job’s input came from outside, and
-re-marks accordingly.</p>
+the <code>try_x</code> half of bunsen’s operations, and treats bugs as the failure of
+one job, not the process: it logs the report and moves on. To contain the
+panics of code that does panic, it wraps the job in a <code>catch_unwind</code>
+boundary and turns the panic into an error blamed on the caller, with the
+panic text as its message. Blame passes at that boundary like any other. The
+container knows whether a job’s input came from outside, and passes the blame
+on accordingly.</p>
 
                     </main>
 

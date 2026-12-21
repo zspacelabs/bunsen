@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Map Algebra · The Bunsen Modelopedia</title>
+<meta name="description" content="Steps over a feature map, in sequences: residuals, cross-stage aggregations, drops and regression tails.">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('mp-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<details class="mobile-nav"><summary>The Bunsen Modelopedia — contents</summary><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li><li><a href="references.html">References</a></li></ol></details>
+<div class="layout">
+<nav class="side" aria-label="Book contents">
+<a class="brand" href="index.html">The Bunsen Modelopedia</a>
+<div class="tag">bunsen's image, language and speech models, as one modular algebra</div><div class="tag"><a href="../index.html">← The Bunsen Book</a></div>
+<h4>Orientation</h4><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li></ol><h4>I · Conv nets</h4><ol><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li></ol><h4>I · Conv families</h4><ol><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li></ol><h4>II · Vision transformers</h4><ol><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li></ol><h4>II · Vision families</h4><ol><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li></ol><h4>III · Language models</h4><ol><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li></ol><h4>III · Language families</h4><ol><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li></ol><h4>IV · Speech</h4><ol><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li></ol><h4>IV · Speech families</h4><ol><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li></ol><h4>V · Dense prediction</h4><ol><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html" class=here>The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li></ol><h4>V · Dense families</h4><ol><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li></ol><h4>Back matter</h4><ol><li><a href="references.html">References</a></li></ol>
+<div class="theme"><button type="button" id="theme">toggle theme</button></div>
+</nav>
+<main>
+<header class="page"><div class="kicker">Combinator</div><h1>The Map Algebra</h1><p class="lede">Steps over a feature map, in sequences: residuals, cross-stage aggregations, drops and regression tails.</p></header>
+<div class="prose">
+<p>A feature map is a grid of channel vectors: a batch of maps, each <code>channels × height × width</code>. A <b>step</b> is one function from a map to a map that states
+its channels and geometry before it runs: the input channels it requires (or
+any), the channels it returns, its stride, and the resolution it returns for a
+given input’s. A <b>sequence</b> is steps run in order, checked when it is built:
+each step that requires channels is given them by the steps before it.</p>
+<p>seq = stepₙ ∘ ⋯ ∘ step₂ ∘ step₁</p>
+<p>Three kinds of step hold sequences of their own: a <b>residual</b> adds a path’s
+output back to its input, an <b>aggregation</b> concatenates a chain’s maps with a
+bypass and fuses them, and a <b>drop</b> regularizes its steps’ output. So the
+algebra nests. A conv net’s unit is a residual whose path holds a drop, and a
+detector’s cross-stage block is an aggregation whose chain holds residuals.</p>
+<p>Every map-to-map part of bunsen’s image models is a sequence: a conv net’s
+stem, stem pool and stages; a reassemble’s projections; a pyramid fusion’s
+laterals and fuses; a head’s towers and refines. One algebra serves the conv
+nets of part I and the dense models of part V.</p>
+</div>
+
+<section>
+<h2 id="steps">Steps and their kinds</h2>
+<p>A step answers four questions without running: the input channels it requires
+(none, for a step that takes any, such as a pool, a pad or an activation), the
+channels it returns for an input’s, its stride on each axis, and its output
+resolution for an input resolution, or a refusal when a window doesn’t fit.
+The kinds are a closed set:</p>
+<div class="tbl-wrap"><table><thead><tr><th>kind</th><th>what it computes</th><th>channels</th><th>stride</th></tr></thead><tbody>
+<tr><td>conv block</td><td>a conv, a norm and an activation, the norm after the conv or, pre-activated, before it</td><td>in → out</td><td>the conv’s</td></tr>
+<tr><td>norm and activation</td><td>a norm then an activation, or an activation alone</td><td>kept</td><td>1</td></tr>
+<tr><td>pool</td><td>a max or average pool: explicit, asymmetric or SAME padding, ceil mode</td><td>any, kept</td><td>the pool’s</td></tr>
+<tr><td>pad, blur</td><td>a constant pad; a binomial blur that strides</td><td>any, kept</td><td>1; the blur’s</td></tr>
+<tr><td>channel attention</td><td>a gate per channel: squeeze-excite or ECA</td><td>kept</td><td>1</td></tr>
+<tr><td>spatial self-attention</td><td>attention over the map’s positions</td><td>kept</td><td>1</td></tr>
+<tr><td>frame self-attention</td><td>attention over a clip’s frames, at each position</td><td>kept</td><td>1</td></tr>
+<tr><td>spatial mixer</td><td>a scale split, split attention, a selective kernel</td><td>in → out</td><td>the mixer’s</td></tr>
+<tr><td>residual, aggregation, drop</td><td>sequences of their own, below</td><td>their parts’</td><td>their parts’</td></tr>
+<tr><td>exp affine, scale</td><td>a regression’s tail, below</td><td>kept</td><td>1</td></tr>
+</tbody></table>
+</div>
+<p>A <b>frame attention</b> reads the batch differently from every other kind: as
+clips, consecutive maps a clip’s frames, each position attending over its own
+clip’s frames. It keeps each map’s shape, so it is a step
+like any other and goes wherever a sequence does: Video Depth Anything puts
+frame attentions in its fusion. A forward can hand each frame attention it
+meets, nested ones included, to a runner of the caller’s, in forward order,
+which is how a model runs one frame at a time against the cached features of
+earlier frames. <a href="d-frames.html">Frame Attention</a> covers it.</p>
+</section>
+
+<section>
+<h2 id="sequences">Sequences</h2>
+<p>A sequence’s geometry folds from its steps’. Its stride is their product, its
+output resolution each step’s applied in turn, and its channels thread
+through: a step that takes any channels passes the running count on, and a
+step that requires a count must be given it. Building a sequence checks this:
+it isn’t empty, and no step is given channels other than those it requires. A
+channel mismatch is a configuration error that names its step, never a shape
+error in the middle of a forward. A sequence of steps that all take any
+channels, a run of pools, fixes them only when it meets its input.</p>
+<p>A sequence can also return its <b>taps</b>, every step’s output in order, which
+is what an aggregation that keeps all its chain’s maps reads.</p>
+<p>Each step has a <b>regularizer site</b>, where a drop acts: between a conv block’s
+norm and its activation (split attention’s grouped conv’s alike), on the
+output of a pre-activated conv, a scale split or a selective kernel, and on
+any other step’s output. A sequence’s site is its last step’s.</p>
+<p>A 1D map, <code>channels × length</code>, has a sequence and a step of its own, with one
+kind, the conv block: the conv stems of Whisper’s and Voxtral’s audio encoders
+are such sequences.</p>
+</section>
+
+<section>
+<h2 id="residual">The residual</h2>
+<p>A residual step adds a path’s output back to its input:</p>
+<p>y = act(shortcut(p) + droppath(γ ⊙ path(p))),  p = pre(x)</p>
+<p>The path is a sequence. <code>pre</code> is an optional norm and activation of the input,
+read by the path and the shortcut; <code>γ</code> an optional per-channel <b>layer scale</b>,
+introduced with CaiT<sup class="cite">[<a href="#ref-1" title="Going deeper with Image Transformers (2021)">1</a>]</sup>; <code>droppath</code> stochastic depth, in
+training only; <code>act</code> an optional activation after the add. The shortcut is one
+of four:</p>
+<ul>
+<li>the <b>identity</b>: <code>p</code>;</li>
+<li>the <b>raw identity</b>: <code>x</code>, before <code>pre</code>, which leaves the stream itself
+un-normalized;</li>
+<li>a <b>projection</b>: a sequence of its own from <code>p</code> to the path’s channels at
+the path’s stride;</li>
+<li><b>none</b>: the step is its path alone, and no drop path applies, since a
+dropped path would leave nothing.</li>
+</ul>
+<p>Every unit of part I is one. The basic and bottleneck units of
+ResNet<sup class="cite">[<a href="#ref-2" title="Deep Residual Learning for Image Recognition (2016)">2</a>]</sup> are a path of conv steps, the identity or a projection,
+and an activation after the add; a pre-activation unit has a <code>pre</code>, its
+identity the raw one; a ConvNeXt<sup class="cite">[<a href="#ref-3" title="A ConvNet for the 2020s (2022)">3</a>]</sup> block is a depthwise
+conv, a norm and two <code>1x1</code> convs, a layer scale and the identity, with nothing
+after the add. The YOLO line’s units are residuals too: a residual pair is two
+<code>3x3</code> conv blocks and the identity, with nothing after the add. With no
+shortcut, a residual is a sequence wrapped as one step, and an aggregation that
+keeps every step’s output keeps only its end: YOLOv8’s neck wraps its plain
+conv pairs so. <a href="c-residual.html">The Residual Unit</a> covers why the add
+trains, and <a href="c-shortcut.html">Shortcuts</a> the projections.</p>
+</section>
+
+<section>
+<h2 id="aggregation">Cross-stage aggregation</h2>
+<p>CSPNet<sup class="cite">[<a href="#ref-4" title="CSPNet: A New Backbone that can Enhance Learning Capability of CNN (2020)">4</a>]</sup> traced much of a deep conv net’s cost to gradient
+information duplicated across its layers, and split each stage: part of the
+base layer’s channels goes through the stage’s blocks, the rest bypasses them,
+and the two meet again at the stage’s end, a <b>cross-stage</b> merge. An
+aggregation is that merge, generalized:</p>
+<p>y = fuse(cat(bypass, kept(chain(c))))</p>
+<p>The <b>entry</b> splits the input <code>x</code> into the bypass and the chain’s input <code>c</code>,
+one of three ways: <b>halves</b>, one conv whose output’s channel halves are the
+bypass and <code>c</code>; <b>projections</b>, two convs of <code>x</code>, one for each; or <b>whole</b>,
+one conv, all of it <code>c</code>, with no bypass. The <b>chain</b> is a sequence that keeps
+its input’s size. The aggregation <b>keeps</b> either all of the chain’s maps,
+<code>c</code> and every step’s output, or the last alone, and concatenates them with the
+bypass, bypass first or last. A conv block, the <b>fuse</b>, mixes the
+concatenation to the output’s channels. The channels add up: halves of <code>2h</code>
+and a chain of <code>n</code> steps on <code>h</code> that keeps all concatenate <code>(2 + n)·h</code>. The
+entry and the fuse may stride; the chain may not.</p>
+<figure class="fig"><svg viewBox="0 0 960 412" role="img" aria-label="Three aggregations"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker></defs><text x="14" y="46" class="ttl" text-anchor="start" dominant-baseline="middle" >halves</text><text x="14" y="64" class="sm" text-anchor="start" dominant-baseline="middle" >keep all · bypass first</text><text x="14" y="80" class="xs" text-anchor="start" dominant-baseline="middle" >C2f · C3k2</text><text x="184" y="64" class="mt" text-anchor="middle" dominant-baseline="middle" >x</text><rect x="712" y="14" width="50" height="100" rx="6" class="b io" /><text x="737" y="56" class="lbl" text-anchor="middle" dominant-baseline="middle" >cat</text><text x="737" y="73" class="xs" text-anchor="middle" dominant-baseline="middle" >channels</text><path d="M762,64 L784,64" class="ar" marker-end="url(#ah)"/><rect x="786" y="42" width="100" height="44" rx="6" class="b conv" /><text x="836.0" y="56.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="836.0" y="73.0" class="sm" text-anchor="middle" dominant-baseline="middle" >conv block</text><path d="M886,64 L908,64" class="ar" marker-end="url(#ah)"/><text x="920" y="64" class="mt" text-anchor="middle" dominant-baseline="middle" >y</text><path d="M194,64 L210,64" class="ar" marker-end="url(#ah)"/><rect x="212" y="42" width="92" height="44" rx="6" class="b conv" /><text x="258.0" y="56.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >entry</text><text x="258.0" y="73.0" class="sm" text-anchor="middle" dominant-baseline="middle" >1×1 conv</text><path d="M304,54 L318,54 L318,24 L710,24" class="ar" marker-end="url(#ah)"/><text x="512" y="16" class="xs" text-anchor="middle" dominant-baseline="middle" >bypass: one half, h channels</text><path d="M304,74 L318,74 L318,100 L336,100" class="ar"/><path d="M336,100 L358,100" class="ar" marker-end="url(#ah)"/><rect x="360" y="84" width="110" height="32" rx="6" class="b mix" /><text x="415.0" y="92.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >unit 1</text><text x="415.0" y="109.0" class="sm" text-anchor="middle" dominant-baseline="middle" >residual pair</text><path d="M470,100 L486,100" class="ar"/><path d="M486,100 L498,100" class="ar" marker-end="url(#ah)"/><rect x="500" y="84" width="110" height="32" rx="6" class="b mix" /><text x="555.0" y="92.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >unit 2</text><text x="555.0" y="109.0" class="sm" text-anchor="middle" dominant-baseline="middle" >residual pair</text><path d="M610,100 L626,100" class="ar"/><text x="336" y="122" class="xs" text-anchor="middle" dominant-baseline="middle" >c: the other half</text><path d="M336,100 L336,60" class="ar"/><circle cx="336" cy="100" r="3.5" class="dot"/><path d="M486,100 L486,60" class="ar"/><circle cx="486" cy="100" r="3.5" class="dot"/><path d="M626,100 L626,60" class="ar"/><circle cx="626" cy="100" r="3.5" class="dot"/><path d="M336,60 L710,60" class="ar" marker-end="url(#ah)"/><text x="690" y="52" class="xs" text-anchor="end" dominant-baseline="middle" >(2 + n)·h</text><text x="14" y="174" class="ttl" text-anchor="start" dominant-baseline="middle" >projections</text><text x="14" y="192" class="sm" text-anchor="start" dominant-baseline="middle" >keep last · chain first</text><text x="14" y="208" class="xs" text-anchor="start" dominant-baseline="middle" >C3k</text><text x="184" y="192" class="mt" text-anchor="middle" dominant-baseline="middle" >x</text><rect x="712" y="142" width="50" height="100" rx="6" class="b io" /><text x="737" y="184" class="lbl" text-anchor="middle" dominant-baseline="middle" >cat</text><text x="737" y="201" class="xs" text-anchor="middle" dominant-baseline="middle" >channels</text><path d="M762,192 L784,192" class="ar" marker-end="url(#ah)"/><rect x="786" y="170" width="100" height="44" rx="6" class="b conv" /><text x="836.0" y="184.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="836.0" y="201.0" class="sm" text-anchor="middle" dominant-baseline="middle" >conv block</text><path d="M886,192 L908,192" class="ar" marker-end="url(#ah)"/><text x="920" y="192" class="mt" text-anchor="middle" dominant-baseline="middle" >y</text><path d="M194,192 L200,192 L200,166 L210,166" class="ar"/><path d="M200,166 L210,166" class="ar" marker-end="url(#ah)"/><path d="M200,192 L200,222 L210,222" class="ar" marker-end="url(#ah)"/><rect x="212" y="151" width="92" height="30" rx="6" class="b conv"/><text x="258.0" y="166.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 conv</text><rect x="212" y="207" width="92" height="30" rx="6" class="b conv"/><text x="258.0" y="222.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 conv</text><text x="258" y="194" class="xs" text-anchor="middle" dominant-baseline="middle" >two projections</text><path d="M304,166 L338,166" class="ar" marker-end="url(#ah)"/><rect x="340" y="150" width="110" height="32" rx="6" class="b mix" /><text x="395.0" y="158.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >pair 1</text><text x="395.0" y="175.0" class="sm" text-anchor="middle" dominant-baseline="middle" >residual pair</text><path d="M450,166 L478,166" class="ar" marker-end="url(#ah)"/><rect x="480" y="150" width="110" height="32" rx="6" class="b mix" /><text x="535.0" y="158.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >pair 2</text><text x="535.0" y="175.0" class="sm" text-anchor="middle" dominant-baseline="middle" >residual pair</text><circle cx="626" cy="166" r="3.5" class="dot"/><path d="M590,166 L710,166" class="ar" marker-end="url(#ah)"/><text x="626" y="142" class="xs" text-anchor="middle" dominant-baseline="middle" >the chain's last map, first</text><path d="M304,222 L710,222" class="ar" marker-end="url(#ah)"/><text x="512" y="214" class="xs" text-anchor="middle" dominant-baseline="middle" >bypass, last</text><text x="14" y="302" class="ttl" text-anchor="start" dominant-baseline="middle" >whole</text><text x="14" y="320" class="sm" text-anchor="start" dominant-baseline="middle" >keep all · no bypass</text><text x="14" y="336" class="xs" text-anchor="start" dominant-baseline="middle" >SPPF</text><text x="184" y="320" class="mt" text-anchor="middle" dominant-baseline="middle" >x</text><rect x="712" y="270" width="50" height="100" rx="6" class="b io" /><text x="737" y="312" class="lbl" text-anchor="middle" dominant-baseline="middle" >cat</text><text x="737" y="329" class="xs" text-anchor="middle" dominant-baseline="middle" >channels</text><path d="M762,320 L784,320" class="ar" marker-end="url(#ah)"/><rect x="786" y="298" width="100" height="44" rx="6" class="b conv" /><text x="836.0" y="312.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="836.0" y="329.0" class="sm" text-anchor="middle" dominant-baseline="middle" >conv block</text><path d="M886,320 L908,320" class="ar" marker-end="url(#ah)"/><text x="920" y="320" class="mt" text-anchor="middle" dominant-baseline="middle" >y</text><path d="M194,320 L210,320" class="ar" marker-end="url(#ah)"/><rect x="212" y="298" width="92" height="44" rx="6" class="b conv" /><text x="258.0" y="312.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >entry</text><text x="258.0" y="329.0" class="sm" text-anchor="middle" dominant-baseline="middle" >1×1 conv</text><path d="M304,320 L318,320 L318,344 L336,344" class="ar"/><path d="M336,344 L348,344" class="ar" marker-end="url(#ah)"/><rect x="350" y="328" width="88" height="32" rx="6" class="b pool" /><text x="394.0" y="336.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >max pool</text><text x="394.0" y="353.0" class="sm" text-anchor="middle" dominant-baseline="middle" >5×5, stride 1</text><path d="M438,344 L452,344" class="ar"/><path d="M452,344 L456,344" class="ar" marker-end="url(#ah)"/><rect x="458" y="328" width="88" height="32" rx="6" class="b pool" /><text x="502.0" y="336.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >max pool</text><text x="502.0" y="353.0" class="sm" text-anchor="middle" dominant-baseline="middle" >5×5, stride 1</text><path d="M546,344 L560,344" class="ar"/><path d="M560,344 L564,344" class="ar" marker-end="url(#ah)"/><rect x="566" y="328" width="88" height="32" rx="6" class="b pool" /><text x="610.0" y="336.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >max pool</text><text x="610.0" y="353.0" class="sm" text-anchor="middle" dominant-baseline="middle" >5×5, stride 1</text><path d="M654,344 L668,344" class="ar"/><path d="M336,344 L336,296" class="ar"/><circle cx="336" cy="344" r="3.5" class="dot"/><text x="336" y="368" class="xs" text-anchor="middle" dominant-baseline="middle" >c</text><path d="M452,344 L452,296" class="ar"/><circle cx="452" cy="344" r="3.5" class="dot"/><text x="452" y="368" class="xs" text-anchor="middle" dominant-baseline="middle" >sees 5×5</text><path d="M560,344 L560,296" class="ar"/><circle cx="560" cy="344" r="3.5" class="dot"/><text x="560" y="368" class="xs" text-anchor="middle" dominant-baseline="middle" >sees 9×9</text><path d="M668,344 L668,296" class="ar"/><circle cx="668" cy="344" r="3.5" class="dot"/><text x="668" y="368" class="xs" text-anchor="middle" dominant-baseline="middle" >sees 13×13</text><path d="M336,296 L710,296" class="ar" marker-end="url(#ah)"/><text x="690" y="288" class="xs" text-anchor="end" dominant-baseline="middle" >4 maps of h</text><text x="480" y="400" class="sm" text-anchor="middle" dominant-baseline="middle" >dots are the maps kept; top to bottom at the cat is the concatenation's order; the chain keeps its input's size</text></svg>
+<figcaption><b>Three aggregations.</b> The dots are the maps each keeps, and the order they
+meet the concatenation in, top to bottom, is its order. Halves keep the chain’s
+input and every step’s output, after the bypass; projections keep only the
+chain’s end, before the bypass; a whole entry has no bypass, and the taps of
+its chain of pools see ever larger windows.</figcaption></figure>
+<p>The YOLO line’s blocks are all aggregations:</p>
+<div class="tbl-wrap"><table><thead><tr><th>block</th><th>entry</th><th>chain</th><th>keeps</th><th>order</th></tr></thead><tbody>
+<tr><td>C2f (YOLOv8), C3k2 (YOLO11, YOLO26)</td><td>halves</td><td>residual or plain pairs, C3k blocks, or a pair then an attention layer</td><td>all</td><td>bypass first</td></tr>
+<tr><td>C3k, inside C3k2</td><td>projections</td><td>two residual pairs</td><td>last</td><td>chain first</td></tr>
+<tr><td>SPPF</td><td>whole</td><td>three 5×5 max pools at stride 1</td><td>all</td><td>no bypass</td></tr>
+<tr><td>C2PSA (YOLO11, YOLO26)</td><td>halves</td><td>attention layers</td><td>last</td><td>bypass first</td></tr>
+</tbody></table>
+</div>
+<p>Three chained 5×5 max pools see windows of 5, 9 and 13, so SPPF’s taps are
+those of parallel 5×5, 9×9 and 13×13 pools, computed with small windows.
+YOLO26’s SPPF has no activation on its entry and adds its input back: an
+aggregation inside a residual.</p>
+</section>
+
+<section>
+<h2 id="drop">Drop</h2>
+<p>A <b>drop</b> wraps steps and applies DropBlock<sup class="cite">[<a href="#ref-5" title="DropBlock: A Regularization Method for Convolutional Networks (2018)">5</a>]</sup> at their
+regularizer site: it runs the steps and zeroes contiguous squares of the map
+where the last one puts a regularizer, between a conv block’s norm and its
+activation, else on its output. It is the identity outside training and at a
+drop probability of 0, and its channels and geometry are its steps’. A conv
+net’s unit wraps its spatial mixer in one, the place timm’s units drop blocks.</p>
+<p>Drops nest like any step, in a residual’s path, an aggregation’s chain or
+another drop’s steps. A sequence lists its drops in forward order, nested ones
+included, and setting a sequence’s drop options sets every drop in it.</p>
+<p>Drop path, the other structural regularizer, isn’t a step: it belongs to a
+residual, since it needs the shortcut a dropped path leaves.
+<a href="c-drop.html">Structured Regularizers</a> covers both.</p>
+</section>
+
+<section>
+<h2 id="tails">Regression tails</h2>
+<p>A map head’s last steps turn raw values into the quantity its map holds. Two
+step kinds do that, both keeping the map’s shape:</p>
+<ul>
+<li><b>exp affine</b>: <code>exp(a_c · clamp(x) + b_c)</code> for each channel <code>c</code>, the clamp
+optional. A regression in log space, made positive, with a learned scale and
+shift per channel to calibrate it, built as the plain <code>exp</code>: <code>a = 1</code>,
+<code>b = 0</code>. YOLO26’s depth head ends in a <code>1x1</code> conv to one channel and an exp
+affine, its input clamped to <code>[-4, 5]</code>.</li>
+<li><b>scale</b>: every value times one constant, which is configuration, not a
+weight. After a sigmoid it bounds a regression to <code>(0, s)</code>: a metric
+Depth Anything V2 head ends in a <code>1x1</code> conv to one channel, a sigmoid, and a
+scale by its maximum depth in metres.</li>
+</ul>
+<p>They are steps, not heads, so a head’s tail is a sequence like any other.
+<a href="d-depth.html">Depth Outputs</a> covers what each kind of depth means.</p>
+</section>
+
+<section><div class="callout api"><span class="t">In bunsen</span><a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/maps/index.html" title="bunsen::blocks::maps"><code>blocks::<wbr>maps</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/maps/struct.MapSeq2d.html" title="bunsen::blocks::maps::MapSeq2d"><code>MapSeq2d</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/maps/struct.MapAggregate2d.html" title="bunsen::blocks::maps::MapAggregate2d"><code>MapAggregate2d</code></a></div></section><section><div class="callout defer"><span class="t">Elsewhere in the Bunsen Modelopedia</span><a href="algebra.html">The Conv-Net Algebra</a> (the conv net, built of these steps) · <a href="c-residual.html">The Residual Unit</a> (why the add trains) · <a href="c-drop.html">Structured Regularizers</a> (drop path and DropBlock) · <a href="d-pyramid.html">Pyramid Fusion</a> (the fusion whose laterals and fuses are sequences) · <a href="d-depth.html">Depth Outputs</a> (what the regression tails&#x27; depth means) · <a href="d-frames.html">Frame Attention</a> (the step kind that mixes a clip&#x27;s frames) · <a href="f-yolo.html">YOLO</a> (the YOLO generations, which choose among the aggregations)</div></section>
+<section><h2>Cited on this page</h2><ol class="refs-page"><li id="ref-1">H. Touvron, M. Cord, A. Sablayrolles, G. Synnaeve, H. Jégou. <a href="references.html#touvron2021cait">Going deeper with Image Transformers</a>. ICCV 2021. <a href="https://arxiv.org/abs/2103.17239">↗</a></li><li id="ref-2">K. He, X. Zhang, S. Ren, J. Sun. <a href="references.html#he2016">Deep Residual Learning for Image Recognition</a>. CVPR 2016. <a href="https://arxiv.org/abs/1512.03385">↗</a></li><li id="ref-3">Z. Liu, H. Mao, C.-Y. Wu, C. Feichtenhofer, T. Darrell, S. Xie. <a href="references.html#liu2022convnext">A ConvNet for the 2020s</a>. CVPR 2022. <a href="https://arxiv.org/abs/2201.03545">↗</a></li><li id="ref-4">C.-Y. Wang, H.-Y. M. Liao, I.-H. Yeh, Y.-H. Wu, P.-Y. Chen, J.-W. Hsieh. <a href="references.html#wang2020cspnet">CSPNet: A New Backbone that can Enhance Learning Capability of CNN</a>. CVPR Workshops 2020. <a href="https://arxiv.org/abs/1911.11929">↗</a></li><li id="ref-5">G. Ghiasi, T.-Y. Lin, Q. V. Le. <a href="references.html#ghiasi2018">DropBlock: A Regularization Method for Convolutional Networks</a>. NeurIPS 2018. <a href="https://arxiv.org/abs/1810.12890">↗</a></li></ol></section>
+<div class="pager"><a href="dense-algebra.html"><span class="d">← previous</span>The Dense-Prediction Algebra</a><a href="d-pyramid.html" style="text-align:right"><span class="d">next →</span>Pyramid Fusion</a></div>
+</main>
+</div>
+<script src="book.js"></script>
+</body>
+</html>

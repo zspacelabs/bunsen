@@ -94,6 +94,8 @@ sup.cite a { font: 600 0.72em var(--sans); padding: 0 1px; }
 
 .callout { border-left: 3px solid var(--accent); background: var(--bg-2); padding: 10px 16px; margin: 1.2em 0; border-radius: 0 4px 4px 0; }
 .callout.defer { border-left-color: var(--k-mix-s); }
+.callout.api { border-left-color: var(--link); }
+.callout.api code { overflow-wrap: break-word; }
 .callout .t { font: 600 12px/1.6 var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--fg-2); display: block; }
 
 figure.fig { margin: 1.6em 0; max-width: 960px; }
@@ -216,3 +218,10 @@ svg .ct { font-size: 11.5px; font-weight: 600; }
 svg a:hover rect.b { stroke-width: 2.4; }
 .circuit-key { font: 13px/1.5 var(--sans); color: var(--fg-2); margin: .4em 0 1em; }
 .circuit-key b { color: var(--k-hi); }
+
+/* the overview's map: laid out wide, and again narrow for a phone */
+.atlas-narrow { display: none; }
+@media (max-width: 640px) {
+  .atlas-wide { display: none; }
+  .atlas-narrow { display: block; max-width: 420px; }
+}

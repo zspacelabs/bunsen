@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pyramid Fusion · The Bunsen Modelopedia</title>
+<meta name="description" content="Levels mixed along passes: laterals, top-down and bottom-up walks, merges and resamples; FPN, PAN, YOLO and DPT.">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('mp-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<details class="mobile-nav"><summary>The Bunsen Modelopedia — contents</summary><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li><li><a href="references.html">References</a></li></ol></details>
+<div class="layout">
+<nav class="side" aria-label="Book contents">
+<a class="brand" href="index.html">The Bunsen Modelopedia</a>
+<div class="tag">bunsen's image, language and speech models, as one modular algebra</div><div class="tag"><a href="../index.html">← The Bunsen Book</a></div>
+<h4>Orientation</h4><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li></ol><h4>I · Conv nets</h4><ol><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li></ol><h4>I · Conv families</h4><ol><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li></ol><h4>II · Vision transformers</h4><ol><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li></ol><h4>II · Vision families</h4><ol><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li></ol><h4>III · Language models</h4><ol><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li></ol><h4>III · Language families</h4><ol><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li></ol><h4>IV · Speech</h4><ol><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li></ol><h4>IV · Speech families</h4><ol><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li></ol><h4>V · Dense prediction</h4><ol><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html" class=here>Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li></ol><h4>V · Dense families</h4><ol><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li></ol><h4>Back matter</h4><ol><li><a href="references.html">References</a></li></ol>
+<div class="theme"><button type="button" id="theme">toggle theme</button></div>
+</nav>
+<main>
+<header class="page"><div class="kicker">Combinator</div><h1>Pyramid Fusion</h1><p class="lede">Levels mixed along passes: laterals, top-down and bottom-up walks, merges and resamples; FPN, PAN, YOLO and DPT.</p></header>
+<div class="prose">
+<p>A backbone’s levels see the image from different depths. A fine level is sharp
+but shallow: each of its positions has seen a small patch through few layers.
+A coarse level is deep but blurred. A <b>pyramid fusion</b> lets every level
+borrow from the others. It runs optional <b>laterals</b>, each level’s own steps,
+then <b>passes</b>. A pass walks the levels one way, coarse to fine or fine to
+coarse, and updates each level from the neighbour it came from, already
+updated: a step <b>resamples</b> the carried level to its neighbour’s
+resolution, <b>merges</b> the two by an add or a concatenation, and <b>fuses</b> the
+merge.</p>
+<p>fusion = passₖ ∘ ⋯ ∘ pass₁ ∘ laterals</p>
+<p>A fusion returns as many levels as it reads, each at its own resolution, so
+fusions chain: a head can hold a fusion of its own over the levels of the
+first. The published necks are pass lists. They differ in their laterals, in
+how many passes run and which way, and in each step’s resample, merge and
+fuse: FPN is one top-down pass that adds, PAN adds a bottom-up pass, YOLO’s
+neck is PAN with concatenations, and DPT’s refine is one top-down pass of
+residual conv units. A vision transformer’s maps share one resolution, and a
+<b>reassemble</b> makes them a pyramid first.</p>
+</div>
+
+<section>
+<h2 id="levels">Levels and laterals</h2>
+<p>A <b>pyramid</b> is a list of maps, finest first, each a <b>level</b> with channels
+and a stride of its own. In every published neck each level has twice the
+stride of the one before: 8, 16 and 32 for YOLO, <code>p / 4</code> to <code>2p</code> for DPT on a
+ViT of patch <code>p</code>. The fusion fixes no ratio. It reads the levels’ sizes when
+it runs, and each step’s resample must bring the carried level to the size of
+the level it meets. The channels are fixed when the fusion is built: it states
+each level’s channels in and out, and building it checks every lateral,
+resample, merge and fuse against the channels that reach it. A mismatch is a
+configuration error that names its lateral or pass, never a shape error in a
+forward.</p>
+<p>A <b>lateral</b> is one level’s own sequence of steps, run before any pass, at
+the level’s resolution. A fusion has one per level, or none. Its first use is
+width. A backbone’s levels widen with depth (a ResNet’s from 256 channels to
+2048), and an add needs equal widths, so the laterals of
+FPN<sup class="cite">[<a href="#ref-1" title="Feature Pyramid Networks for Object Detection (2017)">1</a>]</sup> are <code>1x1</code> convs to one width, 256. Its second use is
+refinement: a DPT lateral is a <code>3x3</code> conv to the fusion’s width, then a
+residual conv unit. A neck that concatenates needs no common width, and
+YOLO’s has no laterals at all.</p>
+</section>
+
+<section>
+<h2 id="passes">Passes</h2>
+<p>A <b>pass</b> walks the levels in one direction: <b>top-down</b> from the coarsest
+to the finest, <b>bottom-up</b> from the finest to the coarsest. The level it
+starts from passes through. Each later level <code>i</code> is updated by a step of its
+own, from its neighbour <code>j</code>, the level the walk has just left, already
+updated:</p>
+<p>yᵢ = fuse(merge(carry(resample(yⱼ)), xᵢ))</p>
+<p>where <code>xᵢ</code> is the level as the pass received it, and <code>carry</code> optional steps
+on the resampled level (DPT’s refine, below, shows their use). A pass over <code>n</code>
+levels has <code>n − 1</code> steps, each with weights of its own.</p>
+<p>The two directions do different work. Top-down carries what the deepest level
+knows, which things are in view, to the fine levels, which know where they
+are: the case FPN<sup class="cite">[<a href="#ref-1" title="Feature Pyramid Networks for Object Detection (2017)">1</a>]</sup> makes for its top-down pathway, so that
+a detector reads semantically strong maps at every scale. Bottom-up carries
+the fine levels’ precise localization upward. PANet<sup class="cite">[<a href="#ref-2" title="Path Aggregation Network for Instance Segmentation (2018)">2</a>]</sup> adds
+it for that reason: without it, a fine feature reaches the coarsest level only
+through the backbone, more than a hundred layers deep; along the bottom-up
+pass, it takes fewer than ten.</p>
+<p>Passes compose: each reads the levels the one before it returned. After a
+top-down pass and a bottom-up pass, the finest level, the first pass’s last,
+passes through the second; the coarsest passes through the first and is the
+second’s last; each level between is updated by both.</p>
+<figure class="fig"><svg viewBox="0 0 960 404" role="img" aria-label="Two passes over three levels"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker></defs><text x="46" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >levels</text><text x="46" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >the backbone's taps</text><text x="174.0" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >laterals</text><text x="174.0" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >FPN: 1×1 conv · YOLO: none</text><text x="370" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >top-down pass</text><text x="370" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >coarsest → finest</text><text x="648" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >bottom-up pass</text><text x="648" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >finest → coarsest</text><text x="880" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >fused levels</text><text x="880" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >as many as it read</text><rect x="37.0" y="87.0" width="18" height="18" rx="2" class="b conv" /><text x="46" y="115.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride 32</text><path d="M59.0,96 L130,96" class="ar" marker-end="url(#ah)"/><rect x="132" y="80" width="84" height="32" rx="6" class="b slot" /><text x="174.0" y="96" class="sm" text-anchor="middle" dominant-baseline="middle" >lateral</text><path d="M216,96 L518,96" class="ar"/><text x="360" y="86" class="xs" text-anchor="middle" dominant-baseline="middle" >passes through</text><path d="M518,96 L533,96" class="ar" marker-end="url(#ah)"/><path d="M696,96 L746,96" class="ar"/><path d="M746,96 L867.0,96" class="ar" marker-end="url(#ah)"/><rect x="871.0" y="87.0" width="18" height="18" rx="2" class="b mix" /><text x="880" y="115.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride 32</text><rect x="32.0" y="192.0" width="28" height="28" rx="2" class="b conv" /><text x="46" y="230.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride 16</text><path d="M64.0,206 L130,206" class="ar" marker-end="url(#ah)"/><rect x="132" y="190" width="84" height="32" rx="6" class="b slot" /><text x="174.0" y="206" class="sm" text-anchor="middle" dominant-baseline="middle" >lateral</text><path d="M216,206 L255,206" class="ar" marker-end="url(#ah)"/><path d="M418,206 L468,206" class="ar"/><path d="M468,206 L533,206" class="ar" marker-end="url(#ah)"/><path d="M696,206 L746,206" class="ar"/><path d="M746,206 L862.0,206" class="ar" marker-end="url(#ah)"/><rect x="866.0" y="192.0" width="28" height="28" rx="2" class="b mix" /><text x="880" y="230.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride 16</text><rect x="26.0" y="296.0" width="40" height="40" rx="2" class="b conv" /><text x="46" y="346.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride 8</text><path d="M70.0,316 L130,316" class="ar" marker-end="url(#ah)"/><rect x="132" y="300" width="84" height="32" rx="6" class="b slot" /><text x="174.0" y="316" class="sm" text-anchor="middle" dominant-baseline="middle" >lateral</text><path d="M216,316 L255,316" class="ar" marker-end="url(#ah)"/><path d="M418,316 L468,316" class="ar"/><path d="M468,316 L746,316" class="ar"/><text x="638" y="328" class="xs" text-anchor="middle" dominant-baseline="middle" >passes through</text><path d="M746,316 L856.0,316" class="ar" marker-end="url(#ah)"/><rect x="860.0" y="296.0" width="40" height="40" rx="2" class="b mix" /><text x="880" y="346.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride 8</text><path d="M468,96 L468,151.0 L270,151.0 L270,193" class="ar hi" marker-end="url(#ahh)"/><rect x="350" y="138.0" width="104" height="26" rx="6" class="b pool"/><text x="402.0" y="151.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >nearest ×2</text><circle cx="270" cy="206" r="13" class="add"/><text x="270" y="207" class="xs" text-anchor="middle" dominant-baseline="middle" >cat</text><path d="M283,206 L298,206" class="ar" marker-end="url(#ah)"/><rect x="300" y="186" width="118" height="40" rx="6" class="b mix" /><text x="359.0" y="198.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="359.0" y="215.0" class="sm" text-anchor="middle" dominant-baseline="middle" >aggregation</text><path d="M468,206 L468,261.0 L270,261.0 L270,303" class="ar hi" marker-end="url(#ahh)"/><rect x="350" y="248.0" width="104" height="26" rx="6" class="b pool"/><text x="402.0" y="261.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >nearest ×2</text><circle cx="270" cy="316" r="13" class="add"/><text x="270" y="317" class="xs" text-anchor="middle" dominant-baseline="middle" >cat</text><path d="M283,316 L298,316" class="ar" marker-end="url(#ah)"/><rect x="300" y="296" width="118" height="40" rx="6" class="b mix" /><text x="359.0" y="308.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="359.0" y="325.0" class="sm" text-anchor="middle" dominant-baseline="middle" >aggregation</text><path d="M746,316 L746,261.0 L548,261.0 L548,219" class="ar hi" marker-end="url(#ahh)"/><rect x="608" y="248.0" width="124" height="26" rx="6" class="b conv"/><text x="670.0" y="261.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >3×3 conv, stride 2</text><circle cx="548" cy="206" r="13" class="add"/><text x="548" y="207" class="xs" text-anchor="middle" dominant-baseline="middle" >cat</text><path d="M561,206 L576,206" class="ar" marker-end="url(#ah)"/><rect x="578" y="186" width="118" height="40" rx="6" class="b mix" /><text x="637.0" y="198.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="637.0" y="215.0" class="sm" text-anchor="middle" dominant-baseline="middle" >aggregation</text><path d="M746,206 L746,151.0 L548,151.0 L548,109" class="ar hi" marker-end="url(#ahh)"/><rect x="608" y="138.0" width="124" height="26" rx="6" class="b conv"/><text x="670.0" y="151.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >3×3 conv, stride 2</text><circle cx="548" cy="96" r="13" class="add"/><text x="548" y="97" class="xs" text-anchor="middle" dominant-baseline="middle" >cat</text><path d="M561,96 L576,96" class="ar" marker-end="url(#ah)"/><rect x="578" y="76" width="118" height="40" rx="6" class="b mix" /><text x="637.0" y="88.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="637.0" y="105.0" class="sm" text-anchor="middle" dominant-baseline="middle" >aggregation</text><text x="480" y="370" class="sm" text-anchor="middle" dominant-baseline="middle" >each step: y = fuse(merge(resample(carried), level)), the carried level highlighted; a pass of n levels has n − 1 steps</text><text x="480" y="390" class="sm" text-anchor="middle" dominant-baseline="middle" >cat: the carried level's channels first · FPN: the laterals and the top-down pass, adding · PAN: both passes, adding</text></svg>
+<figcaption><b>Two passes over three levels: YOLO’s neck.</b> The coarsest level is drawn at
+the top, so the top-down pass runs down the page. It starts at the coarsest
+level, which passes through; each finer level is concatenated with the level
+above it, upsampled ×2, and the two are fused by a cross-stage aggregation.
+The bottom-up pass starts at the finest level, now fused, and carries each
+result to the next coarser level through a stride-2 conv. The highlighted
+paths are the carried levels. FPN’s pass list is the dashed laterals and the
+first pass, with adds; PAN’s is both passes, with adds.</figcaption></figure>
+</section>
+
+<section>
+<h2 id="merges">Merges and fuses</h2>
+<p>A step joins the resampled carried level to its own level in one of two ways:</p>
+<ul>
+<li><b>add</b>: the two must have the same channels, which the fuse takes. The
+merge itself has no weights, and an add needs equal widths, which laterals
+usually provide. FPN, PAN and DPT add;</li>
+<li><b>concatenate</b>, along the channels, the carried level first: the fuse takes
+the sum of the two widths and learns how to weigh them. The levels may keep
+widths of their own. YOLO concatenates, and needs no laterals.</li>
+</ul>
+<p>The <b>fuse</b> is a sequence of steps over the merge, at the level’s resolution
+(<a href="d-maps.html">The Map Algebra</a>): a <code>3x3</code> conv in PAN’s bottom-up pass, a
+cross-stage aggregation in YOLO’s passes, a residual conv unit and a <code>1x1</code>
+conv in DPT’s. Its output is the level’s new value: the pass returns it, and
+carries it on to the next step.</p>
+<p>FPN as published differs there. It smooths each merged map with a <code>3x3</code> conv
+for its output, but carries the sum, unsmoothed, on to the next level. A pass
+carries what it returns, so a pass list puts the smoothing conv in the fuse,
+and the next level reads the smoothed map. YOLO26’s depth head builds a
+feature pyramid of its own that way: <code>1x1</code> conv laterals to one width, then a
+top-down pass of bilinear ×2 upsamples and adds, each sum fused by two <code>3x3</code>
+convs.</p>
+</section>
+
+<section>
+<h2 id="resamples">Resamples</h2>
+<p>A step’s resample brings the carried level to its neighbour’s resolution: up
+in a top-down pass, down in a bottom-up one. It is one of five kinds:</p>
+<div class="tbl-wrap"><table><thead><tr><th>resample</th><th>what it computes</th><th>weights</th><th>used by</th></tr></thead><tbody>
+<tr><td>nearest upsample</td><td>each value fills a <code>k × k</code> block</td><td>none</td><td>FPN, YOLO: ×2</td></tr>
+<tr><td>interpolation</td><td>by a scale factor, each side <code>⌊side · k⌋</code>, in any mode, corners aligned or not</td><td>none</td><td>YOLO26’s depth head: bilinear ×2</td></tr>
+<tr><td>resize</td><td>to a size given when it runs: the neighbour’s</td><td>none</td><td>DPT</td></tr>
+<tr><td>transposed conv</td><td>kernel and stride <code>k</code>, unpadded: a learned ×<code>k</code></td><td>yes</td><td>DPT’s reassemble</td></tr>
+<tr><td>steps</td><td>a sequence of steps: a stride-2 <code>3x3</code> conv</td><td>yes</td><td>PAN, YOLO: bottom-up</td></tr>
+</tbody></table>
+</div>
+<p>A fixed factor fits only when the neighbour is exactly that multiple. A
+stride-2 conv takes an odd side <code>n</code> to <code>(n + 1) / 2</code>: on a 518-pixel image,
+DPT’s coarsest level has 19 rows to the next level’s 37, and twice 19 misses 37
+by one. So DPT resizes to the neighbour’s size. A resize to the input image’s
+size exists too, for heads; a pass refuses it, since a step always meets a
+level.</p>
+<p>An <b>exact</b> resample states what it does to a map’s stride. An upsample by
+whole factors (a nearest upsample, an interpolation by whole factors, a
+transposed conv whose kernel is its stride) divides the stride by its factor,
+and a sequence of steps multiplies it by their stride. A pass needs no exact
+resample, since its levels leave it at the strides they came in with. A
+reassemble does.</p>
+</section>
+
+<section>
+<h2 id="necks">Necks as pass lists</h2>
+<p>Every neck here is a pass list. The laterals run once, before the first pass:</p>
+<div class="tbl-wrap"><table><thead><tr><th>neck</th><th>laterals</th><th>passes</th><th>resample</th><th>merge</th><th>fuse</th></tr></thead><tbody>
+<tr><td>FPN<sup class="cite">[<a href="#ref-1" title="Feature Pyramid Networks for Object Detection (2017)">1</a>]</sup></td><td>a <code>1x1</code> conv to one width</td><td>top-down</td><td>nearest ×2</td><td>add</td><td>a <code>3x3</code> conv</td></tr>
+<tr><td>PAN<sup class="cite">[<a href="#ref-2" title="Path Aggregation Network for Instance Segmentation (2018)">2</a>]</sup></td><td>FPN’s</td><td>FPN’s, then bottom-up</td><td>bottom-up: a stride-2 <code>3x3</code> conv</td><td>add</td><td>bottom-up: a <code>3x3</code> conv</td></tr>
+<tr><td>YOLO: detection, instance masks, depth</td><td>none</td><td>top-down, then bottom-up</td><td>nearest ×2; bottom-up: a stride-2 <code>3x3</code> conv</td><td>concatenate</td><td>a cross-stage aggregation</td></tr>
+<tr><td>YOLO: semantic segmentation</td><td>none</td><td>top-down</td><td>nearest ×2</td><td>concatenate</td><td>a cross-stage aggregation</td></tr>
+<tr><td>YOLO26’s depth head</td><td>a <code>1x1</code> conv to one width</td><td>top-down</td><td>bilinear ×2</td><td>add</td><td>two <code>3x3</code> convs</td></tr>
+<tr><td>DPT<sup class="cite">[<a href="#ref-3" title="Vision Transformers for Dense Prediction (2021)">3</a>]</sup></td><td>a <code>3x3</code> conv to one width, a residual conv unit</td><td>top-down</td><td>a bilinear resize to the neighbour’s size</td><td>add</td><td>a residual conv unit, a <code>1x1</code> conv</td></tr>
+</tbody></table>
+</div>
+<p>YOLO’s convs are conv blocks, each a conv, a batch norm and an activation.
+Its detector, instance segmenter and depth estimator share one neck, PAN with
+concatenations, over the last three stages of a conv net. Its semantic
+segmenter stops after the top-down pass, so its coarsest level is the
+backbone’s own, and its head reads the finest. The depth estimator then fuses
+the neck’s levels again, in its head: a fusion inside a head reads the levels
+the model’s fusion returned, as any head does
+(<a href="d-heads.html#fused">Dense Heads</a>).</p>
+<p>The rows differ in parts, not in shape: a list of passes over the levels,
+each step a resample, a merge and a fuse. A new neck is a new row, built from
+the same steps.</p>
+</section>
+
+<section>
+<h2 id="reassemble">Reassemble</h2>
+<p>A <b>reassemble</b> turns maps into levels, one level per map: each map through a
+<b>projection</b>, a sequence of steps, then a resample to its level’s
+resolution, or none. Unlike a fusion, it mixes nothing across levels: each
+level is made from its own map alone.</p>
+<p>DPT<sup class="cite">[<a href="#ref-3" title="Vision Transformers for Dense Prediction (2021)">3</a>]</sup>’s reassemble has three stages. <i>Read</i> handles the
+class token: it drops it, adds it to every patch token, or concatenates it to
+each and projects back. <i>Concatenate</i> lays the patch tokens out on the patch
+grid. <i>Resample</i> projects each map with a <code>1x1</code> conv to its level’s width,
+then resamples it. Depth Anything drops the token, and in bunsen the
+backbone’s taps drop it and lay out the maps, so the reassemble is the last
+stage alone: a <code>1x1</code> conv, then a ×4 or ×2 transposed conv, nothing, or a
+stride-2 <code>3x3</code> conv.</p>
+<p>A level’s stride is its map’s, times the projection’s stride, times the
+resample’s scale: <code>1/k</code> for an exact upsample by <code>k</code>, <code>k</code> for steps of stride
+<code>k</code>, 1 for none. With DPT’s ×4, ×2, ×1 and ×½ on maps at the patch stride <code>p</code>,
+the levels sit at <code>p / 4</code>, <code>p / 2</code>, <code>p</code> and <code>2p</code>: 7/2, 7, 14 and 28 on a
+patch-14 ViT, each half the resolution of the one before, as a conv net’s
+stages are. Every map after the reassemble inherits these strides, down to
+the heads’ sets and the decoders that read them, and bunsen keeps them exact
+(<a href="dense-algebra.html#strides">exact strides</a>). So a reassemble
+refuses a resample with no exact scale, such as a resize or an interpolation by
+a factor that is not whole. The ×½ is nominal, as every stride-2 conv’s is: an
+odd side rounds up, and the fusion’s resize absorbs it.</p>
+</section>
+
+<section>
+<h2 id="refine">DPT’s refine</h2>
+<p>DPT fuses its levels with <b>fusion blocks</b> after
+RefineNet<sup class="cite">[<a href="#ref-4" title="RefineNet: Multi-Path Refinement Networks for High-Resolution Semantic Segmentation (2017)">4</a>]</sup>, built of <b>residual conv units</b>: an
+activation, a <code>3x3</code> conv, an activation, a <code>3x3</code> conv, plus the unit’s input.
+RefineNet took the unit from ResNet and removed its batch norms; in bunsen it
+is a residual of two pre-activated convs (<a href="d-maps.html">The Map Algebra</a>).
+A block reads the coarser block’s result and its own level. It runs the level
+through one unit, adds the two, runs a second unit, upsamples, and projects
+with a <code>1x1</code> conv, the <b>out-conv</b>. As a pass list:</p>
+<ul>
+<li>each level’s lateral is a bias-free <code>3x3</code> conv to the fusion’s width, then
+its block’s first unit. The coarsest block has nothing to merge, so the
+coarsest lateral is that whole block: the conv, the second unit and the
+out-conv;</li>
+<li>one top-down pass: each step resizes the carried level to its neighbour’s
+size (bilinear, corners aligned), adds the lateral, and fuses with the
+block’s second unit and its out-conv.</li>
+</ul>
+<figure class="fig"><svg viewBox="0 0 960 482" role="img" aria-label="DPT's reassemble and refine"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker></defs><text x="44" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >ViT layers</text><text x="44" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >four taps</text><text x="198" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >reassemble</text><text x="198" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >project, then resample</text><text x="346" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >levels</text><text x="459.0" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >laterals</text><text x="459.0" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >to the fusion's width</text><text x="672" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >top-down pass</text><text x="672" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >resize, add, fuse</text><text x="832" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >fused levels</text><text x="832" y="40" class="xs" text-anchor="middle" dominant-baseline="middle" >own strides</text><rect x="32.0" y="92.0" width="24" height="24" rx="2" class="b conv" /><text x="44" y="126.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride p</text><path d="M60,104 L90,104" class="ar" marker-end="url(#ah)"/><rect x="92" y="89" width="64" height="30" rx="6" class="b conv"/><text x="124.0" y="104.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 conv</text><path d="M156,104 L174,104" class="ar" marker-end="url(#ah)"/><rect x="176" y="89" width="128" height="30" rx="6" class="b conv"/><text x="240.0" y="104.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >3×3 conv, stride 2</text><path d="M304,104 L335.0,104" class="ar" marker-end="url(#ah)"/><rect x="339.0" y="97.0" width="14" height="14" rx="2" class="b mix" /><text x="346" y="121.0" class="xs" text-anchor="middle" dominant-baseline="middle" >2p</text><path d="M357.0,104 L382,104" class="ar" marker-end="url(#ah)"/><rect x="384" y="84" width="150" height="40" rx="6" class="b mix" /><text x="459.0" y="96.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >lateral</text><text x="459.0" y="113.0" class="sm" text-anchor="middle" dominant-baseline="middle" >3×3 conv · RCU · 1×1 conv</text><path d="M534,104 L766,104" class="ar"/><text x="672" y="94" class="xs" text-anchor="middle" dominant-baseline="middle" >passes through</text><path d="M766,104 L821.0,104" class="ar" marker-end="url(#ah)"/><rect x="825.0" y="97.0" width="14" height="14" rx="2" class="b mix" /><text x="832" y="121.0" class="xs" text-anchor="middle" dominant-baseline="middle" >2p</text><rect x="32.0" y="180.0" width="24" height="24" rx="2" class="b conv" /><text x="44" y="214.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride p</text><path d="M60,192 L90,192" class="ar" marker-end="url(#ah)"/><rect x="92" y="177" width="64" height="30" rx="6" class="b conv"/><text x="124.0" y="192.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 conv</text><path d="M156,192 L332.0,192" class="ar" marker-end="url(#ah)"/><text x="240" y="182" class="xs" text-anchor="middle" dominant-baseline="middle" >none</text><rect x="336.0" y="182.0" width="20" height="20" rx="2" class="b mix" /><text x="346" y="212.0" class="xs" text-anchor="middle" dominant-baseline="middle" >p</text><path d="M360.0,192 L382,192" class="ar" marker-end="url(#ah)"/><rect x="384" y="172" width="150" height="40" rx="6" class="b mix" /><text x="459.0" y="184.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >lateral</text><text x="459.0" y="201.0" class="sm" text-anchor="middle" dominant-baseline="middle" >3×3 conv · RCU</text><path d="M534,192 L559,192" class="ar" marker-end="url(#ah)"/><path d="M734,192 L766,192" class="ar"/><path d="M766,192 L818.0,192" class="ar" marker-end="url(#ah)"/><rect x="822.0" y="182.0" width="20" height="20" rx="2" class="b mix" /><text x="832" y="212.0" class="xs" text-anchor="middle" dominant-baseline="middle" >p</text><rect x="32.0" y="268.0" width="24" height="24" rx="2" class="b conv" /><text x="44" y="302.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride p</text><path d="M60,280 L90,280" class="ar" marker-end="url(#ah)"/><rect x="92" y="265" width="64" height="30" rx="6" class="b conv"/><text x="124.0" y="280.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 conv</text><path d="M156,280 L174,280" class="ar" marker-end="url(#ah)"/><rect x="176" y="265" width="128" height="30" rx="6" class="b conv"/><text x="240.0" y="280.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >×2 transposed conv</text><path d="M304,280 L328.0,280" class="ar" marker-end="url(#ah)"/><rect x="332.0" y="266.0" width="28" height="28" rx="2" class="b mix" /><text x="346" y="304.0" class="xs" text-anchor="middle" dominant-baseline="middle" >p / 2</text><path d="M364.0,280 L382,280" class="ar" marker-end="url(#ah)"/><rect x="384" y="260" width="150" height="40" rx="6" class="b mix" /><text x="459.0" y="272.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >lateral</text><text x="459.0" y="289.0" class="sm" text-anchor="middle" dominant-baseline="middle" >3×3 conv · RCU</text><path d="M534,280 L559,280" class="ar" marker-end="url(#ah)"/><path d="M734,280 L766,280" class="ar"/><path d="M766,280 L814.0,280" class="ar" marker-end="url(#ah)"/><rect x="818.0" y="266.0" width="28" height="28" rx="2" class="b mix" /><text x="832" y="304.0" class="xs" text-anchor="middle" dominant-baseline="middle" >p / 2</text><rect x="32.0" y="356.0" width="24" height="24" rx="2" class="b conv" /><text x="44" y="390.0" class="xs" text-anchor="middle" dominant-baseline="middle" >stride p</text><path d="M60,368 L90,368" class="ar" marker-end="url(#ah)"/><rect x="92" y="353" width="64" height="30" rx="6" class="b conv"/><text x="124.0" y="368.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >1×1 conv</text><path d="M156,368 L174,368" class="ar" marker-end="url(#ah)"/><rect x="176" y="353" width="128" height="30" rx="6" class="b conv"/><text x="240.0" y="368.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >×4 transposed conv</text><path d="M304,368 L323.0,368" class="ar" marker-end="url(#ah)"/><rect x="327.0" y="349.0" width="38" height="38" rx="2" class="b mix" /><text x="346" y="397.0" class="xs" text-anchor="middle" dominant-baseline="middle" >p / 4</text><path d="M369.0,368 L382,368" class="ar" marker-end="url(#ah)"/><rect x="384" y="348" width="150" height="40" rx="6" class="b mix" /><text x="459.0" y="360.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >lateral</text><text x="459.0" y="377.0" class="sm" text-anchor="middle" dominant-baseline="middle" >3×3 conv · RCU</text><path d="M534,368 L559,368" class="ar" marker-end="url(#ah)"/><path d="M734,368 L766,368" class="ar"/><path d="M766,368 L809.0,368" class="ar" marker-end="url(#ah)"/><rect x="813.0" y="349.0" width="38" height="38" rx="2" class="b mix" /><text x="832" y="397.0" class="xs" text-anchor="middle" dominant-baseline="middle" >p / 4</text><path d="M766,104 L766,148.0 L574,148.0 L574,179" class="ar hi" marker-end="url(#ahh)"/><rect x="654" y="135.0" width="98" height="26" rx="6" class="b pool"/><text x="703.0" y="148.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >bilinear resize</text><rect x="584" y="135.0" width="58" height="26" rx="6" class="cell" /><rect x="584" y="135.0" width="58" height="26" rx="6" class="b slot" /><text x="613.0" y="148.0" class="xs" text-anchor="middle" dominant-baseline="middle" >carry</text><circle cx="574" cy="192" r="13" class="add"/><text x="574" y="193" class="ttl" text-anchor="middle" dominant-baseline="middle" >+</text><path d="M587,192 L602,192" class="ar" marker-end="url(#ah)"/><rect x="604" y="172" width="130" height="40" rx="6" class="b mix" /><text x="669.0" y="184.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="669.0" y="201.0" class="sm" text-anchor="middle" dominant-baseline="middle" >RCU · 1×1 conv</text><path d="M766,192 L766,236.0 L574,236.0 L574,267" class="ar hi" marker-end="url(#ahh)"/><rect x="654" y="223.0" width="98" height="26" rx="6" class="b pool"/><text x="703.0" y="236.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >bilinear resize</text><rect x="584" y="223.0" width="58" height="26" rx="6" class="cell" /><rect x="584" y="223.0" width="58" height="26" rx="6" class="b slot" /><text x="613.0" y="236.0" class="xs" text-anchor="middle" dominant-baseline="middle" >carry</text><circle cx="574" cy="280" r="13" class="add"/><text x="574" y="281" class="ttl" text-anchor="middle" dominant-baseline="middle" >+</text><path d="M587,280 L602,280" class="ar" marker-end="url(#ah)"/><rect x="604" y="260" width="130" height="40" rx="6" class="b mix" /><text x="669.0" y="272.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="669.0" y="289.0" class="sm" text-anchor="middle" dominant-baseline="middle" >RCU · 1×1 conv</text><path d="M766,280 L766,324.0 L574,324.0 L574,355" class="ar hi" marker-end="url(#ahh)"/><rect x="654" y="311.0" width="98" height="26" rx="6" class="b pool"/><text x="703.0" y="324.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >bilinear resize</text><rect x="584" y="311.0" width="58" height="26" rx="6" class="cell" /><rect x="584" y="311.0" width="58" height="26" rx="6" class="b slot" /><text x="613.0" y="324.0" class="xs" text-anchor="middle" dominant-baseline="middle" >carry</text><circle cx="574" cy="368" r="13" class="add"/><text x="574" y="369" class="ttl" text-anchor="middle" dominant-baseline="middle" >+</text><path d="M587,368 L602,368" class="ar" marker-end="url(#ah)"/><rect x="604" y="348" width="130" height="40" rx="6" class="b mix" /><text x="669.0" y="360.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fuse</text><text x="669.0" y="377.0" class="sm" text-anchor="middle" dominant-baseline="middle" >RCU · 1×1 conv</text><path d="M856,368 L876,368" class="ar" marker-end="url(#ah)"/><text x="880" y="361" class="xs" text-anchor="start" dominant-baseline="middle" >the head</text><text x="880" y="375" class="xs" text-anchor="start" dominant-baseline="middle" >upsamples ×2</text><text x="480" y="428" class="sm" text-anchor="middle" dominant-baseline="middle" >RCU, a residual conv unit: x + conv(act(conv(act(x)))), each conv 3×3 · a resize goes to the size of the level it meets</text><text x="480" y="448" class="sm" text-anchor="middle" dominant-baseline="middle" >the dashed carry slot is empty in DPT; Video Depth Anything puts a frame attention in the upper two</text><text x="480" y="468" class="sm" text-anchor="middle" dominant-baseline="middle" >DPT's block runs its 1×1 out-conv after its upsample; here each fuse ends in it, before the next resize: equal but for rounding</text></svg>
+<figcaption><b>DPT’s reassemble and refine.</b> Four layers of a ViT, all at the patch
+stride <code>p</code>, become levels at <code>p / 4</code> to <code>2p</code>, the coarsest drawn at the top.
+Each lateral projects its level to the fusion’s width and runs one residual
+conv unit (RCU); the top-down pass resizes the level above to this one’s
+size, adds, and runs the second unit and the out-conv. The dashed carry slot
+is empty in DPT.</figcaption></figure>
+<p>Two details differ from DPT’s code in order, not in value. A block upsamples
+its result and then projects it, where a pass list projects first (each fuse
+ends in the out-conv) and the next step resizes. A bilinear interpolation’s
+weights sum to 1, so it commutes with a <code>1x1</code> conv, bias and all, and the two
+orders differ by rounding alone. And the finest block’s upsample, ×2, is not
+the fusion’s: its levels leave at their own resolutions, and the depth head’s
+first stage upsamples the finest (<a href="d-heads.html#maps">Dense Heads</a>). DPT’s
+blocks upsample by 2; Depth Anything’s resize to the next finer level’s size,
+which an odd side needs.</p>
+<p>A step’s <b>carry</b> holds steps over the resampled carried level, before the
+merge, at the level’s resolution. Video Depth Anything<sup class="cite">[<a href="#ref-5" title="Video Depth Anything: Consistent Depth Estimation for Super-Long Videos (2025)">5</a>]</sup>
+fills it: a frame attention after the resize and before the add, in the two
+coarsest steps, and another at the head of the two coarsest laterals. At those
+four sites each position attends across its clip’s frames
+(<a href="d-frames.html#clips">Frame Attention</a>).</p>
+</section>
+
+<section><div class="callout api"><span class="t">In bunsen</span><a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/images/pyramid/index.html" title="bunsen::blocks::images::pyramid"><code>blocks::<wbr>images::<wbr>pyramid</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/images/pyramid/struct.PyramidFusion.html" title="bunsen::blocks::images::pyramid::PyramidFusion"><code>PyramidFusion</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/images/pyramid/struct.PyramidReassemble.html" title="bunsen::blocks::images::pyramid::PyramidReassemble"><code>PyramidReassemble</code></a></div></section><section><div class="callout defer"><span class="t">Elsewhere in the Bunsen Modelopedia</span><a href="d-maps.html">The Map Algebra</a> (the steps its laterals, resamples and fuses are made of) · <a href="tx-algebra.html">From Units to Blocks</a> (the one-resolution encoder a reassemble makes a pyramid of) · <a href="c-residual.html">The Residual Unit</a> (the residual unit DPT&#x27;s conv units descend from) · <a href="d-heads.html">Dense Heads</a> (the heads that read the fused levels) · <a href="d-frames.html">Frame Attention</a> (the frame attentions Video Depth Anything puts in DPT&#x27;s laterals and carry slots) · <a href="f-depth-anything.html">Depth Anything</a> (DPT and the Depth Anything releases built on its reassemble and refine)</div></section>
+<section><h2>Cited on this page</h2><ol class="refs-page"><li id="ref-1">T.-Y. Lin, P. Dollár, R. Girshick, K. He, B. Hariharan, S. Belongie. <a href="references.html#lin2017fpn">Feature Pyramid Networks for Object Detection</a>. CVPR 2017. <a href="https://arxiv.org/abs/1612.03144">↗</a></li><li id="ref-2">S. Liu, L. Qi, H. Qin, J. Shi, J. Jia. <a href="references.html#liu2018panet">Path Aggregation Network for Instance Segmentation</a>. CVPR 2018. <a href="https://arxiv.org/abs/1803.01534">↗</a></li><li id="ref-3">R. Ranftl, A. Bochkovskiy, V. Koltun. <a href="references.html#ranftl2021dpt">Vision Transformers for Dense Prediction</a>. ICCV 2021. <a href="https://arxiv.org/abs/2103.13413">↗</a></li><li id="ref-4">G. Lin, A. Milan, C. Shen, I. Reid. <a href="references.html#lin2017refinenet">RefineNet: Multi-Path Refinement Networks for High-Resolution Semantic Segmentation</a>. CVPR 2017. <a href="https://arxiv.org/abs/1611.06612">↗</a></li><li id="ref-5">S. Chen, H. Guo, S. Zhu, F. Zhang, Z. Huang, J. Feng, B. Kang. <a href="references.html#chen2025vda">Video Depth Anything: Consistent Depth Estimation for Super-Long Videos</a>. CVPR 2025. <a href="https://arxiv.org/abs/2501.12375">↗</a></li></ol></section>
+<div class="pager"><a href="d-maps.html"><span class="d">← previous</span>The Map Algebra</a><a href="d-heads.html" style="text-align:right"><span class="d">next →</span>Dense Heads</a></div>
+</main>
+</div>
+<script src="book.js"></script>
+</body>
+</html>

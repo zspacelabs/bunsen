@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Dense-Prediction Algebra · The Bunsen Modelopedia</title>
+<meta name="description" content="An image to maps: a backbone&#x27;s taps, a pyramid fusion and heads, returning named sets of raw maps.">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('mp-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<details class="mobile-nav"><summary>The Bunsen Modelopedia — contents</summary><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li><li><a href="references.html">References</a></li></ol></details>
+<div class="layout">
+<nav class="side" aria-label="Book contents">
+<a class="brand" href="index.html">The Bunsen Modelopedia</a>
+<div class="tag">bunsen's image, language and speech models, as one modular algebra</div><div class="tag"><a href="../index.html">← The Bunsen Book</a></div>
+<h4>Orientation</h4><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li></ol><h4>I · Conv nets</h4><ol><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li></ol><h4>I · Conv families</h4><ol><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li></ol><h4>II · Vision transformers</h4><ol><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li></ol><h4>II · Vision families</h4><ol><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li></ol><h4>III · Language models</h4><ol><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li></ol><h4>III · Language families</h4><ol><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li></ol><h4>IV · Speech</h4><ol><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li></ol><h4>IV · Speech families</h4><ol><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li></ol><h4>V · Dense prediction</h4><ol><li><a href="dense-algebra.html" class=here>The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li></ol><h4>V · Dense families</h4><ol><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li></ol><h4>Back matter</h4><ol><li><a href="references.html">References</a></li></ol>
+<div class="theme"><button type="button" id="theme">toggle theme</button></div>
+</nav>
+<main>
+<header class="page"><div class="kicker">Orientation</div><h1>The Dense-Prediction Algebra</h1><p class="lede">An image to maps: a backbone&#x27;s taps, a pyramid fusion and heads, returning named sets of raw maps.</p></header>
+<div class="prose">
+<p>A dense predictor answers at every position of an image. It maps an image to
+one or more maps over the input’s grid, or over a coarser grid at a stride of
+it: a detector’s maps hold a box and class scores at each position of three
+grids, a depth model’s one map a depth per pixel. bunsen builds every dense
+model as one generic model of four parts: a <b>backbone</b> whose feature maps are
+<b>tapped</b> at several strides, an optional <b>reassemble</b> that makes the taps a
+pyramid, a <b>pyramid fusion</b> that mixes the pyramid’s levels, and <b>heads</b>
+that read the fused levels. The heads return <b>named sets of raw maps</b>.
+Turning them into boxes, masks, class maps or depth is a decoder’s work,
+outside the model.</p>
+<p>sets = heads ∘ fusion ∘ [reassemble] ∘ taps ∘ backbone</p>
+<p>The YOLO detectors, segmenters and depth estimator are this model on a conv
+net; DPT’s depth models (Depth Anything, Video Depth Anything) are this model
+on a vision transformer. A family is a policy that fills the four parts.</p>
+</div>
+
+<section>
+<h2 id="shape">The macro shape</h2>
+<figure class="fig"><svg viewBox="0 0 960 256" role="img" aria-label="The dense model"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker></defs><rect x="14" y="62" width="88" height="88" rx="2" class="cell" /><path d="M36,62 L36,150 M14,84 L102,84" class="line"/><path d="M58,62 L58,150 M14,106 L102,106" class="line"/><path d="M80,62 L80,150 M14,128 L102,128" class="line"/><text x="58" y="164" class="sm" text-anchor="middle" dominant-baseline="middle" >image  H × W</text><path d="M106,106 L124,106" class="ar" marker-end="url(#ah)"/><rect x="126" y="72" width="110" height="68" rx="6" class="b conv" /><text x="181.0" y="98.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >backbone</text><text x="181.0" y="115.0" class="sm" text-anchor="middle" dominant-baseline="middle" >conv net · ViT</text><text x="181" y="56" class="sm" text-anchor="middle" dominant-baseline="middle" >feature maps</text><path d="M236,106 L290,106" class="ar" marker-end="url(#ah)"/><text x="263" y="96" class="sm" text-anchor="middle" dominant-baseline="middle" >taps</text><rect x="292" y="76" width="104" height="60" rx="6" class="b slot" /><text x="344.0" y="98.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >reassemble</text><text x="344.0" y="115.0" class="sm" text-anchor="middle" dominant-baseline="middle" >optional</text><path d="M396,106 L418,106" class="ar" marker-end="url(#ah)"/><rect x="428.0" y="57.0" width="40" height="40" rx="2" class="b conv" /><text x="473.0" y="77.0" class="xs" text-anchor="start" dominant-baseline="middle" >s</text><rect x="434.0" y="103.0" width="28" height="28" rx="2" class="b conv" /><text x="467.0" y="117.0" class="xs" text-anchor="start" dominant-baseline="middle" >2s</text><rect x="439.0" y="137.0" width="18" height="18" rx="2" class="b conv" /><text x="462.0" y="146.0" class="xs" text-anchor="start" dominant-baseline="middle" >4s</text><text x="448" y="40" class="sm" text-anchor="middle" dominant-baseline="middle" >levels</text><path d="M486,106 L506,106" class="ar" marker-end="url(#ah)"/><rect x="508" y="72" width="118" height="68" rx="6" class="b mix" /><text x="567.0" y="98.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >pyramid fusion</text><text x="567.0" y="115.0" class="sm" text-anchor="middle" dominant-baseline="middle" >passes ↓ ↑</text><path d="M626,106 L646,106" class="ar" marker-end="url(#ah)"/><rect x="656.0" y="57.0" width="40" height="40" rx="2" class="b mix" /><text x="701.0" y="77.0" class="xs" text-anchor="start" dominant-baseline="middle" >s</text><rect x="662.0" y="103.0" width="28" height="28" rx="2" class="b mix" /><text x="695.0" y="117.0" class="xs" text-anchor="start" dominant-baseline="middle" >2s</text><rect x="667.0" y="137.0" width="18" height="18" rx="2" class="b mix" /><text x="690.0" y="146.0" class="xs" text-anchor="start" dominant-baseline="middle" >4s</text><text x="676" y="40" class="sm" text-anchor="middle" dominant-baseline="middle" >fused levels</text><path d="M714,106 L734,52" class="ar" marker-end="url(#ah)"/><rect x="736" y="30" width="112" height="44" rx="6" class="b pool" /><text x="792.0" y="44.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >towers</text><text x="792.0" y="61.0" class="sm" text-anchor="middle" dominant-baseline="middle" >one map per level</text><path d="M714,106 L734,106" class="ar" marker-end="url(#ah)"/><rect x="736" y="84" width="112" height="44" rx="6" class="b pool" /><text x="792.0" y="98.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >map head</text><text x="792.0" y="115.0" class="sm" text-anchor="middle" dominant-baseline="middle" >one map</text><path d="M714,106 L734,160" class="ar" marker-end="url(#ah)"/><rect x="736" y="138" width="112" height="44" rx="6" class="b pool" /><text x="792.0" y="152.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >fused head</text><text x="792.0" y="169.0" class="sm" text-anchor="middle" dominant-baseline="middle" >fusion, then heads</text><text x="792" y="14" class="sm" text-anchor="middle" dominant-baseline="middle" >heads</text><rect x="866" y="30" width="86" height="30" rx="4" class="b io" /><text x="909" y="40" class="sm" text-anchor="middle" dominant-baseline="middle" >boxes</text><text x="909" y="52" class="xs" text-anchor="middle" dominant-baseline="middle" >stride s, 2s, 4s</text><rect x="866" y="70" width="86" height="30" rx="4" class="b io" /><text x="909" y="80" class="sm" text-anchor="middle" dominant-baseline="middle" >classes</text><text x="909" y="92" class="xs" text-anchor="middle" dominant-baseline="middle" >stride s, 2s, 4s</text><rect x="866" y="110" width="86" height="30" rx="4" class="b io" /><text x="909" y="120" class="sm" text-anchor="middle" dominant-baseline="middle" >prototypes</text><text x="909" y="132" class="xs" text-anchor="middle" dominant-baseline="middle" >stride s / 2</text><rect x="866" y="150" width="86" height="30" rx="4" class="b io" /><text x="909" y="160" class="sm" text-anchor="middle" dominant-baseline="middle" >depth</text><text x="909" y="172" class="xs" text-anchor="middle" dominant-baseline="middle" >stride 1</text><path d="M848,48 L862,45" class="ar" marker-end="url(#ah)"/><path d="M848,56 L862,85" class="ar" marker-end="url(#ah)"/><path d="M848,106 L862,125" class="ar" marker-end="url(#ah)"/><path d="M848,160 L862,165" class="ar" marker-end="url(#ah)"/><text x="909" y="14" class="sm" text-anchor="middle" dominant-baseline="middle" >named sets of maps</text><text x="480" y="218" class="sm" text-anchor="middle" dominant-baseline="middle" >every map keeps its stride: the input's size over its own, exactly (a fraction for a map finer than a whole stride)</text><text x="480" y="238" class="sm" text-anchor="middle" dominant-baseline="middle" >the model stops at raw maps; a decoder outside it reads each set by name: boxes, masks, class maps, depth</text></svg>
+<figcaption><b>One model, four parts.</b> The backbone’s feature maps are tapped, made a
+pyramid when they aren’t one, fused, and read by heads, whose named sets keep
+their maps’ strides. The strides are examples: <code>s</code> is 8 for a YOLO model,
+whose prototypes sit at <code>s / 2</code>; a DPT model’s levels start at a quarter of its
+patch, and its depth map is at stride 1.</figcaption></figure>
+<p>Every part after the taps works on a <b>pyramid</b>: a list of maps, finest
+first, each a <b>level</b>, with a channel count and a stride of its own. The
+reassemble turns maps into levels one for one, the fusion returns as many
+levels as it reads, each at its own resolution, and every head is given all of
+them. Inside, every projection, lateral, fuse, tower and refine is a sequence
+of map steps (a conv block, a residual unit, a cross-stage aggregation, a frame
+attention), the steps a conv net’s stages are made of.
+<a href="d-maps.html">The Map Algebra</a> covers them.</p>
+</section>
+
+<section>
+<h2 id="backbone">Backbones and taps</h2>
+<p>A backbone is a classifier without its pool and head. It turns the image into a
+list of feature maps, each with its channels and its total stride, the input’s
+size over the map’s, at strides that never decrease:</p>
+<ul>
+<li>the maps of a <b>conv net</b> are its stem’s output (before any stem pool) and
+each stage’s output. YOLO’s conv net has a stride-2 stem and four stages that
+each halve the grid: maps at strides 2, 4, 8, 16 and 32;</li>
+<li>the maps of a <b>vision encoder</b> are its transformer layers’ outputs, one per
+layer, each layer’s patch tokens laid out on the patch grid: all at the patch
+stride <code>p</code>, all at the model’s width. The prefix tokens (class,
+distillation, registers) are left out, and each map may be taken through the
+encoder’s final norm.</li>
+</ul>
+<p>The <b>taps</b> pick the maps the rest of the model reads, by index, strictly
+increasing, so the levels come finest first. A YOLO model taps its conv net’s
+last three stages, at strides 8, 16 and 32. DPT<sup class="cite">[<a href="#ref-1" title="Vision Transformers for Dense Prediction (2021)">1</a>]</sup> taps four
+transformer layers spread through the depth of a ViT; they all sit at the patch
+stride, which is why DPT needs a reassemble.</p>
+</section>
+
+<section>
+<h2 id="reassemble">Reassemble</h2>
+<p>A vision encoder keeps one resolution from its patch embedding to its last
+layer, but the fusion and the heads want a pyramid. A reassemble makes one.
+Each tapped map becomes its own level: projected (DPT projects with a <code>1x1</code>
+conv to the level’s width), then resampled to the level’s resolution by a
+transposed conv (a learned upsample), a strided conv, or not at all.</p>
+<p>DPT’s reassemble upsamples the finest tap ×4 and the next ×2, keeps the third,
+and halves the coarsest with a stride-2 conv. On a patch-14 ViT its levels sit
+at strides 7/2, 7, 14 and 28: each level half the resolution of the one before,
+as a conv net’s stages are. A conv net’s taps are a pyramid already, and a
+YOLO model has no reassemble.</p>
+</section>
+
+<section>
+<h2 id="fusion">Pyramid fusion</h2>
+<p>How much of the image a level’s position sees is fixed by its depth in the
+backbone: a fine level is sharp but shallow, a coarse one deep but blurred. A
+<b>pyramid fusion</b> lets each level borrow from the others. It runs <b>passes</b>
+over the levels. A top-down pass starts at the coarsest level, which passes
+through, and walks to the finest: each later level becomes
+<code>fuse(cat(resample(carried), level))</code>, where <code>carried</code> is the previous level’s
+result, resampled to this level’s resolution. A bottom-up pass walks the other
+way. A merge may add instead of concatenating, and optional <b>laterals</b> refine
+each level before the passes. The fusion returns as many levels as it reads,
+each at its own resolution, so one fusion can follow another.</p>
+<p>The published necks are pass lists:</p>
+<div class="tbl-wrap"><table><thead><tr><th>neck</th><th>laterals</th><th>passes</th><th>resample</th><th>merge</th></tr></thead><tbody>
+<tr><td>FPN<sup class="cite">[<a href="#ref-2" title="Feature Pyramid Networks for Object Detection (2017)">2</a>]</sup></td><td>a <code>1x1</code> conv</td><td>top-down</td><td>nearest ×2</td><td>add</td></tr>
+<tr><td>PAN<sup class="cite">[<a href="#ref-3" title="Path Aggregation Network for Instance Segmentation (2018)">3</a>]</sup></td><td>FPN’s</td><td>top-down, then bottom-up</td><td>FPN’s; bottom-up, a stride-2 <code>3x3</code> conv</td><td>add</td></tr>
+<tr><td>YOLO</td><td>none</td><td>top-down, then bottom-up</td><td>nearest ×2; bottom-up, a stride-2 <code>3x3</code> conv</td><td>concatenate</td></tr>
+<tr><td>DPT<sup class="cite">[<a href="#ref-1" title="Vision Transformers for Dense Prediction (2021)">1</a>]</sup></td><td>a <code>3x3</code> conv and a residual unit</td><td>top-down</td><td>a bilinear resize to the neighbour’s size</td><td>add</td></tr>
+</tbody></table>
+</div>
+<p><a href="d-pyramid.html">Pyramid Fusion</a> covers the passes, merges and resamples in full.</p>
+</section>
+
+<section>
+<h2 id="heads">Heads</h2>
+<p>A head reads the fused levels and returns one or more named sets of maps. It is
+one of three kinds:</p>
+<ul>
+<li><b>towers</b>: named sets of towers, each set a tower of its own on every level
+(no weights shared across levels), returning one raw map per level at the
+level’s resolution. A detector’s head is a box set and a class set;</li>
+<li>a <b>map head</b>: one map. Some or all of the coarser levels are refined,
+upsampled exactly to the finest level’s resolution and added to it (with none,
+the head reads the finest level alone); steps follow, then stages, each an
+exact upsample, or a resize to the input image’s size, and the steps at the
+new resolution. Mask prototypes, a class map and a depth map are each one;</li>
+<li>a <b>fused head</b>: a pyramid fusion of its own, then heads over its levels. A
+depth head with a feature pyramid of its own is one.</li>
+</ul>
+<p>A model may have several heads: a segmenting detector has towers and a map head
+for its prototypes. <a href="d-heads.html">Dense Heads</a> covers the towers, box
+regression and selection; <a href="d-masks.html">Mask Prototypes</a>,
+<a href="d-classmaps.html">Class Maps</a> and <a href="d-depth.html">Depth Outputs</a> cover what
+the map heads predict.</p>
+</section>
+
+<section>
+<h2 id="sets">Named sets of maps</h2>
+<p>The model’s output is a list of <b>sets</b>, each head’s in turn, each a list of
+maps: one per level for a tower set, one for a map head. A set has a name
+(<code>boxes</code>, <code>classes</code>, <code>prototypes</code>, <code>depth</code>), unique across the model’s heads,
+and its maps have their strides. The maps are raw: box regressions before
+decoding, class logits before the sigmoid, mask coefficients before they meet
+the prototypes.</p>
+<p>What the sets mean is the model card’s to say, per task: a detector’s box and
+class sets, how its boxes decode and how detections are selected, and for a
+segmenting detector its mask sets; a semantic segmenter’s class set; a depth
+model’s depth set and the kind of depth it holds. A decoder outside the model
+takes the sets it needs by name. So one model can serve several decodes (a
+YOLO26 detector carries two copies of its box and class towers, one for each
+of its two ways of selecting detections), and a new task is a new set and a new
+decoder, not a new model.</p>
+</section>
+
+<section>
+<h2 id="strides">Exact strides and the input multiple</h2>
+<p>A map’s <b>stride</b> is the input’s size over the map’s, per side, and bunsen
+keeps it as an exact rational. A backbone’s strides are whole numbers. A
+level’s is its tap’s stride times the reassemble’s scale for it: a ×4
+upsample of a stride-14 tap is at 7/2. A tower set’s maps are at the levels’
+strides. A map head’s map is at the finest level’s stride over each upsample
+factor, exactly (a fraction when the factor doesn’t divide it), or at stride 1
+after a resize to the input’s size. DPT’s depth map passes through 7/4 on the
+way to stride 1. A decoder that steps by whole pixels, as a box decoder’s grid
+of anchor points does, asks for whole strides and refuses a fraction.</p>
+<p>The input must tile: each side a multiple of the backbone’s <b>input multiple</b>,
+so that every feature map is a whole fraction of it. A conv net’s is its
+coarsest stride (32 for YOLO); a vision encoder’s is its patch size (14 for
+DPT on a patch-14 ViT), and it runs at any such multiple only when its
+position table resamples to the grid, else at its own image size alone. The
+model card’s eval transform gets the image there: a letterbox padded to
+multiples of 32 for a YOLO model, a resize to multiples of 14 for Depth
+Anything. A strided conv in a reassemble rounds an odd side up (37 rows to 19,
+for a 518-pixel input at patch 14), so a level’s stride there is nominal; a
+fusion meets such a level with a resize to its neighbour’s size, not a fixed
+factor.</p>
+</section>
+
+<section>
+<h2 id="lines">Two lines, one model</h2>
+<p>The two families in bunsen fill the same four parts:</p>
+<div class="tbl-wrap"><table><thead><tr><th>part</th><th>YOLO (v8, 11, 26)</th><th>DPT: Depth Anything V2, Video Depth Anything</th></tr></thead><tbody>
+<tr><td>backbone</td><td>the YOLO classifier’s conv net, headless</td><td>a DINOv2<sup class="cite">[<a href="#ref-4" title="DINOv2: Learning Robust Visual Features without Supervision (2023)">4</a>]</sup> ViT, headless, its maps through its final norm</td></tr>
+<tr><td>taps</td><td>the last three stages: strides 8, 16, 32</td><td>four transformer layers, all at the patch stride <code>p</code></td></tr>
+<tr><td>reassemble</td><td>none</td><td>×4, ×2, ×1, ×½: strides <code>p / 4</code> to <code>2p</code></td></tr>
+<tr><td>fusion</td><td>top-down, then bottom-up, concatenating; a semantic segmenter’s top-down only</td><td>DPT’s refine: one top-down pass that adds</td></tr>
+<tr><td>heads</td><td>towers; with masks, a prototype map head; a class map head; a fused depth head</td><td>one map head, at the input’s resolution</td></tr>
+<tr><td>sets</td><td>detection: <code>boxes</code>, <code>classes</code> at 8, 16, 32; instance masks: <code>mask_coefficients</code> at 8, 16, 32, <code>prototypes</code> at 4; semantic: <code>classes</code> at 8; depth: <code>depth</code> at 4</td><td><code>depth</code> at 1</td></tr>
+</tbody></table>
+</div>
+<p>The YOLO line changes its parts’ contents across generations (the units inside
+its aggregations, the head’s box encoding, YOLO26’s second copy of the towers).
+Its tasks change little but the heads: detection, instance and semantic
+segmentation, and depth all build on one body, the semantic segmenter’s
+without the bottom-up pass. Masks, class maps and depth are YOLO26’s.</p>
+<p>Depth Anything V2<sup class="cite">[<a href="#ref-5" title="Depth Anything V2 (2024)">5</a>]</sup> is DPT’s model on DINOv2, with a
+relative or a metric depth head. Video Depth Anything<sup class="cite">[<a href="#ref-6" title="Video Depth Anything: Consistent Depth Estimation for Super-Long Videos (2025)">6</a>]</sup> adds
+frame attentions to the fusion, so its
+batch is clips of frames, and it also runs a frame at a time, attending to the
+cached features of earlier frames
+(<a href="d-frames.html#stream">Frame Attention</a>). <a href="f-yolo.html">YOLO</a> and
+<a href="f-depth-anything.html">Depth Anything</a> tell the two lines as generations of a
+policy.</p>
+</section>
+
+<section><div class="callout api"><span class="t">In bunsen</span><a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/images/models/dense_prediction/index.html" title="bunsen::blocks::images::models::dense_prediction"><code>blocks::<wbr>images::<wbr>models::<wbr>dense_prediction</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/blocks/images/models/dense_prediction/struct.DensePredictionModel.html" title="bunsen::blocks::images::models::dense_prediction::DensePredictionModel"><code>DensePredictionModel</code></a></div></section><section><div class="callout defer"><span class="t">Elsewhere in the Bunsen Modelopedia</span><a href="algebra.html">The Conv-Net Algebra</a> (the conv net, one of its backbones) · <a href="tx-algebra.html">From Units to Blocks</a> (the vision encoder, the other) · <a href="f-yolo.html">YOLO</a> (the YOLO line, the dense model on a conv net) · <a href="f-depth-anything.html">Depth Anything</a> (the Depth Anything line, the dense model on a vision transformer)</div></section>
+<section><h2>Cited on this page</h2><ol class="refs-page"><li id="ref-1">R. Ranftl, A. Bochkovskiy, V. Koltun. <a href="references.html#ranftl2021dpt">Vision Transformers for Dense Prediction</a>. ICCV 2021. <a href="https://arxiv.org/abs/2103.13413">↗</a></li><li id="ref-2">T.-Y. Lin, P. Dollár, R. Girshick, K. He, B. Hariharan, S. Belongie. <a href="references.html#lin2017fpn">Feature Pyramid Networks for Object Detection</a>. CVPR 2017. <a href="https://arxiv.org/abs/1612.03144">↗</a></li><li id="ref-3">S. Liu, L. Qi, H. Qin, J. Shi, J. Jia. <a href="references.html#liu2018panet">Path Aggregation Network for Instance Segmentation</a>. CVPR 2018. <a href="https://arxiv.org/abs/1803.01534">↗</a></li><li id="ref-4">M. Oquab, T. Darcet, T. Moutakanni, et al. <a href="references.html#oquab2023dinov2">DINOv2: Learning Robust Visual Features without Supervision</a>. TMLR 2024, 2023. <a href="https://arxiv.org/abs/2304.07193">↗</a></li><li id="ref-5">L. Yang, B. Kang, Z. Huang, Z. Zhao, X. Xu, J. Feng, H. Zhao. <a href="references.html#yang2024dav2">Depth Anything V2</a>. NeurIPS 2024. <a href="https://arxiv.org/abs/2406.09414">↗</a></li><li id="ref-6">S. Chen, H. Guo, S. Zhu, F. Zhang, Z. Huang, J. Feng, B. Kang. <a href="references.html#chen2025vda">Video Depth Anything: Consistent Depth Estimation for Super-Long Videos</a>. CVPR 2025. <a href="https://arxiv.org/abs/2501.12375">↗</a></li></ol></section>
+<div class="pager"><a href="f-zonos3.html"><span class="d">← previous</span>ZONOS3-Mini</a><a href="d-maps.html" style="text-align:right"><span class="d">next →</span>The Map Algebra</a></div>
+</main>
+</div>
+<script src="book.js"></script>
+</body>
+</html>

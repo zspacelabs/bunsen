@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../searchindex-01be3e51.js";
+            window.path_to_searchindex_js = "../searchindex-b5684675.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-cb0295e5.js"></script>
@@ -190,7 +190,7 @@ rules are what they are. The rules themselves are in STYLE.md’s
 and
 <a href="https://github.com/zspacelabs/bunsen/blob/main/STYLE.md#fetched-assets-live-in-out_dir">Fetched assets live in <code>OUT_DIR</code></a>;
 the features that carry them are listed in
-<a href="https://docs.rs/bunsen/0.47.0/bunsen/data/index.html#features" title="mod bunsen::data"><code>bunsen::data</code></a>.</p>
+<a href="https://docs.rs/bunsen/0.48.0/bunsen/data/index.html#features" title="mod bunsen::data"><code>bunsen::data</code></a>.</p>
 <h2 id="build-time-and-run-time"><a class="header" href="#build-time-and-run-time">Build time and run time</a></h2>
 <p>There are two switches, and neither implies the other:</p>
 <ul>
@@ -222,7 +222,7 @@ statement of the resource cache layout, so what a build lays out is what the
 cache reads.</p>
 <p>An environment variable can point the build at a local file instead:
 <code>WHISPER_BASE_PT</code> and its siblings, listed in the Whisper validation
-<a href="https://github.com/zspacelabs/bunsen/blob/main/validation/models/whisper-model-validation/README.md#running-it">README</a>.
+<a href="https://github.com/zspacelabs/bunsen/blob/main/validation/models/asr-model-validation/src/whisper/whisper/README.md#running-it">README</a>.
 An override skips the pin, so use it for a copy you already trust.</p>
 <h2 id="why-out_dir"><a class="header" href="#why-out_dir">Why <code>OUT_DIR</code></a></h2>
 <p><code>OUT_DIR</code> is the one directory a build script may write to. <code>cargo publish</code>
@@ -243,10 +243,10 @@ and none is published:</p>
 <ul>
 <li><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/onnx/bind-whisper-onnx"><code>bind-whisper-onnx</code></a>
 fetches Whisper’s <code>base</code> checkpoint, the vocabularies and the ONNX
-reference, for <code>whisper-model-validation</code>.</li>
+reference, for <code>asr-model-validation</code> (<code>whisper::whisper</code>).</li>
 <li><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/onnx/bind-silero-onnx"><code>bind-silero-onnx</code></a>
 fetches upstream’s 16 kHz Silero VAD checkpoint and its ONNX graph, from
-which the reference model is generated, for <code>silero-model-validation</code>.</li>
+which the reference model is generated, for <code>vad-model-validation</code> (<code>silero_vad::silero_vad</code>).</li>
 <li><code>bind-parakeet-onnx</code> and <code>bind-qwen3-asr-onnx</code> fetch the ONNX exports of
 the base models, for their validation crates.</li>
 <li><code>bind-sortformer-onnx</code> fetches ONNX exports of NVIDIA’s

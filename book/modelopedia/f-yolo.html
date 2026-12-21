@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YOLO · The Bunsen Modelopedia</title>
+<meta name="description" content="One-stage detectors as one policy: v8, 11 and 26 by generation and scale; detection, masks, class maps and depth over one body.">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('mp-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<details class="mobile-nav"><summary>The Bunsen Modelopedia — contents</summary><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li><li><a href="f-yolo.html">YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li><li><a href="references.html">References</a></li></ol></details>
+<div class="layout">
+<nav class="side" aria-label="Book contents">
+<a class="brand" href="index.html">The Bunsen Modelopedia</a>
+<div class="tag">bunsen's image, language and speech models, as one modular algebra</div><div class="tag"><a href="../index.html">← The Bunsen Book</a></div>
+<h4>Orientation</h4><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li></ol><h4>I · Conv nets</h4><ol><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li></ol><h4>I · Conv families</h4><ol><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li></ol><h4>II · Vision transformers</h4><ol><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-xca.html">Cross-Covariance Attention</a></li><li><a href="t-classattn.html">Class Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li></ol><h4>II · Vision families</h4><ol><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-beit.html">BEiT & BEiT v2</a></li><li><a href="f-cait.html">CaiT</a></li><li><a href="f-xcit.html">XCiT</a></li><li><a href="f-swin.html">Swin</a></li></ol><h4>III · Language models</h4><ol><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-moe.html">Mixtures of Experts</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li></ol><h4>III · Language families</h4><ol><li><a href="f-llama.html">Llama 2, 3 & 3.2</a></li><li><a href="f-mllama.html">Llama 3.2 Vision</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-olmicro.html">Olmicro</a></li><li><a href="f-olmoe.html">OLMoE</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li></ol><h4>IV · Speech</h4><ol><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li></ol><h4>IV · Speech families</h4><ol><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li></ol><h4>V · Dense prediction</h4><ol><li><a href="dense-algebra.html">The Dense-Prediction Algebra</a></li><li><a href="d-maps.html">The Map Algebra</a></li><li><a href="d-pyramid.html">Pyramid Fusion</a></li><li><a href="d-heads.html">Dense Heads</a></li><li><a href="d-masks.html">Mask Prototypes</a></li><li><a href="d-classmaps.html">Class Maps</a></li><li><a href="d-depth.html">Depth Outputs</a></li><li><a href="d-frames.html">Frame Attention</a></li></ol><h4>V · Dense families</h4><ol><li><a href="f-yolo.html" class=here>YOLO</a></li><li><a href="f-depth-anything.html">Depth Anything</a></li></ol><h4>Back matter</h4><ol><li><a href="references.html">References</a></li></ol>
+<div class="theme"><button type="button" id="theme">toggle theme</button></div>
+</nav>
+<main>
+<header class="page"><div class="kicker">Family</div><h1>YOLO</h1><p class="lede">One-stage detectors as one policy: v8, 11 and 26 by generation and scale; detection, masks, class maps and depth over one body.</p></header>
+<div class="prose">
+<p><b>YOLO</b> is the one-stage detector line: one pass of one network, a box and
+class scores at every point of a grid. bunsen builds three of Ultralytics’
+generations, YOLOv8, YOLO11 and YOLO26, and reads them as one policy of two
+choices. The <b>generation</b> picks the layer tables: which units fill the
+backbone’s and the neck’s cross-stage aggregations, and what the head’s towers
+predict. The <b>scale</b>, a size letter from n to x, multiplies the tables’ depths
+and widths. A dense YOLO model lowers to the dense model on a conv net: the YOLO
+classifier’s conv net, headless, tapped at strides 8, 16 and 32, fused top-down
+then bottom-up, and read by heads.</p>
+<p>model = lower(tables(generation), scale)</p>
+<p>The four tasks share that body and differ in their heads: detection in every
+generation; instance segmentation, semantic segmentation and depth in YOLO26.
+The mechanisms each generation draws on are the dense pages’: the aggregations
+of <a href="d-maps.html">The Map Algebra</a>, the neck of <a href="d-pyramid.html">Pyramid
+Fusion</a> and the towers of <a href="d-heads.html">Dense Heads</a>.</p>
+</div>
+
+<section>
+<h2 id="lineage">From one grid to anchor-free levels</h2>
+<p>YOLO<sup class="cite">[<a href="#ref-1" title="You Only Look Once: Unified, Real-Time Object Detection (2016)">1</a>]</sup> made detection a single regression. It divides the
+image into an S × S grid, and the cell that holds an object’s centre is
+responsible for it: each cell predicts B boxes, each with a confidence, and one
+set of class probabilities. On PASCAL VOC, S = 7, B = 2 and 20 classes make a 7
+× 7 × 30 output, from one evaluation of 24 conv layers and two fully connected
+layers, at 45 frames a second. Where a two-stage detector proposes regions and
+classifies each, YOLO looks once. Its limits were the grid’s: two boxes and one
+class per cell, so it struggled with small objects in groups, and coarse
+features for every box.</p>
+<p>The line since has kept the one stage and loosened the grid. Boxes came to be
+predicted as offsets from prior shapes, anchors, and on several levels of a
+feature pyramid, each grid as fine as its objects. YOLOv8 drops the anchors:
+every point of every level predicts its distances to the four sides of a box
+(<a href="d-heads.html#decode">Decoding</a>), and a class tower scores each point.
+Several points fire on one object, and suppression keeps one, until YOLO26’s
+second head learns to fire once.</p>
+</section>
+
+<section>
+<h2 id="scale">One policy: a generation and a scale</h2>
+<p>A generation’s tables state each layer’s <b>nominal</b> width and each block’s
+nominal repeat. A scale is three numbers: a depth multiple d, a width multiple w
+and a cap. A layer of nominal width c gets</p>
+<p>channels = 8 · ⌈min(c, cap) · w / 8⌉</p>
+<p>and a block of nominal repeat n &gt; 1 gets max(round(n · d), 1) units, rounding
+half to even; a block of one unit keeps it. So at YOLOv8’s size n the last
+stage, nominal 1024, has 256 channels, and the six-unit stages 2 units each; at
+size m the cap holds the same stage to 768, which makes 576 channels, and those
+stages have 4 units. The detectors’ scales:</p>
+<div class="tbl-wrap"><table><thead><tr><th>size</th><th>YOLOv8: d, w, cap</th><th>YOLO11, YOLO26: d, w, cap</th></tr></thead><tbody>
+<tr><td>n</td><td>0.33, 0.25, 1024</td><td>0.5, 0.25, 1024</td></tr>
+<tr><td>s</td><td>0.33, 0.5, 1024</td><td>0.5, 0.5, 1024</td></tr>
+<tr><td>m</td><td>0.67, 0.75, 768</td><td>0.5, 1.0, 512; nested</td></tr>
+<tr><td>l</td><td>1.0, 1.0, 512</td><td>1.0, 1.0, 512; nested</td></tr>
+<tr><td>x</td><td>1.0, 1.25, 512</td><td>1.0, 1.5, 512; nested</td></tr>
+</tbody></table>
+</div>
+<p>A <b>nested</b> scale changes a unit kind as well as a count: every narrow residual
+pair in an aggregation becomes a nested aggregation, a C3k (<a href="d-maps.html#aggregation">Cross-stage
+aggregation</a>). So YOLO11’s and YOLO26’s sizes m, l
+and x are deeper in kind as well as in count. The sizes trade along both axes,
+and the cap holds the coarsest stage back at the large sizes, where it would be
+widest. The classifiers take the same rule; YOLOv8’s cap them at 1024 at every
+size.</p>
+</section>
+
+<section>
+<h2 id="v8">YOLOv8</h2>
+<p><b>Design.</b> A stride-2 <code>3x3</code> stem, then four stages, each a stride-2 <code>3x3</code> conv
+block and a <b>C2f</b>: a cross-stage aggregation whose entry splits in halves and
+which keeps every unit’s output. Its units are wide residual pairs, two <code>3x3</code>
+conv blocks at the hidden width, half the block’s. The stages’ nominal widths
+are 128, 256, 512 and 1024, their repeats 3, 6, 6 and 3. The dense models end
+the last stage in <b>SPPF</b>, three chained max pools. The neck is PAN with
+concatenations; its C2f units are plain pairs, with no residual add, three to a
+block. The head is <b>anchor-free</b> and <b>decoupled</b>: a box tower and a class
+tower on each level, the box sides as distributions over 16 bins, read by their
+expectations (<a href="d-heads.html#distances">Distribution box regression</a>).
+Detections are selected by suppression. Every conv block is a conv, a batch norm
+and a SiLU.</p>
+<p><b>Why.</b> Ultralytics released YOLOv8<sup class="cite">[<a href="#ref-2" title="Ultralytics YOLOv8 (2023)">2</a>]</sup> as software,
+without a paper: its layer tables are its specification. Read as policy, it
+picks one unit kind for the backbone and one for the neck, and lets the scale do
+the rest. Its two head choices undo the old grid’s: no anchor shapes to fit to a
+dataset, and a tower per task, so the box and the class stop pulling on one
+trunk (<a href="d-heads.html#towers">Towers</a>).</p>
+</section>
+
+<section>
+<h2 id="v11">YOLO11</h2>
+<p><b>Design.</b> YOLOv8’s stem and strided convs, with new aggregations. Each stage’s
+is a <b>C3k2</b>, nominal widths 256, 512, 512 and 1024, two units: in the first
+two stages narrow residual pairs, at a quarter of the block’s width and through
+half of that; in the last two, nested aggregations (C3k: two projections, a
+chain of two wide pairs, its end kept). After SPPF comes <b>C2PSA</b>, an
+aggregation of attention layers (two, nominally) on half its width, each a
+residual self-attention over the map’s positions, a head per 64 channels, and a
+residual feed-forward, a <code>1x1</code> conv block to twice the width and back. The
+neck’s units turn residual, two to a block, the last block’s nested at every
+size. The class towers turn <b>depthwise</b>: two pairs of a depthwise <code>3x3</code> conv
+block and a <code>1x1</code> conv block. The box towers, the 16 bins and the suppression
+are YOLOv8’s.</p>
+<p><b>Why.</b> YOLO11<sup class="cite">[<a href="#ref-3" title="Ultralytics YOLO11 (2024)">3</a>]</sup> is software too, without a paper.
+Its changes spend the budget differently. Units narrower than their block are
+cheaper, so the block can be wider. Attention sits where it is cheapest: at 640
+pixels the stride-32 grid is 20 × 20, 400 positions. A depthwise class tower
+costs little even when the class count makes it wide. The classifiers share the
+stages and C2PSA, without SPPF, and end in a classification head.</p>
+</section>
+
+<section>
+<h2 id="v26">YOLO26</h2>
+<p><b>Design.</b> YOLO11’s tables, with four changes to the dense models. SPPF’s entry
+loses its activation and the block gains a residual add around it. Every neck
+block nests its units at every size, and the last block is a single unit: a
+narrow residual pair, then an attention layer. The box towers emit the four
+distances themselves, one number a side: no bins, no DFL, and no bound on the
+distance. And the box and class towers come twice: one copy trained one-to-many,
+for suppression, the other one-to-one, for top-k, the default (<a href="d-heads.html#one_to_one">One-to-one
+heads</a>). The classifiers are YOLO11’s unchanged.</p>
+<p><b>Why.</b> The YOLO26 report<sup class="cite">[<a href="#ref-4" title="Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models (2026)">4</a>]</sup> names the costs it removes:
+suppression at inference, and a head made heavy by DFL. The second copy of the
+towers is a dual head as YOLOv10<sup class="cite">[<a href="#ref-5" title="YOLOv10: Real-Time End-to-End Object Detection (2024)">5</a>]</sup> trains one: both copies
+learn, and a detection reads one. Its other changes are training: an optimizer,
+a loss that moves its weight toward the one-to-one head, and a label assignment
+that keeps small objects covered. None changes the graph.</p>
+<p><b>More tasks.</b> YOLO26 is the generation with instance segmenters, semantic
+segmenters and depth estimators, each on the detector’s body.</p>
+</section>
+
+<section>
+<h2 id="tasks">Four tasks, one body</h2>
+<figure class="fig"><svg viewBox="0 0 960 330" role="img" aria-label="One body, four tasks"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker></defs><rect x="14" y="82" width="60" height="60" rx="2" class="cell" /><path d="M34,82 L34,142 M14,102 L74,102" class="line"/><path d="M54,82 L54,142 M14,122 L74,122" class="line"/><text x="44" y="156" class="sm" text-anchor="middle" dominant-baseline="middle" >image</text><path d="M78,112 L94,112" class="ar" marker-end="url(#ah)"/><rect x="96" y="72" width="128" height="80" rx="6" class="b conv" /><text x="160.0" y="104.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >backbone</text><text x="160.0" y="121.0" class="sm" text-anchor="middle" dominant-baseline="middle" >stem · 4 stages · SPPF</text><text x="160" y="138" class="xs" text-anchor="middle" dominant-baseline="middle" >C2PSA from YOLO11</text><path d="M224,112 L246,112" class="ar" marker-end="url(#ah)"/><text x="235" y="100" class="xs" text-anchor="middle" dominant-baseline="middle" >taps</text><rect x="250.0" y="63.0" width="40" height="40" rx="2" class="b conv" /><text x="295.0" y="83.0" class="xs" text-anchor="start" dominant-baseline="middle" >8</text><rect x="256.0" y="109.0" width="28" height="28" rx="2" class="b conv" /><text x="289.0" y="123.0" class="xs" text-anchor="start" dominant-baseline="middle" >16</text><rect x="261.0" y="143.0" width="18" height="18" rx="2" class="b conv" /><text x="284.0" y="152.0" class="xs" text-anchor="start" dominant-baseline="middle" >32</text><path d="M300,112 L316,112" class="ar" marker-end="url(#ah)"/><rect x="318" y="78" width="104" height="68" rx="6" class="b mix" /><text x="370.0" y="104.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >top-down pass</text><text x="370.0" y="121.0" class="sm" text-anchor="middle" dominant-baseline="middle" >nearest ×2 · cat</text><path d="M422,112 L438,112" class="ar" marker-end="url(#ah)"/><rect x="442.0" y="63.0" width="40" height="40" rx="2" class="b mix" /><text x="487.0" y="83.0" class="xs" text-anchor="start" dominant-baseline="middle" >8</text><rect x="448.0" y="109.0" width="28" height="28" rx="2" class="b mix" /><text x="481.0" y="123.0" class="xs" text-anchor="start" dominant-baseline="middle" >16</text><rect x="453.0" y="143.0" width="18" height="18" rx="2" class="b mix" /><text x="476.0" y="152.0" class="xs" text-anchor="start" dominant-baseline="middle" >32</text><path d="M492,112 L508,112" class="ar" marker-end="url(#ah)"/><rect x="510" y="78" width="104" height="68" rx="6" class="b mix" /><text x="562.0" y="104.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >bottom-up pass</text><text x="562.0" y="121.0" class="sm" text-anchor="middle" dominant-baseline="middle" >3×3 stride 2 · cat</text><path d="M614,112 L630,112" class="ar" marker-end="url(#ah)"/><rect x="634.0" y="63.0" width="40" height="40" rx="2" class="b mix" /><text x="679.0" y="83.0" class="xs" text-anchor="start" dominant-baseline="middle" >8</text><rect x="640.0" y="109.0" width="28" height="28" rx="2" class="b mix" /><text x="673.0" y="123.0" class="xs" text-anchor="start" dominant-baseline="middle" >16</text><rect x="645.0" y="143.0" width="18" height="18" rx="2" class="b mix" /><text x="668.0" y="152.0" class="xs" text-anchor="start" dominant-baseline="middle" >32</text><text x="462" y="46" class="xs" text-anchor="middle" dominant-baseline="middle" >levels, by stride</text><text x="462" y="18" class="sm" text-anchor="middle" dominant-baseline="middle" >one body: the classifier's conv net, headless, and a PAN neck</text><text x="760.0" y="18" class="sm" text-anchor="middle" dominant-baseline="middle" >heads</text><text x="893.0" y="18" class="sm" text-anchor="middle" dominant-baseline="middle" >named sets</text><rect x="700" y="30" width="120" height="50" rx="6" class="b pool" /><text x="760.0" y="47.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >detection</text><text x="760.0" y="64.0" class="sm" text-anchor="middle" dominant-baseline="middle" >box, class towers</text><path d="M820,55.0 L832,55.0" class="ar" marker-end="url(#ah)"/><rect x="834" y="30" width="118" height="50" rx="4" class="b io" /><text x="893.0" y="42" class="xs" text-anchor="middle" dominant-baseline="middle" >boxes · classes</text><text x="893.0" y="55" class="xs" text-anchor="middle" dominant-baseline="middle" >strides 8, 16, 32</text><text x="893.0" y="69" class="xs" text-anchor="middle" dominant-baseline="middle" >YOLOv8, 11 and 26</text><path d="M684,112 L698,55.0" class="ar" marker-end="url(#ah)"/><rect x="700" y="92" width="120" height="50" rx="6" class="b pool" /><text x="760.0" y="109.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >instance masks</text><text x="760.0" y="126.0" class="sm" text-anchor="middle" dominant-baseline="middle" >+ prototype head</text><path d="M820,117.0 L832,117.0" class="ar" marker-end="url(#ah)"/><rect x="834" y="92" width="118" height="50" rx="4" class="b io" /><text x="893.0" y="104" class="xs" text-anchor="middle" dominant-baseline="middle" >+ mask_coefficients</text><text x="893.0" y="117" class="xs" text-anchor="middle" dominant-baseline="middle" >+ prototypes: stride 4</text><text x="893.0" y="131" class="xs" text-anchor="middle" dominant-baseline="middle" >YOLO26 -seg</text><path d="M684,112 L698,117.0" class="ar" marker-end="url(#ah)"/><rect x="700" y="154" width="120" height="50" rx="6" class="b pool" /><text x="760.0" y="171.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >depth</text><text x="760.0" y="188.0" class="sm" text-anchor="middle" dominant-baseline="middle" >fused head</text><path d="M820,179.0 L832,179.0" class="ar" marker-end="url(#ah)"/><rect x="834" y="154" width="118" height="50" rx="4" class="b io" /><text x="893.0" y="166" class="xs" text-anchor="middle" dominant-baseline="middle" >depth</text><text x="893.0" y="179" class="xs" text-anchor="middle" dominant-baseline="middle" >stride 4</text><text x="893.0" y="193" class="xs" text-anchor="middle" dominant-baseline="middle" >YOLO26 -depth</text><path d="M684,112 L698,179.0" class="ar" marker-end="url(#ah)"/><rect x="700" y="218" width="120" height="50" rx="6" class="b pool" /><text x="760.0" y="235.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >semantic</text><text x="760.0" y="252.0" class="sm" text-anchor="middle" dominant-baseline="middle" >class map head</text><path d="M820,243.0 L832,243.0" class="ar" marker-end="url(#ah)"/><rect x="834" y="218" width="118" height="50" rx="4" class="b io" /><text x="893.0" y="230" class="xs" text-anchor="middle" dominant-baseline="middle" >classes</text><text x="893.0" y="243" class="xs" text-anchor="middle" dominant-baseline="middle" >stride 8</text><text x="893.0" y="257" class="xs" text-anchor="middle" dominant-baseline="middle" >YOLO26 -sem</text><path d="M462,165 L462,243.0" class="ar"/><path d="M462,243.0 L698,243.0" class="ar" marker-end="url(#ah)"/><text x="581" y="233.0" class="xs" text-anchor="middle" dominant-baseline="middle" >the top-down pass's levels: the head reads the finest</text><text x="480" y="296" class="sm" text-anchor="middle" dominant-baseline="middle" >the tasks share the backbone and the neck, and differ in their heads; the semantic segmenter has no bottom-up pass</text><text x="480" y="316" class="sm" text-anchor="middle" dominant-baseline="middle" >YOLO26's detection towers come twice, one copy for suppression and one for top-k; its segmenter's mask coefficients too</text></svg>
+<figcaption><b>One body, four tasks.</b> Every dense YOLO model is the classifier’s conv net,
+headless, its last stage ending in SPPF (and, from YOLO11 on, C2PSA), tapped at
+strides 8, 16 and 32, and a neck of two passes. The tasks differ in their heads,
+and the semantic segmenter in its neck too: it stops after the top-down pass,
+whose finest level its one head reads.</figcaption></figure>
+<div class="tbl-wrap"><table><thead><tr><th>task</th><th>generations</th><th>heads</th><th>sets, at their strides</th></tr></thead><tbody>
+<tr><td>detection</td><td>YOLOv8, YOLO11, YOLO26</td><td>box and class towers</td><td><code>boxes</code>, <code>classes</code>: 8, 16, 32</td></tr>
+<tr><td>instance segmentation</td><td>YOLO26</td><td>the detector’s, mask coefficient towers, a prototype map head</td><td>the detector’s; <code>mask_coefficients</code>: 8, 16, 32; <code>prototypes</code>: 4</td></tr>
+<tr><td>semantic segmentation</td><td>YOLO26</td><td>a class map head on the finest level</td><td><code>classes</code>: 8</td></tr>
+<tr><td>depth</td><td>YOLO26</td><td>a fused head: a top-down pass of its own, then a map head</td><td><code>depth</code>: 4</td></tr>
+</tbody></table>
+</div>
+<p>An instance segmenter is a detector with two more sets, so bunsen builds it with
+the detector’s policy, given a count of mask coefficients; its towers come
+twice, as the detector’s do. The depth head fuses the neck’s levels again before
+its map head, adding where the neck concatenates, at a width that is the same at
+every size. <a href="d-heads.html">Dense Heads</a> covers the towers, the map heads and
+the fused head; <a href="d-masks.html">Mask Prototypes</a>, <a href="d-classmaps.html">Class
+Maps</a> and <a href="d-depth.html">Depth Outputs</a> cover what the sets
+hold. Every task’s model is the same dense model, so a new task is a new head
+table, not a new model.</p>
+</section>
+
+<section>
+<h2 id="releases">The releases bunsen builds</h2>
+<p>bunsen knows 45 Ultralytics releases by name, each a release file checked
+against its digest: all five sizes of each generation’s classifiers and
+detectors, and of YOLO26’s segmenters and depth estimators.</p>
+<div class="tbl-wrap"><table><thead><tr><th>task</th><th>YOLOv8</th><th>YOLO11</th><th>YOLO26</th><th>data, input</th></tr></thead><tbody>
+<tr><td>classification</td><td><code>yolov8n-cls</code> …</td><td><code>yolo11n-cls</code> …</td><td><code>yolo26n-cls</code> …</td><td>ImageNet-1k, 224 pixels, a centre crop</td></tr>
+<tr><td>detection</td><td><code>yolov8n</code> …</td><td><code>yolo11n</code> …</td><td><code>yolo26n</code> …</td><td>COCO’s 80 classes, 640 pixels, letterboxed</td></tr>
+<tr><td>instance segmentation</td><td></td><td></td><td><code>yolo26n-seg</code> …</td><td>COCO, 640 pixels, letterboxed</td></tr>
+<tr><td>semantic segmentation</td><td></td><td></td><td><code>yolo26n-sem</code> …</td><td>Cityscapes’ 19 classes, 1024 pixels, letterboxed</td></tr>
+<tr><td>depth</td><td></td><td></td><td><code>yolo26n-depth</code> …</td><td>metres, 768 pixels, squashed</td></tr>
+</tbody></table>
+</div>
+<p>The classifiers are the conv net with a classification head, not the dense
+model: the stages and, from YOLO11 on, C2PSA, then a <code>1x1</code> conv block to 1280
+channels, a global average pool and a linear layer. Ultralytics’ releases hold
+more than bunsen builds: YOLOv8’s and YOLO11’s instance segmenters, whose
+prototype branch bunsen doesn’t lower, and pose and oriented-box models.</p>
+</section>
+
+<section><div class="callout api"><span class="t">In bunsen</span><a href="https://docs.rs/bunsen/0.48.0/bunsen/kits/images/support/yolo/index.html" title="bunsen::kits::images::support::yolo"><code>kits::<wbr>images::<wbr>support::<wbr>yolo</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/kits/images/detection/yolo/index.html" title="bunsen::kits::images::detection::yolo"><code>kits::<wbr>images::<wbr>detection::<wbr>yolo</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/kits/images/segmentation/yolo/index.html" title="bunsen::kits::images::segmentation::yolo"><code>kits::<wbr>images::<wbr>segmentation::<wbr>yolo</code></a> · <a href="https://docs.rs/bunsen/0.48.0/bunsen/kits/images/depth/yolo/index.html" title="bunsen::kits::images::depth::yolo"><code>kits::<wbr>images::<wbr>depth::<wbr>yolo</code></a></div></section><section><div class="callout defer"><span class="t">Elsewhere in the Bunsen Modelopedia</span><a href="dense-algebra.html">The Dense-Prediction Algebra</a> (the dense model every YOLO task lowers to) · <a href="d-maps.html">The Map Algebra</a> (the cross-stage aggregations: C2f, C3k2, C3k, SPPF, C2PSA) · <a href="d-pyramid.html">Pyramid Fusion</a> (the neck: top-down, then bottom-up, concatenating) · <a href="d-heads.html">Dense Heads</a> (the towers, distribution box regression, suppression and one-to-one heads) · <a href="d-masks.html">Mask Prototypes</a> (the instance segmenter&#x27;s prototypes) · <a href="d-classmaps.html">Class Maps</a> (the semantic segmenter&#x27;s class map) · <a href="d-depth.html">Depth Outputs</a> (the depth estimator&#x27;s metric depth) · <a href="algebra.html">The Conv-Net Algebra</a> (the conv net, the YOLO backbone)</div></section>
+<section><h2>Cited on this page</h2><ol class="refs-page"><li id="ref-1">J. Redmon, S. Divvala, R. Girshick, A. Farhadi. <a href="references.html#redmon2016yolo">You Only Look Once: Unified, Real-Time Object Detection</a>. CVPR 2016. <a href="https://arxiv.org/abs/1506.02640">↗</a></li><li id="ref-2">G. Jocher, A. Chaurasia, J. Qiu. <a href="references.html#ultralytics2023yolov8">Ultralytics YOLOv8</a>. Ultralytics Docs, 2023. <a href="https://docs.ultralytics.com/models/yolov8/">↗</a></li><li id="ref-3">G. Jocher, J. Qiu. <a href="references.html#ultralytics2024yolo11">Ultralytics YOLO11</a>. Ultralytics Docs, 2024. <a href="https://docs.ultralytics.com/models/yolo11/">↗</a></li><li id="ref-4">G. Jocher, J. Qiu, M. Liu, S. Lyu, F. C. Akyon, M. E. Kalfaoglu. <a href="references.html#jocher2026yolo26">Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models</a>. arXiv, 2026. <a href="https://arxiv.org/abs/2606.03748">↗</a></li><li id="ref-5">A. Wang, H. Chen, L. Liu, K. Chen, Z. Lin, J. Han, G. Ding. <a href="references.html#wang2024yolov10">YOLOv10: Real-Time End-to-End Object Detection</a>. NeurIPS 2024. <a href="https://arxiv.org/abs/2405.14458">↗</a></li></ol></section>
+<div class="pager"><a href="d-frames.html"><span class="d">← previous</span>Frame Attention</a><a href="f-depth-anything.html" style="text-align:right"><span class="d">next →</span>Depth Anything</a></div>
+</main>
+</div>
+<script src="book.js"></script>
+</body>
+</html>
