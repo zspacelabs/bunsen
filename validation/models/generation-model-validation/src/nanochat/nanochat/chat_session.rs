@@ -14,6 +14,7 @@ use bunsen_tool::language::chat::{
 };
 use validation_support::{
     chat::assert_chat_sessions,
+    lm::NEAR_TIE,
     row_tests,
 };
 
@@ -34,7 +35,7 @@ fn check_row(row: &str) {
         let parts = nanochat_chat_parts(model.as_ref()).unwrap();
         LmChat::try_new(model, parts).unwrap()
     }));
-    assert_chat_sessions(row, &chat, &fixture[row], None, &device);
+    assert_chat_sessions(row, &chat, &fixture[row], None, NEAR_TIE, &device);
 }
 
 row_tests!(check_row;

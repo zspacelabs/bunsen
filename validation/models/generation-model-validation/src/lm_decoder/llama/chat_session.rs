@@ -14,9 +14,12 @@ use bunsen_tool::language::chat::{
     LmChat,
     template_chat_parts,
 };
-use validation_support::chat::{
-    SESSION_CONTEXT,
-    assert_chat_sessions,
+use validation_support::{
+    chat::{
+        SESSION_CONTEXT,
+        assert_chat_sessions,
+    },
+    lm::NEAR_TIE,
 };
 
 use super::*;
@@ -44,7 +47,14 @@ fn check_row(row: &str) {
         ..parts
     };
     let chat = Arc::new(ChatModel::new(LmChat::try_new(bundle, parts).unwrap()));
-    assert_chat_sessions(row, &chat, &fixture[row], Some(SESSION_CONTEXT), &device);
+    assert_chat_sessions(
+        row,
+        &chat,
+        &fixture[row],
+        Some(SESSION_CONTEXT),
+        NEAR_TIE,
+        &device,
+    );
 }
 
 session_rows!(check_row);

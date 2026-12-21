@@ -1465,8 +1465,9 @@ crates:
             varies: Llama 3.2 Vision (Mllama) - a vision encoder over an image's 4 tiles (its
               6432-token
               attention in row blocks), cross-attention layers onto its tokens behind tanh gates,
-              bunsen's image processor; bf16 on cuda alone (the float32 check, 43 GB, on the CPU by
-              name)
+              bunsen's image processor, decoded through the driver's path; its chat template (a
+              system turn's content a string among content parts) and a text-only session; bf16 on
+              cuda alone (the float32 check, 43 GB, on the CPU by name)
       nanochat::nanochat:
         models:
           nanochat-d20-rl:

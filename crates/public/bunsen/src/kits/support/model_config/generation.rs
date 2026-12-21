@@ -56,7 +56,9 @@ pub enum MessageContent {
     /// A list of typed parts, a text message's one part
     /// `{"type": "text", "text": ...}`: the multimodal form, which a template
     /// that filters parts by type (`selectattr('type', 'equalto', 'text')`)
-    /// reads, and a string would render empty.
+    /// reads, and a string would render empty. A system turn's content stays
+    /// a string, as `transformers`' callers pass it (Llama 3.2 Vision's
+    /// template reads it as one).
     Parts,
 }
 

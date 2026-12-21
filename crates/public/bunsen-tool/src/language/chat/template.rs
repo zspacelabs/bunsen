@@ -90,10 +90,12 @@ const NAME: &str = "chat";
 /// given) and `add_generation_prompt`; it renders no tools here. It may call
 /// `strftime_now(format)`, which `transformers` provides (Llama 3.1's and
 /// 3.2's date their system turn by it): the date and time now, in UTC, or the
-/// time [`with_now`](Self::with_now) fixes. A
-/// message's `content` is a string, or, under
-/// [`MessageContent::Parts`], a list of one text part, as a template that
-/// filters parts by type reads it (Llama Guard 3 1B's).
+/// time [`with_now`](Self::with_now) fixes. A message's `content` is a
+/// string; under [`MessageContent::Parts`], a user's or an assistant's is a
+/// list of one text part, as a template that filters parts by type reads it
+/// (Llama Guard 3 1B's, Llama 3.2 Vision's), and a system turn's stays a
+/// string, as `transformers`' callers pass it and Llama 3.2 Vision's
+/// template reads it (`messages[0]['content']|trim`).
 #[derive(Debug)]
 pub struct ChatTemplate {
     env: Environment<'static>,
@@ -187,14 +189,45 @@ pub fn strftime(
     Ok(out)
 }
 
-/// A message as a template that reads content parts sees it: its content a
-/// list of one `{"type": "text", "text": ...}` part.
+/// A message as a template that reads content parts sees it: a user's or an
+/// assistant's content a list of one `{"type": "text", "text": ...}` part, a
+/// system turn's a string.
 #[derive(Serialize)]
 struct PartsMessage<'a> {
     role: &'a str,
-    content: [TextPart<'a>; 1],
+    content: PartsContent<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reasoning_content: Option<&'a str>,
+}
+
+impl<'a> PartsMessage<'a> {
+    /// `message` as a template that reads content parts sees it.
+    fn of(message: &'a ChatMessage) -> Self {
+        let content = if message.role == "system" {
+            PartsContent::Text(&message.content)
+        } else {
+            PartsContent::Parts([TextPart {
+                kind: "text",
+                text: &message.content,
+            }])
+        };
+        Self {
+            role: &message.role,
+            content,
+            reasoning_content: message.reasoning_content.as_deref(),
+        }
+    }
+}
+
+/// A [`PartsMessage`]'s content: a string, or a list of one text part.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum PartsContent<'a> {
+    /// A system turn's: a string.
+    Text(&'a str),
+
+    /// A user's or an assistant's: one text part.
+    Parts([TextPart<'a>; 1]),
 }
 
 /// One text part of a [`PartsMessage`].
@@ -396,17 +429,7 @@ impl ChatTemplate {
         let messages = match self.message_content {
             MessageContent::Text => minijinja::Value::from_serialize(messages),
             MessageContent::Parts => minijinja::Value::from_serialize(
-                messages
-                    .iter()
-                    .map(|m| PartsMessage {
-                        role: &m.role,
-                        content: [TextPart {
-                            kind: "text",
-                            text: &m.content,
-                        }],
-                        reasoning_content: m.reasoning_content.as_deref(),
-                    })
-                    .collect::<Vec<_>>(),
+                messages.iter().map(PartsMessage::of).collect::<Vec<_>>(),
             ),
         };
         let base = minijinja::context! {
@@ -530,6 +553,37 @@ mod tests {
         assert_eq!(
             template.render(&messages, false, None).unwrap(),
             "user: hi\nassistant: hello\n"
+        );
+    }
+
+    /// Llama 3.2 Vision's template in miniature: its system turn read as a
+    /// string (`messages[0]['content']|trim`) and always written, and every
+    /// other turn's content read by its parts' types.
+    const VISION: &str = "{%- if messages[0]['role'] == 'system' %}{%- set system_message = messages[0]['content']|trim %}{%- set messages = messages[1:] %}{%- else %}{%- set system_message = '' %}{%- endif %}{{- '<|start_header_id|>system<|end_header_id|>\n\n' + system_message + '<|eot_id|>' }}{%- for message in messages %}{{- '<|start_header_id|>' + message['role'] + '<|end_header_id|>\n\n' }}{%- for content in message['content'] %}{%- if content['type'] == 'text' %}{{- content['text'] }}{%- endif %}{%- endfor %}{{- '<|eot_id|>' }}{%- endfor %}";
+
+    /// Under [`MessageContent::Parts`], a system turn's content stays a
+    /// string, as Llama 3.2 Vision's template reads it: the system text
+    /// lands as text, and the other turns' through their parts.
+    #[test]
+    fn test_content_parts_keep_a_system_turn_a_string() {
+        let template = ChatTemplate::try_new(VISION)
+            .unwrap()
+            .with_message_content(MessageContent::Parts);
+        let messages = [
+            ChatMessage::system(" Answer in one word. "),
+            ChatMessage::user("What is the capital of France?"),
+            ChatMessage::assistant("Paris."),
+        ];
+        assert_eq!(
+            template.render(&messages, false, None).unwrap(),
+            "<|start_header_id|>system<|end_header_id|>\n\nAnswer in one word.<|eot_id|>\
+             <|start_header_id|>user<|end_header_id|>\n\nWhat is the capital of France?<|eot_id|>\
+             <|start_header_id|>assistant<|end_header_id|>\n\nParis.<|eot_id|>"
+        );
+        assert_eq!(
+            template.render(&messages[1..2], false, None).unwrap(),
+            "<|start_header_id|>system<|end_header_id|>\n\n<|eot_id|>\
+             <|start_header_id|>user<|end_header_id|>\n\nWhat is the capital of France?<|eot_id|>"
         );
     }
 

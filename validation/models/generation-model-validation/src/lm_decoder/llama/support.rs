@@ -264,13 +264,15 @@ mod tests {
 
     use super::*;
     use crate::mllama::mllama::{
+        self,
         IMAGE_TOKEN,
         VISION_ROWS,
         transformers_vision_reference,
     };
 
-    /// The fixtures are self-consistent: every record's samples cover its
-    /// shape, every decode ran its whole budget from its first id
+    /// The fixtures are self-consistent, Llama 3.2 Vision's
+    /// ([`mllama`](crate::mllama::mllama)'s) with them: every record's samples
+    /// cover its shape, every decode ran its whole budget from its first id
     /// ([`begin_of_text`]),
     /// every bf16 record's own error is bounded, every chat row rendered at
     /// [`now`], and every reply kept to its budget.
@@ -357,17 +359,40 @@ mod tests {
                 );
             }
         }
-        let replies = chat_replies_reference();
-        let mut rows = SESSION_ROWS.to_vec();
-        rows.sort_unstable();
-        assert_eq!(replies.keys().map(String::as_str).collect::<Vec<_>>(), rows);
-        for (row, sessions) in &replies {
-            assert!(!sessions.is_empty(), "{row}");
-            for session in sessions {
-                for reply in &session.replies {
-                    assert_eq!(reply.ids.len(), reply.margins.len(), "{row}");
-                    assert!(reply.ids.len() <= session.budget, "{row}");
-                    assert_eq!(reply.prompt_ids[0], begin_of_text(row), "{row}");
+        let mllama_chat = mllama::chat_reference();
+        assert_eq!(
+            mllama_chat.keys().map(String::as_str).collect::<Vec<_>>(),
+            mllama::CHAT_ROWS
+        );
+        for (row, record) in &mllama_chat {
+            assert_eq!(record.now, iso, "{row}");
+            assert!(
+                record
+                    .templates
+                    .iter()
+                    .any(|case| case.messages[0].role == "system"),
+                "{row}: a system turn"
+            );
+            for case in &record.templates {
+                assert_eq!(case.ids[0], begin_of_text(row), "{row} {}", case.name);
+                assert!(!case.ids.contains(&IMAGE_TOKEN), "{row} {}", case.name);
+            }
+        }
+        for (replies, rows) in [
+            (chat_replies_reference(), SESSION_ROWS.to_vec()),
+            (mllama::chat_replies_reference(), mllama::CHAT_ROWS.to_vec()),
+        ] {
+            let mut rows = rows;
+            rows.sort_unstable();
+            assert_eq!(replies.keys().map(String::as_str).collect::<Vec<_>>(), rows);
+            for (row, sessions) in &replies {
+                assert!(!sessions.is_empty(), "{row}");
+                for session in sessions {
+                    for reply in &session.replies {
+                        assert_eq!(reply.ids.len(), reply.margins.len(), "{row}");
+                        assert!(reply.ids.len() <= session.budget, "{row}");
+                        assert_eq!(reply.prompt_ids[0], begin_of_text(row), "{row}");
+                    }
                 }
             }
         }
