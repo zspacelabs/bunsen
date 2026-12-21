@@ -11,9 +11,9 @@ use crate::{
     data::builds::CONFIG,
     errors::BunsenResult,
     kits::{
-        language::generation::olmo::{
-            OlmicroContractConfig,
-            interop::transformers::{
+        language::generation::{
+            hybrid_lm::HybridLmContractConfig,
+            olmo::interop::transformers::{
                 olmicro_config,
                 olmicro_rekey,
             },
@@ -45,7 +45,7 @@ use crate::{
 pub struct OlmicroConstructConfig;
 
 impl TransformersLmDecoderKit for OlmicroConstructConfig {
-    type Config = OlmicroContractConfig;
+    type Config = HybridLmContractConfig;
 
     const CATALOG_CONTRACT: &'static str = OLMICRO_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
@@ -53,13 +53,13 @@ impl TransformersLmDecoderKit for OlmicroConstructConfig {
     const KIT: &'static str = OLMO_KIT;
     const NAME: &'static str = "Olmicro";
 
-    fn config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContractConfig> {
+    fn config(c: &TransformersConfigJson) -> BunsenResult<HybridLmContractConfig> {
         olmicro_config(c)
     }
 
     /// [`olmicro_rekey`].
     fn rekey(
-        _config: &OlmicroContractConfig,
+        _config: &HybridLmContractConfig,
         _model: &LmDecoderModel,
     ) -> Rekey {
         olmicro_rekey()

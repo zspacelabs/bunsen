@@ -506,7 +506,8 @@ page = "f-olmicro"
 cites = ["samaga2026olmicro"]
 items = [
     "bunsen::kits::language::generation::olmo",
-    "bunsen::kits::language::generation::olmo::OlmicroContractConfig",
+    "bunsen::kits::language::generation::hybrid_lm::HybridLmContractConfig",
+    "bunsen::kits::language::generation::olmo::interop::transformers::olmicro_config",
 ]
 
 [olmoe]

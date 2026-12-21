@@ -1,12 +1,15 @@
 use super::*;
 use crate::{
     blocks::transformers::{
-        attention::csa::AttentionOutputGate,
+        attention::csa::{
+            AttentionOutputGate,
+            QkNormPlacement,
+        },
         mixers::HybridMixerKind,
+        models::language_decoder::LmContractMeta,
     },
     burner::module::StackPart,
     errors::testing::ErrorMatcher,
-    kits::language::generation::olmo::OlmicroContractConfig,
 };
 
 /// Each checkpoint name's module path: the peri-norm's four norms, the
@@ -146,7 +149,10 @@ const OLMICRO_275M: &str = r#"{
   "vocab_size": 100352
 }"#;
 
-/// The 275M's geometry, its β scale, its embedding's scale and its layers.
+/// The 275M's geometry, its β scale, its embedding's scale and its layers,
+/// and Olmicro's policy, stated: the gated norm's own epsilon, the
+/// embedding's norm, `NoPE`, the QK-norm after the rotary embedding,
+/// peri-norms, gains as stored, no experts.
 #[test]
 fn test_olmicro_config() {
     let c = olmicro_config_from_str(OLMICRO_275M).unwrap();
@@ -173,18 +179,23 @@ fn test_olmicro_config() {
         (8, 8, 128, 256, 4)
     );
     assert_eq!(c.beta_scale, 2.0);
+    assert_eq!(c.linear_norm_eps, Some(1e-5));
+    assert_eq!(c.rms_eps, 1e-6);
     assert_eq!(c.embed_scale, Some(25.298221281347036));
-    assert_eq!(c.applied_embed_scale(), 25.298221281347036);
+    assert_eq!(c.embed_norm_eps, Some(1e-6));
     assert!(!c.tied_head);
-    assert_eq!(
-        c.layer_kinds,
-        OlmicroContractConfig::default_layer_kinds(10)
-    );
+    assert_eq!(c.layer_kinds, olmicro_default_layer_kinds(10));
     assert_eq!(c.layer_kinds[4], HybridMixerKind::Full);
     assert_eq!(
         c.attn_output_gate,
         Some(AttentionOutputGate::ElementwiseProjected)
     );
+    assert_eq!(c.partial_rotary_factor, 0.0);
+    assert_eq!(c.rotary_dim(), 0);
+    assert_eq!(c.qk_norm_placement, QkNormPlacement::AfterRope);
+    assert!(c.post_norms);
+    assert!(!c.zero_centered_norms);
+    assert!(c.moe.is_none());
 }
 
 /// An ungated attention (`use_attention_gate` false) is the config's: no
@@ -206,12 +217,13 @@ fn test_olmicro_config_embedding_norm_eps() {
     assert!(OLMICRO_275M.contains(from));
     let c = olmicro_config_from_str(&OLMICRO_275M.replace(from, r#""embedding_norm_eps": 1e-05"#))
         .unwrap();
-    assert_eq!((c.embed_norm_eps, c.rms_eps), (1e-5, 1e-6));
+    assert_eq!((c.embed_norm_eps, c.rms_eps), (Some(1e-5), 1e-6));
 }
 
 /// `OlmicroConfig`'s defaults for what a config leaves out: the linear
-/// geometry from the attention's, `√hidden_size`, the default layer kinds,
-/// and β unscaled when `linear_allow_neg_eigval` is false.
+/// geometry from the attention's, the embedding's scale `√hidden_size` and
+/// its norm's epsilon 1e-6, the default layer kinds, and β unscaled when
+/// `linear_allow_neg_eigval` is false.
 #[test]
 fn test_olmicro_config_defaults() {
     let c = olmicro_config_from_str(
@@ -231,9 +243,35 @@ fn test_olmicro_config_defaults() {
         (4, 4, 4, 16, 32)
     );
     assert_eq!(c.beta_scale, 1.0);
-    assert_eq!(c.embed_scale, None);
-    assert_eq!(c.applied_embed_scale(), 8.0);
-    assert_eq!(c.layer_kinds, OlmicroContractConfig::default_layer_kinds(6));
+    assert_eq!(c.embed_scale, Some(8.0));
+    assert_eq!(c.embed_norm_eps, Some(1e-6));
+    assert_eq!(c.layer_kinds, olmicro_default_layer_kinds(6));
+}
+
+/// Without `layer_types`, every fifth layer is full, and the last when that
+/// leaves none, as `OlmicroConfig` defaults them; the first layers of a
+/// config so read keep their kinds.
+#[test]
+fn test_olmicro_default_layer_kinds() {
+    use HybridMixerKind::{
+        Full as F,
+        Linear as L,
+    };
+    assert_eq!(
+        olmicro_default_layer_kinds(10),
+        [L, L, L, L, F, L, L, L, L, F]
+    );
+    assert_eq!(olmicro_default_layer_kinds(3), [L, L, F]);
+    assert!(olmicro_default_layer_kinds(0).is_empty());
+    let c = olmicro_config_from_str(
+        r#"{"model_type": "olmicro", "hidden_act": "silu", "hidden_size": 64,
+            "intermediate_size": 96, "num_attention_heads": 4, "num_hidden_layers": 7,
+            "head_dim": 16, "vocab_size": 50}"#,
+    )
+    .unwrap();
+    assert_eq!(c.layer_kinds, olmicro_default_layer_kinds(7));
+    assert_eq!(c.kinds(), olmicro_default_layer_kinds(7));
+    assert_eq!(c.first_layers(5).layer_kinds, [L, L, L, L, F]);
 }
 
 /// What the model fixes, refused: rotary positions, a full-width QK-norm,

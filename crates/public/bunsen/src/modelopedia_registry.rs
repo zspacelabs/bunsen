@@ -257,7 +257,8 @@
 //!
 //! `olmicro`:
 //! - [`crate::kits::language::generation::olmo`]
-//! - [`crate::kits::language::generation::olmo::OlmicroContractConfig`]
+//! - [`crate::kits::language::generation::hybrid_lm::HybridLmContractConfig`]
+//! - [`crate::kits::language::generation::olmo::interop::transformers::olmicro_config`]
 //!
 //! `olmoe`:
 //! - [`crate::kits::language::generation::attention_lm`]
