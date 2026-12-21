@@ -7,12 +7,14 @@
 //! model, with its configs and, where it trains on a public corpus, a table
 //! of that corpus as a [`data::datasets`](crate::data::datasets) shard set.
 //!
-//! - [`attention_lm`]: the softmax-attention decoder line's one contract,
-//!   [`AttentionLmContractConfig`](attention_lm::AttentionLmContractConfig):
+//! - [`attention_lm`]: the softmax-attention decoder line: Meta's Llama 2 to
+//!   3.2, the Qwen3 decoders (dense, and their mixtures of experts) and Ai2's
+//!   `OLMoE`, each read from its `transformers` checkpoint into the line's one
+//!   contract, [`AttentionLmContractConfig`](attention_lm::AttentionLmContractConfig):
 //!   `transformers`' `LlamaConfig` with the query/key norm and the experts as
-//!   policy.
+//!   policy. It is also the text model of
+//!   [`speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr).
 //! - [`gemma`]: Google's Gemma, generations 1 to 3 (their text models).
-//! - [`llama`]: Meta's Llama decoder, Llama 2 to 3.2 (their text models).
 //! - [`mllama`]: Meta's Llama 3.2 Vision: a vision encoder whose image tokens a
 //!   Llama decoder attends to through gated cross-attention layers.
 //! - [`nanochat`]: the GPT in karpathy's nanochat, upstream's 2025 and 2026
@@ -21,8 +23,6 @@
 //! - [`olmo`]: Ai2's `OLMo` family: the Olmicro base models, a hybrid of gated
 //!   `DeltaNet` (linear-attention) and gated full-attention layers without
 //!   positions.
-//! - [`qwen3`]: the Qwen3 decoder: the dense Qwen3 checkpoints, and the text
-//!   model of [`speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr).
 //! - [`qwen3_5`]: the dense Qwen3.5 decoder, a hybrid of gated `DeltaNet`
 //!   (linear-attention) and gated full-attention layers.
 //! - [`pretrained`]: every kit's pretrained pathway as one table,
@@ -43,10 +43,8 @@
 pub mod attention_lm;
 pub mod driver;
 pub mod gemma;
-pub mod llama;
 pub mod mllama;
 pub mod nanochat;
 pub mod olmo;
 pub mod pretrained;
-pub mod qwen3;
 pub mod qwen3_5;

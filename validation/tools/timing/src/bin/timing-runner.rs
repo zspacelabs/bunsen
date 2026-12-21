@@ -35,9 +35,9 @@ use bunsen::{
     },
     kits::{
         language::generation::{
+            attention_lm::pretrained::default_qwen3_factory,
             gemma::pretrained::default_gemma_factory,
             nanochat::pretrained::default_nanochat_factory,
-            qwen3::pretrained::default_qwen3_factory,
             qwen3_5::pretrained::default_qwen3_5_factory,
         },
         speech::{

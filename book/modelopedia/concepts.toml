@@ -454,8 +454,9 @@ items = [
 page = "f-llama"
 cites = ["touvron2023", "touvron2023b", "grattafiori2024llama3"]
 items = [
-    "bunsen::kits::language::generation::llama",
+    "bunsen::kits::language::generation::attention_lm",
     "bunsen::kits::language::generation::attention_lm::AttentionLmContractConfig",
+    "bunsen::kits::language::generation::attention_lm::interop::transformers::llama_config",
 ]
 
 [mllama]
@@ -478,8 +479,9 @@ items = [
 page = "f-qwen3"
 cites = ["yang2025qwen3"]
 items = [
-    "bunsen::kits::language::generation::qwen3",
+    "bunsen::kits::language::generation::attention_lm",
     "bunsen::kits::language::generation::attention_lm::AttentionLmContractConfig",
+    "bunsen::kits::language::generation::attention_lm::interop::transformers::qwen3_config",
 ]
 
 [gemma]
@@ -510,8 +512,9 @@ items = [
 page = "f-olmoe"
 cites = ["muennighoff2024olmoe"]
 items = [
-    "bunsen::kits::language::generation::olmo",
+    "bunsen::kits::language::generation::attention_lm",
     "bunsen::kits::language::generation::attention_lm::AttentionLmContractConfig",
+    "bunsen::kits::language::generation::attention_lm::interop::transformers::olmoe_config",
 ]
 
 [modernbert]

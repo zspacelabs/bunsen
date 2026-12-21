@@ -2,8 +2,8 @@ pub(crate) use std::collections::BTreeMap;
 
 pub(crate) use bunsen::{
     data::formats::LoadPolicy,
-    kits::language::generation::llama::{
-        LlamaConstruct,
+    kits::language::generation::attention_lm::{
+        AttentionLmConstruct,
         pretrained::default_llama_factory,
     },
     ops::transformers::attention::KVCacheStorage,
@@ -228,7 +228,7 @@ pub use validation_support::weights_cache;
 pub fn load_construct(
     name: &str,
     device: &Device,
-) -> std::sync::Arc<LlamaConstruct> {
+) -> std::sync::Arc<AttentionLmConstruct> {
     load_construct_with(name, device, LoadPolicy::min_precision(FloatDType::F32))
 }
 
@@ -237,7 +237,7 @@ pub fn load_construct_with(
     name: &str,
     device: &Device,
     policy: LoadPolicy,
-) -> std::sync::Arc<LlamaConstruct> {
+) -> std::sync::Arc<AttentionLmConstruct> {
     load_cached_construct(&default_llama_factory(), name, device, policy)
 }
 
@@ -249,7 +249,7 @@ pub fn load_construct_with(
 /// The `[1, vocab]` logits after the prefill and after each step, one more
 /// row than `fed` has tokens.
 pub fn bunsen_decode(
-    bundle: &LlamaConstruct,
+    bundle: &AttentionLmConstruct,
     prompt: &[i64],
     fed: &[i64],
     storage: KVCacheStorage,

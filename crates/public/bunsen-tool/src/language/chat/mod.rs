@@ -1,6 +1,6 @@
-//! Chat with bunsen's Qwen3 ([`bunsen::kits::language::generation::qwen3`]),
-//! Gemma ([`bunsen::kits::language::generation::gemma`]), Llama
-//! ([`bunsen::kits::language::generation::llama`]) or nanochat
+//! Chat with bunsen's Qwen3 or Llama
+//! ([`bunsen::kits::language::generation::attention_lm`]), Gemma
+//! ([`bunsen::kits::language::generation::gemma`]) or nanochat
 //! ([`bunsen::kits::language::generation::nanochat`]): what turns a
 //! conversation into the ids the model reads and its ids back into text, and
 //! the driver that holds a conversation on the KV cache.

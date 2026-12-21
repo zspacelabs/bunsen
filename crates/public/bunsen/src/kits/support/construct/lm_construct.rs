@@ -60,7 +60,7 @@ pub const CHAT_TEMPLATE: &str = "chat_template";
 /// ([`KVCacheModel`](crate::ops::transformers::attention::KVCacheModel)).
 ///
 /// A kit's factory builds one from a name
-/// ([`default_qwen3_factory`](crate::kits::language::generation::qwen3::pretrained::default_qwen3_factory),
+/// ([`default_qwen3_factory`](crate::kits::language::generation::attention_lm::pretrained::default_qwen3_factory),
 /// say).
 #[derive(Debug)]
 pub struct LmConstruct<M> {

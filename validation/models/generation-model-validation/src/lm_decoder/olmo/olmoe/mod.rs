@@ -1,7 +1,7 @@
 //! # `OLMoE` cross-check against `transformers`.
 //!
-//! Validates [`bunsen`]'s `OLMoE` (`kits::language::generation::olmo`, its
-//! `olmoe` reader) against `transformers`' own `OlmoeForCausalLM`. The
+//! Validates [`bunsen`]'s `OLMoE` (`kits::language::generation::attention_lm`,
+//! its `olmoe` reader) against `transformers`' own `OlmoeForCausalLM`. The
 //! checks are split by what a machine holds, the whole model being 13.8 GB
 //! in bf16 and 27.7 GB in float32:
 //!

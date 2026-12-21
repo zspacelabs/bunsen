@@ -2,7 +2,7 @@
 //! release's.
 
 use bunsen::kits::{
-    language::generation::olmo::{
+    language::generation::attention_lm::{
         TOKENIZER,
         TOKENIZER_CONFIG,
         pretrained::default_olmoe_factory,

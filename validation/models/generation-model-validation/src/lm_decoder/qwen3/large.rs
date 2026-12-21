@@ -24,9 +24,10 @@ fn check_load(row: &str) {
     let device = performance_device();
     let bundle = load_construct(row, &device);
     let model = &bundle.model;
-    let config = bunsen::kits::language::generation::qwen3::pretrained::default_qwen3_factory()
-        .lookup(row)
-        .unwrap();
+    let config =
+        bunsen::kits::language::generation::attention_lm::pretrained::default_qwen3_factory()
+            .lookup(row)
+            .unwrap();
     eprintln!("{row}: loaded {}", config.1.name);
     assert_eq!(model.n_layers(), 48, "{row}");
     assert_eq!(model.n_vocab(), N_VOCAB, "{row}");

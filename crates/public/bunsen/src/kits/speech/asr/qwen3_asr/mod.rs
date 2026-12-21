@@ -8,7 +8,7 @@
 //!
 //! - [`blocks`]: the model, [`Qwen3Asr`], built from a [`Qwen3AsrConfig`]; its
 //!   text model is
-//!   [`kits::language::generation::qwen3`](crate::kits::language::generation::qwen3).
+//!   [`kits::language::generation::attention_lm`](crate::kits::language::generation::attention_lm).
 //! - [`Qwen3AsrFrontEnd`](blocks::Qwen3AsrFrontEnd): the feature extractor,
 //!   Whisper's.
 //! - [`Qwen3AsrGreedyDecoderConfig`]: greedy decoding through a KV cache.

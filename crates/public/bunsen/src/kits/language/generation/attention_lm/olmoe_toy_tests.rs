@@ -18,7 +18,7 @@ use crate::{
         testing::LmToy,
     },
     kits::{
-        language::generation::olmo::pretrained::OlmoeConstructConfig,
+        language::generation::attention_lm::pretrained::OlmoeConstructConfig,
         support::pretrained::testing::assert_lm_toys,
     },
     support::testing::{

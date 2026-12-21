@@ -35,9 +35,33 @@
 //! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
 //!   reader per upstream layout (Llama, Qwen3 and its mixture of experts,
 //!   `OLMoE`) of a `config.json` into the contract, and the state-dict names.
+//! - [`AttentionLmConstruct`]: a model with the positions it was trained on and
+//!   its checkpoint's tokenizer and generation files, unread.
+//! - [`pretrained`] (features `store` and `cache`): the named checkpoints, one
+//!   index per upstream layout (Llama 2 to 3.2 and Llama Guard 3, Qwen3 and its
+//!   mixtures of experts, `OLMoE`), each with its default, and the factories
+//!   that load one.
+//!
+//! A tokenizer and a chat template are not part of the kit; the searches are
+//! [`kits::support::decoding`](crate::kits::support::decoding)'s.
 
 mod contract;
 
 pub mod interop;
+pub mod pretrained;
 
 pub use contract::*;
+#[cfg(feature = "store")]
+pub use pretrained::{
+    AttentionLmConstruct,
+    GENERATION_CONFIG,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
+
+#[cfg(all(test, feature = "store"))]
+mod llama_toy_tests;
+#[cfg(all(test, feature = "store"))]
+mod olmoe_toy_tests;
+#[cfg(all(test, feature = "store"))]
+mod qwen3_toy_tests;

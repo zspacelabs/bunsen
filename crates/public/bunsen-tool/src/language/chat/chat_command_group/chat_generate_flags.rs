@@ -295,8 +295,8 @@ impl ChatThinkingFilter {
 #[cfg(test)]
 mod tests {
     use bunsen::kits::language::generation::{
+        attention_lm::pretrained::DEFAULT_QWEN3_MODEL,
         nanochat::pretrained::DEFAULT_NANOCHAT_MODEL,
-        qwen3::pretrained::DEFAULT_QWEN3_MODEL,
     };
     use clap::Parser;
 

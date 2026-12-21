@@ -21,9 +21,9 @@
 //!   a mixture's experts stacked at load.
 //! - **Loading** (feature `store`): each layout's construct config's
 //!   [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
-//!   ([`LlamaConstructConfig`](crate::kits::language::generation::llama::pretrained::LlamaConstructConfig),
-//!   [`Qwen3ConstructConfig`](crate::kits::language::generation::qwen3::pretrained::Qwen3ConstructConfig),
-//!   [`OlmoeConstructConfig`](crate::kits::language::generation::olmo::pretrained::OlmoeConstructConfig)).
+//!   ([`LlamaConstructConfig`](crate::kits::language::generation::attention_lm::pretrained::LlamaConstructConfig),
+//!   [`Qwen3ConstructConfig`](crate::kits::language::generation::attention_lm::pretrained::Qwen3ConstructConfig),
+//!   [`OlmoeConstructConfig`](crate::kits::language::generation::attention_lm::pretrained::OlmoeConstructConfig)).
 //!
 //! [`LmDecoderModel`]: crate::blocks::transformers::models::language_decoder::LmDecoderModel
 

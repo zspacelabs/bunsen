@@ -143,13 +143,13 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                 LAYA_KIT,
             },
             generation::{
+                attention_lm::pretrained::{
+                    ATTENTION_LM_CONTRACT,
+                    ATTENTION_LM_KIT,
+                },
                 gemma::pretrained::{
                     GEMMA_CONTRACT,
                     GEMMA_KIT,
-                },
-                llama::pretrained::{
-                    LLAMA_CONTRACT,
-                    LLAMA_KIT,
                 },
                 mllama::pretrained::{
                     MLLAMA_CONTRACT,
@@ -162,10 +162,6 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                 olmo::pretrained::{
                     OLMO_CONTRACT,
                     OLMO_KIT,
-                },
-                qwen3::pretrained::{
-                    QWEN3_CONTRACT,
-                    QWEN3_KIT,
                 },
                 qwen3_5::pretrained::{
                     QWEN3_5_CONTRACT,
@@ -211,12 +207,11 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(YOLO_SEM_KIT, YOLO_SEM_CONTRACT),
         contract(YOLO_DEPTH_KIT, YOLO_DEPTH_CONTRACT),
         contract(DEPTH_ANYTHING_KIT, DEPTH_ANYTHING_CONTRACT),
+        contract(ATTENTION_LM_KIT, ATTENTION_LM_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),
-        contract(LLAMA_KIT, LLAMA_CONTRACT),
         contract(MLLAMA_KIT, MLLAMA_CONTRACT),
         contract(NANOCHAT_KIT, NANOCHAT_CONTRACT),
         contract(OLMO_KIT, OLMO_CONTRACT),
-        contract(QWEN3_KIT, QWEN3_CONTRACT),
         contract(QWEN3_5_KIT, QWEN3_5_CONTRACT),
     ];
     #[cfg(feature = "speech")]

@@ -284,14 +284,14 @@ pub fn require_template(
 #[cfg(test)]
 mod tests {
     use bunsen::kits::language::generation::{
-        gemma::pretrained::default_gemma_factory,
-        llama::pretrained::default_llama_factory,
-        olmo::pretrained::{
+        attention_lm::pretrained::{
             DEFAULT_OLMOE_MODEL,
-            default_olmicro_factory,
+            default_llama_factory,
             default_olmoe_factory,
+            default_qwen3_factory,
         },
-        qwen3::pretrained::default_qwen3_factory,
+        gemma::pretrained::default_gemma_factory,
+        olmo::pretrained::default_olmicro_factory,
         qwen3_5::pretrained::default_qwen3_5_factory,
     };
 

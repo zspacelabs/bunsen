@@ -2,8 +2,9 @@
 <p>OLMoE is Ai2's open mixture-of-experts language model{{cite:muennighoff2024olmoe}}: 6.9 billion parameters, of
 which a token uses 1.3 billion. Its layer is the Llama template with two sockets changed. The feed-forward is a
 <a href="c-moe.html">sparse mixture of experts</a>, and the attention's queries and keys are normalized, in a
-placement no other family here uses. bunsen builds it in the <code>olmo</code> kit, beside
-<a href="f-olmicro.html">Olmicro</a>, with which it shares a name and little else.</p>
+placement no other family here uses. bunsen builds it in the <code>attention_lm</code> kit, beside
+<a href="f-llama.html">Llama</a> and <a href="f-qwen3.html">Qwen3</a>, as one contract's policy; it shares a name and
+little else with <a href="f-olmicro.html">Olmicro</a>.</p>
 </div>
 
 <section>
