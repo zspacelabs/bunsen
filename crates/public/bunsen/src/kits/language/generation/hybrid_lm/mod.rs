@@ -15,33 +15,55 @@
 //! [`SparseMoe`](crate::blocks::transformers::moe::sparse::SparseMoe) and
 //! [`RotaryEmbedding`](crate::blocks::transformers::embedding::RotaryEmbedding).
 //!
-//! Its defaults are `transformers`' `Qwen3_5TextConfig`'s, the line's base.
-//! What varies along the line is the contract's policy:
+//! Its defaults are `transformers`' `Qwen3_5TextConfig`'s, the line's base,
+//! so each of Olmicro's extras defaults to Qwen3.5's behavior. What varies
+//! along the line is the contract's policy, and each upstream layout's reader
+//! ([`interop::transformers`]) states every field of it that its checkpoints
+//! set:
 //!
 //! - which layers are full
-//!   ([`layer_kinds`](HybridLmContractConfig::layer_kinds));
+//!   ([`layer_kinds`](HybridLmContractConfig::layer_kinds),
+//!   [`full_attention_interval`](HybridLmContractConfig::full_attention_interval)):
+//!   Qwen3.5's `layer_types`, else every `full_attention_interval`-th layer
+//!   (every fourth when the file is silent); Olmicro's `layer_types`, else its
+//!   own rule ([`olmicro_default_layer_kinds`](interop::transformers::olmicro_default_layer_kinds));
 //! - the full attention's output gate
 //!   ([`attn_output_gate`](HybridLmContractConfig::attn_output_gate)): per
-//!   output value from the query projection (`Qwen3_5TextConfig`), or per
-//!   output channel from a projection of its own (`OlmicroConfig`);
+//!   output value from the query projection for Qwen3.5 (the default), per
+//!   output channel from a projection of its own for Olmicro
+//!   (`use_attention_gate`);
 //! - its positions
-//!   ([`partial_rotary_factor`](HybridLmContractConfig::partial_rotary_factor)):
-//!   a rotary embedding over a share of each head (`Qwen3_5TextConfig`), or
-//!   none (`NoPE`, `OlmicroConfig`);
+//!   ([`partial_rotary_factor`](HybridLmContractConfig::partial_rotary_factor),
+//!   [`rope_theta`](HybridLmContractConfig::rope_theta),
+//!   [`qk_norm_placement`](HybridLmContractConfig::qk_norm_placement)): a
+//!   rotary embedding over a share of each head, the QK-norm before it, for
+//!   Qwen3.5; none (`NoPE`, a factor of 0) for Olmicro, its QK-norm after the
+//!   rotary embedding, which rotates nothing;
 //! - the `DeltaNet`'s write strength
 //!   ([`beta_scale`](HybridLmContractConfig::beta_scale)) and its gated norm's
-//!   epsilon ([`linear_norm_eps`](HybridLmContractConfig::linear_norm_eps));
+//!   epsilon ([`linear_norm_eps`](HybridLmContractConfig::linear_norm_eps)): 1
+//!   and the norm epsilon for Qwen3.5 (the defaults); 2 (with
+//!   `linear_allow_neg_eigval`) and 1e-5 for Olmicro;
 //! - the embedding's scale and norm
 //!   ([`embed_scale`](HybridLmContractConfig::embed_scale),
-//!   [`embed_norm_eps`](HybridLmContractConfig::embed_norm_eps)), and a norm
+//!   [`embed_norm_eps`](HybridLmContractConfig::embed_norm_eps)) and a norm
 //!   after every sublayer too
-//!   ([`post_norms`](HybridLmContractConfig::post_norms), peri-norm), as
-//!   `OlmicroConfig` has them;
-//! - the experts ([`moe`](HybridLmContractConfig::moe),
-//!   `Qwen3_5MoeTextConfig`), the norm epsilons, how a checkpoint stores the
-//!   norms' gains
-//!   ([`zero_centered_norms`](HybridLmContractConfig::zero_centered_norms)),
-//!   and whether the head is the embedding.
+//!   ([`post_norms`](HybridLmContractConfig::post_norms), peri-norm): none for
+//!   Qwen3.5 (the defaults); all three for Olmicro;
+//! - how a checkpoint stores the norms' gains
+//!   ([`zero_centered_norms`](HybridLmContractConfig::zero_centered_norms)):
+//!   zero-centered for Qwen3.5 (the default), as applied for Olmicro;
+//! - the experts ([`moe`](HybridLmContractConfig::moe)): a Qwen3.5 mixture of
+//!   experts' (`Qwen3_5MoeTextConfig`), with its shared expert; none otherwise;
+//! - the norm epsilon ([`rms_eps`](HybridLmContractConfig::rms_eps)), the
+//!   linear layers' convolution
+//!   ([`linear_conv_kernel`](HybridLmContractConfig::linear_conv_kernel)) and
+//!   whether the head is the embedding
+//!   ([`tied_head`](HybridLmContractConfig::tied_head)): each file's.
+//!
+//! The rest (the rotary convention, the softmax's widening, the logits'
+//! dtype, the KV cache's first allocation) is bunsen's, the same for every
+//! layout.
 //!
 //! Decoding: the model, with its linear-attention layers, is a
 //! [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state

@@ -1,8 +1,10 @@
 <div class="prose">
 <p>Llama is the decoder the rest of this part is measured against. LLaMA fixed the recipe in
 2023{{cite:touvron2023}}: RMSNorm before each sublayer, a SwiGLU feed-forward, rotary positions and no biases. Every
-generation since has kept the layer and changed its settings. bunsen's Llama kit builds Llama 2, 3, 3.1 and 3.2 and
-Llama Guard 3 from one policy, and the differences between them are a handful of numbers and two switches.</p>
+generation since has kept the layer and changed its settings. bunsen's <code>attention_lm</code> kit builds Llama 2,
+3, 3.1 and 3.2 and Llama Guard 3 from one policy, the contract it reads <a href="f-qwen3.html">Qwen3</a> and
+<a href="f-olmoe.html">OLMoE</a> into too, and the differences between the Llama generations are a handful of numbers
+and two switches.</p>
 </div>
 
 <section>

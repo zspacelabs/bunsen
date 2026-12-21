@@ -1,6 +1,6 @@
 [package]
 name = "generation-model-validation"
-description = "Validates bunsen's text generation kits (Qwen3, Gemma, Llama, OLMo's Olmicro and OLMoE, Qwen3.5, Llama 3.2 Vision, nanochat) against transformers' and upstream's own decodes, chat templates and sessions, and Qwen3 against an ONNX reference. Fetches its model assets; hosts none."
+description = "Validates bunsen's text generation kits (attention_lm's Qwen3, Llama and OLMoE; hybrid_lm's Qwen3.5 and Olmicro; Gemma; Llama 3.2 Vision; nanochat) against transformers' and upstream's own decodes, chat templates and sessions, and Qwen3 against an ONNX reference. Fetches its model assets; hosts none."
 publish = false
 
 authors.workspace = true

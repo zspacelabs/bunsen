@@ -73,9 +73,9 @@ define("llama", None, name="the Llama template",
        vres=None, gate=None,
        m_mlp=("SwiGLU", ["h ≈ 8D/3", "no biases"]),
        pattern="F" * 32,
-       note="the 2023 consensus decoder the language kits are read against; the Llama kit builds it at each generation's settings")
+       note="the 2023 consensus decoder the language kits are read against; attention_lm builds it at each Llama generation's settings")
 
-# ------------------------------------------------------------------ Llama, the kit
+# ------------------------------------------------------------------ Llama, the family
 define("llama2", "llama", name="Llama 2 (7B, 13B)",
        stack=("Uniform", ["7B: 32 × 4096", "13B: 40 × 5120"]),
        layers="RMSNorm ε 1e-5 · SiLU · no biases",

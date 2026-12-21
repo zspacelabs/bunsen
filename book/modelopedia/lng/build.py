@@ -42,7 +42,7 @@ PARTS = [
         ("c-cache", "Decoding State", "Combinator", "What each mixer must remember between steps, and who owns it."),
     ]),
     ("Families", [
-        ("f-llama", "Llama 2, 3 & 3.2", "Family", "The template as a kit: grouped queries, a higher base, and a rotary table scaled by parts."),
+        ("f-llama", "Llama 2, 3 & 3.2", "Family", "The template itself: grouped queries, a higher base, and a rotary table scaled by parts."),
         ("f-mllama", "Llama 3.2 Vision", "Family", "A Llama 3.1 decoder with gated cross-attention layers onto a tiled vision encoder."),
         ("f-nanochat", "nanochat", "Family", "The GPT-2 line, modernized: upstream's 2025 model and its 2026 additions."),
         ("f-qwen3", "Qwen3", "Family", "The Llama template plus QK-norm: the plainest modern decoder in the kits, dense or sparse."),

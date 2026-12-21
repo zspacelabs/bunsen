@@ -13,17 +13,37 @@
 //! [`RotaryEmbedding`](crate::blocks::transformers::embedding::RotaryEmbedding).
 //!
 //! Its defaults are `transformers`' `LlamaConfig`'s, the line's base, with
-//! every feature off. What varies along the line is the contract's policy:
+//! every feature off. What varies along the line is the contract's policy,
+//! and each upstream layout's reader
+//! ([`interop::transformers`]) states every field of it that its checkpoints
+//! set:
 //!
 //! - the query/key normalization
-//!   ([`qk_norm`](AttentionLmContractConfig::qk_norm)): none (`LlamaConfig`),
-//!   per head before the rotary embedding (`Qwen3Config`), or over each
-//!   projection's whole width (`OlmoeConfig`);
+//!   ([`qk_norm`](AttentionLmContractConfig::qk_norm)): none for Llama
+//!   (`LlamaConfig`, the default), per head before the rotary embedding for
+//!   Qwen3 (`Qwen3Config`, `Qwen3MoeConfig`), over each projection's whole
+//!   width for `OLMoE` (`OlmoeConfig`); its epsilon
+//!   ([`qk_norm_eps`](AttentionLmContractConfig::qk_norm_eps)) is the norm
+//!   epsilon in every layout;
 //! - the experts ([`moe`](AttentionLmContractConfig::moe)) and the layers that
-//!   take them ([`is_sparse`](AttentionLmContractConfig::is_sparse)): none,
-//!   some (`Qwen3MoeConfig`), or every layer (`OlmoeConfig`);
-//! - the rotary base and scaling, the norm epsilons, and whether the head is
-//!   the embedding.
+//!   take them ([`sparse_step`](AttentionLmContractConfig::sparse_step),
+//!   [`dense_layers`](AttentionLmContractConfig::dense_layers), read by
+//!   [`is_sparse`](AttentionLmContractConfig::is_sparse)): none for Llama and a
+//!   dense Qwen3 (the default); the layers `Qwen3MoeConfig`'s
+//!   `decoder_sparse_step` and `mlp_only_layers` pick; every layer for `OLMoE`;
+//! - the rotary base and scaling
+//!   ([`rope_theta`](AttentionLmContractConfig::rope_theta),
+//!   [`rope_scaling`](AttentionLmContractConfig::rope_scaling)): each file's; a
+//!   Llama's scaling none, `linear`, `llama3`'s by parts (Llama 3.1 and 3.2) or
+//!   `YaRN`, a Qwen3's none or `YaRN`, an `OLMoE`'s none;
+//! - the norm epsilon ([`rms_eps`](AttentionLmContractConfig::rms_eps)) and
+//!   whether the head is the embedding
+//!   ([`tied_head`](AttentionLmContractConfig::tied_head)): each file's, at its
+//!   layout's default where it is silent.
+//!
+//! The rest (the softmax's widening, the logits' dtype, the rotary
+//! convention, the KV cache's first allocation) is bunsen's, the same for
+//! every layout.
 //!
 //! Decoding: the model is a
 //! [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state

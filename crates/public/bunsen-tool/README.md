@@ -3782,7 +3782,8 @@ $ bunsen-tool catalog releases openai/whisper/large/release
 2023-11-06   openai/whisper/large/large-v3  (latest)
 ```
 
-The built-in catalog is a stack of layers: shared ones (`prelude`, `commons`, `hub`, ...), then one for each kit.
+The built-in catalog is a stack of layers: shared ones (`prelude`, `commons`, `hub`, ...), then one for each kit or
+model family (`resnet`, `llama`, `olmo`, ...).
 `layers` lists them, and `dump` prints them as declared.
 
 `--catalog-ext-path PATH` and `--catalog-ext-yaml TEXT` (each repeatable, before the command) import
@@ -3799,8 +3800,9 @@ bunsen-tool --catalog-ext-path unsloth-qwen3.yml language chat run --model unslo
 ```
 
 `language probe` writes an extension for a Hub repo's language model. Its `config.json`'s `architectures` pick the
-kit, and so the contract. The build is named for the repo under a publisher for its org (`--name` sets another), joins
-its kit's family (`--join` when the contract's builds are in several), and is pinned at the commit the revision is
+kit's loader for that upstream layout, and so the contract. The build is named for the repo under a publisher for its
+org (`--name` sets another), joins the family its contract's builds are in (`--join` when they are in several), and is
+pinned at the commit the revision is
 (`--revision`, `main` by default). It takes its license from the repo's card and its parameters from its safetensors
 headers, binds its files to its contract's slots, and runs its template class's probes (`--class`, when the contract's
 builds are of several; the error lists them). `--tag name=value` sets a tag the family requires that nothing else

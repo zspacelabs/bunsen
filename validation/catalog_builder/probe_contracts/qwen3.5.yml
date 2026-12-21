@@ -1,4 +1,5 @@
-# The qwen3_5 kit's builds: a probe-contract source of the built-in catalog.
+# The Qwen3.5 family's builds, which the hybrid_lm kit loads (contract `qwen3.5-lm`): a
+# probe-contract source of the built-in catalog.
 $description: The Qwen3.5 checkpoints bunsen knows by name.
 qwen:
   $kind: namespace

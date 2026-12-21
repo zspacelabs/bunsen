@@ -1,4 +1,6 @@
-# The olmo kit's builds: a probe-contract source of the built-in catalog.
+# Ai2's OLMo family's builds: Olmicro's, which the hybrid_lm kit loads (contract `olmicro-lm`),
+# and OLMoE's, which the attention_lm kit loads (contract `olmoe-lm`): a probe-contract source of
+# the built-in catalog.
 $description: The OLMo-family checkpoints bunsen knows by name.
 allenai:
   $kind: namespace

@@ -2,8 +2,9 @@
 //!
 //! bunsen's `kits::language::generation` kits held to independent references,
 //! against `transformers`' and upstream's own decodes, chat templates and
-//! sessions: by the group of the model each kit builds, then by family (the
-//! kit):
+//! sessions: by the group of the model each kit builds, then by language
+//! model family (bunsen's `lm_families`, the families `--family` names, each
+//! loaded by whichever kit builds its rows):
 //!
 //! - [`lm_decoder`] (`qwen3`, `qwen3_5`, `gemma`, `llama`, `olmo`);
 //! - [`mllama`] (`mllama`);
