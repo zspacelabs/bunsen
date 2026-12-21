@@ -354,6 +354,17 @@ fn test_olmicro_config_ungated() {
     assert_eq!(c.attn_output_gate, None);
 }
 
+/// The embedding norm's epsilon is `embedding_norm_eps`, apart from
+/// `rms_norm_eps`.
+#[test]
+fn test_olmicro_config_embedding_norm_eps() {
+    let from = r#""embedding_norm_eps": 1e-06"#;
+    assert!(OLMICRO_275M.contains(from));
+    let c = olmicro_config_from_str(&OLMICRO_275M.replace(from, r#""embedding_norm_eps": 1e-05"#))
+        .unwrap();
+    assert_eq!((c.embed_norm_eps, c.rms_eps), (1e-5, 1e-6));
+}
+
 /// `OlmicroConfig`'s defaults for what a config leaves out: the linear
 /// geometry from the attention's, `√hidden_size`, the default layer kinds,
 /// and β unscaled when `linear_allow_neg_eigval` is false.
