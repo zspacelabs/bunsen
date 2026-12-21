@@ -35,7 +35,7 @@
 //!   `speech::diarize` (who spoke when, with Sortformer) and `speech::speak`
 //!   (text to speech with ZONOS3-Mini or Qwen3-TTS).
 //! - [`video`]: the image tasks over a video's frames, depth, and a camera's
-//!   live (features `ffmpeg` and `preview`); [`video::VideoCommandGroup`].
+//!   live (feature `video`); [`video::VideoCommandGroup`].
 //! - [`text`]: text normalization on its own; [`text::TextCommandGroup`].
 //! - [`summary`] and [`devices`]: the builds this binary runs, in brief, by
 //!   command, contract and publisher; the backends and their devices.

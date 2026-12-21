@@ -113,7 +113,7 @@ pub struct VideoDepthRunCommand {
     /// to one width (`ffmpeg`'s `%05d`). Every frame is one size. A video
     /// file (`.mp4`, `.webm`, `.mkv`, `.mov` and the like) is a run's only
     /// input: its first video stream, every frame, decoded by the `ffmpeg`
-    /// on the PATH, in a build with the `ffmpeg` feature; a build without it
+    /// on the PATH, in a build with the `video` feature; a build without it
     /// refuses one.
     frames: Vec<PathBuf>,
 }
