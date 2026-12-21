@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-app-v0.47.0...bunsen-app-v0.48.0) - 2026-12-21
+
+### Added
+
+- *(bunsen)* the accelerator features turn on `cube-kernels`; fusion through bunsen's `fusion` ([#1509](https://github.com/zspacelabs/bunsen/pull/1509))
+- *(errors)* [**breaking**] the brief report, advice as help, and the binaries' exit codes ([#1472](https://github.com/zspacelabs/bunsen/pull/1472))
+- [**breaking**] every `--model` and fetch name is a lookup expression; `--help` orients to it ([#1429](https://github.com/zspacelabs/bunsen/pull/1429))
+- *(catalog)* [**breaking**] the process catalog, and `--catalog-ext-path` / `--catalog-ext-yaml` ([#1405](https://github.com/zspacelabs/bunsen/pull/1405))
+- *(bunsen-app)* [**breaking**] one `PresetArgs`; `--preset a,b` and `--on`/`--off` everywhere ([#1384](https://github.com/zspacelabs/bunsen/pull/1384))
+- *(bunsen-app)* `ModelRunArgs`, a model run's four flag groups as one ([#1382](https://github.com/zspacelabs/bunsen/pull/1382))
+
+### Fixed
+
+- *(bunsen, bunsen-app)* `video depth live` on macOS: builds, and opens an `avfoundation` camera at a rate it offers ([#1542](https://github.com/zspacelabs/bunsen/pull/1542))
+
+### Other
+
+- [**breaking**] fallible constructors named try_new/try_with_*; infallible default factories; DynTensor bounds its rank at wrap time ([#1494](https://github.com/zspacelabs/bunsen/pull/1494))
+- [**breaking**] Result-returning lookups and checks named try_/check_; panicking test helpers assert_* ([#1493](https://github.com/zspacelabs/bunsen/pull/1493))
+- *(catalog)* [**breaking**] contracts extend an abstract `$base`; `timm-classifier` and `yolo-dense` ([#1491](https://github.com/zspacelabs/bunsen/pull/1491))
+- *(errors)* [**breaking**] fallible functions under panicking names become `try_x` ([#1478](https://github.com/zspacelabs/bunsen/pull/1478))
+- *(errors)* [**breaking**] `data`'s `try_validate`s, `tokenizers` errors as causes, `WeightsCacheArgs::try_init` ([#1477](https://github.com/zspacelabs/bunsen/pull/1477))
+- *(errors)* [**breaking**] `with_message`, `with_help`, and `ForeignResultExt` for foreign errors ([#1469](https://github.com/zspacelabs/bunsen/pull/1469))
+- *(errors)* [**breaking**] the written rules, and the sites they move ([#1466](https://github.com/zspacelabs/bunsen/pull/1466))
+- *(errors)* [**breaking**] `BunsenErrorCategory` and `BunsenBlame`: what happened, and who must change ([#1464](https://github.com/zspacelabs/bunsen/pull/1464))
+- [**breaking**] `hf:` refs go; a model outside the catalog loads from a probed extension ([#1422](https://github.com/zspacelabs/bunsen/pull/1422))
+- *(bunsen-tool)* [**breaking**] Whisper's flags are the only ASR family flags ([#1404](https://github.com/zspacelabs/bunsen/pull/1404))
+- *(bunsen)* [**breaking**] model selection's clap-free half in core, its flags in `bunsen-app` ([#1402](https://github.com/zspacelabs/bunsen/pull/1402))
+- *(bunsen)* [**breaking**] one rendering of a build's presets, facts and dtypes ([#1388](https://github.com/zspacelabs/bunsen/pull/1388))
+
 ## [0.47.0](https://github.com/zspacelabs/bunsen/compare/bunsen-app-v0.46.0...bunsen-app-v0.47.0) - 2026-12-03
 
 ### Added

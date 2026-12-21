@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-firehose-image-v0.47.0...bunsen-firehose-image-v0.48.0) - 2026-12-21
+
+### Other
+
+- [**breaking**] fallible constructors named try_new/try_with_*; infallible default factories; DynTensor bounds its rank at wrap time ([#1494](https://github.com/zspacelabs/bunsen/pull/1494))
+- *(errors)* [**breaking**] `BunsenErrorCategory` and `BunsenBlame`: what happened, and who must change ([#1464](https://github.com/zspacelabs/bunsen/pull/1464))
+
 ## [0.46.0](https://github.com/zspacelabs/bunsen/compare/bunsen-firehose-image-v0.45.0...bunsen-firehose-image-v0.46.0) - 2026-11-29
 
 ### Added
