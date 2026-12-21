@@ -1,4 +1,4 @@
-//! The config conversion.
+//! The Llama config conversion.
 
 use std::path::Path;
 

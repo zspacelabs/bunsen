@@ -16,8 +16,9 @@
 //! - [`OlmicroContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //!   is built from.
-//! - [`interop::transformers::olmoe_config`]: an `OLMoE`'s, Ai2's mixture of
-//!   experts: the softmax-attention line's contract,
+//! - [`olmoe_config`](crate::kits::language::generation::attention_lm::interop::transformers::olmoe_config):
+//!   an `OLMoE`'s, Ai2's mixture of experts: the softmax-attention line's
+//!   contract,
 //!   [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig),
 //!   read from a `config.json`, every layer full attention with a QK-norm
 //!   over each projection's width

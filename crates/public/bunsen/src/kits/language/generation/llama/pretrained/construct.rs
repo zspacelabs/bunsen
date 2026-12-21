@@ -10,9 +10,9 @@ use crate::{
     burner::module::Rekey,
     errors::BunsenResult,
     kits::{
-        language::generation::{
-            attention_lm::AttentionLmContractConfig,
-            llama::interop::transformers::llama_config,
+        language::generation::attention_lm::{
+            AttentionLmContractConfig,
+            interop::transformers::llama_config,
         },
         support::{
             construct::LmConstruct,

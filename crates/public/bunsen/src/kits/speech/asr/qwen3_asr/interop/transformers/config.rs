@@ -6,7 +6,7 @@ use crate::{
     blocks::transformers::models::language_decoder::LmDecoderMeta,
     errors::BunsenResult,
     kits::{
-        language::generation::qwen3::interop::transformers::qwen3_config,
+        language::generation::attention_lm::interop::transformers::qwen3_config,
         speech::asr::qwen3_asr::{
             Qwen3AsrConfig,
             blocks::{

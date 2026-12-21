@@ -17,10 +17,12 @@
 //! [`RotaryEmbedding`](crate::blocks::transformers::embedding::RotaryEmbedding),
 //! which decodes through a [`KVCache`](crate::ops::transformers::attention::KVCache).
 //!
-//! - [`interop::transformers::llama_config`]: the policy the model is built
-//!   from, an
+//! - [`llama_config`](crate::kits::language::generation::attention_lm::interop::transformers::llama_config):
+//!   the policy the model is built from, an
 //!   [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig)
-//!   read from a `config.json`, as [`pretrained`]'s builds read it.
+//!   read from a `LlamaForCausalLM`'s `config.json`, as [`pretrained`]'s
+//!   builds read it; the state-dict names are the Llama line's
+//!   ([`attention_lm::interop::transformers`](crate::kits::language::generation::attention_lm::interop::transformers)).
 //! - Decoding: the model is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's
@@ -29,17 +31,12 @@
 //!   decodes it under any search.
 //! - [`LlamaConstruct`]: a model with the positions it was trained on and its
 //!   checkpoint's tokenizer and generation files, unread.
-//! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
-//!   `LlamaForCausalLM`'s `config.json` and state-dict names, and loading it
-//!   (feature `store`).
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
 //!   Llama 2 to 3.2 and Llama Guard 3, `meta/llama-3.2-1b-instruct` the
 //!   default, and the factory that loads one.
 //!
 //! A tokenizer and a chat template are not part of the kit; the searches are
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
-
-pub mod interop;
 
 pub mod pretrained;
 #[cfg(feature = "store")]
