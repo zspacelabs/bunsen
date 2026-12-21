@@ -13,6 +13,7 @@ use validation_support::{
         SESSION_CONTEXT,
         assert_chat_sessions,
     },
+    lm::NEAR_TIE,
     row_tests,
 };
 
@@ -28,7 +29,14 @@ fn check_row(row: &str) {
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = chat_replies_reference();
     let chat = Arc::new(ChatModel::try_with_template(load_construct(row, &device)).unwrap());
-    assert_chat_sessions(row, &chat, &fixture[row], Some(SESSION_CONTEXT), &device);
+    assert_chat_sessions(
+        row,
+        &chat,
+        &fixture[row],
+        Some(SESSION_CONTEXT),
+        NEAR_TIE,
+        &device,
+    );
 }
 
 row_tests!(check_row;

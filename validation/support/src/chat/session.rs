@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use bunsen::support::testing::NamedBound;
 use bunsen_tool::language::chat::{
     ChatModel,
     StopReason,
@@ -9,10 +10,7 @@ use bunsen_tool::language::chat::{
 use burn::tensor::Device;
 
 use super::SessionRecord;
-use crate::lm::{
-    NEAR_TIE,
-    report_near_ties,
-};
+use crate::lm::report_near_ties;
 
 /// The positions a `transformers` crate's chat sessions hold: every recorded
 /// conversation and a reply fit it.
@@ -22,9 +20,11 @@ pub const SESSION_CONTEXT: usize = 1024;
 /// `device`, each under its [`config`](SessionRecord::config) with a cache of
 /// `context` positions, and holds every reply to the reference's: the same
 /// prompt length, the same reply ids and text, up to a step that is a
-/// near-tie ([`NEAR_TIE`]), after which the two conversations may part and
-/// the session's remaining turns are not compared; each turn's near-ties go
-/// into the tolerance report ([`report_near_ties`]). The stream is the reply;
+/// near-tie (its margin under `near_tie`: [`NEAR_TIE`](crate::lm::NEAR_TIE) in
+/// float32, [`BF16_NEAR_TIE`](crate::lm::BF16_NEAR_TIE) in bf16), after
+/// which the two conversations may part and the session's remaining turns
+/// are not compared; each turn's near-ties go into the tolerance report
+/// ([`report_near_ties`]). The stream is the reply;
 /// every turn after the first prefills less than its whole prompt (the cache
 /// holds the rest); and a reply stops on a stop token exactly when the
 /// reference's stopped before its budget. Reports each turn on stderr, under
@@ -38,6 +38,7 @@ pub fn assert_chat_sessions(
     chat: &Arc<ChatModel>,
     sessions: &[SessionRecord],
     context: Option<usize>,
+    near_tie: NamedBound,
     device: &Device,
 ) {
     for session_record in sessions {
@@ -53,21 +54,21 @@ pub fn assert_chat_sessions(
             if turn > 0 {
                 assert!(reply.prefilled_tokens < reply.prompt_tokens, "{what}");
             }
-            let near_tie = NEAR_TIE.on(device);
+            let bound = near_tie.on(device);
             for (k, (&got, &want)) in reply.ids.iter().zip(&expected.ids).enumerate() {
                 if got != want {
                     assert!(
-                        expected.margins[k] < near_tie,
+                        expected.margins[k] < bound,
                         "{what}, step {k}: {got}, the reference {want} by {}",
                         expected.margins[k]
                     );
                     eprintln!("{what}: parts at a near-tie, step {k}");
-                    report_near_ties(NEAR_TIE, k + 1, &[expected.margins[k]], device);
+                    report_near_ties(near_tie, k + 1, &[expected.margins[k]], device);
                     break 'turns;
                 }
             }
             report_near_ties(
-                NEAR_TIE,
+                near_tie,
                 reply.ids.len().min(expected.ids.len()),
                 &[],
                 device,
@@ -119,7 +120,10 @@ mod tests {
     };
 
     use super::*;
-    use crate::chat::ReplyRecord;
+    use crate::{
+        chat::ReplyRecord,
+        lm::NEAR_TIE,
+    };
 
     /// A chat over an untrained toy Qwen3, with the toy tokenizer, a `ChatML`
     /// template, and a stop token of 301, its files in `dir`.
@@ -192,12 +196,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let chat = toy_chat(dir.path());
         let sessions = [own_session(&chat, 0.0)];
-        assert_chat_sessions("toy", &chat, &sessions, Some(128), &cpu_device());
+        assert_chat_sessions("toy", &chat, &sessions, Some(128), NEAR_TIE, &cpu_device());
         let mut parted = own_session(&chat, 0.0);
         let first = &mut parted.replies[0].ids[0];
         *first = if *first == 309 { 308 } else { 309 };
         parted.replies[1].user = "a turn never sent".into();
-        assert_chat_sessions("toy", &chat, &[parted], Some(128), &cpu_device());
+        assert_chat_sessions("toy", &chat, &[parted], Some(128), NEAR_TIE, &cpu_device());
     }
 
     /// A reply that parts from the record where its margin is no near-tie
@@ -209,7 +213,7 @@ mod tests {
         let chat = toy_chat(dir.path());
         let mut session = own_session(&chat, 1.0);
         session.replies[0].ids[0] = 400;
-        assert_chat_sessions("toy", &chat, &[session], Some(128), &cpu_device());
+        assert_chat_sessions("toy", &chat, &[session], Some(128), NEAR_TIE, &cpu_device());
     }
 
     /// A prompt that renders to another length than the reference's fails.
@@ -220,6 +224,6 @@ mod tests {
         let chat = toy_chat(dir.path());
         let mut session = own_session(&chat, 1.0);
         session.replies[0].prompt_ids.push(0);
-        assert_chat_sessions("toy", &chat, &[session], Some(128), &cpu_device());
+        assert_chat_sessions("toy", &chat, &[session], Some(128), NEAR_TIE, &cpu_device());
     }
 }

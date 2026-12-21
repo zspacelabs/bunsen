@@ -1,29 +1,21 @@
 pub(crate) use std::collections::BTreeMap;
 
 pub(crate) use bunsen::{
-    blocks::transformers::{
-        attention::cross_attention::CrossSides,
-        models::language_decoder::LmDecoderOps,
-    },
-    burner::module::ModuleInit,
     data::formats::LoadPolicy,
-    kits::language::generation::mllama::{
-        MllamaConstruct,
-        blocks::MllamaVisionMeta,
-        interop::transformers::mllama_image_processor_config_from_path,
-        pretrained::{
-            PREPROCESSOR_CONFIG,
-            default_mllama_factory,
-        },
-        processor::{
-            MllamaImageInputs,
-            mllama_cross_attention_mask,
+    kits::language::generation::{
+        driver::DynCachedLm,
+        mllama::{
+            MllamaConstruct,
+            decode::MllamaDecodeState,
+            interop::transformers::mllama_image_processor_config_from_path,
+            pretrained::{
+                PREPROCESSOR_CONFIG,
+                default_mllama_factory,
+            },
+            processor::MllamaImageInputs,
         },
     },
-    ops::transformers::attention::{
-        KVCacheModel,
-        KVCacheStorage,
-    },
+    ops::transformers::attention::KVCacheStorage,
     support::testing::{
         NamedTolerance,
         TensorRecord,
@@ -32,12 +24,14 @@ pub(crate) use bunsen::{
 pub(crate) use burn::prelude::*;
 pub(crate) use serde::Deserialize;
 pub(crate) use validation_support::{
+    chat::{
+        SessionRecord,
+        TemplateCase,
+    },
     lm::GreedyRecord,
     load_cached_construct,
     read_testdata,
 };
-
-pub(crate) use crate::lm_decoder::llama::CACHE_CHUNK;
 
 /// The family's fixture `name`, under its `testdata/`.
 pub(crate) fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
@@ -60,6 +54,22 @@ macro_rules! mllama_vision_rows {
 mllama_vision_rows!(
     /// The rows `testdata/mllama/mllama/transformers_vision.json` holds: Llama 3.2 Vision's.
     pub const VISION_ROWS
+);
+
+/// The `test => "row"` pairs of [`CHAT_ROWS`]: `mllama_chat_rows!(check)`
+/// writes a test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! mllama_chat_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            llama_3_2_11b_vision_instruct => "llama-3.2-11b-vision-instruct",
+        );
+    };
+}
+mllama_chat_rows!(
+    /// The rows `testdata/mllama/mllama/chat.json` and `chat_replies.json` hold: the chat
+    /// model's.
+    pub const CHAT_ROWS
 );
 
 /// Llama 3.2 Vision's image token.
@@ -96,6 +106,29 @@ pub struct VisionRecord {
 /// `testdata/transformers_vision.json`.
 pub fn transformers_vision_reference() -> BTreeMap<String, VisionRecord> {
     read("transformers_vision.json")
+}
+
+/// One row of `testdata/mllama/mllama/chat.json`: text conversations, a
+/// system turn among them, rendered by the row's chat template, its user
+/// and assistant turns' content as parts and a system turn's a string.
+#[derive(Debug, Deserialize)]
+pub struct ChatRecord {
+    /// Conversations rendered and encoded.
+    pub templates: Vec<TemplateCase>,
+    /// The time the templates rendered at, as Python's `isoformat` writes it
+    /// ([`now`](crate::lm_decoder::llama::now)'s).
+    pub now: String,
+}
+
+/// Reads `testdata/mllama/mllama/chat.json`, by row.
+pub fn chat_reference() -> BTreeMap<String, ChatRecord> {
+    read("chat.json")
+}
+
+/// Reads `testdata/mllama/mllama/chat_replies.json`, by row: `transformers`'
+/// greedy chat replies in bf16, text only.
+pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
+    read("chat_replies.json")
 }
 
 /// bunsen's processor against `transformers`': the pixels within the
@@ -168,11 +201,20 @@ pub fn vision_inputs(
     inputs.expect("the resized image's")
 }
 
-/// bunsen's last-position logits of `record`'s prompt (its image's tokens
-/// projected once, at the prefill, and read from the cross-attention slots
-/// after), then of each of `fed` in turn, through the KV cache: each new
-/// token's cross-attention row the prompt's last, as `transformers`'
-/// `generate` steps it.
+/// The key [`vision_decode`] gives its one image.
+pub const IMAGE_KEY: u64 = 0;
+
+/// bunsen's last-position logits of `record`'s prompt, then of each of `fed`
+/// in turn, through the driver's path: `bundle` as a [`DynCachedLm`] (as the
+/// LM kit table serves it), its decode state given the image
+/// ([`Mllama::set_images`](bunsen::kits::language::generation::mllama::blocks::Mllama::set_images),
+/// through the state's [`MllamaDecodeState`]), the prompt prefilled (the
+/// image's tokens projected once, into the cross-attention slots), then
+/// each token stepped, its cross-attention row the prompt's last, as
+/// `transformers`' `generate` steps it.
+///
+/// # Panics
+/// When the state does not hold every token after the decode.
 pub fn vision_decode(
     bundle: &MllamaConstruct,
     record: &VisionRecord,
@@ -180,60 +222,24 @@ pub fn vision_decode(
     storage: KVCacheStorage,
     device: &Device,
 ) -> Vec<Tensor<2>> {
-    let model = &bundle.model;
     let inputs = vision_inputs(bundle, record, device);
-    let dtype = model.language_model.float_dtype();
-    let states = model.image_states(
-        inputs.pixel_values.cast(dtype),
-        inputs.aspect_ratio_ids,
-        inputs.aspect_ratio_mask,
-    );
+    let lm: &dyn DynCachedLm = bundle;
     let prompt = &record.prompt_ids;
-    let mask = mllama_cross_attention_mask(
-        &[prompt.as_slice()],
-        IMAGE_TOKEN,
-        &inputs.num_tiles,
-        model.vision_model.max_tiles(),
-        device,
-    );
-    let visible = model.cross_visible(mask);
-    let n = prompt.len();
-    let last_row = visible.clone().slice_dim(1, n - 1..n);
-    let total = n + fed.len();
-    let r_emb = model.language_model.rotary(total, device);
-    let mut cache = model
-        .language_model
-        .kv_cache_config()
-        .with_seq_len(CACHE_CHUNK)
-        .with_chunk_size(CACHE_CHUNK)
-        .with_storage(storage)
-        .init(device);
-    let mut last = |ids: &[i64], cross: CrossSides| {
-        let tokens =
-            Tensor::<2, Int>::from_data(TensorData::new(ids.to_vec(), [1, ids.len()]), device);
-        let hidden = model.forward_hidden(tokens, &r_emb, Some(&mut cache), cross);
-        let n = hidden.dims()[1];
-        model
-            .logits(hidden.slice_dim(1, n - 1..n))
-            .squeeze_dim::<2>(1)
+    let total = prompt.len() + fed.len();
+    let ids = |ids: &[i64]| {
+        Tensor::<2, Int>::from_data(TensorData::new(ids.to_vec(), [1, ids.len()]), device)
     };
-    let mut out = vec![last(
-        prompt,
-        CrossSides {
-            states: Some(states),
-            visible: Some(visible),
-        },
-    )];
+    let mut state = lm.decode_state(1, total, storage, device);
+    bundle
+        .model
+        .set_images(state.state_mut(), Some((vec![IMAGE_KEY], inputs)));
+    let mut out = vec![lm.prefill_ids(ids(prompt), &mut state)];
     for &id in fed {
-        out.push(last(
-            &[id],
-            CrossSides {
-                states: None,
-                visible: Some(last_row.clone()),
-            },
-        ));
+        out.push(lm.step(ids(&[id]), &mut state));
     }
-    assert_eq!(cache.pos(), total);
+    let state: &mut MllamaDecodeState = state.state_mut();
+    assert_eq!(state.pos(), total);
+    assert_eq!(state.image_keys(), [IMAGE_KEY]);
     out
 }
 

@@ -1,5 +1,44 @@
 # Each named tolerance's worst observed measurement, by scope, name, and backend and
 # dtype: written by `cargo validate run` (tools/validate/src/ledger.rs). Do not edit.
+"asr::qwen3_asr::qwen3_asr":
+  embedding rows:
+    WgpuVulkan f32:
+      used: 0.0
+      relative: 1.0e-6
+      absolute: 1.0e-6
+      max_abs: 0.0
+      row: qwen/qwen3-asr-0.6b
+      test: qwen3_asr::qwen3_asr::reference_tests::qwen3_asr_0_6b::embed_matches_onnxruntime
+      date: "2026-12-21"
+  onnx deep cache:
+    WgpuVulkan f32:
+      used: 0.1721
+      relative: 0.01
+      absolute: 0.001
+      max_abs: 0.0005884
+      row: qwen/qwen3-asr-0.6b
+      test: >-
+        qwen3_asr::qwen3_asr::reference_tests::qwen3_asr_0_6b::decoder_matches_onnxruntime
+      date: "2026-12-21"
+  onnx first cache:
+    WgpuVulkan f32:
+      used: 0.109
+      relative: 0.001
+      absolute: 0.0001
+      max_abs: 0.0002136
+      row: qwen/qwen3-asr-0.6b
+      test: >-
+        qwen3_asr::qwen3_asr::reference_tests::qwen3_asr_0_6b::decoder_matches_onnxruntime
+      date: "2026-12-21"
+  onnx outputs:
+    WgpuVulkan f32:
+      used: 0.16
+      relative: 0.01
+      absolute: 0.002
+      max_abs: 0.0005641
+      row: qwen/qwen3-asr-0.6b
+      test: qwen3_asr::qwen3_asr::staged::qwen3_asr_0_6b::text_matches_onnxruntime
+      date: "2026-12-21"
 "classification::conv_net::regnet":
   timm conv net:
     WgpuVulkan f32:
@@ -923,14 +962,33 @@
       test: sortformer::sortformer::speech::sortformer_v2_1::low_latency_diarizes_like_nemo
       date: "2026-12-18"
 "generation::lm_decoder::gemma":
+  bf16 logits:
+    Cuda bf16:
+      used: 0.3575
+      relative: 0.05
+      absolute: 0.7092
+      max_abs: 0.3438
+      row: gemma-2-9b
+      test: lm_decoder::gemma::bf16::gemma_2_9b
+      date: "2026-12-21"
+  bf16 near tie:
+    Cuda bf16:
+      used: 0.0
+      bound: 0.5
+      largest_parting_margin: 0.0
+      parted: 4
+      steps: 128
+      row: gemma-2-9b
+      test: lm_decoder::gemma::bf16::gemma_2_9b
+      date: "2026-12-21"
   long bf16 logits:
     Cuda bf16:
-      used: 0.3827
-      bound: 2.286
-      measured: 0.875
-      row: gemma-3-1b-it
-      test: lm_decoder::gemma::long_bf16::gemma_3_1b_it
-      date: "2026-12-17"
+      used: 0.5746
+      bound: 0.4351
+      measured: 0.25
+      row: gemma-2-2b-it
+      test: lm_decoder::gemma::long_bf16::gemma_2_2b_it
+      date: "2026-12-21"
   near tie:
     Cuda f32:
       bound: 0.02
@@ -962,6 +1020,25 @@
       test: lm_decoder::gemma::long::gemma_3_1b_it
       date: "2026-12-17"
 "generation::lm_decoder::llama":
+  bf16 logits:
+    Cuda bf16:
+      used: 0.2795
+      relative: 0.05
+      absolute: 0.5
+      max_abs: 0.1562
+      row: llama-3.1-8b-instruct
+      test: lm_decoder::llama::bf16::llama_3_1_8b_instruct
+      date: "2026-12-21"
+  bf16 near tie:
+    Cuda bf16:
+      used: 0.25
+      bound: 0.5
+      largest_parting_margin: 0.125
+      parted: 16
+      steps: 384
+      row: llama-3-8b-instruct
+      test: lm_decoder::llama::bf16::llama_3_8b_instruct
+      date: "2026-12-21"
   near tie:
     Cuda f32:
       bound: 0.02
@@ -969,6 +1046,12 @@
       steps: 327
       test: lm_decoder::llama::chat_session::llama_3_2_1b_instruct
       date: "2026-12-17"
+    Flex f32:
+      bound: 0.02
+      parted: 0
+      steps: 4
+      test: lm_decoder::llama::large::smoke::llama_2_13b_chat
+      date: "2026-12-21"
     WgpuVulkan f32:
       bound: 0.02
       parted: 0
@@ -984,6 +1067,14 @@
       row: llama-guard-3-1b
       test: lm_decoder::llama::greedy::llama_guard_3_1b
       date: "2026-12-17"
+    Flex f32:
+      used: 0.0009935
+      relative: 0.01
+      absolute: 0.005
+      max_abs: 0.00002337
+      row: llama-2-13b-chat
+      test: lm_decoder::llama::large::smoke::llama_2_13b_chat
+      date: "2026-12-21"
     WgpuVulkan f32:
       used: 0.004062
       relative: 0.01
@@ -1129,6 +1220,12 @@
       steps: 387
       test: lm_decoder::qwen3::chat_session::qwen3_0_6b
       date: "2026-12-17"
+    Flex f32:
+      bound: 0.02
+      parted: 0
+      steps: 4
+      test: lm_decoder::qwen3::large::smoke::qwen3_30b_a3b
+      date: "2026-12-21"
     WgpuVulkan f32:
       bound: 0.02
       parted: 0
@@ -1195,6 +1292,14 @@
       row: qwen3-0.6b
       test: lm_decoder::qwen3::long::qwen3_0_6b
       date: "2026-12-17"
+    Flex f32:
+      used: 0.001592
+      relative: 0.01
+      absolute: 0.005
+      max_abs: 0.00003052
+      row: qwen3-30b-a3b
+      test: lm_decoder::qwen3::large::smoke::qwen3_30b_a3b
+      date: "2026-12-21"
     WgpuVulkan f32:
       used: 0.02373
       relative: 0.01
@@ -1204,6 +1309,22 @@
       test: lm_decoder::qwen3::long::qwen3_0_6b
       date: "2026-12-17"
 "generation::lm_decoder::qwen3_5":
+  bf16 logits:
+    Cuda bf16:
+      used: 0.2783
+      relative: 0.05
+      absolute: 0.5
+      max_abs: 0.125
+      row: qwen3.5-9b
+      test: lm_decoder::qwen3_5::bf16::qwen3_5_9b
+      date: "2026-12-21"
+  bf16 near tie:
+    Cuda bf16:
+      bound: 0.5
+      parted: 0
+      steps: 128
+      test: lm_decoder::qwen3_5::bf16::qwen3_5_9b
+      date: "2026-12-21"
   near tie:
     Cuda f32:
       bound: 0.02
