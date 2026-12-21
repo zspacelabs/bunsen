@@ -497,7 +497,8 @@ page = "f-qwen35"
 cites = ["qwen2026qwen35", "qwen2025next"]
 items = [
     "bunsen::kits::language::generation::qwen3_5",
-    "bunsen::kits::language::generation::qwen3_5::Qwen3_5ContractConfig",
+    "bunsen::kits::language::generation::hybrid_lm::HybridLmContractConfig",
+    "bunsen::kits::language::generation::qwen3_5::interop::transformers::qwen3_5_config",
 ]
 
 [olmicro]

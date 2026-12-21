@@ -50,7 +50,8 @@ mod support;
 
 pub use support::*;
 
-/// Each row's checkpoint `config.json`. Fetches the configs alone.
+/// Each row's checkpoint `config.json`, read with Qwen3.5's policy. Fetches
+/// the configs alone.
 #[cfg(all(test, feature = "checkpoints"))]
 mod configs;
 

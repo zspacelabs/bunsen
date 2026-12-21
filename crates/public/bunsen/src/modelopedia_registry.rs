@@ -252,7 +252,8 @@
 //!
 //! `qwen3_5`:
 //! - [`crate::kits::language::generation::qwen3_5`]
-//! - [`crate::kits::language::generation::qwen3_5::Qwen3_5ContractConfig`]
+//! - [`crate::kits::language::generation::hybrid_lm::HybridLmContractConfig`]
+//! - [`crate::kits::language::generation::qwen3_5::interop::transformers::qwen3_5_config`]
 //!
 //! `olmicro`:
 //! - [`crate::kits::language::generation::olmo`]

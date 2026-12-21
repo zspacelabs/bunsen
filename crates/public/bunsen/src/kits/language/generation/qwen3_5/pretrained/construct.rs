@@ -10,9 +10,9 @@ use crate::{
     burner::module::Rekey,
     errors::BunsenResult,
     kits::{
-        language::generation::qwen3_5::{
-            Qwen3_5ContractConfig,
-            interop::transformers::{
+        language::generation::{
+            hybrid_lm::HybridLmContractConfig,
+            qwen3_5::interop::transformers::{
                 qwen3_5_config,
                 qwen3_5_rekey,
             },
@@ -49,7 +49,7 @@ pub const END_OF_TEXT: &str = "<|endoftext|>";
 pub struct Qwen3_5ConstructConfig;
 
 impl TransformersLmDecoderKit for Qwen3_5ConstructConfig {
-    type Config = Qwen3_5ContractConfig;
+    type Config = HybridLmContractConfig;
 
     const CATALOG_CONTRACT: &'static str = QWEN3_5_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
@@ -57,13 +57,13 @@ impl TransformersLmDecoderKit for Qwen3_5ConstructConfig {
     const KIT: &'static str = QWEN3_5_KIT;
     const NAME: &'static str = "Qwen3.5";
 
-    fn config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5ContractConfig> {
+    fn config(c: &TransformersConfigJson) -> BunsenResult<HybridLmContractConfig> {
         qwen3_5_config(c)
     }
 
     /// [`qwen3_5_rekey`] of `config`.
     fn rekey(
-        config: &Qwen3_5ContractConfig,
+        config: &HybridLmContractConfig,
         _model: &LmDecoderModel,
     ) -> Rekey {
         qwen3_5_rekey(config)

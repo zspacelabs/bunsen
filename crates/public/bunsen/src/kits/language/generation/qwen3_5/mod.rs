@@ -7,18 +7,20 @@
 //! [`GatedDeltaNet`](crate::blocks::transformers::mixers::GatedDeltaNet), and
 //! every few full attention, with QK-norm, a sigmoid gate on its output and
 //! a rotary embedding over a quarter of each head; a `SwiGLU` in every
-//! layer, and `1 + w` RMS norms. A [`Qwen3_5ContractConfig`] builds it as an
+//! layer, and `1 + w` RMS norms. The hybrid line's contract,
+//! [`HybridLmContractConfig`](crate::kits::language::generation::hybrid_lm::HybridLmContractConfig),
+//! at its defaults, builds it as an
 //! [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel).
 //!
-//! With [`moe`](Qwen3_5ContractConfig::moe), it is `transformers`'
-//! `Qwen3_5MoeTextModel`: every layer's `SwiGLU` a
+//! With [`moe`](crate::kits::language::generation::hybrid_lm::HybridLmContractConfig::moe),
+//! it is `transformers`' `Qwen3_5MoeTextModel`: every layer's `SwiGLU` a
 //! [`SparseMoe`](crate::blocks::transformers::moe::sparse::SparseMoe), a
 //! top-k router over packed experts beside a gated shared expert
 //! ([`LmSparseMoeConfig`](crate::blocks::transformers::models::language_decoder::LmSparseMoeConfig)).
 //!
-//! - [`Qwen3_5ContractConfig`]: the policy the model,
-//!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
-//!   is built from; [`pretrained`]'s builds read it from their `config.json`.
+//! - [`interop::transformers::qwen3_5_config`]: the contract, with Qwen3.5's
+//!   policy stated, read from a `config.json`; [`pretrained`]'s builds read
+//!   theirs so.
 //! - Decoding: the model, with its linear-attention layers, is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's
@@ -39,12 +41,9 @@
 //! A tokenizer and a chat template are not part of the kit; the searches are
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
 
-mod contract;
-
 pub mod interop;
 
 pub mod pretrained;
-pub use contract::*;
 #[cfg(feature = "store")]
 pub use pretrained::{
     CHAT_TEMPLATE,
