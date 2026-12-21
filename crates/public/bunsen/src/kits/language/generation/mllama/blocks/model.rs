@@ -60,7 +60,7 @@ use crate::{
         ConstraintError,
         Rule,
     },
-    kits::language::generation::llama::LlamaContractConfig,
+    kits::language::generation::attention_lm::AttentionLmContractConfig,
     ops::transformers::attention::KVCache,
 };
 
@@ -76,8 +76,9 @@ pub struct MllamaConfig {
     /// The vision encoder.
     pub vision: MllamaVisionConfig,
 
-    /// The text decoder, as a Llama: its sizes, rotary embedding and head.
-    pub text: LlamaContractConfig,
+    /// The text decoder, as a Llama: its sizes, rotary embedding and head,
+    /// with no QK-norm and no experts.
+    pub text: AttentionLmContractConfig,
 
     /// The layers that cross-attend to the image tokens, by index.
     pub cross_layers: Vec<usize>,
@@ -329,7 +330,7 @@ mod tests {
     fn config() -> MllamaConfig {
         MllamaConfig::new(
             MllamaVisionConfig::new(16, 2, 32, 4, 2, 28, 14, vec![1, 3]),
-            LlamaContractConfig::new(64, 24, 5, 4, 2, 6, 48),
+            AttentionLmContractConfig::new(64, 24, 5, 4, 2, 6, 48),
             vec![1, 3],
             64,
         )

@@ -4,7 +4,7 @@ use crate::{
     burner::module::testing::assert_rekeys,
     errors::testing::ErrorMatcher,
     kits::{
-        language::generation::llama::LlamaContractConfig,
+        language::generation::attention_lm::AttentionLmContractConfig,
         support::transformers::interop::{
             causal_lm_rekey,
             llama_layer_rekey,
@@ -90,7 +90,7 @@ fn test_llama_2_config() {
     assert_config_eq(
         "Llama-2-7b-hf",
         &llama_config_from_str(LLAMA_2_7B).unwrap(),
-        &LlamaContractConfig::new(32000, 4096, 32, 32, 32, 128, 11008)
+        &AttentionLmContractConfig::new(32000, 4096, 32, 32, 32, 128, 11008)
             .with_rms_eps(1e-5)
             .with_rope_theta(LLAMA_DEFAULT_ROPE_THETA)
             .with_tied_head(false),
@@ -109,7 +109,7 @@ fn test_llama3_config() {
     assert_config_eq(
         "toy_llama3",
         &config,
-        &LlamaContractConfig::new(50, 24, 2, 4, 2, 8, 48)
+        &AttentionLmContractConfig::new(50, 24, 2, 4, 2, 8, 48)
             .with_rms_eps(1e-5)
             .with_rope_theta(10_000.0)
             .with_rope_scaling(RopeScaling::NtkByParts {
@@ -130,7 +130,7 @@ fn test_yarn_config() {
     assert_config_eq(
         "toy_yarn",
         &config,
-        &LlamaContractConfig::new(50, 24, 2, 4, 2, 8, 48)
+        &AttentionLmContractConfig::new(50, 24, 2, 4, 2, 8, 48)
             .with_rms_eps(1e-5)
             .with_rope_theta(10_000.0)
             .with_rope_scaling(RopeScaling::yarn(4.0, 2048))

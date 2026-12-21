@@ -9,10 +9,13 @@
 //!
 //! [`default_llama_factory`] is the index a caller holds, over its catalog
 //! rows: the built-in catalog's builds of [`LLAMA_CATALOG_CONTRACT`], each read
-//! into a [`LlamaContractConfig`](crate::kits::language::generation::llama::LlamaContractConfig) from its `config.json`; each is a `transformers` checkpoint from Meta's `meta-llama/`
-//! repos, its `config.json`, `tokenizer.json`, `tokenizer_config.json` and
-//! `generation_config.json`. Each repo is gated: its license must be accepted
-//! on the Hugging Face Hub, by the account whose token the fetch sends.
+//! into an
+//! [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig)
+//! from its `config.json`; each is a `transformers` checkpoint from Meta's
+//! `meta-llama/` repos, its `config.json`, `tokenizer.json`,
+//! `tokenizer_config.json` and `generation_config.json`. Each repo is gated:
+//! its license must be accepted on the Hugging Face Hub, by the account whose
+//! token the fetch sends.
 //!
 //! - `meta/llama/llama-3.2-1b-instruct` (`llama-3.2-1b-instruct`): the default,
 //!   2.5 GB; `llama-3.2-3b-instruct`, 6.4 GB; and their pretrained models,

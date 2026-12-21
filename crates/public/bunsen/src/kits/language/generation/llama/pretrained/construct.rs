@@ -10,9 +10,9 @@ use crate::{
     burner::module::Rekey,
     errors::BunsenResult,
     kits::{
-        language::generation::llama::{
-            LlamaContractConfig,
-            interop::transformers::llama_config,
+        language::generation::{
+            attention_lm::AttentionLmContractConfig,
+            llama::interop::transformers::llama_config,
         },
         support::{
             construct::LmConstruct,
@@ -43,7 +43,7 @@ use crate::{
 pub struct LlamaConstructConfig;
 
 impl TransformersLmDecoderKit for LlamaConstructConfig {
-    type Config = LlamaContractConfig;
+    type Config = AttentionLmContractConfig;
 
     const CATALOG_CONTRACT: &'static str = LLAMA_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
@@ -51,7 +51,7 @@ impl TransformersLmDecoderKit for LlamaConstructConfig {
     const KIT: &'static str = LLAMA_KIT;
     const NAME: &'static str = "Llama";
 
-    fn config(c: &TransformersConfigJson) -> BunsenResult<LlamaContractConfig> {
+    fn config(c: &TransformersConfigJson) -> BunsenResult<AttentionLmContractConfig> {
         llama_config(c)
     }
 
@@ -60,7 +60,7 @@ impl TransformersLmDecoderKit for LlamaConstructConfig {
     /// ([`llama_layer_rekey`]), whose sparse `mlp` mount a dense Llama's names
     /// pass through. Qwen3's and `OLMoE`'s rekeys are the same value.
     fn rekey(
-        _config: &LlamaContractConfig,
+        _config: &AttentionLmContractConfig,
         _model: &LmDecoderModel,
     ) -> Rekey {
         causal_lm_rekey(llama_layer_rekey())

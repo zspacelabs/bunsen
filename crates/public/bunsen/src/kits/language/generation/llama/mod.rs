@@ -7,16 +7,20 @@
 //! [`RopeScaling::NtkByParts`](crate::blocks::transformers::embedding::RopeScaling::NtkByParts),
 //! `rope_type: llama3`; a `LlamaForCausalLM` may also carry `YaRN`);
 //! a `SwiGLU` feed-forward; and a head of its own or tied to the embedding
-//! (Llama 3.2 1B and 3B). A [`LlamaContractConfig`] builds it as an
-//! attention-only [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
+//! (Llama 3.2 1B and 3B). The softmax-attention line's contract,
+//! [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig),
+//! at its defaults (no QK-norm, no experts), builds it as an attention-only
+//! [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //! out of the shared
 //! [`CausalSelfAttention`](crate::blocks::transformers::attention::csa::CausalSelfAttention),
 //! [`BunsenGatedMlp`](crate::blocks::mlp::BunsenGatedMlp) and
 //! [`RotaryEmbedding`](crate::blocks::transformers::embedding::RotaryEmbedding),
 //! which decodes through a [`KVCache`](crate::ops::transformers::attention::KVCache).
 //!
-//! - [`LlamaContractConfig`]: the policy the model is built from;
-//!   [`pretrained`]'s builds read it from their `config.json`.
+//! - [`interop::transformers::llama_config`]: the policy the model is built
+//!   from, an
+//!   [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig)
+//!   read from a `config.json`, as [`pretrained`]'s builds read it.
 //! - Decoding: the model is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's
@@ -35,12 +39,9 @@
 //! A tokenizer and a chat template are not part of the kit; the searches are
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
 
-mod contract;
-
 pub mod interop;
 
 pub mod pretrained;
-pub use contract::*;
 #[cfg(feature = "store")]
 pub use pretrained::{
     GENERATION_CONFIG,

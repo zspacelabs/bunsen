@@ -455,7 +455,7 @@ page = "f-llama"
 cites = ["touvron2023", "touvron2023b", "grattafiori2024llama3"]
 items = [
     "bunsen::kits::language::generation::llama",
-    "bunsen::kits::language::generation::llama::LlamaContractConfig",
+    "bunsen::kits::language::generation::attention_lm::AttentionLmContractConfig",
 ]
 
 [mllama]

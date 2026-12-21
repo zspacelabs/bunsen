@@ -230,7 +230,7 @@
 //!
 //! `llama`:
 //! - [`crate::kits::language::generation::llama`]
-//! - [`crate::kits::language::generation::llama::LlamaContractConfig`]
+//! - [`crate::kits::language::generation::attention_lm::AttentionLmContractConfig`]
 //!
 //! `mllama`:
 //! - [`crate::kits::language::generation::mllama`]
