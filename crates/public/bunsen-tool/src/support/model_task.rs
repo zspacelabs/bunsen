@@ -14,6 +14,7 @@ use bunsen::{
             KitFactory,
             kit_named,
         },
+        catalog::ResolvedBuild,
         resources::{
             LoadedResourceSet,
             ResourceCache,
@@ -90,6 +91,19 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
     /// # Errors
     /// When a kit's factory doesn't build.
     fn kits(family: Self::Family) -> BunsenResult<Vec<Box<dyn KitFactory>>>;
+
+    /// The family's checkpoints by id: its [`kits`](Self::kits)' rows, by
+    /// default.
+    ///
+    /// # Errors
+    /// As [`kits`](Self::kits) and their rows.
+    fn rows(family: Self::Family) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
+        let mut rows = Vec::new();
+        for kit in Self::kits(family)? {
+            rows.extend(kit.rows()?);
+        }
+        Ok(rows)
+    }
 
     /// The checkpoint a run loads when nothing is named: `family`'s, or
     /// across families the task's.
@@ -171,13 +185,11 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
     /// [`default_model`](Self::default_model).
     ///
     /// # Errors
-    /// As [`scope`](Self::scope), [`kits`](Self::kits) and their rows.
+    /// As [`scope`](Self::scope) and [`rows`](Self::rows).
     fn menu(family: Option<Self::Family>) -> BunsenResult<ModelMenu<Self::Family>> {
         let mut builds = Vec::new();
         for f in Self::scope(family)? {
-            for kit in Self::kits(f)? {
-                builds.extend(kit.rows()?.into_iter().map(|(_, row)| (row, f)));
-            }
+            builds.extend(Self::rows(f)?.into_iter().map(|(_, row)| (row, f)));
         }
         let command = match family {
             Some(family) if Self::families()?.len() > 1 => {
@@ -238,27 +250,25 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
     /// the task runs.
     ///
     /// # Errors
-    /// As [`scope`](Self::scope), [`kits`](Self::kits), their rows and
-    /// [`default_model`](Self::default_model).
+    /// As [`scope`](Self::scope), [`kits`](Self::kits),
+    /// [`rows`](Self::rows) and [`default_model`](Self::default_model).
     fn sections(family: Option<Self::Family>) -> BunsenResult<Vec<ListSection>> {
         Self::scope(family)?
             .into_iter()
             .map(|f| {
                 let mut providers: Vec<Arc<dyn BuildProvider>> = Vec::new();
-                let mut rows = Vec::new();
                 for kit in Self::kits(f)? {
                     for provider in kit.providers() {
                         if !providers.iter().any(|p| p.name() == provider.name()) {
                             providers.push(provider);
                         }
                     }
-                    rows.extend(kit.rows()?);
                 }
                 Ok(ListSection {
                     title: Self::family_name(f).to_string(),
                     default: Self::default_model(Some(f))?,
                     providers,
-                    rows,
+                    rows: Self::rows(f)?,
                 })
             })
             .collect()

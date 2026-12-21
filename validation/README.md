@@ -54,7 +54,9 @@ formatting check, by hand. Each crate's features opt in:
 A crate is a problem; under it, a test's path names the **group**, the model
 type its kit builds (`lm_decoder` for an `LmDecoderModel`, `conv_net` for a
 `ConvNetModel`; a kit whose model is its own is a group of its own, named for
-it), then the **family**, the kit (`qwen3`, `resnet`), then its check and row:
+it), then the **family**: a language model's family (`qwen3`, `olmo`), bunsen's
+`lm_families` table, a set of the catalog's family groups; else the kit
+(`resnet`). Then its check and row:
 `generation`'s `lm_decoder::qwen3::greedy::qwen3_0_6b`,
 `classification`'s `vision_encoder::beit::beit_base_patch16_224_in22k_ft_in22k_in1k`.
 A family's code is `src/{group}/{family}/`, its fixtures
@@ -83,8 +85,8 @@ tts              qwen3_tts: qwen3_tts; zonos3: zonos3
 ```
 
 The group and family are the kits' code's: `cargo validate check` holds each
-family's test path to its rows' kit, the kit's name and its construct's model
-type (`tools/validate/src/families.rs`).
+family's test path to its rows' kit, its construct's model type and the row's
+language model family, else the kit's name (`tools/validate/src/families.rs`).
 
 ## Choosing what to validate
 

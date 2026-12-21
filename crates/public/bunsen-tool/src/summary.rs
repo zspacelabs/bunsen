@@ -56,10 +56,7 @@ use bunsen::{
             segmentation::pretrained::segmenter_kit_factories,
             support::pretrained::DensePredictorKitFactory,
         },
-        language::{
-            decision::pretrained::decision_kit_factories,
-            generation::pretrained::lm_kit_factories,
-        },
+        language::decision::pretrained::decision_kit_factories,
     },
 };
 use bunsen_app::cache::human_bytes;
@@ -214,6 +211,20 @@ impl Family {
         })
     }
 
+    /// A language model family's builds ([`LmFamily::rows`]), under its
+    /// name; its description its first kit's.
+    fn of_lm(family: LmFamily) -> BunsenResult<Self> {
+        Ok(Self {
+            name: family.name(),
+            description: family
+                .kits()?
+                .first()
+                .and_then(|kit| kit.providers().first().map(|p| p.description().to_string()))
+                .unwrap_or_default(),
+            builds: family.rows()?.into_iter().map(|(_, b)| b).collect(),
+        })
+    }
+
     /// Each of `kits`' families, in order.
     fn each(kits: Vec<Box<dyn KitFactory>>) -> BunsenResult<Vec<Self>> {
         kits.iter().map(|kit| Self::of(kit.as_ref())).collect()
@@ -226,16 +237,11 @@ impl Family {
 /// As a family's default factory, if two of its providers share a name.
 pub fn kinds() -> BunsenResult<Vec<Kind>> {
     let lm_families = |runs: fn(LmFamily) -> bool| -> BunsenResult<Vec<Family>> {
-        let mut families = Vec::new();
-        for kit in lm_kit_factories()? {
-            if LmFamily::ALL
-                .into_iter()
-                .any(|f| f.kit() == kit.kit() && runs(f))
-            {
-                families.push(Family::of(kit.as_ref())?);
-            }
-        }
-        Ok(families)
+        LmFamily::ALL
+            .into_iter()
+            .filter(|&f| runs(f))
+            .map(Family::of_lm)
+            .collect()
     };
     let dense = |kits: Vec<Box<dyn DensePredictorKitFactory>>| -> BunsenResult<Vec<Family>> {
         kits.iter().map(|kit| Family::of(kit.as_ref())).collect()

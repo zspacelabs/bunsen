@@ -24,33 +24,11 @@ use bunsen::{
     kits::{
         language::generation::{
             driver::DynCachedLm,
-            gemma::pretrained::{
-                DEFAULT_GEMMA_MODEL,
-                GEMMA_KIT,
-            },
-            llama::pretrained::{
-                DEFAULT_LLAMA_MODEL,
-                LLAMA_KIT,
-            },
-            nanochat::pretrained::{
-                DEFAULT_NANOCHAT_MODEL,
-                NANOCHAT_KIT,
-            },
-            olmo::pretrained::{
-                DEFAULT_OLMOE_MODEL,
-                OLMO_KIT,
-            },
             pretrained::{
+                LmFamilySpec,
                 LmKitFactory,
+                lm_families,
                 lm_kit_factories,
-            },
-            qwen3::pretrained::{
-                DEFAULT_QWEN3_MODEL,
-                QWEN3_KIT,
-            },
-            qwen3_5::pretrained::{
-                DEFAULT_QWEN3_5_MODEL,
-                QWEN3_5_KIT,
             },
         },
         support::{
@@ -70,9 +48,14 @@ use crate::language::chat::{
     template_chat_parts,
 };
 
-/// A language model family: one kit of bunsen's table, or the `OLMo` kit's
-/// two entries (Olmicro's base models and `OLMoE`). Chat runs every family;
-/// generate, those that continue text ([`generates`](Self::generates)).
+/// A language model family, as `--family` names it: one of bunsen's
+/// [`lm_families`] ([`spec`](Self::spec)), a set of the catalog's family
+/// groups, its checkpoints loaded by whichever kits of bunsen's table build
+/// them ([`kits`](Self::kits)). Chat runs every family; generate, those that
+/// continue text ([`generates`](Self::generates)).
+///
+/// The table's `mllama` family (Llama 3.2 Vision) has no value here: no
+/// entry of bunsen's table loads its rows.
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LmFamily {
     /// Qwen's Qwen3.
@@ -126,55 +109,62 @@ impl LmFamily {
         }
     }
 
-    /// The family's kit, as its table entries name it.
-    pub fn kit(self) -> &'static str {
-        match self {
-            LmFamily::Qwen3 => QWEN3_KIT,
-            LmFamily::Qwen3_5 => QWEN3_5_KIT,
-            LmFamily::Gemma => GEMMA_KIT,
-            LmFamily::Llama => LLAMA_KIT,
-            LmFamily::NanoChat => NANOCHAT_KIT,
-            LmFamily::Olmo => OLMO_KIT,
-        }
+    /// The family's entry in bunsen's [`lm_families`]: its family groups and
+    /// its defaults.
+    ///
+    /// # Panics
+    /// When the table has no family of [`name`](Self::name): a bunsen-tool
+    /// bug, which its tests rule out.
+    pub fn spec(self) -> &'static LmFamilySpec {
+        lm_families()
+            .iter()
+            .find(|spec| spec.name == self.name())
+            .unwrap_or_else(|| panic!("no language model family `{}`", self.name()))
     }
 
     /// The checkpoint chat runs when `--model` is not given: a chat model.
     pub fn default_model(self) -> &'static str {
-        match self {
-            LmFamily::Qwen3 => DEFAULT_QWEN3_MODEL,
-            LmFamily::Qwen3_5 => DEFAULT_QWEN3_5_MODEL,
-            LmFamily::Gemma => DEFAULT_GEMMA_MODEL,
-            LmFamily::Llama => DEFAULT_LLAMA_MODEL,
-            LmFamily::NanoChat => DEFAULT_NANOCHAT_MODEL,
-            LmFamily::Olmo => DEFAULT_OLMOE_MODEL,
-        }
+        self.spec().chat_default
+    }
+
+    /// The checkpoint generate runs when `--model` is not given; `None` for
+    /// a family that does not continue text.
+    pub fn generate_default(self) -> Option<&'static str> {
+        self.spec().generate_default
     }
 
     /// Whether `generate` continues text with the family's checkpoints:
     /// every family's but nanochat's, whose checkpoints are chat models.
     pub fn generates(self) -> bool {
-        self != LmFamily::NanoChat
+        self.spec().generates()
     }
 
-    /// The family's entries in the table ([`lm_kit_factories`]).
+    /// The entries of bunsen's table ([`lm_kit_factories`]) that serve the
+    /// family: each that lists a row the family selects.
     ///
     /// # Errors
-    /// When a kit's factory doesn't build.
+    /// When a kit's factory or its rows don't build.
     pub fn kits(self) -> BunsenResult<Vec<Box<dyn LmKitFactory>>> {
-        Ok(lm_kit_factories()?
-            .into_iter()
-            .filter(|kit| kit.kit() == self.kit())
-            .collect())
+        let spec = self.spec();
+        let mut kits = Vec::new();
+        for kit in lm_kit_factories()? {
+            if kit.rows()?.iter().any(|(_, row)| spec.selects(row)) {
+                kits.push(kit);
+            }
+        }
+        Ok(kits)
     }
 
-    /// The family's checkpoints by name: each entry's rows, by id.
+    /// The family's checkpoints by name: the rows of its
+    /// [`kits`](Self::kits) it selects, by id.
     ///
     /// # Errors
     /// As [`kits`](Self::kits) and each entry's rows.
     pub fn rows(self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
+        let spec = self.spec();
         let mut rows = Vec::new();
         for kit in self.kits()? {
-            rows.extend(kit.rows()?);
+            rows.extend(kit.rows()?.into_iter().filter(|(_, row)| spec.selects(row)));
         }
         Ok(rows)
     }
@@ -297,6 +287,7 @@ mod tests {
         gemma::pretrained::default_gemma_factory,
         llama::pretrained::default_llama_factory,
         olmo::pretrained::{
+            DEFAULT_OLMOE_MODEL,
             default_olmicro_factory,
             default_olmoe_factory,
         },
@@ -347,5 +338,42 @@ mod tests {
         let err =
             require_template(&gemma, "gemma-2b{generation: {chat_template: null}}").unwrap_err();
         assert!(err.to_string().contains("no chat template"), "{err}");
+    }
+
+    /// Every family is one of bunsen's [`lm_families`], and every one of
+    /// those but `mllama`, which no entry of the table loads, is a family;
+    /// the families' kits are the table's entries, each one family's, and a
+    /// family's rows are its kits' rows.
+    #[test]
+    fn test_the_families_are_the_tables() {
+        let names: Vec<&str> = LmFamily::ALL.iter().map(|f| f.spec().name).collect();
+        let table: Vec<&str> = lm_families().iter().map(|f| f.name).collect();
+        assert_eq!(table, [&names[..], &["mllama"]].concat());
+        for family in LmFamily::ALL {
+            assert_eq!(LmFamily::from_name(family.name()), Some(family));
+        }
+        let mut served = Vec::new();
+        for family in LmFamily::ALL {
+            let kits = family.kits().unwrap();
+            assert!(!kits.is_empty(), "{}", family.name());
+            let mut kit_rows = Vec::new();
+            for kit in &kits {
+                served.push(kit.default_model());
+                kit_rows.extend(kit.rows().unwrap().into_iter().map(|(id, _)| id));
+            }
+            let rows: Vec<String> = family
+                .rows()
+                .unwrap()
+                .into_iter()
+                .map(|(id, _)| id)
+                .collect();
+            assert_eq!(rows, kit_rows, "{}", family.name());
+        }
+        let entries: Vec<&str> = lm_kit_factories()
+            .unwrap()
+            .iter()
+            .map(|kit| kit.default_model())
+            .collect();
+        assert_eq!(served, entries);
     }
 }

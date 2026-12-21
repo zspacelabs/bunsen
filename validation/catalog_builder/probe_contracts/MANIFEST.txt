@@ -23,6 +23,7 @@ yolo.yml kits
 depth-anything.yml kits
 gemma.yml kits
 llama.yml kits
+mllama.yml kits
 nanochat.yml kits
 olmo.yml kits
 qwen3.yml kits
