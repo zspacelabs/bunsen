@@ -1,14 +1,14 @@
-//! The Llama, Qwen3 and `OLMoE` contracts, each mapped onto
+//! The Qwen3 and `OLMoE` contracts, each mapped onto
 //! [`AttentionLmContractConfig`] field by field, build the same model.
 //!
-//! Over every committed `config.json` of the three layouts
-//! (`testdata/llama/`, `testdata/qwen3/`, the `OLMoE` toys in
-//! `testdata/olmo/`), read through each layout's own reader, the layout's
-//! contract and its mapping lower to the same [`LmDecoderStructureConfig`]
-//! (as JSON). The one declared inert difference is the width of an `OLMoE`'s
-//! QK-norm config, which the attention sizes to its placement's width
-//! whatever the config says. A uniform stack and a patterned one lower to
-//! the same layer list, so the stack's shape is not compared.
+//! Over every committed `config.json` of the two layouts
+//! (`testdata/qwen3/`, the `OLMoE` toys in `testdata/olmo/`), read through
+//! each layout's own reader, the layout's contract and its mapping lower to
+//! the same [`LmDecoderStructureConfig`] (as JSON). The one declared inert
+//! difference is the width of an `OLMoE`'s QK-norm config, which the
+//! attention sizes to its placement's width whatever the config says. A
+//! uniform stack and a patterned one lower to the same layer list, so the
+//! stack's shape is not compared.
 //!
 //! Each toy checkpoint, loaded by its layout's loader and loaded into the
 //! model the mapping builds under the same rekey, gives bit-identical logits
@@ -40,10 +40,6 @@ use crate::{
         tensor::Widening,
     },
     kits::language::generation::{
-        llama::{
-            LlamaContractConfig,
-            interop::transformers::llama_config_from_path,
-        },
         olmo::{
             OlmoeContractConfig,
             interop::transformers::olmoe_config_from_path,
@@ -58,47 +54,6 @@ use crate::{
         testdata,
     },
 };
-
-/// Llama's contract as the union: every field as it is, no QK-norm, no
-/// experts.
-fn from_llama(c: &LlamaContractConfig) -> AttentionLmContractConfig {
-    let LlamaContractConfig {
-        n_vocab,
-        d_model,
-        n_layers,
-        n_heads,
-        n_kv_heads,
-        head_dim,
-        d_ff,
-        rms_eps,
-        rope_theta,
-        rope_scaling,
-        tied_head,
-        softmax_widening,
-        logits_dtype,
-        rotary_direction,
-        kv_cache_pre_size,
-    } = c;
-    AttentionLmContractConfig::new(
-        *n_vocab,
-        *d_model,
-        *n_layers,
-        *n_heads,
-        *n_kv_heads,
-        *head_dim,
-        *d_ff,
-    )
-    .with_rms_eps(*rms_eps)
-    .with_rope_theta(*rope_theta)
-    .with_rope_scaling(*rope_scaling)
-    .with_tied_head(*tied_head)
-    .with_qk_norm(None)
-    .with_moe(None)
-    .with_softmax_widening(*softmax_widening)
-    .with_logits_dtype(*logits_dtype)
-    .with_rotary_direction(*rotary_direction)
-    .with_kv_cache_pre_size(*kv_cache_pre_size)
-}
 
 /// Qwen3's contract as the union: every field as it is, its QK-norm
 /// placement always on.
@@ -242,20 +197,6 @@ fn label(path: &Path) -> String {
     path.file_name().unwrap().to_string_lossy().into_owned()
 }
 
-/// Every committed Llama `config.json` (14 checkpoints, 3 toys): the Llama
-/// contract and its mapping lower to the same structure.
-#[test]
-fn test_llama_configs_lower_alike() {
-    for path in configs("llama", "", 17) {
-        let old = llama_config_from_path(&path).unwrap_or_else(|e| panic!("{e:#}"));
-        assert_config_eq(
-            &label(&path),
-            &structure(&from_llama(&old)),
-            &structure(&old),
-        );
-    }
-}
-
 /// Every committed Qwen3 `config.json` (21 checkpoints, 4 toys): the Qwen3
 /// contract and its mapping lower to the same structure.
 #[test]
@@ -293,22 +234,6 @@ fn test_olmoe_configs_lower_alike() {
 /// structure.
 #[test]
 fn test_non_default_contracts_lower_alike() {
-    let llama = LlamaContractConfig::new(40, 12, 2, 3, 1, 6, 20)
-        .with_rms_eps(1e-5)
-        .with_rope_theta(500.0)
-        .with_rope_scaling(RopeScaling::NtkByParts {
-            factor: 8.0,
-            low_freq_factor: 1.0,
-            high_freq_factor: 4.0,
-            original_context: 64,
-        })
-        .with_tied_head(true)
-        .with_softmax_widening(Widening::NONE)
-        .with_logits_dtype(None)
-        .with_rotary_direction(RotaryDirection::Reverse)
-        .with_kv_cache_pre_size(64);
-    assert_config_eq("llama", &structure(&from_llama(&llama)), &structure(&llama));
-
     let qwen3 = Qwen3ContractConfig::new(40, 12, 4, 3, 1, 6, 20)
         .with_rms_eps(1e-5)
         .with_rope_theta(500.0)
@@ -358,7 +283,6 @@ mod logits {
         burner::module::ModuleInit,
         kits::{
             language::generation::{
-                llama::pretrained::LlamaConstructConfig,
                 olmo::pretrained::OlmoeConstructConfig,
                 qwen3::pretrained::Qwen3ConstructConfig,
             },
@@ -408,15 +332,6 @@ mod logits {
                 .into_data()
         };
         assert_eq!(logits(&model), logits(&toy.model), "{name}");
-    }
-
-    /// The Llama toys.
-    #[test]
-    #[serial]
-    fn test_llama_toys() {
-        for name in ["toy", "toy_llama3", "toy_yarn"] {
-            assert_same_logits::<LlamaConstructConfig>("llama", name, from_llama);
-        }
     }
 
     /// The Qwen3 toys.

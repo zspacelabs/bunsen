@@ -6,10 +6,8 @@ use crate::{
     errors::BunsenResult,
     kits::{
         language::generation::{
-            llama::{
-                LlamaContractConfig,
-                interop::transformers::llama_config_section,
-            },
+            attention_lm::AttentionLmContractConfig,
+            llama::interop::transformers::llama_config_section,
             mllama::{
                 blocks::{
                     MllamaConfig,
@@ -66,13 +64,13 @@ pub fn mllama_config(t: &TransformersConfigJson) -> BunsenResult<MllamaConfig> {
     ))
 }
 
-/// The text decoder of a `transformers` Mllama config's `text_config`, as a
-/// [`LlamaContractConfig`]: [`llama_config_section`] of a `model_type`
-/// `mllama_text_model` section.
+/// The text decoder of a `transformers` Mllama config's `text_config`, as
+/// an [`AttentionLmContractConfig`]: [`llama_config_section`] of a
+/// `model_type` `mllama_text_model` section.
 ///
 /// # Errors
 /// As [`llama_config_section`].
-pub fn mllama_text_config(t: &TransformersConfigJson) -> BunsenResult<LlamaContractConfig> {
+pub fn mllama_text_config(t: &TransformersConfigJson) -> BunsenResult<AttentionLmContractConfig> {
     llama_config_section(t, "mllama_text_model")
 }
 

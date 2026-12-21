@@ -311,7 +311,7 @@ mod tests {
         burner::module::ModuleInit,
         kits::{
             language::generation::{
-                llama::LlamaContractConfig,
+                attention_lm::AttentionLmContractConfig,
                 mllama::blocks::{
                     MllamaConfig,
                     MllamaVisionConfig,
@@ -331,7 +331,7 @@ mod tests {
     fn model(device: &Device) -> Mllama {
         MllamaConfig::new(
             MllamaVisionConfig::new(16, 2, 32, 4, 2, 28, 14, vec![1, 3]),
-            LlamaContractConfig::new(64, 24, 5, 4, 2, 6, 48),
+            AttentionLmContractConfig::new(64, 24, 5, 4, 2, 6, 48),
             vec![1, 3],
             IMAGE as usize,
         )

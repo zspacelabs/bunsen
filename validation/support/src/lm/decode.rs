@@ -134,7 +134,7 @@ pub fn decode_through_kv_cache(
 mod tests {
     use bunsen::{
         kits::language::generation::{
-            llama::LlamaContractConfig,
+            attention_lm::AttentionLmContractConfig,
             nanochat::{
                 NanoChatGpt,
                 NanoChatGptContractConfig,
@@ -156,7 +156,8 @@ mod tests {
     #[serial]
     fn test_the_two_decodes_are_the_forward() {
         let device = cpu_device();
-        let model: LmDecoderModel = LlamaContractConfig::new(40, 12, 2, 3, 1, 6, 20).init(&device);
+        let model: LmDecoderModel =
+            AttentionLmContractConfig::new(40, 12, 2, 3, 1, 6, 20).init(&device);
         let ids: Vec<i64> = PROMPT.iter().chain(&FED).copied().collect();
         let r_emb = model.rotary(ids.len(), &device);
         let hidden = model.forward_hidden(model.embed(token_ids(&ids, &device)), &r_emb, None);
