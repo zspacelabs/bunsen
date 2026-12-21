@@ -7,6 +7,10 @@
 //! model, with its configs and, where it trains on a public corpus, a table
 //! of that corpus as a [`data::datasets`](crate::data::datasets) shard set.
 //!
+//! - [`attention_lm`]: the softmax-attention decoder line's one contract,
+//!   [`AttentionLmContractConfig`](attention_lm::AttentionLmContractConfig):
+//!   `transformers`' `LlamaConfig` with the query/key norm and the experts as
+//!   policy.
 //! - [`gemma`]: Google's Gemma, generations 1 to 3 (their text models).
 //! - [`llama`]: Meta's Llama decoder, Llama 2 to 3.2 (their text models).
 //! - [`mllama`]: Meta's Llama 3.2 Vision: a vision encoder whose image tokens a
@@ -36,6 +40,7 @@
 //! `Learner`, and bunsen's optimizer groups) around
 //! [`NanoChatGpt`](nanochat::NanoChatGpt).
 
+pub mod attention_lm;
 pub mod driver;
 pub mod gemma;
 pub mod llama;

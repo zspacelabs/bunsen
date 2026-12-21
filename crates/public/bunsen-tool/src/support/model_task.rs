@@ -393,6 +393,12 @@ mod tests {
     use clap::Parser;
 
     use super::*;
+    #[cfg(feature = "speech")]
+    use crate::speech::{
+        diarize::SpeechDiarizeTask,
+        speak::SpeechSpeakTask,
+        transcribe::SpeechTranscribeTask,
+    };
     use crate::{
         images::{
             ImageTask,
@@ -407,11 +413,6 @@ mod tests {
             chat::LanguageChatTask,
             decide::LanguageDecideTask,
             generate::LanguageGenerateTask,
-        },
-        speech::{
-            diarize::SpeechDiarizeTask,
-            speak::SpeechSpeakTask,
-            transcribe::SpeechTranscribeTask,
         },
         support::testing::choose_args,
         video::VideoDepthTask,
@@ -459,6 +460,7 @@ mod tests {
                 .render_long_help()
                 .to_string()
         ));
+        #[cfg(feature = "speech")]
         assert!(!help(
             ListOf::<SpeechDiarizeTask>::command_for_help()
                 .render_long_help()
@@ -485,10 +487,13 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(error.contains("do not continue text"), "{error}");
-        let sections = SpeechDiarizeTask::sections(None).unwrap();
-        assert_eq!(sections.len(), 1);
-        assert_eq!(sections[0].title, "sortformer");
-        assert!(!sections[0].rows.is_empty());
+        #[cfg(feature = "speech")]
+        {
+            let sections = SpeechDiarizeTask::sections(None).unwrap();
+            assert_eq!(sections.len(), 1);
+            assert_eq!(sections[0].title, "sortformer");
+            assert!(!sections[0].rows.is_empty());
+        }
         let olmo = LanguageGenerateTask::sections(Some(LmFamily::Olmo)).unwrap();
         assert_eq!(
             olmo[0].default,
@@ -556,9 +561,12 @@ mod tests {
         check::<LanguageChatTask>(true);
         check::<LanguageGenerateTask>(true);
         check::<LanguageDecideTask>(true);
-        check::<SpeechSpeakTask>(true);
-        check::<SpeechDiarizeTask>(true);
-        check::<SpeechTranscribeTask>(false);
+        #[cfg(feature = "speech")]
+        {
+            check::<SpeechSpeakTask>(true);
+            check::<SpeechDiarizeTask>(true);
+            check::<SpeechTranscribeTask>(false);
+        }
         check::<ImagesClassifyTask>(true);
         check::<ImagesEmbedTask>(true);
         check::<ImagesDetectTask>(true);
