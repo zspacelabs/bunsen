@@ -498,7 +498,7 @@ cites = ["qwen2026qwen35", "qwen2025next"]
 items = [
     "bunsen::kits::language::generation::qwen3_5",
     "bunsen::kits::language::generation::hybrid_lm::HybridLmContractConfig",
-    "bunsen::kits::language::generation::qwen3_5::interop::transformers::qwen3_5_config",
+    "bunsen::kits::language::generation::hybrid_lm::interop::transformers::qwen3_5_config",
 ]
 
 [olmicro]
@@ -507,7 +507,7 @@ cites = ["samaga2026olmicro"]
 items = [
     "bunsen::kits::language::generation::olmo",
     "bunsen::kits::language::generation::hybrid_lm::HybridLmContractConfig",
-    "bunsen::kits::language::generation::olmo::interop::transformers::olmicro_config",
+    "bunsen::kits::language::generation::hybrid_lm::interop::transformers::olmicro_config",
 ]
 
 [olmoe]

@@ -10,9 +10,9 @@ use crate::{
     burner::module::Rekey,
     errors::BunsenResult,
     kits::{
-        language::generation::{
-            hybrid_lm::HybridLmContractConfig,
-            qwen3_5::interop::transformers::{
+        language::generation::hybrid_lm::{
+            HybridLmContractConfig,
+            interop::transformers::{
                 qwen3_5_config,
                 qwen3_5_rekey,
             },

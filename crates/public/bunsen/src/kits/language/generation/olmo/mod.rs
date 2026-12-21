@@ -15,9 +15,12 @@
 //! with Olmicro's policy, builds it as an
 //! [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel).
 //!
-//! - [`interop::transformers::olmicro_config`]: the contract, with Olmicro's
-//!   policy stated, read from a `config.json`; [`pretrained`]'s builds read
-//!   theirs so.
+//! - [`olmicro_config`](crate::kits::language::generation::hybrid_lm::interop::transformers::olmicro_config):
+//!   the contract, with Olmicro's policy stated, read from a `config.json`;
+//!   [`pretrained`]'s builds read theirs so. The state-dict names are
+//!   [`olmicro_rekey`](crate::kits::language::generation::hybrid_lm::interop::transformers::olmicro_rekey)'s,
+//!   its separate query, key and value projections and convolutions joined at
+//!   load.
 //! - Decoding: the model, with its linear-attention layers, is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's
@@ -30,14 +33,9 @@
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
 //!   `allenai/olmicro/olmicro-275m-base` the default, their other branches as
 //!   revisions, and the factory that loads one.
-//! - [`interop`]: its checkpoints' ecosystem, [`interop::transformers`]: a
-//!   `transformers` Olmicro's `config.json` and state-dict names, its separate
-//!   query, key and value projections and convolutions joined at load.
 //!
 //! A tokenizer is not part of the kit; the searches are
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
-
-pub mod interop;
 
 pub mod pretrained;
 #[cfg(feature = "store")]
