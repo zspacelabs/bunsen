@@ -21,13 +21,6 @@ use crate::{
     },
 };
 
-/// The bunsen-tool features `video depth live` needs, each with whether this
-/// build has it: `ffmpeg` (the camera) and `preview` (the window).
-pub const VIDEO_DEPTH_LIVE_FEATURES: [(&str, bool); 2] = [
-    ("ffmpeg", cfg!(feature = "ffmpeg")),
-    ("preview", cfg!(feature = "preview")),
-];
-
 /// Shows a camera's depth as it captures, with Video Depth Anything.
 ///
 /// The camera is read by the `ffmpeg` on the PATH; a thread keeps only its
@@ -40,7 +33,7 @@ pub const VIDEO_DEPTH_LIVE_FEATURES: [(&str, bool); 2] = [
 /// the depth alone (`--view depth`) or beside the frame (`--view dual`), in
 /// colour, near bright and warm, far dark and cool, over the frame's own
 /// range. Closing the window, Esc, or Ctrl-C stops it. Needs a build with
-/// the `ffmpeg` and `preview` features.
+/// the `video` feature.
 #[derive(clap::Args, Debug)]
 #[command(after_long_help = run_model_help(<VideoDepthTask as ModelTask>::EXAMPLES))]
 pub struct VideoDepthLiveCommand {
@@ -138,8 +131,7 @@ impl VideoDepthLiveCommand {
     /// # Errors
     /// - [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported)/
     ///   [`User`](bunsen::errors::BunsenBlame::User) in a build without the
-    ///   `ffmpeg` or `preview` feature, naming the ones missing, with the help
-    ///   to build with them;
+    ///   `video` feature, with the help to build with it;
     /// - [`VideoDepthMode::try_frame_chunk`]'s: `--frame-chunk` with `--mode
     ///   streaming`;
     /// - [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/
@@ -149,25 +141,12 @@ impl VideoDepthLiveCommand {
         &self,
         default_camera: Option<&str>,
     ) -> BunsenResult<VideoDepthLiveSettings> {
-        let missing: Vec<&str> = VIDEO_DEPTH_LIVE_FEATURES
-            .iter()
-            .filter(|(_, built)| !built)
-            .map(|(feature, _)| *feature)
-            .collect();
-        if !missing.is_empty() {
-            return Err(BunsenError::unsupported(format!(
-                "`video depth live` needs bunsen-tool's `ffmpeg` and `preview` features; this \
-                 build lacks {}",
-                missing
-                    .iter()
-                    .map(|f| format!("`{f}`"))
-                    .collect::<Vec<_>>()
-                    .join(" and ")
-            ))
-            .with_blame(BunsenBlame::User)
-            .with_help(
-                "build with them: `cargo install bunsen-tool --features wgpu,ffmpeg,preview`",
+        if !cfg!(feature = "video") {
+            return Err(BunsenError::unsupported(
+                "`video depth live` needs bunsen-tool's `video` feature, which this build lacks",
             )
+            .with_blame(BunsenBlame::User)
+            .with_help("build with it: `cargo install bunsen-tool --features wgpu,video`")
             .with_help("`video depth run` runs on a video's frames, saved"));
         }
         let frame_chunk = self.mode.try_frame_chunk(self.frame_chunk)?;
@@ -186,13 +165,13 @@ impl VideoDepthLiveCommand {
         })
     }
 
-    /// The platform's default camera, in a build with `ffmpeg`.
+    /// The platform's default camera, in a build with `video`.
     fn default_camera() -> Option<&'static str> {
-        #[cfg(feature = "ffmpeg")]
+        #[cfg(feature = "video")]
         {
             bunsen::kits::images::support::frames::FfmpegCameraConfig::default_device()
         }
-        #[cfg(not(feature = "ffmpeg"))]
+        #[cfg(not(feature = "video"))]
         {
             None
         }
@@ -213,8 +192,8 @@ impl VideoDepthLiveCommand {
         self.try_run_live(run, &settings)
     }
 
-    /// The live run, in a build with `ffmpeg` and `preview`.
-    #[cfg(all(feature = "ffmpeg", feature = "preview"))]
+    /// The live run, in a build with `video`.
+    #[cfg(feature = "video")]
     fn try_run_live(
         &self,
         run: ImagesRun,
@@ -319,16 +298,16 @@ impl VideoDepthLiveCommand {
         Ok(())
     }
 
-    /// The live run, refused: a build without `ffmpeg` or `preview`
+    /// The live run, refused: a build without `video`
     /// ([`try_settings`](Self::try_settings) refuses it first).
-    #[cfg(not(all(feature = "ffmpeg", feature = "preview")))]
+    #[cfg(not(feature = "video"))]
     fn try_run_live(
         &self,
         _run: ImagesRun,
         _settings: &VideoDepthLiveSettings,
     ) -> BunsenResult<()> {
         Err(BunsenError::invariant(
-            "`video depth live` ran in a build without its features",
+            "`video depth live` ran in a build without `video`",
         ))
     }
 }
@@ -414,10 +393,10 @@ mod tests {
         }
     }
 
-    /// In a build with both features, the settings: the camera named or the
+    /// In a build with `video`, the settings: the camera named or the
     /// platform's; the frame chunk windowed mode's, streaming refusing one;
     /// no camera at all refused.
-    #[cfg(all(feature = "ffmpeg", feature = "preview"))]
+    #[cfg(feature = "video")]
     #[test]
     fn test_settings() {
         let settings = parse(&[])
@@ -455,22 +434,16 @@ mod tests {
         }
     }
 
-    /// In a build without `ffmpeg` or `preview`, every run is refused before
-    /// any other check, naming the features missing and how to build with
-    /// them.
-    #[cfg(not(all(feature = "ffmpeg", feature = "preview")))]
+    /// In a build without `video`, every run is refused before any other
+    /// check, naming the feature and how to build with it.
+    #[cfg(not(feature = "video"))]
     #[test]
-    fn test_refused_without_its_features() {
-        let missing: Vec<String> = VIDEO_DEPTH_LIVE_FEATURES
-            .iter()
-            .filter(|(_, built)| !built)
-            .map(|(f, _)| format!("`{f}`"))
-            .collect();
+    fn test_refused_without_video() {
         for args in [&[][..], &["--frame-chunk", "2"]] {
             ErrorMatcher::unsupported()
                 .blame(BunsenBlame::User)
-                .message_contains(&format!("this build lacks {}", missing.join(" and ")))
-                .report_contains("--features wgpu,ffmpeg,preview")
+                .message_contains("needs bunsen-tool's `video` feature")
+                .report_contains("--features wgpu,video")
                 .assert_err(&parse(args).unwrap().try_settings(Some("/dev/video0")));
         }
     }

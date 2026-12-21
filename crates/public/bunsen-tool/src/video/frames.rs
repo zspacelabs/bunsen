@@ -8,7 +8,7 @@ use std::{
     },
 };
 
-#[cfg(feature = "ffmpeg")]
+#[cfg(feature = "video")]
 use bunsen::kits::images::support::frames::FfmpegFrames;
 use bunsen::{
     errors::{
@@ -24,7 +24,7 @@ use bunsen::{
     },
 };
 
-/// The extensions a run takes for a video file's: with the `ffmpeg` feature,
+/// The extensions a run takes for a video file's: with the `video` feature,
 /// a file of one of them is decoded by `ffmpeg`; without it, refused with the
 /// help to build with it.
 pub const VIDEO_FILE_EXTENSIONS: &[&str] = &[
@@ -102,18 +102,18 @@ impl VideoFrameOrigin {
 }
 
 /// A video run's frames from its `inputs`: one video file, decoded by
-/// `ffmpeg` (with the `ffmpeg` feature); or image files, as
+/// `ffmpeg` (with the `video` feature); or image files, as
 /// [`try_frame_files`] reads them.
 ///
 /// # Errors
-/// - with the `ffmpeg` feature,
+/// - with the `video` feature,
 ///   [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/
 ///   [`User`](bunsen::errors::BunsenBlame::User) for a video file beside other
 ///   inputs, and `FfmpegFrames::try_open_file`'s (no `ffmpeg` on the `PATH`, a
 ///   file it reads no video from);
 /// - [`try_frame_files`]', which refuses a video file without the feature.
 pub fn try_frame_input(inputs: &[PathBuf]) -> BunsenResult<VideoFrameInput> {
-    #[cfg(feature = "ffmpeg")]
+    #[cfg(feature = "video")]
     if let Some(video) = inputs.iter().find(|p| is_video_file(p)) {
         if inputs.len() > 1 {
             return Err(BunsenError::constraint(format!(
@@ -141,8 +141,8 @@ pub fn try_frame_input(inputs: &[PathBuf]) -> BunsenResult<VideoFrameInput> {
 /// # Errors
 /// - [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported)/
 ///   [`User`](bunsen::errors::BunsenBlame::User) for a video file
-///   ([`is_video_file`]; [`try_frame_input`] decodes one with the `ffmpeg`
-///   feature), with the help to build with the `ffmpeg` feature or to extract
+///   ([`is_video_file`]; [`try_frame_input`] decodes one with the `video`
+///   feature), with the help to build with the `video` feature or to extract
 ///   its frames;
 /// - [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/
 ///   [`User`](bunsen::errors::BunsenBlame::User) for no input, or a directory
@@ -157,7 +157,7 @@ pub fn try_frame_files(inputs: &[PathBuf]) -> BunsenResult<ImageFileFrames> {
             video.display()
         ))
         .with_blame(BunsenBlame::User)
-        .with_help("a video file is read with bunsen-tool's `ffmpeg` feature")
+        .with_help("a video file is read with bunsen-tool's `video` feature")
         .with_help(format!(
             "or extract its frames to a directory, and run on that: `ffmpeg -i {} frames/%05d.png`",
             video.display()
@@ -270,7 +270,7 @@ mod tests {
 
     /// No input, an empty directory, a directory beside other inputs, and a
     /// missing file are refused; a video file is refused, naming the
-    /// `ffmpeg` feature, whatever its extension's case.
+    /// `video` feature, whatever its extension's case.
     #[test]
     fn test_frame_files_refusals() {
         let tmp = tempfile::tempdir().unwrap();
@@ -293,7 +293,7 @@ mod tests {
             ErrorMatcher::unsupported()
                 .blame(BunsenBlame::User)
                 .message_contains(&format!("{clip} is a video file"))
-                .report_contains("`ffmpeg` feature")
+                .report_contains("`video` feature")
                 .assert_err(&try_frame_files(&[PathBuf::from(clip)]));
         }
         assert!(!is_video_file(&frame));
@@ -315,9 +315,9 @@ mod tests {
         ErrorMatcher::invariant().assert_err(&input.origin.try_frame(2));
     }
 
-    /// Without the `ffmpeg` feature, a video file is refused, naming the
+    /// Without the `video` feature, a video file is refused, naming the
     /// feature and how to extract its frames.
-    #[cfg(not(feature = "ffmpeg"))]
+    #[cfg(not(feature = "video"))]
     #[test]
     fn test_frame_input_refuses_a_video_without_ffmpeg() {
         let clip = bunsen_test_images::CALLE_MORELOS.path();
@@ -325,16 +325,16 @@ mod tests {
         ErrorMatcher::unsupported()
             .blame(BunsenBlame::User)
             .message_contains("calle_morelos.webm is a video file")
-            .report_contains("`ffmpeg` feature")
+            .report_contains("`video` feature")
             .report_contains("frames/%05d.png")
             .assert_err(&refusal);
     }
 
-    /// With the `ffmpeg` feature, a video file is decoded: the committed
+    /// With the `video` feature, a video file is decoded: the committed
     /// clip's 50 frames at its rate, its origin the file. It is a run's only
     /// input; one that is not there is `Absent`. Skipped, saying so, without
     /// an `ffmpeg` on the PATH.
-    #[cfg(feature = "ffmpeg")]
+    #[cfg(feature = "video")]
     #[test]
     fn test_frame_input_decodes_a_video_with_ffmpeg() {
         let tmp = tempfile::tempdir().unwrap();

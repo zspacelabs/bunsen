@@ -637,7 +637,7 @@ fn test_live_run_camera_error() {
 /// its end: each picture the clip's frame and its depth, side by side;
 /// every frame sampled shown. Skipped, saying so, without an `ffmpeg` on the
 /// PATH.
-#[cfg(feature = "ffmpeg")]
+#[cfg(feature = "video")]
 #[test]
 fn test_live_run_over_the_clip_through_ffmpeg() {
     use bunsen::kits::images::support::frames::FfmpegFrames;

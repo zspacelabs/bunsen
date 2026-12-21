@@ -33,7 +33,7 @@ pub enum VideoDepthSubCommand {
     /// The camera's newest frame, a frame at a time (by default) or by
     /// windows (`--mode`), its depth in colour beside it (`--view dual`) or
     /// alone (`--view depth`). Closing the window, Esc, or Ctrl-C stops it.
-    /// Needs a build with the `ffmpeg` and `preview` features.
+    /// Needs a build with the `video` feature.
     Live(Box<VideoDepthLiveCommand>),
 }
 

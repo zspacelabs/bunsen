@@ -97,11 +97,11 @@ jobs:
           cache-executables: false
           pr-comment: false
           save-cache: ${{ github.ref == 'refs/heads/main' }}
-      # `ffmpeg`: bunsen's and bunsen-tool's video-file and camera frame
-      # sources, and `preview`: bunsen-tool's live preview window (`minifb`,
-      # which loads `libX11` at run time: no system package to build), which
-      # no default build has.
-      - run: cargo clippy --no-deps --features ffmpeg,preview -- -D warnings
+      # `ffmpeg`: bunsen's video-file and camera frame sources, and `video`:
+      # bunsen-tool's, with its live preview window (`minifb`, which loads
+      # `libX11` at run time: no system package to build), which no default
+      # build has.
+      - run: cargo clippy --no-deps --features ffmpeg,video -- -D warnings
       # External-format code in `bunsen::kits` lives in `interop` modules
       # (`crates/dev/source-checks`); any finding fails.
       - name: Interop layout
@@ -274,7 +274,7 @@ jobs:
       # An explicit list rather than `--all-features`: `cuda` pulls in an
       # LLVM-based compiler toolchain, and `metal` builds only on macOS.
       - name: Docs
-        run: cargo doc --no-deps --features indicatif,wgpu,vulkan,ffmpeg,preview
+        run: cargo doc --no-deps --features indicatif,wgpu,vulkan,ffmpeg,video
 
       # The step above documents the whole workspace, so Cargo unifies features
       # across members and a link can resolve there that breaks for one crate
@@ -300,7 +300,7 @@ jobs:
       # the workspace build unifies in. `ffmpeg`'s tests that run an `ffmpeg`
       # binary skip, saying so, on a runner without one on the PATH.
       - name: Build and Test
-        run: cargo test --features indicatif,ffmpeg,preview
+        run: cargo test --features indicatif,ffmpeg,video
         env:
           BURN_DEVICE: flex
 

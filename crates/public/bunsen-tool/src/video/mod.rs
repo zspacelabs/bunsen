@@ -4,20 +4,20 @@
 //! - [`VideoCommandGroup`], the commands `video <depth>`.
 //!   - `video depth run`: a video's frames to a depth map per frame
 //!     ([`VideoDepthCommandGroup`]).
-//!   - `video depth live`: a camera's depth, shown as it captures (features
-//!     `ffmpeg` and `preview`).
+//!   - `video depth live`: a camera's depth, shown as it captures (feature
+//!     `video`).
 //! - [`VideoDepthTask`]: `video depth`'s
 //!   [`ModelTask`](crate::support::ModelTask), over the depth kits, a video
 //!   depth model by default; [`VideoDepthMode`]: the driver it runs, windowed
 //!   or streaming.
 //! - [`try_frame_input`] and [`FrameOutputDir`]: a run's frames from its inputs
-//!   (a directory, image files, or with the `ffmpeg` feature a video file), and
+//!   (a directory, image files, or with the `video` feature a video file), and
 //!   the files it writes per frame.
 //! - A live run's parts: [`LiveFrameReader`], a thread that keeps a live
 //!   source's newest frame in a [`NewestFrameSlot`]; [`LiveDepthView`], the
 //!   picture of each frame's depth; [`LiveDepthRun`], the run's sampler,
 //!   processor and display, to a [`LiveDepthSink`], and its
-//!   [`LiveDepthReport`]; and with the `preview` feature `LiveDepthWindow`, the
+//!   [`LiveDepthReport`]; and with the `video` feature `LiveDepthWindow`, the
 //!   window it shows in.
 //! - A live run's pacing, each part apart from its thread, its time read from a
 //!   [`LiveClock`] or passed in:
@@ -44,7 +44,7 @@ mod live_frames;
 mod live_presentation;
 mod live_sampler;
 mod live_view;
-#[cfg(feature = "preview")]
+#[cfg(feature = "video")]
 mod live_window;
 mod live_window_time;
 pub mod testing;
@@ -66,7 +66,7 @@ pub use live_frames::*;
 pub use live_presentation::*;
 pub use live_sampler::*;
 pub use live_view::*;
-#[cfg(feature = "preview")]
+#[cfg(feature = "video")]
 pub use live_window::*;
 pub use live_window_time::*;
 pub use video_command_group::*;

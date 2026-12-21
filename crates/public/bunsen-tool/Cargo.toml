@@ -52,16 +52,13 @@ wgpu = ["bunsen-app/wgpu"]
 ## burn's fusion on the cube backends (`--features vulkan,fusion`), through
 ## bunsen's `fusion`; not `burn/fusion`, which fails to build beside a backend.
 fusion = ["bunsen-app/fusion"]
-## `video depth run` on a video file (`clip.mp4`), its frames decoded by an
-## `ffmpeg` binary on the `PATH` (bunsen's `ffmpeg`); without it, a video's
-## frames are read from image files. With `preview`, `video depth live`'s
-## camera.
-ffmpeg = ["bunsen/ffmpeg"]
-## A preview window (`minifb`: X11 on Linux, `libX11` loaded at run time,
-## through Xwayland in a Wayland session; Cocoa on macOS; Win32 on Windows),
-## and Ctrl-C as a clean stop: with `ffmpeg`, `video depth live` shows a
-## camera's depth as it captures.
-preview = ["dep:minifb", "dep:ctrlc"]
+## Video files and cameras, through an `ffmpeg` binary on the `PATH` (bunsen's
+## `ffmpeg`): `video depth run` on a video file (`clip.mp4`; without it, a
+## video's frames are read from image files), and `video depth live`, a
+## camera's depth as it captures, in a preview window (`minifb`: X11 on Linux,
+## `libX11` loaded at run time, through Xwayland in a Wayland session; Cocoa on
+## macOS; Win32 on Windows) with Ctrl-C as a clean stop.
+video = ["bunsen/ffmpeg", "dep:minifb", "dep:ctrlc"]
 
 [dependencies]
 burn = { workspace = true }

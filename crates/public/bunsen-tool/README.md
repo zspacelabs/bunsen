@@ -13,11 +13,18 @@ cargo install bunsen-tool --features wgpu     # or vulkan, metal, cuda; the CPU 
 bunsen-tool speech transcribe run recording.wav
 ```
 
-On Linux, the microphone and speaker commands link ALSA (`libasound2-dev`). The default features build every command;
-`--no-default-features --features speech` builds `speech` without audio devices, and `--no-default-features`
-alone builds the tool without `speech`. `--features ffmpeg` lets `video depth run` read a video file, through the
-`ffmpeg` on the `PATH`; `--features ffmpeg,preview` adds `video depth live`, a camera's depth in a preview window.
-`bunsen-tool devices` lists the backends a build has, and what each
+Builds by what they run:
+
+| Build | Runs |
+|-------|------|
+| default features | every command; `video depth run` reads its frames from image files, and `video depth live` is refused |
+| `--features video` | adds a video file as `video depth run`'s input and `video depth live`, a camera's depth in a preview window, through the `ffmpeg` on the `PATH` |
+| `--no-default-features --features speech` | `speech` without audio devices (no microphone or speaker) and without the `webhook` and `mqtt` publish targets |
+| `--no-default-features` | the tool without `speech` |
+| `--features wgpu`, `vulkan`, `metal` or `cuda` | adds that backend's devices; the CPU is always there |
+
+On Linux, the microphone and speaker commands link ALSA (`libasound2-dev`); the preview window loads `libX11` at run
+time, so building it needs no system package. `bunsen-tool devices` lists the backends a build has, and what each
 device does with each float dtype; `bunsen-tool devices --audio`, the microphones and speakers that `--input-device`
 and `--output-device` name.
 
@@ -3602,14 +3609,14 @@ keeps the depth consistent from frame to frame. The frames are a video file, a d
 order (a frame number zero-padded to one width, as `ffmpeg`'s `%05d` writes it), or image files in order; every frame
 is one size.
 
-A video file (`.mp4`, `.webm`, `.mkv`, `.mov` and the like) is a run's only input, read with the `ffmpeg` feature
-(`cargo install bunsen-tool --features wgpu,ffmpeg`): its first video stream, every frame, is decoded by the `ffmpeg` on
+A video file (`.mp4`, `.webm`, `.mkv`, `.mov` and the like) is a run's only input, read with the `video` feature
+(`cargo install bunsen-tool --features wgpu,video`): its first video stream, every frame, is decoded by the `ffmpeg` on
 the `PATH`, which the tool runs and reads frames from over a pipe. Nothing links against ffmpeg's libraries, and the
 tool never downloads an `ffmpeg`: install one (the system's `ffmpeg` package) first. A build without the feature
 refuses a video file; extract its frames first:
 
 ```sh
-bunsen-tool video depth run clip.mp4                       # with the `ffmpeg` feature
+bunsen-tool video depth run clip.mp4                       # with the `video` feature
 ffmpeg -i clip.mp4 frames/%05d.png                         # without it
 bunsen-tool video depth run frames/
 bunsen-tool video depth run --mode streaming --maps png16,color --map-dir depth/ frames/
@@ -3633,9 +3640,8 @@ model, the `kind` and any `unit`) and `frame_00000.depth.color.png` (`color`). T
 
 ### video depth live: a camera's depth, as it captures
 
-`video depth live` shows a camera's depth in a window as the camera captures, with the `ffmpeg` and `preview` features
-(`cargo install bunsen-tool --features wgpu,ffmpeg,preview`); a build without either refuses it, naming the ones it
-lacks. The camera is read by the `ffmpeg` on the `PATH` (`v4l2` on Linux; `avfoundation` on macOS and `dshow` on
+`video depth live` shows a camera's depth in a window as the camera captures, with the `video` feature
+(`cargo install bunsen-tool --features wgpu,video`); a build without it refuses it. The camera is read by the `ffmpeg` on the `PATH` (`v4l2` on Linux; `avfoundation` on macOS and `dshow` on
 Windows, untested), the window is `minifb`'s (X11 on Linux, through Xwayland in a Wayland session; `libX11` is loaded
 at run time).
 
