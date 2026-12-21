@@ -761,14 +761,7 @@ impl<'a> ShapeContract<'a> {
         let selected: [isize; K] =
             self._loc_try_select(shape, &selection, key_index.as_mut_slice())?;
 
-        let result: [usize; K] = selected
-            .into_iter()
-            .map(|v| v as usize)
-            .collect::<Vec<usize>>()
-            .try_into()
-            .unwrap();
-
-        Ok(result)
+        Ok(selected.map(|v| v as usize))
     }
 
     /// Converts unpack keys to their positions in [`index`](Self::index).
