@@ -363,10 +363,11 @@ mod tests {
 
     use super::*;
     use crate::{
+        blocks::transformers::attention::csa::QkNormPlacement,
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
         kits::{
-            language::generation::qwen3::Qwen3ContractConfig,
+            language::generation::attention_lm::AttentionLmContractConfig,
             speech::{
                 asr::{
                     driver::{
@@ -416,7 +417,10 @@ mod tests {
     ) -> Qwen3AsrConstruct {
         let config = Qwen3AsrConfig::new(
             Qwen3AsrAudioEncoderConfig::new(16, 32, 4, 64, 2, 8).with_n_window_infer(200),
-            Qwen3ContractConfig::new(VOCAB, 24, 2, 4, 2, 8, 48),
+            AttentionLmContractConfig::new(VOCAB, 24, 2, 4, 2, 8, 48)
+                .with_rope_theta(1_000_000.0)
+                .with_tied_head(true)
+                .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
         )
         .with_audio_token(7);
         let model: Qwen3Asr = config.init(device);

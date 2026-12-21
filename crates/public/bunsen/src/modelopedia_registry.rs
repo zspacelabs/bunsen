@@ -242,7 +242,7 @@
 //!
 //! `qwen3`:
 //! - [`crate::kits::language::generation::qwen3`]
-//! - [`crate::kits::language::generation::qwen3::Qwen3ContractConfig`]
+//! - [`crate::kits::language::generation::attention_lm::AttentionLmContractConfig`]
 //!
 //! `gemma`:
 //! - [`crate::kits::language::generation::gemma`]

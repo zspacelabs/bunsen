@@ -9,9 +9,11 @@
 //!
 //! [`default_qwen3_factory`] is the index a caller holds, over its catalog
 //! rows: the built-in catalog's builds of [`QWEN3_CATALOG_CONTRACT`], each read
-//! into a [`Qwen3ContractConfig`](crate::kits::language::generation::qwen3::Qwen3ContractConfig) from its `config.json`; each
-//! is a `transformers` checkpoint (bf16), its `config.json`, `tokenizer.json`,
-//! `tokenizer_config.json` and `generation_config.json`:
+//! into an
+//! [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig)
+//! from its `config.json`; each is a `transformers` checkpoint (bf16), its
+//! `config.json`, `tokenizer.json`, `tokenizer_config.json` and
+//! `generation_config.json`:
 //!
 //! - `qwen/qwen3-0.6b` (`qwen3-0.6b`): the default, 1.5 GB.
 //! - `qwen/qwen3-1.7b`, `qwen/qwen3-4b`: the larger chat models, 4.1 and 8.0

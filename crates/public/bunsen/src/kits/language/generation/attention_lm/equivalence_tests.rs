@@ -1,18 +1,15 @@
-//! The Qwen3 and `OLMoE` contracts, each mapped onto
-//! [`AttentionLmContractConfig`] field by field, build the same model.
+//! The `OLMoE` contract, mapped onto [`AttentionLmContractConfig`] field by
+//! field, builds the same model.
 //!
-//! Over every committed `config.json` of the two layouts
-//! (`testdata/qwen3/`, the `OLMoE` toys in `testdata/olmo/`), read through
-//! each layout's own reader, the layout's contract and its mapping lower to
-//! the same [`LmDecoderStructureConfig`] (as JSON). The one declared inert
+//! Over every committed `OLMoE` `config.json` (the toys in `testdata/olmo/`),
+//! read through its own reader, the contract and its mapping lower to the
+//! same [`LmDecoderStructureConfig`] (as JSON). The one declared inert
 //! difference is the width of an `OLMoE`'s QK-norm config, which the
-//! attention sizes to its placement's width whatever the config says. A
-//! uniform stack and a patterned one lower to the same layer list, so the
-//! stack's shape is not compared.
+//! attention sizes to its placement's width whatever the config says.
 //!
-//! Each toy checkpoint, loaded by its layout's loader and loaded into the
-//! model the mapping builds under the same rekey, gives bit-identical logits
-//! (feature `store`).
+//! Each toy checkpoint, loaded by its loader and loaded into the model the
+//! mapping builds under the same rekey, gives bit-identical logits (feature
+//! `store`).
 
 use std::path::{
     Path,
@@ -39,70 +36,15 @@ use crate::{
         module::ToStructureConfig,
         tensor::Widening,
     },
-    kits::language::generation::{
-        olmo::{
-            OlmoeContractConfig,
-            interop::transformers::olmoe_config_from_path,
-        },
-        qwen3::{
-            Qwen3ContractConfig,
-            interop::transformers::qwen3_config_from_path,
-        },
+    kits::language::generation::olmo::{
+        OlmoeContractConfig,
+        interop::transformers::olmoe_config_from_path,
     },
     support::testing::{
         assert_config_eq,
         testdata,
     },
 };
-
-/// Qwen3's contract as the union: every field as it is, its QK-norm
-/// placement always on.
-fn from_qwen3(c: &Qwen3ContractConfig) -> AttentionLmContractConfig {
-    let Qwen3ContractConfig {
-        n_vocab,
-        d_model,
-        n_layers,
-        n_heads,
-        n_kv_heads,
-        head_dim,
-        d_ff,
-        rms_eps,
-        rope_theta,
-        rope_scaling,
-        tied_head,
-        moe,
-        sparse_step,
-        dense_layers,
-        softmax_widening,
-        logits_dtype,
-        rotary_direction,
-        qk_norm_placement,
-        qk_norm_eps,
-        kv_cache_pre_size,
-    } = c;
-    AttentionLmContractConfig::new(
-        *n_vocab,
-        *d_model,
-        *n_layers,
-        *n_heads,
-        *n_kv_heads,
-        *head_dim,
-        *d_ff,
-    )
-    .with_rms_eps(*rms_eps)
-    .with_rope_theta(*rope_theta)
-    .with_rope_scaling(*rope_scaling)
-    .with_tied_head(*tied_head)
-    .with_qk_norm(Some(*qk_norm_placement))
-    .with_qk_norm_eps(*qk_norm_eps)
-    .with_moe(moe.clone())
-    .with_sparse_step(*sparse_step)
-    .with_dense_layers(dense_layers.clone())
-    .with_softmax_widening(*softmax_widening)
-    .with_logits_dtype(*logits_dtype)
-    .with_rotary_direction(*rotary_direction)
-    .with_kv_cache_pre_size(*kv_cache_pre_size)
-}
 
 /// `OLMoE`'s contract as the union: every field as it is, its QK-norm
 /// placement always on at [`rms_eps`](OlmoeContractConfig::rms_eps), its
@@ -197,20 +139,6 @@ fn label(path: &Path) -> String {
     path.file_name().unwrap().to_string_lossy().into_owned()
 }
 
-/// Every committed Qwen3 `config.json` (21 checkpoints, 4 toys): the Qwen3
-/// contract and its mapping lower to the same structure.
-#[test]
-fn test_qwen3_configs_lower_alike() {
-    for path in configs("qwen3", "", 25) {
-        let old = qwen3_config_from_path(&path).unwrap_or_else(|e| panic!("{e:#}"));
-        assert_config_eq(
-            &label(&path),
-            &structure(&from_qwen3(&old)),
-            &structure(&old),
-        );
-    }
-}
-
 /// Every committed `OLMoE` `config.json` (2 toys), with and without its
 /// experts: the `OLMoE` contract and its mapping lower to the same
 /// structure, but the QK-norm configs' widths.
@@ -229,27 +157,10 @@ fn test_olmoe_configs_lower_alike() {
     }
 }
 
-/// A non-default contract of each layout, every field off its default where
-/// the layout has it: the contract and its mapping lower to the same
-/// structure.
+/// A non-default `OLMoE` contract, every field off its default: the contract
+/// and its mapping lower to the same structure.
 #[test]
 fn test_non_default_contracts_lower_alike() {
-    let qwen3 = Qwen3ContractConfig::new(40, 12, 4, 3, 1, 6, 20)
-        .with_rms_eps(1e-5)
-        .with_rope_theta(500.0)
-        .with_rope_scaling(RopeScaling::yarn(4.0, 64))
-        .with_tied_head(false)
-        .with_moe(Some(LmSparseMoeConfig::new(4, 2, 8)))
-        .with_sparse_step(2)
-        .with_dense_layers(vec![3])
-        .with_softmax_widening(Widening::NONE)
-        .with_logits_dtype(None)
-        .with_rotary_direction(RotaryDirection::Reverse)
-        .with_qk_norm_placement(QkNormPlacement::AfterRope)
-        .with_qk_norm_eps(Some(1e-3))
-        .with_kv_cache_pre_size(64);
-    assert_config_eq("qwen3", &structure(&from_qwen3(&qwen3)), &structure(&qwen3));
-
     let olmoe = OlmoeContractConfig::new(40, 16, 3, 4, 2, 6, 24)
         .with_moe(Some(LmSparseMoeConfig::new(8, 3, 10)))
         .with_rms_eps(1e-6)
@@ -267,8 +178,8 @@ fn test_non_default_contracts_lower_alike() {
     );
 }
 
-/// Each toy checkpoint, loaded by its layout's loader and into the model the
-/// mapping builds under the same rekey, gives bit-identical logits.
+/// Each toy checkpoint, loaded by its loader and into the model the mapping
+/// builds under the same rekey, gives bit-identical logits.
 #[cfg(feature = "store")]
 mod logits {
     use serial_test::serial;
@@ -282,10 +193,7 @@ mod logits {
         },
         burner::module::ModuleInit,
         kits::{
-            language::generation::{
-                olmo::pretrained::OlmoeConstructConfig,
-                qwen3::pretrained::Qwen3ConstructConfig,
-            },
+            language::generation::olmo::pretrained::OlmoeConstructConfig,
             support::{
                 pretrained::{
                     TransformersLmDecoderKit,
@@ -332,15 +240,6 @@ mod logits {
                 .into_data()
         };
         assert_eq!(logits(&model), logits(&toy.model), "{name}");
-    }
-
-    /// The Qwen3 toys.
-    #[test]
-    #[serial]
-    fn test_qwen3_toys() {
-        for name in ["toy", "toy_moe", "toy_moe_unnormalized", "toy_untied"] {
-            assert_same_logits::<Qwen3ConstructConfig>("qwen3", name, from_qwen3);
-        }
     }
 
     /// The `OLMoE` toys.

@@ -3,14 +3,17 @@
 use alloc::format;
 
 use crate::{
-    blocks::transformers::embedding::RopeScaling,
+    blocks::transformers::{
+        attention::csa::QkNormPlacement,
+        embedding::RopeScaling,
+    },
     burner::module::Rekey,
     errors::{
         BunsenError,
         BunsenResult,
     },
     kits::{
-        language::generation::qwen3::Qwen3ContractConfig,
+        language::generation::attention_lm::AttentionLmContractConfig,
         speech::tts::qwen3_tts::blocks::{
             Qwen3TtsTalkerConfig,
             release_text_projection,
@@ -33,7 +36,9 @@ pub const QWEN3_TTS_CODE_PREDICTOR_PREFIX: &str = "talker.code_predictor.";
 /// section.
 ///
 /// The stack's geometry, the norm epsilon and the rotary base come from
-/// the section; what the talker fixes is checked: `model_type`
+/// the section; the stack is a Qwen3's, its QK-norm before the rotary
+/// embedding ([`QkNormPlacement::BeforeRope`]), its head its own. What the
+/// talker fixes is checked: `model_type`
 /// `qwen3_tts_talker`, `SiLU`, no attention bias, no sliding window, the
 /// default rotary type. The rotation is the 1-D one, which bunsen's stack
 /// applies: a text-to-speech prompt gives the M-RoPE's three position
@@ -67,7 +72,7 @@ pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerC
             )));
         }
     }
-    let lm = Qwen3ContractConfig::new(
+    let lm = AttentionLmContractConfig::new(
         t.usize("vocab_size")?,
         d.hidden_size,
         d.num_hidden_layers,
@@ -78,7 +83,8 @@ pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerC
     )
     .with_rms_eps(d.required_rms_norm_eps(t)?)
     .with_rope_theta(rope_theta)
-    .with_tied_head(false);
+    .with_tied_head(false)
+    .with_qk_norm(Some(QkNormPlacement::BeforeRope));
     let text_width = t.usize("text_hidden_size")?;
     Ok(Qwen3TtsTalkerConfig::new(
         lm,

@@ -1,10 +1,13 @@
 use super::*;
 use crate::{
-    blocks::transformers::models::language_decoder::LmSparseMoeConfig,
+    blocks::transformers::{
+        attention::csa::QkNormPlacement,
+        models::language_decoder::LmSparseMoeConfig,
+    },
     burner::module::testing::assert_rekeys,
     errors::testing::ErrorMatcher,
     kits::{
-        language::generation::qwen3::Qwen3ContractConfig,
+        language::generation::attention_lm::AttentionLmContractConfig,
         support::transformers::interop::{
             causal_lm_rekey,
             llama_layer_rekey,
@@ -41,6 +44,27 @@ fn test_qwen3_rekey() {
     );
 }
 
+/// A Qwen3 of these sizes (vocabulary, width, layers, query heads,
+/// key/value heads, head width, feed-forward width) as its `config.json`s
+/// read: a rotary base of 10^6, a tied head, and the QK-norm before the
+/// rotary embedding.
+fn qwen3(
+    n_vocab: usize,
+    d_model: usize,
+    n_layers: usize,
+    n_heads: usize,
+    n_kv_heads: usize,
+    head_dim: usize,
+    d_ff: usize,
+) -> AttentionLmContractConfig {
+    AttentionLmContractConfig::new(
+        n_vocab, d_model, n_layers, n_heads, n_kv_heads, head_dim, d_ff,
+    )
+    .with_rope_theta(1_000_000.0)
+    .with_tied_head(true)
+    .with_qk_norm(Some(QkNormPlacement::BeforeRope))
+}
+
 macro_rules! config_json {
     ($name:literal) => {
         include_str!(concat!(
@@ -56,14 +80,12 @@ macro_rules! config_json {
 /// a `-Base` checkpoint's is its chat model's.
 #[test]
 fn test_qwen3_config_from_str() {
-    // vocabulary, width, layers, query heads, key/value heads, head width,
-    // feed-forward width.
-    let small = Qwen3ContractConfig::new(151_936, 1024, 28, 16, 8, 128, 3072);
-    let q1_7b = Qwen3ContractConfig::new(151_936, 2048, 28, 16, 8, 128, 6144);
-    let q4b = Qwen3ContractConfig::new(151_936, 2560, 36, 32, 8, 128, 9728);
+    let small = qwen3(151_936, 1024, 28, 16, 8, 128, 3072);
+    let q1_7b = qwen3(151_936, 2048, 28, 16, 8, 128, 6144);
+    let q4b = qwen3(151_936, 2560, 36, 32, 8, 128, 9728);
     let q4b_2507 = q4b.clone().with_rope_theta(5_000_000.0);
-    let q8b = Qwen3ContractConfig::new(151_936, 4096, 36, 32, 8, 128, 12288).with_tied_head(false);
-    let q30b = Qwen3ContractConfig::new(151_936, 2048, 48, 32, 4, 128, 6144)
+    let q8b = qwen3(151_936, 4096, 36, 32, 8, 128, 12288).with_tied_head(false);
+    let q30b = qwen3(151_936, 2048, 48, 32, 4, 128, 6144)
         .with_tied_head(false)
         .with_moe(Some(
             LmSparseMoeConfig::new(128, 8, 768).with_norm_top_k(true),

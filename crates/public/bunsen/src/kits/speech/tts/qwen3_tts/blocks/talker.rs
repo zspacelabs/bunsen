@@ -28,7 +28,7 @@ use crate::{
     },
     burner::module::ModuleInit,
     errors::BunsenResult,
-    kits::language::generation::qwen3::Qwen3ContractConfig,
+    kits::language::generation::attention_lm::AttentionLmContractConfig,
     ops::transformers::attention::{
         KVCache,
         KVCacheConfig,
@@ -240,9 +240,10 @@ impl KVCacheModel for Qwen3TtsTalker {
 /// over the first codebook, and the text table its prompt reads.
 #[derive(Config, Debug)]
 pub struct Qwen3TtsTalkerConfig {
-    /// The decoder: a Qwen3 stack over the codec table (`n_vocab`, the
-    /// codes and the control rows), its head a projection of its own.
-    pub lm: Qwen3ContractConfig,
+    /// The decoder: a Qwen3 stack (its QK-norm before the rotary embedding)
+    /// over the codec table (`n_vocab`, the codes and the control rows), its
+    /// head a projection of its own.
+    pub lm: AttentionLmContractConfig,
 
     /// The text table's rows.
     pub text_vocab: usize,
@@ -264,7 +265,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        kits::language::generation::qwen3::Qwen3ContractConfig,
+        blocks::transformers::attention::csa::QkNormPlacement,
         support::testing::{
             assert_meta,
             cpu_device,
@@ -277,7 +278,10 @@ mod tests {
     #[serial]
     fn test_talker_meta() {
         let config = Qwen3TtsTalkerConfig::new(
-            Qwen3ContractConfig::new(11, 8, 1, 2, 1, 4, 12),
+            AttentionLmContractConfig::new(11, 8, 1, 2, 1, 4, 12)
+                .with_rope_theta(1_000_000.0)
+                .with_tied_head(true)
+                .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
             13,
             6,
             BunsenMlpConfig::new(6, 5, 8).with_act(BunsenActivationConfig::Gelu),

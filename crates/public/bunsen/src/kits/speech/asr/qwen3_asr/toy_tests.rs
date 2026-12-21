@@ -26,7 +26,10 @@ use super::{
     interop::transformers::load_qwen3_asr_tensors,
 };
 use crate::{
-    blocks::transformers::models::language_decoder::LmKvForwardHidden,
+    blocks::transformers::{
+        attention::csa::QkNormPlacement,
+        models::language_decoder::LmKvForwardHidden,
+    },
     burner::module::{
         DTypeMapper,
         ModuleInit,
@@ -36,7 +39,7 @@ use crate::{
         testing::ErrorMatcher,
     },
     kits::{
-        language::generation::qwen3::Qwen3ContractConfig,
+        language::generation::attention_lm::AttentionLmContractConfig,
         speech::asr::qwen3_asr::blocks::Qwen3AsrFrontEndConfig,
     },
     ops::transformers::attention::{
@@ -70,7 +73,10 @@ const FEATURE_LEN: usize = 250;
 fn toy_config() -> Qwen3AsrConfig {
     Qwen3AsrConfig::new(
         Qwen3AsrAudioEncoderConfig::new(16, 32, 4, 64, 2, 8).with_n_window_infer(200),
-        Qwen3ContractConfig::new(50, 24, 2, 4, 2, 8, 48),
+        AttentionLmContractConfig::new(50, 24, 2, 4, 2, 8, 48)
+            .with_rope_theta(1_000_000.0)
+            .with_tied_head(true)
+            .with_qk_norm(Some(QkNormPlacement::BeforeRope)),
     )
     .with_audio_token(AUDIO_TOKEN)
 }

@@ -3,11 +3,14 @@
 #[cfg(doc)]
 use super::QWEN3_TTS_CODE_PREDICTOR_PREFIX;
 use crate::{
-    blocks::transformers::embedding::RopeScaling,
+    blocks::transformers::{
+        attention::csa::QkNormPlacement,
+        embedding::RopeScaling,
+    },
     burner::module::Rekey,
     errors::BunsenResult,
     kits::{
-        language::generation::qwen3::Qwen3ContractConfig,
+        language::generation::attention_lm::AttentionLmContractConfig,
         speech::tts::qwen3_tts::blocks::Qwen3TtsCodePredictorConfig,
         support::transformers::interop::{
             TransformersConfigJson,
@@ -21,9 +24,11 @@ use crate::{
 /// `talker_config.code_predictor_config` section, for a talker of width
 /// `talker_width`; it predicts codebooks `1..num_code_groups`.
 ///
-/// What the predictor fixes is checked: `model_type`
-/// `qwen3_tts_talker_code_predictor`, `SiLU`, no attention bias, no
-/// sliding window, the default rotary type.
+/// The stack is a Qwen3's: its QK-norm before the rotary embedding
+/// ([`QkNormPlacement::BeforeRope`]), and its head tied (unbuilt: the depth
+/// decoder's heads are its own). What the predictor fixes is checked:
+/// `model_type` `qwen3_tts_talker_code_predictor`, `SiLU`, no attention
+/// bias, no sliding window, the default rotary type.
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
@@ -41,7 +46,7 @@ pub fn code_predictor_config(
     t.check_eq("sliding_window", d.sliding_window, None)?;
     let (rope_theta, rope_scaling) = t.rope(None, None)?;
     t.check_eq("rope_scaling.rope_type", rope_scaling, RopeScaling::None)?;
-    let lm = Qwen3ContractConfig::new(
+    let lm = AttentionLmContractConfig::new(
         t.usize("vocab_size")?,
         d.hidden_size,
         d.num_hidden_layers,
@@ -51,7 +56,9 @@ pub fn code_predictor_config(
         d.intermediate_size,
     )
     .with_rms_eps(d.required_rms_norm_eps(t)?)
-    .with_rope_theta(rope_theta);
+    .with_rope_theta(rope_theta)
+    .with_tied_head(true)
+    .with_qk_norm(Some(QkNormPlacement::BeforeRope));
     Ok(Qwen3TtsCodePredictorConfig::new(
         lm,
         talker_width,

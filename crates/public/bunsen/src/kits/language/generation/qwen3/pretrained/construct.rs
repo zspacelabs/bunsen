@@ -10,9 +10,9 @@ use crate::{
     burner::module::Rekey,
     errors::BunsenResult,
     kits::{
-        language::generation::qwen3::{
-            Qwen3ContractConfig,
-            interop::transformers::qwen3_config,
+        language::generation::{
+            attention_lm::AttentionLmContractConfig,
+            qwen3::interop::transformers::qwen3_config,
         },
         support::{
             construct::LmConstruct,
@@ -43,7 +43,7 @@ use crate::{
 pub struct Qwen3ConstructConfig;
 
 impl TransformersLmDecoderKit for Qwen3ConstructConfig {
-    type Config = Qwen3ContractConfig;
+    type Config = AttentionLmContractConfig;
 
     const CATALOG_CONTRACT: &'static str = QWEN3_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
@@ -51,7 +51,7 @@ impl TransformersLmDecoderKit for Qwen3ConstructConfig {
     const KIT: &'static str = QWEN3_KIT;
     const NAME: &'static str = "Qwen3";
 
-    fn config(c: &TransformersConfigJson) -> BunsenResult<Qwen3ContractConfig> {
+    fn config(c: &TransformersConfigJson) -> BunsenResult<AttentionLmContractConfig> {
         qwen3_config(c, false)
     }
 
@@ -63,7 +63,7 @@ impl TransformersLmDecoderKit for Qwen3ConstructConfig {
     /// A tied model's `lm_head.weight` (`Qwen3-0.6B` carries a copy of the
     /// embedding there) is unused, as `transformers` ties over it.
     fn rekey(
-        _config: &Qwen3ContractConfig,
+        _config: &AttentionLmContractConfig,
         _model: &LmDecoderModel,
     ) -> Rekey {
         causal_lm_rekey(llama_layer_rekey())

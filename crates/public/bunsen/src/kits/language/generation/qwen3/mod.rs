@@ -4,8 +4,12 @@
 //! defines it: grouped-query causal self-attention with per-head query/key
 //! RMS normalization before a rotary embedding, a `SwiGLU` feed-forward, and a
 //! head tied to the embedding or a linear map of its own
-//! (`tie_word_embeddings`). A [`Qwen3ContractConfig`] builds it as an
-//! attention-only [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
+//! (`tie_word_embeddings`). The softmax-attention line's contract,
+//! [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig),
+//! with its QK-norm before the rotary embedding
+//! ([`QkNormPlacement::BeforeRope`](crate::blocks::transformers::attention::csa::QkNormPlacement::BeforeRope)),
+//! builds it as an attention-only
+//! [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //! out of the shared
 //! [`CausalSelfAttention`](crate::blocks::transformers::attention::csa::CausalSelfAttention),
 //! [`BunsenGatedMlp`](crate::blocks::mlp::BunsenGatedMlp) and
@@ -19,16 +23,19 @@
 //! its own. It is also the text model of
 //! [`kits::speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr).
 //!
-//! With [`moe`](Qwen3ContractConfig::moe), it is `transformers`'
-//! `Qwen3MoeModel`: its layers' `SwiGLU` a
+//! With [`moe`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig::moe),
+//! it is `transformers`' `Qwen3MoeModel`: its layers' `SwiGLU` a
 //! [`SparseMoe`](crate::blocks::transformers::moe::sparse::SparseMoe) (a
 //! top-k router over packed experts), but in the layers
-//! [`is_sparse`](Qwen3ContractConfig::is_sparse) keeps dense. Its checkpoints store the experts
-//! one tensor per expert, stacked at load.
+//! [`is_sparse`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig::is_sparse)
+//! keeps dense. Its checkpoints store the experts one tensor per expert,
+//! stacked at load.
 //!
-//! - [`Qwen3ContractConfig`]: the policy the model,
+//! - [`interop::transformers::qwen3_config`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
-//!   is built from; [`pretrained`]'s builds read it from their `config.json`.
+//!   is built from, an
+//!   [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig)
+//!   read from a `config.json`, as [`pretrained`]'s builds read it.
 //! - Decoding: the model is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's
@@ -46,12 +53,9 @@
 //! A tokenizer and a chat template are not part of the kit; the searches are
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
 
-mod contract;
-
 pub mod interop;
 
 pub mod pretrained;
-pub use contract::*;
 #[cfg(feature = "store")]
 pub use pretrained::{
     GENERATION_CONFIG,
