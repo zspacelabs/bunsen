@@ -4,7 +4,7 @@
 //! describes held to the model the row's `config.json` builds, on the CPU,
 //! its parameters never allocated.
 
-use bunsen::kits::language::generation::qwen3_5::pretrained::Qwen3_5ConstructConfig;
+use bunsen::kits::language::generation::hybrid_lm::pretrained::Qwen3_5ConstructConfig;
 use validation_support::{
     lm::assert_row_header,
     row_tests,

@@ -1,0 +1,46 @@
+# What the hybrid_lm kit's loaders read, one contract per upstream layout: a transformers
+# causal LM of the hybrid linear/full-attention line, its geometry from config.json.
+olmicro-lm:
+  $kind: contract
+  $description: >-
+    An Olmicro causal LM, as its checkpoints' transformers remote code lays it out
+    (`OlmicroForCausalLM`): its geometry from `config.json`.
+  $resources:
+    checkpoint:
+      $format: [safetensors, safetensors-index]
+      $description: "The weights: one file, or an index and its shards."
+    config:
+      $format: [json]
+      $description: >-
+        transformers' `config.json`: the geometry, the positions it was trained on, and the end
+        of the text that stops a decode (`eos_token_id`; the repos have no
+        `generation_config.json`, and transformers derives one from it).
+    tokenizer: { $format: [tokenizer.json] }
+    tokenizer_config:
+      $format: [tokenizer_config.json]
+      $description: "The special tokens."
+qwen3.5-lm:
+  $kind: contract
+  $description: >-
+    A Qwen3.5 checkpoint's text model, dense or a mixture of experts, as transformers lays it
+    out: its geometry from `config.json`.
+  $resources:
+    checkpoint:
+      $format: [safetensors, safetensors-index]
+      $description: "The weights: one file, or an index and its shards."
+    config:
+      $format: [json]
+      $description: "transformers' `config.json`: the geometry, under `text_config`."
+    tokenizer: { $format: [tokenizer.json] }
+    tokenizer_config:
+      $format: [tokenizer_config.json]
+      $description: >-
+        The special tokens, and the chat template when no `chat_template.jinja` is given.
+    generation_config:
+      $format: [generation_config.json]
+      $optional: true
+      $description: "The stop tokens and the sampling."
+    chat_template:
+      $format: [chat_template.jinja]
+      $optional: true
+      $description: "The chat template, as its own file."

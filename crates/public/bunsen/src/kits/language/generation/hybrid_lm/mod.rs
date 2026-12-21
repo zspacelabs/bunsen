@@ -54,9 +54,32 @@
 //! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
 //!   reader per upstream layout (Qwen3.5 and its mixture of experts, Olmicro)
 //!   of a `config.json` into the contract, and each layout's state-dict names.
+//! - [`HybridLmConstruct`]: a model with the positions it was trained on and
+//!   its checkpoint's tokenizer, generation and template files, unread.
+//! - [`pretrained`] (features `store` and `cache`): the named checkpoints, one
+//!   index per upstream layout (Qwen3.5's text models, dense and mixtures of
+//!   experts; the Olmicro base models, their training checkpoints as
+//!   revisions), each with its default, and the factories that load one.
+//!
+//! A tokenizer and a chat template are not part of the kit; the searches are
+//! [`kits::support::decoding`](crate::kits::support::decoding)'s.
 
 mod contract;
 
 pub mod interop;
+pub mod pretrained;
 
 pub use contract::*;
+#[cfg(feature = "store")]
+pub use pretrained::{
+    CHAT_TEMPLATE,
+    GENERATION_CONFIG,
+    HybridLmConstruct,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
+
+#[cfg(all(test, feature = "store"))]
+mod olmicro_toy_tests;
+#[cfg(all(test, feature = "store"))]
+mod qwen3_5_toy_tests;

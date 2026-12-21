@@ -23,12 +23,10 @@ use bunsen::{
     },
     burner::module::ToStructureConfig,
     data::builds::CONFIG,
-    kits::language::generation::{
-        hybrid_lm::{
-            HybridLmContractConfig,
-            interop::transformers::qwen3_5_config_from_path,
-        },
-        qwen3_5::pretrained::default_qwen3_5_factory,
+    kits::language::generation::hybrid_lm::{
+        HybridLmContractConfig,
+        interop::transformers::qwen3_5_config_from_path,
+        pretrained::default_qwen3_5_factory,
     },
 };
 use validation_support::fetch_subset;

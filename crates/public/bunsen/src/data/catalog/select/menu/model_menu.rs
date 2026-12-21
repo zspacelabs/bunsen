@@ -434,7 +434,7 @@ mod tests {
     use super::*;
     use crate::kits::language::generation::{
         attention_lm::pretrained::default_qwen3_factory,
-        olmo::pretrained::default_olmicro_factory,
+        hybrid_lm::pretrained::default_olmicro_factory,
     };
 
     /// A menu of Qwen3's and Olmicro's builds, with no defaults.

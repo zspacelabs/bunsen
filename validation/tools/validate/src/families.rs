@@ -89,6 +89,10 @@ use bunsen::{
                     Qwen3ConstructConfig,
                 },
                 gemma::pretrained::GemmaConstructConfig,
+                hybrid_lm::pretrained::{
+                    OlmicroConstructConfig,
+                    Qwen3_5ConstructConfig,
+                },
                 mllama::{
                     blocks::Mllama,
                     pretrained::{
@@ -100,12 +104,10 @@ use bunsen::{
                     blocks::NanoChatGpt,
                     pretrained::NanoChatConstructConfig,
                 },
-                olmo::pretrained::OlmicroConstructConfig,
                 pretrained::{
                     lm_family_of,
                     lm_kit_factories,
                 },
-                qwen3_5::pretrained::Qwen3_5ConstructConfig,
             },
         },
         speech::{
@@ -412,14 +414,15 @@ mod tests {
         assert_eq!(kit_group_of("resnet"), Some("conv_net"));
         assert_eq!(kit_group_of("swin_v2"), Some("staged_vision_encoder"));
         assert_eq!(kit_group_of("yolo_det"), Some("dense_prediction"));
-        assert_eq!(kit_group_of("olmo"), Some("lm_decoder"));
         assert_eq!(kit_group_of("attention_lm"), Some("lm_decoder"));
+        assert_eq!(kit_group_of("hybrid_lm"), Some("lm_decoder"));
         assert_eq!(kit_group_of("mllama"), Some("mllama"));
         assert_eq!(kit_group_of("whisper"), Some("whisper"));
         let kits = every_kit().unwrap();
         for (row, kit, family) in [
             ("olmoe-1b-7b-0125", "attention_lm", "olmo"),
-            ("olmicro-275m-base", "olmo", "olmo"),
+            ("olmicro-275m-base", "hybrid_lm", "olmo"),
+            ("qwen3.5-0.8b", "hybrid_lm", "qwen3_5"),
             ("llama-3.2-1b-instruct", "attention_lm", "llama"),
             ("qwen3-0.6b", "attention_lm", "qwen3"),
             ("llama-3.2-11b-vision-instruct", "mllama", "mllama"),

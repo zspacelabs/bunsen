@@ -1,6 +1,6 @@
 //! # Olmicro cross-check against `transformers`.
 //!
-//! Validates [`bunsen`]'s Olmicro (`kits::language::generation::olmo`)
+//! Validates [`bunsen`]'s Olmicro (`kits::language::generation::hybrid_lm`)
 //! against the checkpoints' own `transformers` remote code
 //! (`OlmicroForCausalLM`), its greedy decodes in float32 and in bf16, of
 //! every row ([`ROWS`]): the five sizes, 275M to 2.7B, and two training

@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use bunsen::kits::{
-    language::generation::qwen3_5::{
+    language::generation::hybrid_lm::{
         CHAT_TEMPLATE,
         TOKENIZER,
         TOKENIZER_CONFIG,

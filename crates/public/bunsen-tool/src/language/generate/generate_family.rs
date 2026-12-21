@@ -150,7 +150,7 @@ pub fn text_model(model: Arc<dyn DynCachedLm>) -> BunsenResult<Arc<ChatModel>> {
 mod tests {
     use bunsen::{
         errors::BunsenErrorCategory,
-        kits::language::generation::olmo::pretrained::DEFAULT_OLMICRO_MODEL,
+        kits::language::generation::hybrid_lm::pretrained::DEFAULT_OLMICRO_MODEL,
     };
 
     use super::*;

@@ -1,15 +1,15 @@
 //! # Qwen3.5 cross-check against `transformers`.
 //!
-//! Validates [`bunsen`]'s dense Qwen3.5 (`kits::language::generation::qwen3_5`)
-//! against `transformers`' own greedy decodes, in float32, of `qwen3.5-0.8b`
-//! (equal linear key and value heads, a tied head), `qwen3.5-2b` (wider) and
-//! `qwen3.5-4b` (twice the value heads), and in bf16 of `qwen3.5-9b` (on
-//! `--features cuda`, which runs bunsen in bf16 too: in float32 it does not fit
-//! a 24 GB device; its head is its own). Every comparison runs bunsen through
-//! its decode state, a KV cache for the full-attention layers under each
-//! [`KVCacheStorage`] and a state for each linear one: a prefill, which runs
-//! the delta rule a chunk at a time, then one step per token. The chunk checks
-//! run a prompt of several chunks first.
+//! Validates [`bunsen`]'s dense Qwen3.5
+//! (`kits::language::generation::hybrid_lm`) against `transformers`' own greedy
+//! decodes, in float32, of `qwen3.5-0.8b` (equal linear key and value heads, a
+//! tied head), `qwen3.5-2b` (wider) and `qwen3.5-4b` (twice the value heads),
+//! and in bf16 of `qwen3.5-9b` (on `--features cuda`, which runs bunsen in bf16
+//! too: in float32 it does not fit a 24 GB device; its head is its own). Every
+//! comparison runs bunsen through its decode state, a KV cache for the
+//! full-attention layers under each [`KVCacheStorage`] and a state for each
+//! linear one: a prefill, which runs the delta rule a chunk at a time, then one
+//! step per token. The chunk checks run a prompt of several chunks first.
 //!
 //! ## This family hosts nothing
 //!

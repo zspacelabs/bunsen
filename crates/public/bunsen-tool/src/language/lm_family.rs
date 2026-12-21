@@ -291,8 +291,10 @@ mod tests {
             default_qwen3_factory,
         },
         gemma::pretrained::default_gemma_factory,
-        olmo::pretrained::default_olmicro_factory,
-        qwen3_5::pretrained::default_qwen3_5_factory,
+        hybrid_lm::pretrained::{
+            default_olmicro_factory,
+            default_qwen3_5_factory,
+        },
     };
 
     use super::*;

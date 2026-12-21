@@ -51,17 +51,15 @@ use crate::{
                 DEFAULT_GEMMA_MODEL,
                 default_gemma_factory,
             },
+            hybrid_lm::pretrained::{
+                DEFAULT_OLMICRO_MODEL,
+                DEFAULT_QWEN3_5_MODEL,
+                default_olmicro_factory,
+                default_qwen3_5_factory,
+            },
             nanochat::pretrained::{
                 DEFAULT_NANOCHAT_MODEL,
                 default_nanochat_factory,
-            },
-            olmo::pretrained::{
-                DEFAULT_OLMICRO_MODEL,
-                default_olmicro_factory,
-            },
-            qwen3_5::pretrained::{
-                DEFAULT_QWEN3_5_MODEL,
-                default_qwen3_5_factory,
             },
         },
         support::construct::LmConstruct,
@@ -175,8 +173,9 @@ where
 
 /// Every language model kit's entry, in the order a listing shows them and
 /// a name is looked up in them. An entry is one loader's factory: the
-/// attention LM kit is three entries, Qwen3's, Llama's and `OLMoE`'s. A new
-/// kit is one entry here per loader.
+/// attention LM kit is three entries, Qwen3's, Llama's and `OLMoE`'s, and
+/// the hybrid LM kit two, Qwen3.5's and Olmicro's. A new kit is one entry
+/// here per loader.
 ///
 /// # Errors
 /// When a kit's factory doesn't build.
