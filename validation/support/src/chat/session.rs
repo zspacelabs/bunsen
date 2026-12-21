@@ -100,13 +100,11 @@ mod tests {
         },
         burner::module::ModuleInit,
         kits::{
-            language::generation::{
-                attention_lm::AttentionLmContractConfig,
-                qwen3::{
-                    Qwen3Construct,
-                    TOKENIZER,
-                    TOKENIZER_CONFIG,
-                },
+            language::generation::attention_lm::{
+                AttentionLmConstruct,
+                AttentionLmContractConfig,
+                TOKENIZER,
+                TOKENIZER_CONFIG,
             },
             support::{
                 construct::LmPolicy,
@@ -142,7 +140,7 @@ mod tests {
                 ..Default::default()
             },
         };
-        let mut bundle = Qwen3Construct::new(model)
+        let mut bundle = AttentionLmConstruct::new(model)
             .with_max_positions(Some(256))
             .with_policy(policy, Default::default());
         let files = [

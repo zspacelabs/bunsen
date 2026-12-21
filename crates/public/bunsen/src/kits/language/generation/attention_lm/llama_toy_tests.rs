@@ -19,7 +19,7 @@ use crate::{
         testing::LmToy,
     },
     kits::{
-        language::generation::llama::pretrained::LlamaConstructConfig,
+        language::generation::attention_lm::pretrained::LlamaConstructConfig,
         support::pretrained::testing::{
             LmToyLoadOptions,
             assert_lm_toys,

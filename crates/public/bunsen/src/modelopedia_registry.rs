@@ -229,8 +229,9 @@
 //! - [`crate::kits::support::decoding`]
 //!
 //! `llama`:
-//! - [`crate::kits::language::generation::llama`]
+//! - [`crate::kits::language::generation::attention_lm`]
 //! - [`crate::kits::language::generation::attention_lm::AttentionLmContractConfig`]
+//! - [`crate::kits::language::generation::attention_lm::interop::transformers::llama_config`]
 //!
 //! `mllama`:
 //! - [`crate::kits::language::generation::mllama`]
@@ -241,8 +242,9 @@
 //! - [`crate::kits::language::generation::nanochat::NanoChatGpt`]
 //!
 //! `qwen3`:
-//! - [`crate::kits::language::generation::qwen3`]
+//! - [`crate::kits::language::generation::attention_lm`]
 //! - [`crate::kits::language::generation::attention_lm::AttentionLmContractConfig`]
+//! - [`crate::kits::language::generation::attention_lm::interop::transformers::qwen3_config`]
 //!
 //! `gemma`:
 //! - [`crate::kits::language::generation::gemma`]
@@ -257,8 +259,9 @@
 //! - [`crate::kits::language::generation::olmo::OlmicroContractConfig`]
 //!
 //! `olmoe`:
-//! - [`crate::kits::language::generation::olmo`]
+//! - [`crate::kits::language::generation::attention_lm`]
 //! - [`crate::kits::language::generation::attention_lm::AttentionLmContractConfig`]
+//! - [`crate::kits::language::generation::attention_lm::interop::transformers::olmoe_config`]
 //!
 //! `modernbert`:
 //! - [`crate::kits::language::encoders::modernbert`]

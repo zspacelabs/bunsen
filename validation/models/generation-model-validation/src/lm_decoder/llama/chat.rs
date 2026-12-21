@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use bunsen::kits::{
-    language::generation::llama::{
+    language::generation::attention_lm::{
         TOKENIZER,
         TOKENIZER_CONFIG,
         pretrained::default_llama_factory,

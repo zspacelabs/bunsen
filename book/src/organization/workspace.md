@@ -64,7 +64,7 @@ runs turn them on
 
 ### Validation crates
 
-One per problem, the kits' task; under each, a test's path is the group (the model type its kit builds), the family (the kit), then the check: `generation`'s `lm_decoder::qwen3::greedy::qwen3_0_6b`.
+One per problem, the kits' task; under each, a test's path is the group (the model type its kit builds), the family (a language model's family, else the kit), then the check: `generation`'s `lm_decoder::qwen3::greedy::qwen3_0_6b`.
 
 | Crate | Validates |
 |---|---|

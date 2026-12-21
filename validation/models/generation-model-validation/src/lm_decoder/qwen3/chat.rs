@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use bunsen::kits::{
-    language::generation::qwen3::{
+    language::generation::attention_lm::{
         TOKENIZER,
         TOKENIZER_CONFIG,
         pretrained::default_qwen3_factory,

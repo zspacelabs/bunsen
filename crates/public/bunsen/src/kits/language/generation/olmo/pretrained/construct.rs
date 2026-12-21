@@ -2,10 +2,8 @@
 use super::{
     CHECKPOINT,
     DEFAULT_OLMICRO_MODEL,
-    DEFAULT_OLMOE_MODEL,
     OLMICRO_CATALOG_CONTRACT,
     OLMO_KIT,
-    OLMOE_CATALOG_CONTRACT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
@@ -13,17 +11,11 @@ use crate::{
     data::builds::CONFIG,
     errors::BunsenResult,
     kits::{
-        language::generation::{
-            attention_lm::{
-                AttentionLmContractConfig,
-                interop::transformers::olmoe_config,
-            },
-            olmo::{
-                OlmicroContractConfig,
-                interop::transformers::{
-                    olmicro_config,
-                    olmicro_rekey,
-                },
+        language::generation::olmo::{
+            OlmicroContractConfig,
+            interop::transformers::{
+                olmicro_config,
+                olmicro_rekey,
             },
         },
         support::{
@@ -32,11 +24,7 @@ use crate::{
                 ProbeSpec,
                 TransformersLmDecoderKit,
             },
-            transformers::interop::{
-                TransformersConfigJson,
-                causal_lm_rekey,
-                llama_layer_rekey,
-            },
+            transformers::interop::TransformersConfigJson,
         },
     },
 };
@@ -83,49 +71,6 @@ impl TransformersLmDecoderKit for OlmicroConstructConfig {
     /// model's; probed into the base.
     fn probes() -> Vec<ProbeSpec> {
         vec![ProbeSpec::into_base("generation_config", CONFIG)]
-    }
-}
-
-/// How an `OLMoE` pretrained is built: its safetensors checkpoint (one file
-/// or shards) read into the geometry its `config.json` gives
-/// ([`olmoe_config`]), its experts stacked, in the dtype the load policy
-/// resolves; bundled with the positions the `config.json` says it was
-/// trained on, and every file of the checkpoint by its key.
-///
-/// The `OLMo` kit's `OLMoE` construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
-/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
-/// it has as a [`TransformersLmDecoderKit`]. A caller never builds one.
-#[derive(Clone, Debug, Default)]
-pub struct OlmoeConstructConfig;
-
-impl TransformersLmDecoderKit for OlmoeConstructConfig {
-    type Config = AttentionLmContractConfig;
-
-    const CATALOG_CONTRACT: &'static str = OLMOE_CATALOG_CONTRACT;
-    const CHECKPOINT: &'static str = CHECKPOINT;
-    const DEFAULT_MODEL: &'static str = DEFAULT_OLMOE_MODEL;
-    const KIT: &'static str = OLMO_KIT;
-    const NAME: &'static str = "OLMoE";
-
-    fn config(c: &TransformersConfigJson) -> BunsenResult<AttentionLmContractConfig> {
-        olmoe_config(c)
-    }
-
-    /// `transformers`' `OlmoeForCausalLM` state-dict names:
-    /// [`causal_lm_rekey`] over the Llama line's layers
-    /// ([`llama_layer_rekey`]: pre-norm, the attention's `{q,k}_norm` its
-    /// QK-norms, each a projection's width; the sparse `mlp`, its experts
-    /// stored one tensor per expert and stacked at load). Llama's and Qwen3's
-    /// rekeys are the same value.
-    ///
-    /// A tied model's `lm_head.weight` is unused, as `transformers` ties over
-    /// it under `tie_word_embeddings`.
-    fn rekey(
-        _config: &AttentionLmContractConfig,
-        _model: &LmDecoderModel,
-    ) -> Rekey {
-        causal_lm_rekey(llama_layer_rekey())
     }
 }
 
@@ -183,37 +128,6 @@ mod tests {
                 .generation;
             assert_eq!(generation.stop_ids, [100_257], "{row}");
             assert!(generation.chat_template.is_none(), "{row}");
-        }
-    }
-
-    /// Every `OLMoE` row stops at its `generation_config.json`'s
-    /// `eos_token_id` (50279, whichever token the release names it), and
-    /// decodes greedily; the chat rows carry their `tokenizer_config.json`'s
-    /// chat template, the base rows none; a revision of a row, its shards
-    /// unpinned until it is resolved, has its row's presets.
-    #[test]
-    fn test_the_olmoe_generation_presets() {
-        use crate::kits::language::generation::olmo::pretrained::default_olmoe_factory;
-
-        let factory = default_olmoe_factory();
-        for (row, chat) in [
-            ("olmoe-1b-7b-0924", false),
-            ("olmoe-1b-7b-0924-sft", true),
-            ("olmoe-1b-7b-0924-instruct", true),
-            ("olmoe-1b-7b-0125", false),
-            ("olmoe-1b-7b-0125-dpo", true),
-            ("olmoe-1b-7b-0125-instruct", true),
-            ("olmoe-1b-7b-0924@step10000-tokens41B", false),
-            ("olmoe-1b-7b-0125-instruct@step_40", true),
-        ] {
-            let generation = factory
-                .resolve_presets(row, &LmPolicy::default())
-                .unwrap_or_else(|e| panic!("{row}: {e}"))
-                .config
-                .generation;
-            assert_eq!(generation.stop_ids, [50_279], "{row}");
-            assert!(generation.sampling.is_none(), "{row}");
-            assert_eq!(generation.chat_template.is_some(), chat, "{row}");
         }
     }
 }

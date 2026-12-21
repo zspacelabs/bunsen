@@ -14,12 +14,10 @@ use bunsen::{
     },
     data::builds::CONFIG,
     kits::{
-        language::generation::{
-            attention_lm::{
-                AttentionLmContractConfig,
-                interop::transformers::olmoe_config_from_path,
-            },
-            olmo::pretrained::{
+        language::generation::attention_lm::{
+            AttentionLmContractConfig,
+            interop::transformers::olmoe_config_from_path,
+            pretrained::{
                 OlmoeConstructConfig,
                 default_olmoe_factory,
             },

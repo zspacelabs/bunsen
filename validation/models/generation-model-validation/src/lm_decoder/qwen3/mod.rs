@@ -1,7 +1,7 @@
 //! # Qwen3 cross-check against pretrained references.
 //!
-//! Validates [`bunsen`]'s Qwen3 (`kits::language::generation::qwen3`) against
-//! an independent implementation, generated from
+//! Validates [`bunsen`]'s Qwen3 (`kits::language::generation::attention_lm`)
+//! against an independent implementation, generated from
 //! `onnx-community/Qwen3-0.6B-ONNX` (an export of `Qwen/Qwen3-0.6B`) by
 //! `burn_onnx::ModelGen`, and against `transformers`' own greedy decodes of the
 //! 0.6B, 1.7B, 4B and 4B-Instruct-2507 checkpoints in float32, and of the 8B in

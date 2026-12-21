@@ -16,15 +16,6 @@
 //! - [`OlmicroContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //!   is built from.
-//! - [`olmoe_config`](crate::kits::language::generation::attention_lm::interop::transformers::olmoe_config):
-//!   an `OLMoE`'s, Ai2's mixture of experts: the softmax-attention line's
-//!   contract,
-//!   [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig),
-//!   read from a `config.json`, every layer full attention with a QK-norm
-//!   over each projection's width
-//!   ([`QkNormPlacement::Projection`](crate::blocks::transformers::attention::csa::QkNormPlacement::Projection)),
-//!   rotated, and a sparse mixture of experts, under pre-norm; also an
-//!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel).
 //! - Decoding: the model, with its linear-attention layers, is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's
@@ -35,9 +26,8 @@
 //! - [`OlmoConstruct`]: a model with the positions it was trained on and its
 //!   checkpoint's tokenizer files, unread.
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
-//!   `allenai/olmicro/olmicro-275m-base` and
-//!   `allenai/olmoe/olmoe-1b-7b-0125-instruct` the defaults, their other
-//!   branches as revisions, and the factories that load one.
+//!   `allenai/olmicro/olmicro-275m-base` the default, their other branches as
+//!   revisions, and the factory that loads one.
 //! - [`interop`]: its checkpoints' ecosystem, [`interop::transformers`]: a
 //!   `transformers` Olmicro's `config.json` and state-dict names, its separate
 //!   query, key and value projections and convolutions joined at load.
@@ -60,5 +50,3 @@ pub use pretrained::{
 
 #[cfg(all(test, feature = "store"))]
 mod olmicro_toy_tests;
-#[cfg(all(test, feature = "store"))]
-mod olmoe_toy_tests;

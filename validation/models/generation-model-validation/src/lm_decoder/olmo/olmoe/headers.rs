@@ -3,7 +3,7 @@
 //! the tensors it describes held to the model the row's `config.json`
 //! builds, on the CPU, its parameters never allocated.
 
-use bunsen::kits::language::generation::olmo::pretrained::OlmoeConstructConfig;
+use bunsen::kits::language::generation::attention_lm::pretrained::OlmoeConstructConfig;
 use validation_support::lm::assert_row_header;
 
 /// `row`'s checkpoint, from its shards' headers, held to its model as the

@@ -35,6 +35,14 @@ use crate::{
     errors::BunsenResult,
     kits::{
         language::generation::{
+            attention_lm::pretrained::{
+                DEFAULT_LLAMA_MODEL,
+                DEFAULT_OLMOE_MODEL,
+                DEFAULT_QWEN3_MODEL,
+                default_llama_factory,
+                default_olmoe_factory,
+                default_qwen3_factory,
+            },
             driver::{
                 CachedLm,
                 DynCachedLm,
@@ -43,23 +51,13 @@ use crate::{
                 DEFAULT_GEMMA_MODEL,
                 default_gemma_factory,
             },
-            llama::pretrained::{
-                DEFAULT_LLAMA_MODEL,
-                default_llama_factory,
-            },
             nanochat::pretrained::{
                 DEFAULT_NANOCHAT_MODEL,
                 default_nanochat_factory,
             },
             olmo::pretrained::{
                 DEFAULT_OLMICRO_MODEL,
-                DEFAULT_OLMOE_MODEL,
                 default_olmicro_factory,
-                default_olmoe_factory,
-            },
-            qwen3::pretrained::{
-                DEFAULT_QWEN3_MODEL,
-                default_qwen3_factory,
             },
             qwen3_5::pretrained::{
                 DEFAULT_QWEN3_5_MODEL,
@@ -176,8 +174,9 @@ where
 }
 
 /// Every language model kit's entry, in the order a listing shows them and
-/// a name is looked up in them. The `OLMo` kit is two entries, Olmicro's and
-/// `OLMoE`'s factories. A new kit is one entry here.
+/// a name is looked up in them. An entry is one loader's factory: the
+/// attention LM kit is three entries, Qwen3's, Llama's and `OLMoE`'s. A new
+/// kit is one entry here per loader.
 ///
 /// # Errors
 /// When a kit's factory doesn't build.

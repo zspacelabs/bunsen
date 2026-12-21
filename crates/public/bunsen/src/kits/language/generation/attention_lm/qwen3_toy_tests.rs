@@ -19,7 +19,7 @@ use crate::{
         testing::LmToy,
     },
     kits::{
-        language::generation::qwen3::pretrained::Qwen3ConstructConfig,
+        language::generation::attention_lm::pretrained::Qwen3ConstructConfig,
         support::pretrained::testing::{
             LmToyLoadOptions,
             assert_lm_toys,

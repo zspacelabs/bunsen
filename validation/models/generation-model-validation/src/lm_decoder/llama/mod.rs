@@ -1,7 +1,7 @@
 //! # Llama cross-check against `transformers`.
 //!
-//! Validates [`bunsen`]'s Llama (`kits::language::generation::llama`) against
-//! `transformers`' own greedy decodes, in float32, of `llama-3.2-1b`,
+//! Validates [`bunsen`]'s Llama (`kits::language::generation::attention_lm`)
+//! against `transformers`' own greedy decodes, in float32, of `llama-3.2-1b`,
 //! `llama-3.2-1b-instruct`, `llama-3.2-3b-instruct`, `llama-guard-3-1b`
 //! (the untied head, and NTK-by-parts at a factor of 8 rather than 32) and
 //! `llama-2-7b-chat` (multi-head, on the CPU: stored in f16, it loads in f32,

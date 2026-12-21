@@ -3,15 +3,15 @@
 use crate::{
     data::catalog::ResolvedBuild,
     kits::language::generation::{
+        attention_lm::pretrained::{
+            DEFAULT_LLAMA_MODEL,
+            DEFAULT_OLMOE_MODEL,
+            DEFAULT_QWEN3_MODEL,
+        },
         gemma::pretrained::DEFAULT_GEMMA_MODEL,
-        llama::pretrained::DEFAULT_LLAMA_MODEL,
         mllama::pretrained::DEFAULT_MLLAMA_MODEL,
         nanochat::pretrained::DEFAULT_NANOCHAT_MODEL,
-        olmo::pretrained::{
-            DEFAULT_OLMICRO_MODEL,
-            DEFAULT_OLMOE_MODEL,
-        },
-        qwen3::pretrained::DEFAULT_QWEN3_MODEL,
+        olmo::pretrained::DEFAULT_OLMICRO_MODEL,
         qwen3_5::pretrained::DEFAULT_QWEN3_5_MODEL,
     },
 };

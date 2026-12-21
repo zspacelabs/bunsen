@@ -4,11 +4,7 @@
 //! layer's build machinery ([`data::builds`](crate::data::builds)).
 //! The whole module needs the `store` and `cache` features.
 //!
-//! # The indexes
-//!
-//! The kit has two, one per model: Olmicro's and `OLMoE`'s.
-//!
-//! ## Olmicro
+//! # The index
 //!
 //! [`default_olmicro_factory`] is the index a caller holds, over its catalog
 //! rows: the built-in catalog's builds of [`OLMICRO_CATALOG_CONTRACT`], each
@@ -24,24 +20,6 @@
 //! `olmicro-275m-base@stage1-step0161186` is the 275M at the end of its
 //! pretraining ([`data::catalog::revisions`](crate::data::catalog::revisions)).
 //!
-//! ## `OLMoE`
-//!
-//! [`default_olmoe_factory`] is the index of the `OLMoE` mixtures of
-//! experts, the built-in catalog's builds of [`OLMOE_CATALOG_CONTRACT`],
-//! each read into an
-//! [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig) from its `config.json`; each a `transformers` `OLMoE` checkpoint in shards (bf16, the
-//! 0125 base's f32), with its `config.json`, `generation_config.json`,
-//! `tokenizer.json` and `tokenizer_config.json`:
-//!
-//! - `allenai/olmoe/olmoe-1b-7b-0924`, the base model, and its `-sft` and
-//!   `-instruct`;
-//! - `allenai/olmoe/olmoe-1b-7b-0125`, the base model, and its `-dpo` and
-//!   `-instruct`, the default.
-//!
-//! A repo's other branches are its row's revisions: the 0924 base's
-//! training checkpoints (`step<n>-tokens<m>B`), the 0125 base's stage-2
-//! ingredients, the chat models' variants and RL steps.
-//!
 //! Every file of a catalog row is pinned to its digest and fetched from a
 //! fixed revision.
 //!
@@ -53,16 +31,12 @@
 //! `eos_token_id` names, `<|endoftext|>`, and the argmax, probed when the
 //! catalog is built. A chat refuses them; they continue text.
 //!
-//! Every `OLMoE` row's base holds its `generation_config.json`: the stop
-//! token 50279 and the argmax; the chat rows' also their
-//! `tokenizer_config.json`'s chat template.
-//!
 //! # Loading
 //!
 //! [`load_construct`](crate::data::builds::BuildFactory::load_construct)
-//! resolves a name to a deferred model carrying [`OlmicroConstructConfig`]
-//! or [`OlmoeConstructConfig`], brings every file local through the cache,
-//! and reads the checkpoint into its geometry through
+//! resolves a name to a deferred model carrying [`OlmicroConstructConfig`],
+//! brings every file local through the cache, and reads the checkpoint into
+//! its geometry through
 //! [`TransformersLmKit::load`](crate::kits::support::pretrained::TransformersLmKit::load), under the kit's rekey.
 //! The tokenizer files are handed back as paths, unread: the kit's model is
 //! ids in and logits out.

@@ -458,7 +458,7 @@ pub fn assert_lm_toys<K>(
 mod tests {
     use super::*;
     use crate::{
-        kits::language::generation::llama::pretrained::LlamaConstructConfig,
+        kits::language::generation::attention_lm::pretrained::LlamaConstructConfig,
         support::testing::testdata,
     };
 

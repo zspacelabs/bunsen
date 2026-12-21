@@ -1,7 +1,7 @@
 # Qwen3 fixtures
 
 Two tiny seeded `Qwen3ForCausalLM`s and two tiny seeded `Qwen3MoeForCausalLM`s, and their
-answers, used by `kits::language::generation::qwen3`'s toy tests: synthetic, random weights and random inputs, written by
+answers, used by `kits::language::generation::attention_lm`'s Qwen3 toy tests: synthetic, random weights and random inputs, written by
 `transformers`' own implementation, so carrying no licence beyond the
 repository's. And the `config.json` of each checkpoint bunsen pins, copied
 from Qwen's repos (Apache-2.0), which the `hf:` config reader is tested on.
