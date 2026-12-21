@@ -8,7 +8,7 @@
 //!
 //! [`default_olmicro_factory`] is the index a caller holds, over its catalog
 //! rows: the built-in catalog's builds of [`OLMICRO_CATALOG_CONTRACT`], each
-//! read into a [`OlmicroContractConfig`](crate::kits::language::generation::olmo::OlmicroContractConfig) from its `config.json`; each is a `transformers` Olmicro checkpoint in bf16, one
+//! read into a [`HybridLmContractConfig`](crate::kits::language::generation::hybrid_lm::HybridLmContractConfig) from its `config.json`; each is a `transformers` Olmicro checkpoint in bf16, one
 //! `model.safetensors`, with its `config.json`, `tokenizer.json` and
 //! `tokenizer_config.json`:
 //!

@@ -10,12 +10,14 @@
 //! per-head QK-norm, a sigmoid gate per output channel, and no positional
 //! encoding (`NoPE`). Every layer has a `SwiGLU`, and every sublayer an RMS
 //! norm before and after it (peri-norm); the embedding is scaled, then
-//! normalized. An [`OlmicroContractConfig`] builds it as an
+//! normalized. The hybrid line's contract,
+//! [`HybridLmContractConfig`](crate::kits::language::generation::hybrid_lm::HybridLmContractConfig),
+//! with Olmicro's policy, builds it as an
 //! [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel).
 //!
-//! - [`OlmicroContractConfig`]: the policy the model,
-//!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
-//!   is built from.
+//! - [`interop::transformers::olmicro_config`]: the contract, with Olmicro's
+//!   policy stated, read from a `config.json`; [`pretrained`]'s builds read
+//!   theirs so.
 //! - Decoding: the model, with its linear-attention layers, is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's
@@ -35,12 +37,9 @@
 //! A tokenizer is not part of the kit; the searches are
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
 
-mod olmicro_contract;
-
 pub mod interop;
 
 pub mod pretrained;
-pub use olmicro_contract::*;
 #[cfg(feature = "store")]
 pub use pretrained::{
     OlmoConstruct,
