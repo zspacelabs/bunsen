@@ -15,6 +15,11 @@
 //!   policy. It is also the text model of
 //!   [`speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr).
 //! - [`gemma`]: Google's Gemma, generations 1 to 3 (their text models).
+//! - [`hybrid_lm`]: the hybrid linear/full-attention decoder line's one
+//!   contract, [`HybridLmContractConfig`](hybrid_lm::HybridLmContractConfig):
+//!   `transformers`' `Qwen3_5TextConfig` with Olmicro's write-strength scale,
+//!   gated-norm epsilon, embedding scale and norm, peri-norms and `NoPE` as
+//!   policy.
 //! - [`mllama`]: Meta's Llama 3.2 Vision: a vision encoder whose image tokens a
 //!   Llama decoder attends to through gated cross-attention layers.
 //! - [`nanochat`]: the GPT in karpathy's nanochat, upstream's 2025 and 2026
@@ -43,6 +48,7 @@
 pub mod attention_lm;
 pub mod driver;
 pub mod gemma;
+pub mod hybrid_lm;
 pub mod mllama;
 pub mod nanochat;
 pub mod olmo;
