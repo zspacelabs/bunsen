@@ -1,6 +1,9 @@
 //! How the chat commands choose a checkpoint: [`LanguageChatTask`].
 use bunsen::{
-    data::builds::KitFactory,
+    data::{
+        builds::KitFactory,
+        catalog::ResolvedBuild,
+    },
     errors::BunsenResult,
 };
 use bunsen_app::choose::ModelExample;
@@ -64,6 +67,12 @@ impl ModelTask for LanguageChatTask {
             .into_iter()
             .map(|kit| -> Box<dyn KitFactory> { kit })
             .collect())
+    }
+
+    /// The family's checkpoints ([`LmFamily::rows`]): the rows of its kits
+    /// it selects.
+    fn rows(family: LmFamily) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
+        family.rows()
     }
 
     /// The family's default checkpoint ([`LmFamily::default_model`]), or

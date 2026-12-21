@@ -7,10 +7,19 @@
 //! that chats or continues text with any kit's model drives from that table,
 //! so a new kit is one entry in it.
 //!
-//! The table needs the `store` feature.
+//! A tool names checkpoints by language model family, not by kit:
+//! [`lm_families`] lists the families ([`LmFamilySpec`]), each a set of the
+//! catalog's family groups with its chat and text-continuation defaults, and
+//! [`lm_family_of`] finds a row's.
+//!
+//! The tables need the `store` feature.
 
+#[cfg(feature = "store")]
+mod families;
 #[cfg(feature = "store")]
 mod kit_table;
 
+#[cfg(feature = "store")]
+pub use families::*;
 #[cfg(feature = "store")]
 pub use kit_table::*;

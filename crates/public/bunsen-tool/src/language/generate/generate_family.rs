@@ -3,17 +3,17 @@
 use std::sync::Arc;
 
 use bunsen::{
-    data::builds::KitFactory,
+    data::{
+        builds::KitFactory,
+        catalog::ResolvedBuild,
+    },
     errors::{
         BunsenBlame,
         BunsenError,
         BunsenResult,
     },
     kits::{
-        language::generation::{
-            driver::DynCachedLm,
-            olmo::pretrained::DEFAULT_OLMICRO_MODEL,
-        },
+        language::generation::driver::DynCachedLm,
         support::{
             construct::{
                 TOKENIZER,
@@ -87,15 +87,24 @@ impl ModelTask for LanguageGenerateTask {
         LanguageChatTask::kits(family)
     }
 
+    fn rows(family: LmFamily) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
+        LanguageChatTask::rows(family)
+    }
+
+    /// The family's [`generate_default`](LmFamily::generate_default):
     /// `OLMo`'s is Olmicro's 275M, a base model (its chat default is
-    /// `OLMoE`'s instruct model); every other family's, its default; across
-    /// families, Olmicro's 275M.
+    /// `OLMoE`'s instruct model); across families, `OLMo`'s.
+    ///
+    /// # Errors
+    /// As [`check_family`](Self::check_family), for a family that does not
+    /// continue text.
     fn default_model(family: Option<LmFamily>) -> BunsenResult<String> {
-        Ok(match family {
-            None | Some(LmFamily::Olmo) => DEFAULT_OLMICRO_MODEL,
-            Some(family) => family.default_model(),
-        }
-        .to_string())
+        let family = family.unwrap_or(LmFamily::Olmo);
+        Self::check_family(family)?;
+        family
+            .generate_default()
+            .map(str::to_string)
+            .ok_or_else(|| BunsenError::invariant("a family that continues text has no default"))
     }
 
     /// Refuses a family that does not continue text (nanochat).
@@ -139,7 +148,10 @@ pub fn text_model(model: Arc<dyn DynCachedLm>) -> BunsenResult<Arc<ChatModel>> {
 
 #[cfg(test)]
 mod tests {
-    use bunsen::errors::BunsenErrorCategory;
+    use bunsen::{
+        errors::BunsenErrorCategory,
+        kits::language::generation::olmo::pretrained::DEFAULT_OLMICRO_MODEL,
+    };
 
     use super::*;
 

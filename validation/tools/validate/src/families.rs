@@ -1,6 +1,7 @@
 //! The validation crates' groups and families, by the kits' code: a family's
 //! test path (`models.yml`'s `group::family`) is the group of the model its
-//! kit builds and the kit's name, and each of its rows is a row of that kit.
+//! kit builds and, for a language model's row, its language model family,
+//! else the kit's name; each of its rows is a row of that kit.
 //!
 //! A row's kit is the kit whose catalog names it, of every task's kits
 //! ([`row_kit`]). A kit's group is its model type's ([`ModelGroup`]), read
@@ -9,7 +10,10 @@
 //! `conv_net`), the transformers LM kits' an `LmDecoderModel` (`lm_decoder`)
 //! or a model of their own (`Mllama`, `mllama`), and a kit whose model is its
 //! own (nanochat's, Laya's, the speech kits') is a group of its own, named
-//! for its family. [`check_families`] holds `models.yml` to them.
+//! for its family. A row's language model family is bunsen's
+//! ([`lm_family_of`]): the family whose catalog family groups hold it
+//! (`olmo`, for `allenai/olmicro` and `allenai/olmoe`). [`check_families`]
+//! holds `models.yml` to them.
 
 use bunsen::{
     blocks::{
@@ -23,9 +27,12 @@ use bunsen::{
             vision_encoder::VisionEncoderModel,
         },
     },
-    data::builds::{
-        ConstructInit,
-        KitFactory,
+    data::{
+        builds::{
+            ConstructInit,
+            KitFactory,
+        },
+        catalog::ResolvedBuild,
     },
     errors::BunsenResult,
     kits::{
@@ -93,7 +100,10 @@ use bunsen::{
                     OlmicroConstructConfig,
                     OlmoeConstructConfig,
                 },
-                pretrained::lm_kit_factories,
+                pretrained::{
+                    lm_family_of,
+                    lm_kit_factories,
+                },
                 qwen3::pretrained::Qwen3ConstructConfig,
                 qwen3_5::pretrained::Qwen3_5ConstructConfig,
             },
@@ -313,25 +323,33 @@ pub fn every_kit() -> BunsenResult<Vec<Box<dyn KitFactory>>> {
 }
 
 /// The kit whose catalog names `row` (a row at a revision, `m@rev`, by its
-/// row), among `kits`.
+/// row), among `kits`; with the row.
 pub fn row_kit(
     kits: &[Box<dyn KitFactory>],
     row: &str,
-) -> Option<&'static str> {
+) -> Option<(&'static str, ResolvedBuild)> {
     let row = row.split('@').next().unwrap_or(row);
-    kits.iter()
-        .find(|kit| {
-            kit.lookup(row)
-                .is_ok_and(|(provider, _)| provider == "catalog")
-        })
-        .map(|kit| kit.kit())
+    kits.iter().find_map(|kit| match kit.lookup(row) {
+        Ok((provider, build)) if provider == "catalog" => Some((kit.kit(), build)),
+        _ => None,
+    })
+}
+
+/// The second segment of the test path of `build`, a row of kit `kit`: its
+/// language model family's name ([`lm_family_of`]), else the kit's name.
+pub fn row_family(
+    kit: &'static str,
+    build: &ResolvedBuild,
+) -> &'static str {
+    lm_family_of(build).map_or(kit, |family| family.name)
 }
 
 /// What [`check_families`] finds.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct FamilyReport {
     /// What the kits' code does not say: a family whose test path is not its
-    /// rows' kit's group and name, a kit with no group in [`KIT_GROUPS`].
+    /// rows' kit's group and [`row_family`], a kit with no group in
+    /// [`KIT_GROUPS`].
     pub problems: Vec<String>,
 
     /// The models no kit's catalog names, as `crate: model` (a schedule
@@ -360,14 +378,16 @@ pub fn check_families(schedule: &ValidationSchedule) -> Result<FamilyReport, Str
                 levels.next().unwrap_or_default(),
                 levels.next().unwrap_or_default(),
             );
-            let Some(kit) = row_kit(&kits, model) else {
+            let Some((kit, build)) = row_kit(&kits, model) else {
                 report.unplaced.push(format!("{krate}: {model}"));
                 continue;
             };
             let kit_group = kit_group_of(kit).unwrap_or("?");
-            if (kit_group, kit) != (group, name) {
+            let row_family = row_family(kit, &build);
+            if (kit_group, row_family) != (group, name) {
                 report.problems.push(format!(
-                    "{krate}: {model} is under `{family}`, and its kit is `{kit_group}::{kit}`"
+                    "{krate}: {model} is under `{family}`, and its kit `{kit}` places it under \
+                     `{kit_group}::{row_family}`"
                 ));
             }
         }
@@ -379,8 +399,9 @@ pub fn check_families(schedule: &ValidationSchedule) -> Result<FamilyReport, Str
 mod tests {
     use super::*;
 
-    /// Every scheduled row is under its kit's group and name, and every kit
-    /// has a group.
+    /// Every scheduled row is under its kit's group and its language model
+    /// family or kit name, and every kit has a group; a language model's row
+    /// is placed by its family, whatever its kit.
     #[test]
     fn test_families_are_the_kits() {
         let schedule =
@@ -394,5 +415,17 @@ mod tests {
         assert_eq!(kit_group_of("olmo"), Some("lm_decoder"));
         assert_eq!(kit_group_of("mllama"), Some("mllama"));
         assert_eq!(kit_group_of("whisper"), Some("whisper"));
+        let kits = every_kit().unwrap();
+        for (row, kit, family) in [
+            ("olmoe-1b-7b-0125", "olmo", "olmo"),
+            ("llama-3.2-1b-instruct", "llama", "llama"),
+            ("llama-3.2-11b-vision-instruct", "mllama", "mllama"),
+            ("nanochat-d20-rl", "nanochat", "nanochat"),
+            ("timm/resnet50.a1_in1k", "resnet", "resnet"),
+        ] {
+            let (found, build) = row_kit(&kits, row).unwrap();
+            assert_eq!(found, kit, "{row}");
+            assert_eq!(row_family(found, &build), family, "{row}");
+        }
     }
 }

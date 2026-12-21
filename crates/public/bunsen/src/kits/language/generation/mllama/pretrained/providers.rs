@@ -31,7 +31,7 @@ pub const MLLAMA_CONTRACT: &str = include_str!("contract.yml");
 pub const MLLAMA_CATALOG_CONTRACT: &str = "mllama-lm";
 
 /// The name [`default_mllama_factory`] loads when a caller names none.
-pub const DEFAULT_MLLAMA_MODEL: &str = "meta/llama/llama-3.2-11b-vision-instruct";
+pub const DEFAULT_MLLAMA_MODEL: &str = "meta/mllama/llama-3.2-11b-vision-instruct";
 
 /// Mllama's compiled-in providers: the catalog provider, over
 /// the builds of the kit's contract in the process catalog
@@ -87,9 +87,8 @@ mod tests {
         support::testing::testdata,
     };
 
-    /// The kit's rows: the Llama 3.2 Vision builds of the built-in catalog's
-    /// `llama.yml` (from
-    /// `validation/catalog_builder/probe_contracts/llama.yml`).
+    /// The kit's rows: the builds of the built-in catalog's `mllama.yml`
+    /// (from `validation/catalog_builder/probe_contracts/mllama.yml`).
     const NAMES: [&str; 2] = ["llama-3.2-11b-vision", "llama-3.2-11b-vision-instruct"];
 
     /// The factory lists every row, catalog first; every file of every row is
@@ -98,7 +97,7 @@ mod tests {
     fn test_rows_are_pinned() {
         assert_lm_rows(
             &default_mllama_factory(),
-            "meta/llama",
+            "meta/mllama",
             &NAMES,
             &[
                 CONFIG,

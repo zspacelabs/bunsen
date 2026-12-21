@@ -14,9 +14,9 @@
 //! `tokenizer_config.json`, `generation_config.json` and
 //! `preprocessor_config.json`.
 //!
-//! - `meta/llama/llama-3.2-11b-vision-instruct`: the default, 21.3 GB, which in
-//!   bf16 fits one 24 GB device only just; images in 560-pixel tiles.
-//! - `meta/llama/llama-3.2-11b-vision`: its pretrained model, in 448-pixel
+//! - `meta/mllama/llama-3.2-11b-vision-instruct`: the default, 21.3 GB, which
+//!   in bf16 fits one 24 GB device only just; images in 560-pixel tiles.
+//! - `meta/mllama/llama-3.2-11b-vision`: its pretrained model, in 448-pixel
 //!   tiles.
 //!
 //! # Presets

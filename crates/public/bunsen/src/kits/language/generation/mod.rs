@@ -24,7 +24,9 @@
 //! - [`pretrained`]: every kit's pretrained pathway as one table,
 //!   [`lm_kit_factories`](pretrained::lm_kit_factories) (feature `store`): each
 //!   entry's default checkpoint, the `transformers` architectures it builds,
-//!   and a load to a type-erased model.
+//!   and a load to a type-erased model; and the language model families,
+//!   [`lm_families`](pretrained::lm_families), each a set of the catalog's
+//!   family groups with its defaults.
 //! - [`driver`]: the model-generic parts of a driver that streams a model's
 //!   output: text deltas, stop strings, and the cached prefix a multi-turn
 //!   session keeps.
