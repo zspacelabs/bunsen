@@ -1,7 +1,11 @@
 use super::*;
 use crate::{
     blocks::transformers::{
-        attention::csa::AttentionOutputGate,
+        attention::csa::{
+            AttentionOutputGate,
+            QkNormPlacement,
+        },
+        embedding::RopeScaling,
         mixers::HybridMixerKind,
     },
     burner::module::StackPart,
@@ -101,7 +105,9 @@ const OLMOE_0924: &str = r#"{
 }"#;
 
 /// The 0924's geometry, its experts, and `OlmoeConfig`'s epsilon where the
-/// file has none.
+/// file has none; `OLMoE`'s policy stated: the QK-norm over each projection's
+/// width at that epsilon, experts in every layer, the rotary embedding
+/// unscaled.
 #[test]
 fn test_olmoe_config() {
     let c = olmoe_config_from_str(OLMOE_0924).unwrap();
@@ -121,6 +127,13 @@ fn test_olmoe_config() {
     assert!(!moe.norm_top_k);
     assert_eq!((c.rms_eps, c.rope_theta), (1e-5, 10_000.0));
     assert!(!c.tied_head);
+    assert_eq!(
+        (c.qk_norm, c.qk_norm_eps),
+        (Some(QkNormPlacement::Projection), None)
+    );
+    assert!((0..c.n_layers).all(|i| c.is_sparse(i)));
+    assert_eq!(c.d_ff, moe.d_expert);
+    assert!(matches!(c.rope_scaling, RopeScaling::None));
 }
 
 /// `OlmoeConfig`'s defaults for what a config leaves out, and the newer

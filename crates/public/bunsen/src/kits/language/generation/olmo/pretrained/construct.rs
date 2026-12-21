@@ -13,13 +13,15 @@ use crate::{
     data::builds::CONFIG,
     errors::BunsenResult,
     kits::{
-        language::generation::olmo::{
-            OlmicroContractConfig,
-            OlmoeContractConfig,
-            interop::transformers::{
-                olmicro_config,
-                olmicro_rekey,
-                olmoe_config,
+        language::generation::{
+            attention_lm::AttentionLmContractConfig,
+            olmo::{
+                OlmicroContractConfig,
+                interop::transformers::{
+                    olmicro_config,
+                    olmicro_rekey,
+                    olmoe_config,
+                },
             },
         },
         support::{
@@ -96,7 +98,7 @@ impl TransformersLmDecoderKit for OlmicroConstructConfig {
 pub struct OlmoeConstructConfig;
 
 impl TransformersLmDecoderKit for OlmoeConstructConfig {
-    type Config = OlmoeContractConfig;
+    type Config = AttentionLmContractConfig;
 
     const CATALOG_CONTRACT: &'static str = OLMOE_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
@@ -104,7 +106,7 @@ impl TransformersLmDecoderKit for OlmoeConstructConfig {
     const KIT: &'static str = OLMO_KIT;
     const NAME: &'static str = "OLMoE";
 
-    fn config(c: &TransformersConfigJson) -> BunsenResult<OlmoeContractConfig> {
+    fn config(c: &TransformersConfigJson) -> BunsenResult<AttentionLmContractConfig> {
         olmoe_config(c)
     }
 
@@ -118,7 +120,7 @@ impl TransformersLmDecoderKit for OlmoeConstructConfig {
     /// A tied model's `lm_head.weight` is unused, as `transformers` ties over
     /// it under `tie_word_embeddings`.
     fn rekey(
-        _config: &OlmoeContractConfig,
+        _config: &AttentionLmContractConfig,
         _model: &LmDecoderModel,
     ) -> Rekey {
         causal_lm_rekey(llama_layer_rekey())

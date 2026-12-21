@@ -1,35 +1,33 @@
-//! Every row's checkpoint `config.json`: one geometry, and one model under
-//! the attention contract.
+//! Every row's checkpoint `config.json`: one geometry, and `OLMoE`'s policy.
 //!
 //! The configs are not committed: each is fetched from the row's repo at its
-//! commit, pinned, and read through the kit's reader: every `OLMoE` row has
-//! one geometry, and its contract mapped field by field onto
-//! [`AttentionLmContractConfig`] lowers to the same structure.
+//! commit, pinned, and read through the kit's reader into
+//! [`AttentionLmContractConfig`]: every `OLMoE` row has one geometry, and
+//! reads with `OLMoE`'s policy, which its model then has.
 
 use bunsen::{
     blocks::transformers::{
+        attention::csa::QkNormPlacement,
         embedding::RopeScaling,
         mixers::TokenMixerConfig,
-        models::language_decoder::LmDecoderStructureConfig,
+        mlp::TransformerFeedForwardConfig,
     },
     burner::module::ToStructureConfig,
     data::builds::CONFIG,
     kits::language::generation::{
         attention_lm::AttentionLmContractConfig,
         olmo::{
-            OlmoeContractConfig,
             interop::transformers::olmoe_config_from_path,
             pretrained::default_olmoe_factory,
         },
     },
-    support::testing::assert_config_eq,
 };
 use validation_support::fetch_subset;
 
 use super::*;
 
 /// Every row's contract, read from its fetched `config.json`, by row id.
-fn row_configs() -> Vec<(String, OlmoeContractConfig)> {
+fn row_configs() -> Vec<(String, AttentionLmContractConfig)> {
     let factory = default_olmoe_factory();
     let cache = weights_cache();
     factory
@@ -45,81 +43,45 @@ fn row_configs() -> Vec<(String, OlmoeContractConfig)> {
         .collect()
 }
 
-/// `OLMoE`'s contract as the attention contract: every field as it is, its
-/// QK-norm placement always on at its `rms_eps`, its experts in every layer
-/// (a step of 1, no dense layers), unscaled.
-fn attention_contract(c: &OlmoeContractConfig) -> AttentionLmContractConfig {
-    let OlmoeContractConfig {
-        n_vocab,
-        d_model,
-        n_layers,
-        n_heads,
-        n_kv_heads,
-        head_dim,
-        d_ff,
-        moe,
-        rms_eps,
-        rope_theta,
-        rotary_direction,
-        qk_norm_placement,
-        tied_head,
-        softmax_widening,
-        logits_dtype,
-        kv_cache_pre_size,
-    } = c;
-    AttentionLmContractConfig::new(
-        *n_vocab,
-        *d_model,
-        *n_layers,
-        *n_heads,
-        *n_kv_heads,
-        *head_dim,
-        *d_ff,
-    )
-    .with_rms_eps(*rms_eps)
-    .with_rope_theta(*rope_theta)
-    .with_rope_scaling(RopeScaling::None)
-    .with_tied_head(*tied_head)
-    .with_qk_norm(Some(*qk_norm_placement))
-    .with_qk_norm_eps(None)
-    .with_moe(moe.clone())
-    .with_sparse_step(1)
-    .with_dense_layers(Vec::new())
-    .with_softmax_widening(*softmax_widening)
-    .with_logits_dtype(*logits_dtype)
-    .with_rotary_direction(*rotary_direction)
-    .with_kv_cache_pre_size(*kv_cache_pre_size)
-}
-
-/// The structure `config` lowers to, every QK-norm config at burn's lazy
-/// width: the attention sizes its QK-norms to their placement's width,
-/// whatever the config says.
-fn lowered<C>(config: &C) -> LmDecoderStructureConfig
-where
-    C: ToStructureConfig,
-    C::Structure: ToStructureConfig<Structure = LmDecoderStructureConfig>,
-{
-    let mut structure = config.to_structure().to_structure();
-    for layer in &mut structure.decoder.stack.layers {
-        if let TokenMixerConfig::Attention(attn) = &mut layer.attn {
-            attn.norm = attn.norm.take().map(|norm| norm.with_num_features(0));
-        }
-    }
-    structure
-}
-
-/// Every row's contract and its mapping onto the attention contract lower
-/// to the same structure, but the QK-norm configs' widths.
+/// Every row reads with `OLMoE`'s policy: the QK-norm over each projection's
+/// width at the RMS epsilon, its experts in every layer, the rotary embedding
+/// unscaled; and its model has it: every layer's attention normalizes each
+/// projection, and every layer's feed-forward is the experts.
 #[test]
-fn test_every_row_maps_onto_the_attention_contract() {
+fn test_every_row_reads_olmoes_policy() {
     let rows = row_configs();
     assert_eq!(rows.len(), 6);
     for (id, config) in rows {
-        assert_config_eq(
-            &id,
-            &lowered(&attention_contract(&config)),
-            &lowered(&config),
+        assert_eq!(
+            (config.qk_norm, config.qk_norm_eps),
+            (Some(QkNormPlacement::Projection), None),
+            "{id}"
         );
+        assert!(config.moe.is_some(), "{id}: experts");
+        assert!(
+            (0..config.n_layers).all(|i| config.is_sparse(i)),
+            "{id}: every layer sparse"
+        );
+        assert!(
+            matches!(config.rope_scaling, RopeScaling::None),
+            "{id}: unscaled"
+        );
+        let structure = config.to_structure().to_structure();
+        let layers = &structure.decoder.stack.layers;
+        assert_eq!(layers.len(), config.n_layers, "{id}");
+        for (i, layer) in layers.iter().enumerate() {
+            match &layer.attn {
+                TokenMixerConfig::Attention(attn) => {
+                    assert_eq!(attn.qk_norm, QkNormPlacement::Projection, "{id} layer {i}");
+                    assert!(attn.norm.is_some(), "{id} layer {i}: a QK-norm");
+                }
+                other => panic!("{id} layer {i}: attention, not {other:?}"),
+            }
+            assert!(
+                matches!(layer.mlp, TransformerFeedForwardConfig::Moe(_)),
+                "{id} layer {i}: experts"
+            );
+        }
     }
 }
 

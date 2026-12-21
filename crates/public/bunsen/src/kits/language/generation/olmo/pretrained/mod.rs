@@ -29,7 +29,7 @@
 //! [`default_olmoe_factory`] is the index of the `OLMoE` mixtures of
 //! experts, the built-in catalog's builds of [`OLMOE_CATALOG_CONTRACT`],
 //! each read into an
-//! [`OlmoeContractConfig`](crate::kits::language::generation::olmo::OlmoeContractConfig) from its `config.json`; each a `transformers` `OLMoE` checkpoint in shards (bf16, the
+//! [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig) from its `config.json`; each a `transformers` `OLMoE` checkpoint in shards (bf16, the
 //! 0125 base's f32), with its `config.json`, `generation_config.json`,
 //! `tokenizer.json` and `tokenizer_config.json`:
 //!

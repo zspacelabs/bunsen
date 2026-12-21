@@ -55,8 +55,8 @@ mod support;
 
 pub use support::*;
 
-/// Every row's checkpoint `config.json`: one geometry. Fetches the configs
-/// alone.
+/// Every row's checkpoint `config.json`: one geometry, read with `OLMoE`'s
+/// policy. Fetches the configs alone.
 #[cfg(all(test, feature = "checkpoints"))]
 mod configs;
 

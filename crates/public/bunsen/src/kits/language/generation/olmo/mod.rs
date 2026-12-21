@@ -16,8 +16,11 @@
 //! - [`OlmicroContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //!   is built from.
-//! - [`OlmoeContractConfig`]: an `OLMoE`'s, Ai2's mixture of experts: every
-//!   layer full attention with a QK-norm over each projection's width
+//! - [`interop::transformers::olmoe_config`]: an `OLMoE`'s, Ai2's mixture of
+//!   experts: the softmax-attention line's contract,
+//!   [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig),
+//!   read from a `config.json`, every layer full attention with a QK-norm
+//!   over each projection's width
 //!   ([`QkNormPlacement::Projection`](crate::blocks::transformers::attention::csa::QkNormPlacement::Projection)),
 //!   rotated, and a sparse mixture of experts, under pre-norm; also an
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel).
@@ -42,13 +45,11 @@
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
 
 mod olmicro_contract;
-mod olmoe_contract;
 
 pub mod interop;
 
 pub mod pretrained;
 pub use olmicro_contract::*;
-pub use olmoe_contract::*;
 #[cfg(feature = "store")]
 pub use pretrained::{
     OlmoConstruct,
