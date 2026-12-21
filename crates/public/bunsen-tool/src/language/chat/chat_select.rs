@@ -87,6 +87,7 @@ impl ModelTask for LanguageChatTask {
 
 #[cfg(test)]
 mod tests {
+    use bunsen::kits::language::generation::mllama::pretrained::DEFAULT_MLLAMA_MODEL;
     use bunsen_app::catalog::SelectionFlags;
 
     use super::*;
@@ -371,6 +372,43 @@ mod tests {
             one.list(&SelectionFlags::default())
                 .unwrap()
                 .starts_with("# language chat --family gemma: ")
+        );
+    }
+
+    /// `--family mllama` lists Llama 3.2 Vision's two checkpoints, under its
+    /// name, its Instruct model the default; the chat defaults keep the
+    /// Instruct model alone.
+    #[test]
+    fn test_the_mllama_listing() {
+        let sections = LanguageChatTask::sections(Some(LmFamily::Mllama)).unwrap();
+        assert_eq!(sections.len(), 1);
+        let section = &sections[0];
+        assert_eq!(section.title, "mllama");
+        assert_eq!(section.default, DEFAULT_MLLAMA_MODEL);
+        let names: Vec<String> = section
+            .rows
+            .iter()
+            .map(|(_, row)| row.name.to_string())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "meta/mllama/llama-3.2-11b-vision",
+                "meta/mllama/llama-3.2-11b-vision-instruct"
+            ]
+        );
+        let list = LanguageChatTask::menu(Some(LmFamily::Mllama))
+            .unwrap()
+            .list(&SelectionFlags::default())
+            .unwrap();
+        assert!(
+            list.starts_with("# language chat --family mllama: "),
+            "{list}"
+        );
+        assert!(list.contains(": 1 of 2 builds"), "{list}");
+        assert!(
+            list.contains(&format!("{DEFAULT_MLLAMA_MODEL} (default)")),
+            "{list}"
         );
     }
 }

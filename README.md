@@ -2737,6 +2737,19 @@ run them.
   OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
   steps are its revisions.
 
+# contract: mllama-lm
+# A Llama 3.2 Vision model, as transformers lays it out
+# (`MllamaForConditionalGeneration`): its geometry from `config.json`.
+# publisher: meta - Meta, Llama's authors.
+
+* meta/mllama/llama-3.2-11b-vision: [21.30 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 11B Vision: the pretrained model, images (448-pixel tiles) and
+  text in, text out.
+
+* meta/mllama/llama-3.2-11b-vision-instruct: [21.35 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 11B Vision Instruct: dialogue about images (560-pixel tiles)
+  and text.
+
 # bunsen-tool language generate ...
 # Text Continuation
 
@@ -3018,6 +3031,19 @@ run them.
 * allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; {thinking: no-thinking}]
   OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
   steps are its revisions.
+
+# contract: mllama-lm
+# A Llama 3.2 Vision model, as transformers lays it out
+# (`MllamaForConditionalGeneration`): its geometry from `config.json`.
+# publisher: meta - Meta, Llama's authors.
+
+* meta/mllama/llama-3.2-11b-vision: [21.30 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 11B Vision: the pretrained model, images (448-pixel tiles) and
+  text in, text out.
+
+* meta/mllama/llama-3.2-11b-vision-instruct: [21.35 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 11B Vision Instruct: dialogue about images (560-pixel tiles)
+  and text.
 
 # bunsen-tool language decide ...
 # Typed Decisions

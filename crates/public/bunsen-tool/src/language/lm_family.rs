@@ -53,9 +53,6 @@ use crate::language::chat::{
 /// groups, its checkpoints loaded by whichever kits of bunsen's table build
 /// them ([`kits`](Self::kits)). Chat runs every family; generate, those that
 /// continue text ([`generates`](Self::generates)).
-///
-/// The table's `mllama` family (Llama 3.2 Vision) has no value here, and
-/// so its rows, which the table's Mllama entry loads, are no family's.
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LmFamily {
     /// Qwen's Qwen3.
@@ -78,18 +75,25 @@ pub enum LmFamily {
     /// Ai2's `OLMo` family: the Olmicro base models and the `OLMoE` mixtures
     /// of experts. Chat takes the rows with a chat template.
     Olmo,
+
+    /// Meta's Llama 3.2 Vision, text only.
+    ///
+    /// Its checkpoints chat (the Instruct model) and continue text with no
+    /// image: nothing here gives them one.
+    Mllama,
 }
 
 impl LmFamily {
     /// Every family, in the order a listing shows them and a name is looked
     /// up in them.
-    pub const ALL: [LmFamily; 6] = [
+    pub const ALL: [LmFamily; 7] = [
         LmFamily::Qwen3,
         LmFamily::Qwen3_5,
         LmFamily::Gemma,
         LmFamily::Llama,
         LmFamily::NanoChat,
         LmFamily::Olmo,
+        LmFamily::Mllama,
     ];
 
     /// The family whose name is `name`.
@@ -106,6 +110,7 @@ impl LmFamily {
             LmFamily::Llama => "llama",
             LmFamily::NanoChat => "nanochat",
             LmFamily::Olmo => "olmo",
+            LmFamily::Mllama => "mllama",
         }
     }
 
@@ -295,14 +300,18 @@ mod tests {
             default_olmicro_factory,
             default_qwen3_5_factory,
         },
+        mllama::pretrained::{
+            DEFAULT_MLLAMA_MODEL,
+            default_mllama_factory,
+        },
     };
 
     use super::*;
 
     /// Every built-in chat checkpoint has a chat template, a pretrained
-    /// Gemma its family's; a pretrained Llama or `OLMoE` has none, and is
-    /// refused, as is a lookup whose patch takes a template away, before
-    /// anything is fetched.
+    /// Gemma its family's; a pretrained Llama, Llama 3.2 Vision or `OLMoE`
+    /// has none, and is refused, as is a lookup whose patch takes a template
+    /// away, before anything is fetched.
     #[test]
     fn test_require_template() {
         let gemma = default_gemma_factory();
@@ -337,20 +346,27 @@ mod tests {
         for id in olmicro.ids() {
             assert!(require_template(&olmicro, &id).is_err(), "{id}");
         }
+        // Llama 3.2 Vision: the Instruct model chats; its pretrained model
+        // does not.
+        let mllama = default_mllama_factory();
+        for id in mllama.ids() {
+            let tuned = id.ends_with("-instruct");
+            assert_eq!(require_template(&mllama, &id).is_ok(), tuned, "{id}");
+        }
+        assert!(require_template(&mllama, DEFAULT_MLLAMA_MODEL).is_ok());
         let err =
             require_template(&gemma, "gemma-2b{generation: {chat_template: null}}").unwrap_err();
         assert!(err.to_string().contains("no chat template"), "{err}");
     }
 
-    /// Every family is one of bunsen's [`lm_families`], and every one of
-    /// those but `mllama` is a family; the families' kits are the table's
-    /// entries but Mllama's (whose rows are all `mllama`'s), each one
-    /// family's, and a family's rows are its kits' rows.
+    /// The families are bunsen's [`lm_families`], in order; the families'
+    /// kits are the table's entries, each one family's, and a family's rows
+    /// are its kits' rows.
     #[test]
     fn test_the_families_are_the_tables() {
         let names: Vec<&str> = LmFamily::ALL.iter().map(|f| f.spec().name).collect();
         let table: Vec<&str> = lm_families().iter().map(|f| f.name).collect();
-        assert_eq!(table, [&names[..], &["mllama"]].concat());
+        assert_eq!(names, table);
         for family in LmFamily::ALL {
             assert_eq!(LmFamily::from_name(family.name()), Some(family));
         }
@@ -371,21 +387,11 @@ mod tests {
                 .collect();
             assert_eq!(rows, kit_rows, "{}", family.name());
         }
-        let mllama = lm_families().iter().find(|f| f.name == "mllama").unwrap();
         let entries: Vec<&str> = lm_kit_factories()
             .unwrap()
             .iter()
-            .filter(|kit| {
-                let rows = kit.rows().unwrap();
-                !rows.iter().all(|(_, row)| mllama.selects(row))
-            })
             .map(|kit| kit.default_model())
             .collect();
         assert_eq!(served, entries);
-        assert_eq!(
-            entries.len() + 1,
-            lm_kit_factories().unwrap().len(),
-            "one entry, Mllama's, serves no family here"
-        );
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "bunsen-tool"
-description = "bunsen's models on the command line: speech to text (Parakeet, Qwen3-ASR, Voxtral Realtime, Whisper) and who spoke when (Sortformer), text to speech (ZONOS3, Qwen3-TTS), chat (Qwen3, Qwen3.5, Gemma, Llama, nanochat, OLMoE), text continuation, typed decisions (Laya), image classification, detection, segmentation and depth, and depth over a video's frames (Video Depth Anything). The chat driver is also a library, `bunsen_tool::language::chat`."
+description = "bunsen's models on the command line: speech to text (Parakeet, Qwen3-ASR, Voxtral Realtime, Whisper) and who spoke when (Sortformer), text to speech (ZONOS3, Qwen3-TTS), chat (Qwen3, Qwen3.5, Gemma, Llama, Llama 3.2 Vision in text, nanochat, OLMoE), text continuation, typed decisions (Laya), image classification, detection, segmentation and depth, and depth over a video's frames (Video Depth Anything). The chat driver is also a library, `bunsen_tool::language::chat`."
 publish = true
 authors.workspace = true
 edition.workspace = true

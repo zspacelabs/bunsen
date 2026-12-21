@@ -24,12 +24,14 @@ enum LanguageSubCommand {
     ///
     /// One prompt (`chat run`), a conversation (`chat repl`), and the
     /// checkpoints (`chat list`, `chat fetch`); `--family` for one family's.
+    /// A Llama 3.2 Vision (`--family mllama`) chats in text alone.
     Chat(Box<LanguageChatCommandGroup>),
 
     /// A text continued by a base model: a prompt in, its continuation out.
     ///
     /// Any text family's checkpoint (Olmicro, and its training checkpoints as
-    /// `row@revision`; a Llama, Qwen or Gemma), no chat template
+    /// `row@revision`; a Llama, Qwen or Gemma; a Llama 3.2 Vision, its text
+    /// alone), no chat template
     /// (`generate run`), and the checkpoints (`generate list`, `generate
     /// fetch`).
     Generate(Box<LanguageGenerateCommandGroup>),

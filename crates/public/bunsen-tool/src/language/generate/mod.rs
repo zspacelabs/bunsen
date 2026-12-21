@@ -5,8 +5,9 @@
 //! - [`LanguageGenerateTask`]: the checkpoints it chooses among, a family's or
 //!   every family's that continues text
 //!   ([`LmFamily`](crate::language::LmFamily): `OLMo` (Olmicro, and its
-//!   training checkpoints as `row@revision`), Llama, Qwen3, Qwen3.5 and Gemma,
-//!   a template or not); [`text_model`], a loaded one as a chat model that
+//!   training checkpoints as `row@revision`), Llama, Qwen3, Qwen3.5, Gemma and
+//!   Llama 3.2 Vision (its text alone, its Instruct model by default), a
+//!   template or not); [`text_model`], a loaded one as a chat model that
 //!   continues text.
 //! - [`PlainText`]: the prompt as it is, encoded: the
 //!   [`ChatRenderer`](crate::language::chat::ChatRenderer) a continuation runs

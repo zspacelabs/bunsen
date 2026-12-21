@@ -5,14 +5,15 @@
 //! classify`, `images embed`, `images detect` with instance masks, `images
 //! segment`, `images depth`), `bunsen-tool video` (`video depth`, a depth
 //! map per frame of a video, or of a camera's as it captures), `bunsen-tool
-//! language` (`language chat` with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or
-//! `OLMoE` checkpoint, `language generate`, a text continued by a base model,
-//! `language decide`, typed questions about a context answered by a Laya
-//! decision model) and `bunsen-tool speech` (`speech transcribe`, speech to
-//! text, `speech diarize`, who spoke when, `speech speak`, text to speech);
-//! beside them, `bunsen-tool text` (text normalization on its own),
-//! `bunsen-tool cache` (the weights cache), `bunsen-tool catalog`, `bunsen-tool
-//! summary` and `bunsen-tool devices`. Its README is the binary's guide.
+//! language` (`language chat` with a Qwen3, Qwen3.5, Gemma, Llama, Llama 3.2
+//! Vision (text only), nanochat or `OLMoE` checkpoint, `language generate`, a
+//! text continued by a base model, `language decide`, typed questions about a
+//! context answered by a Laya decision model) and `bunsen-tool speech` (`speech
+//! transcribe`, speech to text, `speech diarize`, who spoke when, `speech
+//! speak`, text to speech); beside them, `bunsen-tool text` (text normalization
+//! on its own), `bunsen-tool cache` (the weights cache), `bunsen-tool catalog`,
+//! `bunsen-tool summary` and `bunsen-tool devices`. Its README is the binary's
+//! guide.
 //!
 //! The library is all of it, its module tree the command tree: a module per
 //! kit area and, within it, one per task, each with what the task runs and

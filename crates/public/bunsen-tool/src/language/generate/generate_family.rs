@@ -150,14 +150,18 @@ pub fn text_model(model: Arc<dyn DynCachedLm>) -> BunsenResult<Arc<ChatModel>> {
 mod tests {
     use bunsen::{
         errors::BunsenErrorCategory,
-        kits::language::generation::hybrid_lm::pretrained::DEFAULT_OLMICRO_MODEL,
+        kits::language::generation::{
+            hybrid_lm::pretrained::DEFAULT_OLMICRO_MODEL,
+            mllama::pretrained::DEFAULT_MLLAMA_MODEL,
+        },
     };
 
     use super::*;
 
     /// The menu holds every family's rows but nanochat's, `OLMo`'s 275M its
     /// default; a row, and a revision of it, choose their family. A family's
-    /// menu is its rows, its default its own; nanochat has none.
+    /// menu is its rows, its default its own (Llama 3.2 Vision's, its
+    /// Instruct model); nanochat has none.
     #[test]
     fn test_the_menu_and_the_families() {
         let menu = LanguageGenerateTask::menu(None).unwrap();
@@ -176,6 +180,7 @@ mod tests {
             ("olmoe-1b-7b-0924", LmFamily::Olmo),
             ("olmoe-1b-7b-0924@step10000-tokens41B", LmFamily::Olmo),
             ("llama-2-7b", LmFamily::Llama),
+            ("llama-3.2-11b-vision", LmFamily::Mllama),
             ("qwen3-0.6b", LmFamily::Qwen3),
         ] {
             let choice = menu.choose(&[name.to_string()], &flags).unwrap();
@@ -186,6 +191,10 @@ mod tests {
         let olmo = LanguageGenerateTask::menu(Some(LmFamily::Olmo)).unwrap();
         assert_eq!(olmo.default, DEFAULT_OLMICRO_MODEL);
         assert_eq!(llama.builds.len(), LmFamily::Llama.rows().unwrap().len());
+        // Llama 3.2 Vision continues text with its Instruct model, no image.
+        let mllama = LanguageGenerateTask::menu(Some(LmFamily::Mllama)).unwrap();
+        assert_eq!(mllama.default, DEFAULT_MLLAMA_MODEL);
+        assert_eq!(mllama.builds.len(), 2);
         assert!(LanguageGenerateTask::menu(Some(LmFamily::NanoChat)).is_err());
     }
 
