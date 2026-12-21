@@ -258,7 +258,7 @@
 //!
 //! `olmoe`:
 //! - [`crate::kits::language::generation::olmo`]
-//! - [`crate::kits::language::generation::olmo::OlmoeContractConfig`]
+//! - [`crate::kits::language::generation::attention_lm::AttentionLmContractConfig`]
 //!
 //! `modernbert`:
 //! - [`crate::kits::language::encoders::modernbert`]

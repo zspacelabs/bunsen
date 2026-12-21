@@ -511,7 +511,7 @@ page = "f-olmoe"
 cites = ["muennighoff2024olmoe"]
 items = [
     "bunsen::kits::language::generation::olmo",
-    "bunsen::kits::language::generation::olmo::OlmoeContractConfig",
+    "bunsen::kits::language::generation::attention_lm::AttentionLmContractConfig",
 ]
 
 [modernbert]

@@ -14,12 +14,14 @@ use bunsen::{
     },
     data::builds::CONFIG,
     kits::{
-        language::generation::olmo::{
-            OlmoeContractConfig,
-            interop::transformers::olmoe_config_from_path,
-            pretrained::{
-                OlmoeConstructConfig,
-                default_olmoe_factory,
+        language::generation::{
+            attention_lm::AttentionLmContractConfig,
+            olmo::{
+                interop::transformers::olmoe_config_from_path,
+                pretrained::{
+                    OlmoeConstructConfig,
+                    default_olmoe_factory,
+                },
             },
         },
         support::pretrained::TransformersLmKit,
@@ -45,9 +47,10 @@ fn check_slice(row: &str) {
         .plan(&cache)
         .unwrap();
     let loaded = cache.load(&map).unwrap();
-    let config: OlmoeContractConfig = olmoe_config_from_path(loaded.try_path(CONFIG).unwrap())
-        .unwrap()
-        .first_layers(record.layers);
+    let config: AttentionLmContractConfig =
+        olmoe_config_from_path(loaded.try_path(CONFIG).unwrap())
+            .unwrap()
+            .first_layers(record.layers);
     let model = OlmoeConstructConfig::load(
         &loaded,
         &config,
