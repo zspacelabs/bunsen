@@ -6,8 +6,10 @@ use crate::{
     errors::BunsenResult,
     kits::{
         language::generation::{
-            attention_lm::AttentionLmContractConfig,
-            llama::interop::transformers::llama_config_section,
+            attention_lm::{
+                AttentionLmContractConfig,
+                interop::transformers::llama_config_section,
+            },
             mllama::{
                 blocks::{
                     MllamaConfig,

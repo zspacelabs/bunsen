@@ -31,7 +31,13 @@
 //! [`DecoderStackCache`](crate::blocks::transformers::decoders::stack::DecoderStackCache),
 //! so [`decode_cached`](crate::kits::support::decoding::decode_cached) decodes
 //! it under any search.
+//!
+//! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
+//!   reader per upstream layout (Llama, Qwen3 and its mixture of experts,
+//!   `OLMoE`) of a `config.json` into the contract, and the state-dict names.
 
 mod contract;
+
+pub mod interop;
 
 pub use contract::*;

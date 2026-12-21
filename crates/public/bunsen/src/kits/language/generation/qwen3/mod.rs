@@ -31,11 +31,15 @@
 //! keeps dense. Its checkpoints store the experts one tensor per expert,
 //! stacked at load.
 //!
-//! - [`interop::transformers::qwen3_config`]: the policy the model,
+//! - [`qwen3_config`](crate::kits::language::generation::attention_lm::interop::transformers::qwen3_config):
+//!   the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //!   is built from, an
 //!   [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig)
-//!   read from a `config.json`, as [`pretrained`]'s builds read it.
+//!   read from a `Qwen3ForCausalLM`'s or `Qwen3MoeForCausalLM`'s
+//!   `config.json`, as [`pretrained`]'s builds read it; the state-dict names
+//!   are the Llama line's
+//!   ([`attention_lm::interop::transformers`](crate::kits::language::generation::attention_lm::interop::transformers)).
 //! - Decoding: the model is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's
@@ -44,16 +48,11 @@
 //!   decodes it under any search.
 //! - [`Qwen3Construct`]: a model with the positions it was trained on and its
 //!   checkpoint's tokenizer and generation files, unread.
-//! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
-//!   `Qwen3ForCausalLM`'s or `Qwen3MoeForCausalLM`'s `config.json` and
-//!   state-dict names, and loading it (feature `store`).
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
 //!   `qwen/qwen3-0.6b` the default, and the factory that loads one.
 //!
 //! A tokenizer and a chat template are not part of the kit; the searches are
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
-
-pub mod interop;
 
 pub mod pretrained;
 #[cfg(feature = "store")]

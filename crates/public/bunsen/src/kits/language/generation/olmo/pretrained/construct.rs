@@ -14,13 +14,15 @@ use crate::{
     errors::BunsenResult,
     kits::{
         language::generation::{
-            attention_lm::AttentionLmContractConfig,
+            attention_lm::{
+                AttentionLmContractConfig,
+                interop::transformers::olmoe_config,
+            },
             olmo::{
                 OlmicroContractConfig,
                 interop::transformers::{
                     olmicro_config,
                     olmicro_rekey,
-                    olmoe_config,
                 },
             },
         },

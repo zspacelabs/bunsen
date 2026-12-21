@@ -15,11 +15,11 @@ use bunsen::{
     burner::module::ToStructureConfig,
     data::builds::CONFIG,
     kits::language::generation::{
-        attention_lm::AttentionLmContractConfig,
-        olmo::{
+        attention_lm::{
+            AttentionLmContractConfig,
             interop::transformers::olmoe_config_from_path,
-            pretrained::default_olmoe_factory,
         },
+        olmo::pretrained::default_olmoe_factory,
     },
 };
 use validation_support::fetch_subset;
