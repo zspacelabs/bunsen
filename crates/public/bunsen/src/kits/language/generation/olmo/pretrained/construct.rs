@@ -11,9 +11,9 @@ use crate::{
     data::builds::CONFIG,
     errors::BunsenResult,
     kits::{
-        language::generation::{
-            hybrid_lm::HybridLmContractConfig,
-            olmo::interop::transformers::{
+        language::generation::hybrid_lm::{
+            HybridLmContractConfig,
+            interop::transformers::{
                 olmicro_config,
                 olmicro_rekey,
             },

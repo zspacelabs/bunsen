@@ -1,4 +1,4 @@
-//! The state-dict names.
+//! The Olmicro state-dict names.
 
 use crate::{
     blocks::transformers::decoders::causal::CausalDecoderBlock,

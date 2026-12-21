@@ -50,7 +50,13 @@
 //! a KV cache for the full-attention layers, and a
 //! [`DeltaNetState`](crate::ops::transformers::linear_attention::DeltaNetState)
 //! for each linear one.
+//!
+//! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
+//!   reader per upstream layout (Qwen3.5 and its mixture of experts, Olmicro)
+//!   of a `config.json` into the contract, and each layout's state-dict names.
 
 mod contract;
+
+pub mod interop;
 
 pub use contract::*;

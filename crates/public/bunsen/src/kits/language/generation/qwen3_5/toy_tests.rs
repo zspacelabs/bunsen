@@ -17,7 +17,6 @@ use burn::{
 };
 use serial_test::serial;
 
-use super::interop::transformers::qwen3_5_config_from_path;
 use crate::{
     blocks::transformers::{
         decoders::stack::DecoderStackMeta,
@@ -32,6 +31,7 @@ use crate::{
     kits::{
         language::generation::{
             driver::CachedLm,
+            hybrid_lm::interop::transformers::qwen3_5_config_from_path,
             qwen3_5::pretrained::Qwen3_5ConstructConfig,
         },
         support::{

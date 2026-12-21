@@ -1,4 +1,4 @@
-//! The config conversion.
+//! The Qwen3.5 config conversion.
 
 use std::path::Path;
 

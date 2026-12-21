@@ -26,11 +26,11 @@ use bunsen::{
     burner::module::ToStructureConfig,
     data::builds::CONFIG,
     kits::language::generation::{
-        hybrid_lm::HybridLmContractConfig,
-        olmo::{
+        hybrid_lm::{
+            HybridLmContractConfig,
             interop::transformers::olmicro_config_from_path,
-            pretrained::default_olmicro_factory,
         },
+        olmo::pretrained::default_olmicro_factory,
     },
 };
 use validation_support::fetch_subset;

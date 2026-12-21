@@ -1,4 +1,4 @@
-//! The state-dict names.
+//! The Qwen3.5 state-dict names.
 
 use crate::{
     burner::module::{

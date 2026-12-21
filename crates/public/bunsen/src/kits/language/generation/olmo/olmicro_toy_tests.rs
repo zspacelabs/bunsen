@@ -16,7 +16,6 @@ use burn::{
 };
 use serial_test::serial;
 
-use super::interop::transformers::olmicro_config_from_path;
 use crate::{
     blocks::transformers::{
         decoders::stack::DecoderStackMeta,
@@ -31,6 +30,7 @@ use crate::{
     kits::{
         language::generation::{
             driver::CachedLm,
+            hybrid_lm::interop::transformers::olmicro_config_from_path,
             olmo::pretrained::OlmicroConstructConfig,
         },
         support::{

@@ -253,12 +253,12 @@
 //! `qwen3_5`:
 //! - [`crate::kits::language::generation::qwen3_5`]
 //! - [`crate::kits::language::generation::hybrid_lm::HybridLmContractConfig`]
-//! - [`crate::kits::language::generation::qwen3_5::interop::transformers::qwen3_5_config`]
+//! - [`crate::kits::language::generation::hybrid_lm::interop::transformers::qwen3_5_config`]
 //!
 //! `olmicro`:
 //! - [`crate::kits::language::generation::olmo`]
 //! - [`crate::kits::language::generation::hybrid_lm::HybridLmContractConfig`]
-//! - [`crate::kits::language::generation::olmo::interop::transformers::olmicro_config`]
+//! - [`crate::kits::language::generation::hybrid_lm::interop::transformers::olmicro_config`]
 //!
 //! `olmoe`:
 //! - [`crate::kits::language::generation::attention_lm`]
