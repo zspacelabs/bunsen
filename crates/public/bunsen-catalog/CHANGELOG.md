@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-catalog-v0.47.0...bunsen-catalog-v0.48.0) - 2026-12-21
+
+### Added
+
+- *(bunsen, bunsen-tool)* [**breaking**] language model families as a table (`LmFamilySpec`); Llama 3.2 Vision rows to `meta/mllama` ([#1554](https://github.com/zspacelabs/bunsen/pull/1554))
+- *(bunsen)* [**breaking**] Video Depth Anything's six rows, relative and metric, validated against upstream over a committed CC0 clip ([#1529](https://github.com/zspacelabs/bunsen/pull/1529))
+- *(bunsen)* [**breaking**] Depth Anything V2's metric heads and their six rows, validated against transformers ([#1524](https://github.com/zspacelabs/bunsen/pull/1524))
+- *(catalog)* Depth Anything V2's relative rows and their validation family against transformers ([#1523](https://github.com/zspacelabs/bunsen/pull/1523))
+- *(bunsen)* the depth_anything kit (preview): Depth Anything V2 from transformers' checkpoints on the dense model; the ViT and ResNetV2 policies lifted to kits::images::support ([#1522](https://github.com/zspacelabs/bunsen/pull/1522))
+- *(xcit)* [**breaking**] `XCiTContractConfig::{norm, act}`, timm's `norm_layer` and `act_layer` ([#1455](https://github.com/zspacelabs/bunsen/pull/1455))
+- *(bunsen-tool)* `images probe`: a catalog extension for a timm repo's classifier ([#1418](https://github.com/zspacelabs/bunsen/pull/1418))
+- *(catalog)* each timm architecture is a template class, its geometry stated ([#1416](https://github.com/zspacelabs/bunsen/pull/1416))
+- *(catalog)* [**breaking**] the base catalog declares the resource formats, `$formats` ([#1412](https://github.com/zspacelabs/bunsen/pull/1412))
+- *(yolo)* the five `YOLO26` depth estimator rows ([#1363](https://github.com/zspacelabs/bunsen/pull/1363))
+- *(yolo)* the five `YOLO26` semantic segmenter rows ([#1354](https://github.com/zspacelabs/bunsen/pull/1354))
+- *(yolo)* the five `YOLO26` segmenter rows ([#1345](https://github.com/zspacelabs/bunsen/pull/1345))
+- *(yolo)* the five `YOLO26` detector rows ([#1334](https://github.com/zspacelabs/bunsen/pull/1334))
+- *(yolo)* the five `YOLO11` detector rows ([#1327](https://github.com/zspacelabs/bunsen/pull/1327))
+- *(yolo)* the five `YOLOv8` detector rows; class names read from the release files ([#1321](https://github.com/zspacelabs/bunsen/pull/1321))
+- *(yolo)* the five `YOLO26` classifier rows, on `YOLO11`'s graph ([#1308](https://github.com/zspacelabs/bunsen/pull/1308))
+- *(yolo)* the five `YOLO11` classifier rows, through narrow pairs, nested aggregations and an attention aggregation ([#1307](https://github.com/zspacelabs/bunsen/pull/1307))
+- *(yolo)* the five `YOLOv8` classifier rows, and the kit's pretrained pathway ([#1297](https://github.com/zspacelabs/bunsen/pull/1297))
+
+### Other
+
+- *(hybrid_lm)* [**breaking**] the Qwen3.5 and Olmicro loaders move into the `hybrid_lm` kit ([#1566](https://github.com/zspacelabs/bunsen/pull/1566))
+- *(attention_lm)* [**breaking**] the Llama, Qwen3 and OLMoE loaders move into the `attention_lm` kit ([#1561](https://github.com/zspacelabs/bunsen/pull/1561))
+- *(qwen3)* [**breaking**] the Qwen3 layout reads into `AttentionLmContractConfig`; `Qwen3ContractConfig` removed ([#1558](https://github.com/zspacelabs/bunsen/pull/1558))
+- *(catalog)* [**breaking**] a class binds each build's own resource (`$own`); the LM classes state their slots ([#1492](https://github.com/zspacelabs/bunsen/pull/1492))
+- *(catalog)* [**breaking**] contracts extend an abstract `$base`; `timm-classifier` and `yolo-dense` ([#1491](https://github.com/zspacelabs/bunsen/pull/1491))
+- *(catalog)* [**breaking**] YOLO template classes; class `$license`/`$origin` and merged `$args`; one kit's publisher in its own layer ([#1490](https://github.com/zspacelabs/bunsen/pull/1490))
+- *(transformers)* [**breaking**] one `LmSparseMoeConfig` and `HybridMixerKind`; `SparseMoeConfig::top_k` and `PatternedStackConfig::try_hybrid` ([#1486](https://github.com/zspacelabs/bunsen/pull/1486))
+- *(timm)* [**breaking**] `BEiT*`, `CaiT*`, `XCiT*`: the papers' casing for the three families' types ([#1454](https://github.com/zspacelabs/bunsen/pull/1454))
+- *(catalog)* [**breaking**] `qwen3.5` and `sortformer-v2` name what they cover ([#1431](https://github.com/zspacelabs/bunsen/pull/1431))
+- *(catalog)* [**breaking**] a `language` list names what a model handles well; `"*"` goes; probes take the card's ([#1420](https://github.com/zspacelabs/bunsen/pull/1420))
+- *(catalog)* [**breaking**] one `pytorch` format; a checkpoint's dtype is its `$dtype` ([#1419](https://github.com/zspacelabs/bunsen/pull/1419))
+- *(catalog)* the language families' probes live on their classes ([#1409](https://github.com/zspacelabs/bunsen/pull/1409))
+
 ## [0.47.0](https://github.com/zspacelabs/bunsen/compare/bunsen-catalog-v0.46.0...bunsen-catalog-v0.47.0) - 2026-12-03
 
 ### Added
