@@ -67,7 +67,6 @@ bind-qwen3-onnx = {
     optional = true
 }
 serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
 # A fixed date for a chat template's `strftime_now` (Llama 3.2's).
 time = { workspace = true }
 
