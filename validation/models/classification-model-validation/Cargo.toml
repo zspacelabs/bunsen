@@ -54,7 +54,6 @@ validation-support = { path = "../../support", features = ["photos"] }
 burn = { workspace = true }
 # `images`: decoding the validation images; `cache`: the weights cache.
 bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "images"] }
-serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 
 [dev-dependencies]
