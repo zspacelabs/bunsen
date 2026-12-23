@@ -374,11 +374,191 @@ pub fn assert_io_close_within<const D: usize>(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::support::testing::{
-        cpu_device,
-        testdata,
+    use std::fs;
+
+    use safetensors::SafeTensors;
+    use sha2::{
+        Digest,
+        Sha256,
     };
+
+    use super::*;
+    use crate::{
+        data::formats::read_safetensors_header,
+        support::testing::{
+            cpu_device,
+            testdata,
+        },
+    };
+
+    /// The pins every `voxcpm/` safetensors file carries, the same in each.
+    const VOXCPM_PINS: [&str; 15] = [
+        "caramel_py_sha256",
+        "caramel_commit",
+        "mlx",
+        "mlx-cpu",
+        "tokenizers",
+        "numpy",
+        "scipy",
+        "soundfile",
+        "pyloudnorm",
+        "python",
+        "platform",
+        "generator",
+        "compute",
+        "device",
+        "seed",
+    ];
+
+    /// A safetensors file's `__metadata__`.
+    fn safetensors_metadata(path: &Path) -> BTreeMap<String, String> {
+        let bytes = fs::read(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+        let (_, metadata) = SafeTensors::read_metadata(&bytes).unwrap();
+        metadata
+            .metadata()
+            .clone()
+            .unwrap_or_default()
+            .into_iter()
+            .collect()
+    }
+
+    fn sha256_hex(path: &Path) -> String {
+        Sha256::digest(fs::read(path).unwrap())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+
+    /// `testdata/voxcpm/`, as `validation/tools/gen_voxcpm_toy_fixtures.py`
+    /// writes it: the directory holds exactly the files `toy.io.safetensors`'
+    /// manifest names, each with its digest; every safetensors file carries
+    /// the generator's pins (`caramel.py`'s and the packages'); the config is
+    /// the one the io file was made with; the release-layout files have the
+    /// config's shapes and the release's dtypes; and the io tensors read
+    /// through [`ToyFixture`] at the shapes the takes' facts give.
+    #[test]
+    fn test_voxcpm_toy_fixture_pins() {
+        let dir = testdata!("voxcpm");
+        let io_path = dir.join("toy.io.safetensors");
+        let io_meta = safetensors_metadata(&io_path);
+        assert_eq!(
+            io_meta["caramel_py_sha256"],
+            "d9950fcaf615df64dcf381fb87fc3a3ec9d662c6e0141121a87ee43009bae47b"
+        );
+        assert_eq!(
+            io_meta["caramel_commit"],
+            "f44268ee688ffb1d857c65905e0e35a5e5dd30f8"
+        );
+        assert_eq!(io_meta["mlx"], "0.32.5");
+        assert_eq!(io_meta["compute"], "f32-shim");
+
+        let manifest: BTreeMap<String, String> = serde_json::from_str(&io_meta["files"]).unwrap();
+        let mut on_disk: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        on_disk.sort();
+        let mut named: Vec<String> = manifest.keys().cloned().collect();
+        named.push("toy.io.safetensors".to_string());
+        named.sort();
+        assert_eq!(on_disk, named);
+        for (name, digest) in &manifest {
+            let path = dir.join(name);
+            assert_eq!(&sha256_hex(&path), digest, "{name}");
+            if name.ends_with(".safetensors") {
+                let meta = safetensors_metadata(&path);
+                for pin in VOXCPM_PINS {
+                    assert_eq!(meta.get(pin), io_meta.get(pin), "{name}: {pin}");
+                }
+            }
+        }
+
+        let config: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.join("toy.config.json")).unwrap()).unwrap();
+        assert_eq!(
+            config,
+            serde_json::from_str::<serde_json::Value>(&io_meta["config"]).unwrap()
+        );
+        let n = |v: &serde_json::Value| v.as_u64().unwrap() as usize;
+        let backbone = &config["backbone"];
+        let [hidden, head, kv] = [
+            n(&backbone["hidden_size"]),
+            n(&backbone["head_dim"]),
+            n(&backbone["num_kv_heads"]),
+        ];
+        let [patch, feat] = [n(&config["patch_size"]), n(&config["feat_dim"])];
+
+        let model = read_safetensors_header(&dir.join("toy.model.safetensors")).unwrap();
+        assert!(model.values().all(|e| e.dtype == "BF16"));
+        assert_eq!(
+            model["base_lm.embed_tokens.weight"].shape,
+            [n(&backbone["vocab_size"]), hidden]
+        );
+        assert_eq!(
+            model["feat_encoder.special_token"].shape,
+            [1, 1, 1, n(&config["encoder"]["hidden_size"])]
+        );
+        assert_eq!(
+            model["feat_decoder.estimator.out_proj.weight"].shape,
+            [feat, n(&config["flow"]["hidden_size"])]
+        );
+        let vocoder = read_safetensors_header(&dir.join("toy.vocoder.safetensors")).unwrap();
+        assert!(vocoder.values().all(|e| e.dtype == "F32"));
+        assert_eq!(vocoder["in0.w"].shape, [feat, 7, 1]);
+        let voices = read_safetensors_header(&dir.join("toy.voices.safetensors")).unwrap();
+        for voice in ["caramel-2-female", "caramel-2-male"] {
+            let bk = &voices[&format!("{voice}.bk")];
+            assert_eq!(bk.dtype, "BF16");
+            assert_eq!(
+                [bk.shape[0], bk.shape[1], bk.shape[2], bk.shape[4]],
+                [n(&backbone["num_layers"]), 1, kv, head]
+            );
+            assert_eq!(voices[&format!("{voice}.vec")].shape, [feat]);
+        }
+
+        let device = cpu_device();
+        let io = ToyFixture::load_io(&io_path, &device);
+        for take in ["take_a", "take_b"] {
+            let facts: serde_json::Value = serde_json::from_str(&io_meta[take]).unwrap();
+            let patches = n(&facts["patches"]);
+            let ids = io.usizes(&format!("{take}.ids"));
+            assert_eq!(ids.first(), Some(&1), "{take}: BOS");
+            assert_eq!(ids.last(), Some(&101), "{take}: audio_start");
+            assert_eq!(
+                io.io::<3>(&format!("{take}.steps.patches")).dims(),
+                [patches, patch, feat]
+            );
+            assert_eq!(
+                io.io::<2>(&format!("{take}.steps.lm_h")).dims(),
+                [patches + 1, hidden]
+            );
+            assert_eq!(
+                io.io::<4>(&format!("{take}.noise")).dims(),
+                [n(&facts["cap"]), 1, patch, feat]
+            );
+            assert_eq!(
+                facts["stopped"].as_bool().unwrap(),
+                patches < n(&facts["cap"])
+            );
+        }
+
+        let dac = ToyFixture::load(dir.join("dac.safetensors"), &device);
+        let [_, channels, frames] = dac.io::<3>("latents").dims();
+        assert_eq!(channels, feat);
+        let hop: usize = config["vocoder_rates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(n)
+            .product();
+        assert_eq!(dac.io::<3>("audio").dims(), [1, 1, frames * hop]);
+        let fsq = ToyFixture::load(dir.join("fsq.safetensors"), &device);
+        assert_eq!(fsq.io::<2>("levels").dims()[1], n(&config["fsq_dim"]));
+        for general in ["rope", "timestep", "flow"] {
+            let fixture = ToyFixture::load_io(dir.join(format!("{general}.safetensors")), &device);
+            assert!(!fixture.io.is_empty(), "{general}");
+        }
+    }
 
     /// The prefix is stripped from every weight, and the io tensors read
     /// as floats and as integers.

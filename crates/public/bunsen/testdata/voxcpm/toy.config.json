@@ -1,0 +1,54 @@
+{
+  "model": "caramel-2-toy",
+  "sample_rate": 150,
+  "patch_size": 2,
+  "feat_dim": 8,
+  "max_length": 48,
+  "fsq_dim": 8,
+  "fsq_scale": 9,
+  "backbone": {
+    "vocab_size": 128,
+    "hidden_size": 32,
+    "intermediate_size": 48,
+    "num_layers": 2,
+    "num_heads": 4,
+    "num_kv_heads": 2,
+    "head_dim": 8,
+    "rms_eps": 1e-05,
+    "rope_theta": 10000,
+    "max_pos": 4096,
+    "rope_orig_max_pos": 1024,
+    "rope_short_factor": [
+      1.0,
+      1.25,
+      2.0,
+      3.5
+    ],
+    "rope_long_factor": [
+      1.0,
+      1.5,
+      3.0,
+      6.0
+    ],
+    "residual_layers": 2,
+    "residual_no_rope": true
+  },
+  "encoder": {
+    "hidden_size": 16,
+    "intermediate_size": 24,
+    "num_layers": 2,
+    "num_heads": 4,
+    "head_dim": 8
+  },
+  "flow": {
+    "hidden_size": 24,
+    "intermediate_size": 40,
+    "num_layers": 3,
+    "num_heads": 4,
+    "head_dim": 8
+  },
+  "vocoder_rates": [
+    3,
+    2
+  ]
+}
