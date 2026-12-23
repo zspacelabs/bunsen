@@ -22,14 +22,19 @@
 //!     noise by [`ops::flow`](crate::ops::flow), guided by classifier-free
 //!     guidance, through [`VoxCpmLocalDitField`](blocks::VoxCpmLocalDitField).
 //!   - The three together, [`VoxCpmModel`](blocks::VoxCpmModel).
+//!   - The vocoder, [`VoxCpmVocoderConfig`](blocks::VoxCpmVocoderConfig): the
+//!     patches' latents to a waveform.
 //! - The prompt, [`VoxCpmPromptConfig`]: the BOS, an instruction (a tone) in
 //!   parentheses, the text split at its declared inline tags (Caramel-2's
 //!   pauses, [`CARAMEL_PAUSE_TAGS`]), the audio start.
 //! - A take, [`VoxCpmTake`] under a [`VoxCpmTakeConfig`]: patches generated one
 //!   at a time for one or more rows of noise, each row ended by the stop head
 //!   past a minimum, the take by its rows or its cap.
-//! - [`interop`]: its checkpoints' ecosystems. [`interop::caramel`] maps
-//!   Caramel-2's `model.safetensors` names onto the blocks'.
+//! - A stored voice, [`VoxCpmVoice`]: the language models' key/value prefixes
+//!   over a reference recording, and its reference latent.
+//! - [`interop`]: its checkpoints' ecosystems. [`interop::caramel`] reads
+//!   Caramel-2's release: its `config.json`, its model's and vocoder's names
+//!   and layouts, its voices.
 //! - `testing` (feature `testing`): the toy Caramel-2 the kit's tests run
 //!   against caramel.py, `VoxCpmToy`.
 //!
@@ -44,15 +49,19 @@ pub mod interop;
 
 mod prompt;
 mod take;
+mod voices;
 
 pub use prompt::*;
 pub use take::*;
+pub use voices::*;
 
 #[cfg(all(feature = "testing", feature = "store"))]
 pub mod testing;
 
 #[cfg(all(test, feature = "store"))]
 mod backbone_toy_tests;
+#[cfg(all(test, feature = "store"))]
+mod interop_toy_tests;
 #[cfg(all(test, feature = "store"))]
 mod local_toy_tests;
 #[cfg(all(test, feature = "store"))]

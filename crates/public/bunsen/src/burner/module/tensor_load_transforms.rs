@@ -221,6 +221,38 @@ impl TensorLoadTransform {
             .with_meta(|dtype, shape| (dtype, shape.into_iter().rev().collect()))
     }
 
+    /// The axes reordered: axis `i` of the result is axis `order[i]` of the
+    /// stored tensor. A convolution stored channels-last (MLX's `[O, K, I]`)
+    /// loads as burn's `[O, I, K]` by `permute([0, 2, 1])`.
+    ///
+    /// # Panics
+    /// When loading a tensor whose rank is not `order`'s length, or when
+    /// `order` is not a permutation of its axes.
+    pub fn permute(order: impl Into<Vec<usize>>) -> Self {
+        let order = order.into();
+        let declared = order.clone();
+        Self::new(format!("permute({order:?})"), move |data| {
+            permute_data(data, &order)
+        })
+        .with_meta(move |dtype, shape| {
+            let permuted = declared
+                .iter()
+                .map(|&axis| shape.get(axis).copied().unwrap_or(0))
+                .collect();
+            (dtype, permuted)
+        })
+    }
+
+    /// The same values in one axis: a vector stored with unit axes a module
+    /// does without (`[1, 1, C]` for `[C]`), whatever its length.
+    pub fn flatten() -> Self {
+        Self::new("flatten", |data| {
+            let n = data.shape().num_elements();
+            reshape_data(data, vec![n])
+        })
+        .with_meta(|dtype, shape| (dtype, vec![shape.iter().product()]))
+    }
+
     /// A `[rows, a · b]` matrix whose columns are in `(a, b)` order, with them
     /// in `(b, a)` order: a projection whose input a checkpoint flattens the
     /// other way round from the block (channels and frequencies, frames and
@@ -490,6 +522,42 @@ mod tests {
         assert_eq!(t.shape().as_slice(), [3, 2]);
         assert_eq!(values(t.clone()), [1.0, 4.0, 2.0, 5.0, 3.0, 6.0]);
         assert_eq!(values(TensorLoadTransform::transpose().apply(t)), values(m));
+    }
+
+    /// A permute moves each axis where its order says, and declares the
+    /// shape it gives; MLX's transposed convolution, `[O, K, I]`, loads as
+    /// burn's `[I, O, K]`.
+    #[test]
+    fn test_permute() {
+        // [O = 1, K = 2, I = 3]: w[0][k][i] = 10 k + i.
+        let w = data(&[0.0, 1.0, 2.0, 10.0, 11.0, 12.0], &[1, 2, 3]);
+        let p = TensorLoadTransform::permute([2, 0, 1]);
+        assert_eq!(p.name(), "permute([2, 0, 1])");
+        assert_eq!(
+            p.meta(burn::tensor::DType::F32, vec![1, 2, 3]),
+            (burn::tensor::DType::F32, vec![3, 1, 2])
+        );
+        let out = p.apply(w.clone());
+        assert_eq!(out.shape().as_slice(), [3, 1, 2]);
+        // [i][0][k] = 10 k + i.
+        assert_eq!(values(out), [0.0, 10.0, 1.0, 11.0, 2.0, 12.0]);
+        let out = TensorLoadTransform::permute([0, 2, 1]).apply(w);
+        assert_eq!(out.shape().as_slice(), [1, 3, 2]);
+        assert_eq!(values(out), [0.0, 10.0, 1.0, 11.0, 2.0, 12.0]);
+    }
+
+    /// A flatten keeps the values in order in one axis, and declares it.
+    #[test]
+    fn test_flatten() {
+        let f = TensorLoadTransform::flatten();
+        assert_eq!(f.name(), "flatten");
+        assert_eq!(
+            f.meta(burn::tensor::DType::BF16, vec![1, 1, 3]),
+            (burn::tensor::DType::BF16, vec![3])
+        );
+        let out = f.apply(data(&[1.0, -2.0, 3.0], &[1, 1, 3]));
+        assert_eq!(out.shape().as_slice(), [3]);
+        assert_eq!(values(out), [1.0, -2.0, 3.0]);
     }
 
     /// Columns in `(a, b)` order are in `(b, a)` order after; regrouping back

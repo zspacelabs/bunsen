@@ -43,6 +43,7 @@ use serial_test::serial;
 use crate::{
     blocks::transformers::decoders::stack::DecoderStackCache,
     kits::speech::tts::voxcpm::{
+        VoxCpmVoice,
         blocks::{
             VoxCpmBackbone,
             VoxCpmBackbonePrefill,
@@ -112,7 +113,7 @@ fn prefill(
     take: &str,
     voice: &str,
 ) -> VoxCpmBackbonePrefill {
-    let [base, residual] = toy.voice(voice);
+    let VoxCpmVoice { base, residual, .. } = toy.voice(voice);
     let ids: Tensor<1, Int> = toy.io.int(&format!("{take}.ids"));
     backbone.prefill(
         ids.unsqueeze_dim(0),
