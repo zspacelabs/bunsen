@@ -382,9 +382,10 @@ windows: the wall clock alone). The driver's own: `--cpus` (the runner
 pinned, `taskset -c`), `--autotune` (burn's autotune on).
 
 Timed: every `CachedLm` (Qwen3, Qwen3.5, Gemma, nanochat), Whisper, Voxtral
-Realtime, ZONOS3's language model and Qwen3-TTS; a family without a
-`TimedDecode` is reported and skipped. A new decode kit implements one beside
-its decode loop (a `CachedLm` has it already) and joins the runner's list.
+Realtime, ZONOS3's language model, Qwen3-TTS and VoxCPM (Caramel-2, a patch a
+step); a family without a `TimedDecode` is reported and skipped. A new decode
+kit implements one beside its decode loop (a `CachedLm` has it already) and
+joins the runner's list.
 
 Read the numbers knowing:
 

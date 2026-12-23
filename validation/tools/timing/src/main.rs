@@ -33,7 +33,8 @@ use validate::{
 
 /// The families whose models the runner can time, by their name (their test
 /// path's family level): those whose kit has a `TimedDecode`: every
-/// `CachedLm`, Whisper, Voxtral, ZONOS3's language model and Qwen3-TTS.
+/// `CachedLm`, Whisper, Voxtral, ZONOS3's language model, Qwen3-TTS and
+/// `VoxCPM`.
 const TIMED: &[&str] = &[
     "qwen3",
     "qwen3_5",
@@ -43,6 +44,7 @@ const TIMED: &[&str] = &[
     "voxtral",
     "zonos3",
     "qwen3_tts",
+    "voxcpm",
 ];
 
 /// A family's name: its test path's family level (`qwen3` of
