@@ -21,6 +21,13 @@
 //!     (`mu`), a time condition, the previous patch and the state; solved from
 //!     noise by [`ops::flow`](crate::ops::flow), guided by classifier-free
 //!     guidance, through [`VoxCpmLocalDitField`](blocks::VoxCpmLocalDitField).
+//!   - The three together, [`VoxCpmModel`](blocks::VoxCpmModel).
+//! - The prompt, [`VoxCpmPromptConfig`]: the BOS, an instruction (a tone) in
+//!   parentheses, the text split at its declared inline tags (Caramel-2's
+//!   pauses, [`CARAMEL_PAUSE_TAGS`]), the audio start.
+//! - A take, [`VoxCpmTake`] under a [`VoxCpmTakeConfig`]: patches generated one
+//!   at a time for one or more rows of noise, each row ended by the stop head
+//!   past a minimum, the take by its rows or its cap.
 //! - [`interop`]: its checkpoints' ecosystems. [`interop::caramel`] maps
 //!   Caramel-2's `model.safetensors` names onto the blocks'.
 //! - `testing` (feature `testing`): the toy Caramel-2 the kit's tests run
@@ -35,6 +42,12 @@
 pub mod blocks;
 pub mod interop;
 
+mod prompt;
+mod take;
+
+pub use prompt::*;
+pub use take::*;
+
 #[cfg(all(feature = "testing", feature = "store"))]
 pub mod testing;
 
@@ -42,3 +55,5 @@ pub mod testing;
 mod backbone_toy_tests;
 #[cfg(all(test, feature = "store"))]
 mod local_toy_tests;
+#[cfg(all(test, feature = "store"))]
+mod model_toy_tests;

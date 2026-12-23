@@ -37,6 +37,8 @@ use crate::{
                 VoxCpmLocalDitConfig,
                 VoxCpmLocalEncoder,
                 VoxCpmLocalEncoderConfig,
+                VoxCpmModel,
+                VoxCpmModelConfig,
             },
             interop::caramel::{
                 CARAMEL_LOCAL_DIT_PREFIX,
@@ -140,9 +142,24 @@ impl VoxCpmToy {
         Self::count(&self.config["max_length"])
     }
 
+    /// The latents a patch holds, `patch_size`.
+    pub fn patch_size(&self) -> usize {
+        Self::count(&self.config["patch_size"])
+    }
+
+    /// The local encoder's config.
+    pub fn local_encoder_config(&self) -> VoxCpmLocalEncoderConfig {
+        VoxCpmLocalEncoderConfig::new(self.stack_lm("encoder"), self.feat_dim())
+    }
+
+    /// The local diffusion transformer's config.
+    pub fn local_dit_config(&self) -> VoxCpmLocalDitConfig {
+        VoxCpmLocalDitConfig::new(self.stack_lm("flow"), self.feat_dim())
+    }
+
     /// The local encoder, its weights loaded.
     pub fn local_encoder(&self) -> VoxCpmLocalEncoder {
-        let config = VoxCpmLocalEncoderConfig::new(self.stack_lm("encoder"), self.feat_dim());
+        let config = self.local_encoder_config();
         let mut model = config.init(&self.device);
         let rekey = Rekey::drop_rest().mount(
             CARAMEL_LOCAL_ENCODER_PREFIX,
@@ -157,8 +174,7 @@ impl VoxCpmToy {
 
     /// The local diffusion transformer, its weights loaded.
     pub fn local_dit(&self) -> VoxCpmLocalDit {
-        let config = VoxCpmLocalDitConfig::new(self.stack_lm("flow"), self.feat_dim());
-        let mut model = config.init(&self.device);
+        let mut model = self.local_dit_config().init(&self.device);
         let rekey =
             Rekey::drop_rest().mount(CARAMEL_LOCAL_DIT_PREFIX, "", caramel_local_dit_rekey());
         self.load_part(&mut model, rekey, |name| {
@@ -192,6 +208,34 @@ impl VoxCpmToy {
                 && !name.starts_with(CARAMEL_LOCAL_DIT_PREFIX)
         });
         model
+    }
+
+    /// The whole model's config: the parts', the patch size and
+    /// `max_length`.
+    pub fn model_config(&self) -> VoxCpmModelConfig {
+        VoxCpmModelConfig::new(
+            self.backbone_config(),
+            self.local_encoder_config(),
+            self.local_dit_config(),
+            self.patch_size(),
+            self.max_length(),
+        )
+    }
+
+    /// The whole model, each part loaded as [`backbone`](Self::backbone),
+    /// [`local_encoder`](Self::local_encoder) and
+    /// [`local_dit`](Self::local_dit) load it: every tensor of the file.
+    pub fn model(&self) -> VoxCpmModel {
+        self.model_config()
+            .try_check()
+            .expect("the toy's parts join");
+        VoxCpmModel {
+            backbone: self.backbone(),
+            local_encoder: self.local_encoder(),
+            local_dit: self.local_dit(),
+            patch_size: self.patch_size(),
+            max_length: self.max_length(),
+        }
     }
 
     /// The voice `name`'s prefixes: the base language model's
