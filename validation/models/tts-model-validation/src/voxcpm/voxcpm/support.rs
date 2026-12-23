@@ -620,13 +620,32 @@ pub fn flow_patch_gap(
     steps: usize,
     device: &Device,
 ) -> f64 {
-    let dit = &construct.model.local_dit;
     let plan = release_plan(construct, steps);
-    let [mu, cond, noise] = flow_case(construct, reference, device);
-    let mut field = dit.field(mu, cond, dit.time_table(&plan));
-    let expected = reference.floats(&format!("flow{steps}.trajectory"));
+    trajectory_gap(
+        construct,
+        reference,
+        &plan,
+        &format!("flow{steps}.trajectory"),
+        device,
+    )
+}
+
+/// One patch's solve under `plan` from `file`'s flow case (`flow.noise`,
+/// `flow.mu`, `flow.cond`): the largest [`relative_gap`] of the state after
+/// each evaluated step against `file`'s `trajectory` (one row a step).
+pub fn trajectory_gap(
+    construct: &VoxCpmConstruct,
+    file: &FixtureFile,
+    plan: &EulerFlowPlan,
+    trajectory: &str,
+    device: &Device,
+) -> f64 {
+    let dit = &construct.model.local_dit;
+    let [mu, cond, noise] = flow_case(construct, file, device);
+    let mut field = dit.field(mu, cond, dit.time_table(plan));
+    let expected = file.floats(trajectory);
     let count = plan.step_count() - plan.first_step();
-    assert_eq!(expected.len() % count, 0, "flow{steps}: the trajectory");
+    assert_eq!(expected.len() % count, 0, "{trajectory}: the rows");
     let width = expected.len() / count;
     let mut x = noise;
     let mut gap = 0f64;

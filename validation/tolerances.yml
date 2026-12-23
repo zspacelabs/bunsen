@@ -1818,6 +1818,46 @@
       row: cloudy/caramel/caramel-2
       test: voxcpm::voxcpm::components::caramel_2::schedule
       date: "2026-12-23"
+  torch flat125 patch:
+    WgpuVulkan f32:
+      used: 0.5012
+      bound: 0.00004
+      measured: 0.00002005
+      row: cloudy/caramel/caramel-2
+      test: voxcpm::voxcpm::voxcpm_torch::caramel_2::flat125_patch
+      date: "2026-12-23"
+  torch local encoder:
+    WgpuVulkan f32:
+      used: 0.4734
+      bound: 1.5e-6
+      measured: 7.1e-7
+      row: cloudy/caramel/caramel-2
+      test: voxcpm::voxcpm::voxcpm_torch::caramel_2::local_encoder
+      date: "2026-12-23"
+  torch prefill:
+    WgpuVulkan f32:
+      used: 0.5035
+      bound: 0.00002
+      measured: 0.00001007
+      row: cloudy/caramel/caramel-2
+      test: voxcpm::voxcpm::voxcpm_torch::caramel_2::prefill
+      date: "2026-12-23"
+  torch prefill sums:
+    WgpuVulkan f32:
+      used: 0.505
+      bound: 2.5e-6
+      measured: 1.263e-6
+      row: cloudy/caramel/caramel-2
+      test: voxcpm::voxcpm::voxcpm_torch::caramel_2::prefill
+      date: "2026-12-23"
+  torch velocity:
+    WgpuVulkan f32:
+      used: 0.4929
+      bound: 3.5e-6
+      measured: 1.725e-6
+      row: cloudy/caramel/caramel-2
+      test: voxcpm::voxcpm::voxcpm_torch::caramel_2::velocity
+      date: "2026-12-23"
   velocity:
     WgpuVulkan f32:
       used: 0.4492
