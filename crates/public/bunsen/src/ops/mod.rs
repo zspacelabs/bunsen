@@ -118,6 +118,8 @@
 //!   the device. burn's `Tensor::arange` is integer-only.
 //! - [`noise`]: [`NoiseOptions`](noise::NoiseOptions), a distribution plus an
 //!   optional clamp, sampled with `noise()` / `noise_like()`.
+//!   [`SeededNormalNoise`](noise::SeededNormalNoise): standard normal noise
+//!   drawn on the host from a seed, the same on every backend.
 //!
 //! ### Element-wise
 //! - [`clamp`]: [`ClampOptions`](clamp::ClampOptions), clamping as a setting

@@ -29,6 +29,10 @@
 //!   (`voxcpm_torch`): the prefill over each voice's prefix, the local encoder,
 //!   the velocity, and a `flat125` patch (voxcpm's own loop at a constant
 //!   guidance weight of 1.25) at 16 and 7 steps.
+//! - the TTS driver over the model ([`driver`]): the release's sample prompts
+//!   in both voices, each at its tone, at the release's settings (seed 697, one
+//!   take), transcribed by Whisper within a word error rate, pooled; in f32 and
+//!   again in bf16 on CUDA.
 //!
 //! A quantizer level that lands within a level bound of a rounding boundary
 //! may round either way in two implementations: such a level is masked and
@@ -98,3 +102,6 @@ mod vocoder;
 
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod voxcpm_torch;
+
+#[cfg(all(feature = "checkpoints", feature = "gpu-tests"))]
+pub mod driver;

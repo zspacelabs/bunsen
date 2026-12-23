@@ -49,7 +49,6 @@ use crate::{
             VoxCpmTake,
             VoxCpmTakeConfig,
             VoxCpmTakeRow,
-            VoxCpmVoice,
             blocks::VoxCpmModel,
             caramel_tone,
             testing::VoxCpmToy,
@@ -147,13 +146,11 @@ fn start(
         "{}",
         take.name
     );
-    let VoxCpmVoice { base, residual, .. } = toy.voice(take.voice);
     VoxCpmTake::try_start(
         model,
         &take_config(take.steps),
         &prompt,
-        &base,
-        &residual,
+        &toy.voice(take.voice),
         noise,
     )
     .expect("start the take")
@@ -387,15 +384,13 @@ fn test_toy_noise_is_the_cap() {
     let (device, _memory) = guarded_performance_device();
     let toy = VoxCpmToy::load(testdata!("voxcpm"), &device);
     let model = toy.model();
-    let VoxCpmVoice { base, residual, .. } = toy.voice("caramel-2-male");
     let prompt: Vec<i64> = ids(&toy, "take_b.ids");
     let noise = toy.io.io::<4>("take_b.noise").narrow(0, 0, 33);
     let err = VoxCpmTake::try_start(
         &model,
         &VoxCpmTakeConfig::new(),
         &prompt,
-        &base,
-        &residual,
+        &toy.voice("caramel-2-male"),
         noise,
     )
     .unwrap_err();
