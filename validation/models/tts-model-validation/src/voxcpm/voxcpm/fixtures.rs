@@ -1,6 +1,8 @@
 //! The committed fixtures: caramel.py's outputs on Caramel-2's release, as
-//! `validation/tools/gen_caramel2_fixtures.py` writes them (its docstring is
-//! the layout's full description).
+//! `validation/tools/gen_caramel2_fixtures.py` writes them, and the `voxcpm`
+//! package's torch modules' on the same inputs, as
+//! `validation/tools/gen_voxcpm_torch_fixtures.py` writes them (each
+//! generator's docstring is its files' full description).
 //!
 //! Each is a safetensors file: its tensors by name (`F32`, `BF16` where the
 //! bf16 run's values are bfloat16's, `F64` sums, `I32` ids and indices), and
@@ -36,6 +38,26 @@ pub const REFERENCE_BF16: &str = "caramel-2.reference_bf16.safetensors";
 /// The vocoder's audio from take A's float32 patches, whole and streamed.
 pub const VOCODER: &str = "caramel-2.vocoder.safetensors";
 
+/// The `voxcpm` package's torch modules (`OpenBMB/VoxCPM` @ 300e4260) on
+/// Caramel-2's weights, in float32 on the CPU, run on [`REFERENCE`]'s inputs
+/// (copied in, under the same names): the prefill, the local encoder, the
+/// velocity and `flat125` solves at 16 and 7 steps.
+pub const TORCH: &str = "caramel-2.torch.safetensors";
+
+/// The inputs [`TORCH`] copies from [`REFERENCE`], bitwise.
+pub const TORCH_INPUTS: [&str; 6] = [
+    "local_encoder.input",
+    "flow.mu",
+    "flow.cond",
+    "flow.noise",
+    "velocity.j",
+    "velocity.x",
+];
+
+/// The step counts of [`TORCH`]'s `flat125` solves, each under
+/// `flat125_<steps>.`.
+pub const TORCH_FLAT125_STEPS: [usize; 2] = [16, 7];
+
 /// The takes each reference file holds, each under `<name>.`.
 pub const TAKES: [&str; 2] = ["take_a", "take_b"];
 
@@ -69,7 +91,7 @@ pub struct FixtureFile {
 
 impl FixtureFile {
     /// The fixture `name` (one of [`PROMPTS`], [`REFERENCE`],
-    /// [`REFERENCE_BF16`], [`VOCODER`]) in [`testdata`].
+    /// [`REFERENCE_BF16`], [`VOCODER`], [`TORCH`]) in [`testdata`].
     ///
     /// # Panics
     /// When the file does not read.
@@ -367,5 +389,47 @@ mod tests {
         }
         let chunks = vocoder.ints("stream.chunks");
         assert_eq!(chunks.iter().sum::<i64>(), 32 * 1920);
+    }
+
+    /// The torch fixture is over the same weights as the reference, ran on
+    /// its inputs bitwise, and has the shapes its generator documents.
+    #[test]
+    fn test_torch_fixture_read() {
+        let reference = FixtureFile::load(REFERENCE);
+        let torch = FixtureFile::load(TORCH);
+        for pin in &PINS[3..] {
+            assert_eq!(torch.metadata(pin), reference.metadata(pin), "{pin}");
+        }
+        assert_eq!(torch.metadata("compute"), "f32");
+        assert_eq!(torch.metadata("device"), "cpu");
+        assert_eq!(torch.metadata("inputs_from"), REFERENCE);
+        assert_eq!(torch.metadata("takes"), reference.metadata("takes"));
+        for key in TORCH_INPUTS {
+            assert_eq!(torch.shape(key), reference.shape(key), "{key}");
+            assert_eq!(torch.tensor(key), reference.tensor(key), "{key}");
+        }
+        for name in TAKES {
+            let at = |k: &str| format!("{name}.{k}");
+            assert_eq!(torch.ints(&at("ids")), reference.ints(&at("ids")), "{name}");
+            for hidden in ["base_hidden", "residual_hidden"] {
+                let key = |k: &str| at(&format!("prefill.{hidden}.{k}"));
+                assert_eq!(torch.ints(&key("shape")), reference.ints(&key("shape")));
+                assert_eq!(torch.ints(&key("stride")), reference.ints(&key("stride")));
+                assert_eq!(torch.shape(&key("sums")), [3]);
+            }
+            assert_eq!(torch.shape(&at("steps.lm_h")), [1, 2048]);
+            assert_eq!(torch.shape(&at("steps.res_h")), [1, 2048]);
+        }
+        assert_eq!(torch.shape("local_encoder.output"), [1, 3, 1024]);
+        assert_eq!(torch.shape("velocity.t"), [3]);
+        assert_eq!(torch.shape("velocity.out"), [3, 2, 4, 64]);
+        for steps in TORCH_FLAT125_STEPS {
+            let evaluated = steps - 1;
+            assert_eq!(
+                torch.shape(&format!("flat125_{steps}.trajectory")),
+                [evaluated, 1, 4, 64]
+            );
+            assert_eq!(torch.shape(&format!("flat125_{steps}.t")), [evaluated]);
+        }
     }
 }

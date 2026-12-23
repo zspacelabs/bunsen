@@ -1,7 +1,9 @@
-//! # Caramel-2 cross-check against caramel.py.
+//! # Caramel-2 cross-check against caramel.py and the `voxcpm` package.
 //!
 //! Validates [`bunsen`]'s `VoxCPM` kit (`kits::speech::tts::voxcpm`) against
-//! Cloudy's own MLX reference, caramel.py, over the pretrained checkpoint
+//! Cloudy's own MLX reference, caramel.py, and, for the parts it shares with
+//! its parent model, the parent's own torch package, `voxcpm`
+//! (`OpenBMB/VoxCPM`), over the pretrained checkpoint
 //! (`naklecha/caramel-2`, bunsen's row [`MODEL`]), both stock voices:
 //!
 //! - its prompt layout over the release's tokenizer: the ids for plain text,
@@ -21,7 +23,12 @@
 //!   to the model, the vocoder and the voices its config builds (`header`, on
 //!   the CPU);
 //! - the prefill, the components and both takes again in bf16 on CUDA, against
-//!   caramel.py's own bf16 (`tests/cuda_bf16/voxcpm/voxcpm.rs`).
+//!   caramel.py's own bf16 (`tests/cuda_bf16/voxcpm/voxcpm.rs`);
+//! - in float32, against the `voxcpm` package's torch modules (the parent
+//!   model's own code, Caramel-2's weights in them) on caramel.py's inputs
+//!   (`voxcpm_torch`): the prefill over each voice's prefix, the local encoder,
+//!   the velocity, and a `flat125` patch (voxcpm's own loop at a constant
+//!   guidance weight of 1.25) at 16 and 7 steps.
 //!
 //! A quantizer level that lands within a level bound of a rounding boundary
 //! may round either way in two implementations: such a level is masked and
@@ -47,7 +54,11 @@
 //! - `testdata/voxcpm/voxcpm/caramel-2.reference_bf16.safetensors`: the same in
 //!   bfloat16;
 //! - `testdata/voxcpm/voxcpm/caramel-2.vocoder.safetensors`: the vocoder's
-//!   audio from take A's float32 patches.
+//!   audio from take A's float32 patches;
+//! - `testdata/voxcpm/voxcpm/caramel-2.torch.safetensors`: the `voxcpm` torch
+//!   modules' float32 outputs on the reference's inputs
+//!   (`validation/tools/gen_voxcpm_torch_fixtures.py`), and how they compare to
+//!   caramel.py's.
 //!
 //! Every tolerance is named, and its worst measurement is in the ledger,
 //! `validation/tolerances.yml` (scope `tts::voxcpm::voxcpm`).
@@ -84,3 +95,6 @@ mod take;
 
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod vocoder;
+
+#[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
+mod voxcpm_torch;
