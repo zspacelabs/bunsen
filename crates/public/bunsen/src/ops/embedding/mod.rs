@@ -16,8 +16,9 @@
 //!   attention's), and [`interleaved_sinusoid_data`] its values on the host.
 //! - [`fourier_grid_features`] builds the sine and cosine features of a 2-d
 //!   grid's rows and columns, which `XCiT`'s position encoding projects.
-//! - [`timestep_embedding`] embeds one scalar sinusoidally: a diffusion model's
-//!   timestep, Voxtral Realtime's delay.
+//! - [`TimestepEmbeddingConfig`] embeds one scalar sinusoidally (a diffusion
+//!   model's timestep, Voxtral Realtime's delay, `VoxCPM`'s flow time), in the
+//!   [`SinusoidOrder`] and over the [`SinusoidDivisor`] it names.
 //!
 //! burn's [`Embedding`] module is the lookup; these are the operations around
 //! it. The embedding *modules* bunsen adds (`RotaryEmbedding`, which caches
