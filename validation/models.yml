@@ -1695,6 +1695,20 @@ crates:
               12 Hz codec's decoder (split RVQ, windowed attention, ConvNeXt upsamplers, a SnakeBeta
               vocoder, chunked decode); the tokenizer from slow files; the TTS driver, its speech
               transcribed by Whisper
+      voxcpm::voxcpm:
+        models:
+          cloudy/caramel/caramel-2:
+            size: medium
+            gb: 2.4
+            core: true
+            dtypes: [f32, bf16]
+            checks: [model, driver, header]
+            varies: the only model - VoxCPM's tokenizer-free layout over continuous latents, a
+              base language model under LongRoPE and an unrotated residual one, each over a
+              stock voice's key/value prefix, FSQ at patches, a local encoder, a local
+              diffusion transformer solved by Euler steps under CFG-Zero*, the stop head; the
+              prompt's tones and pause tags; its vocoder (a DAC decoder with depthwise input
+              and affine blocks, f32), whole and streamed; the three files from their headers
       zonos3::zonos3:
         models:
           zonos3-mini:

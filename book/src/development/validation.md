@@ -130,7 +130,7 @@ only when asked: from the Actions tab, or for a pull request with the
 `validate` label, then on every push while the label stays.
 
 `cargo make validate-<model>` (`silero`, `whisper`, `parakeet`, `qwen3-asr`,
-`qwen3`, `sortformer`, `voxtral`, `nanochat`, `zonos3`, `qwen3-tts`, or `all`) runs a model's whole suite, optimized, with debug assertions (the `validate` cargo profile), on
+`qwen3`, `sortformer`, `voxtral`, `nanochat`, `zonos3`, `qwen3-tts`, `voxcpm`, or `all`) runs a model's whole suite, optimized, with debug assertions (the `validate` cargo profile), on
 `VALIDATION_BACKEND` (default `wgpu`). The
 [README](https://github.com/zspacelabs/bunsen/blob/main/validation/models/asr-model-validation/src/whisper/whisper/README.md#running-it)
 has the command. Without a backend feature the suite still passes, having

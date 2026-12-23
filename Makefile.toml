@@ -202,6 +202,11 @@ description = "Qwen3-TTS-12Hz-0.6B-CustomVoice's whole validation suite, on VALI
 workspace = false
 script = "cd validation && cargo validate run --select tts::qwen3_tts::qwen3_tts --profile large-all --backend ${VALIDATION_BACKEND:-wgpu} --dtypes f32,bf16"
 
+[tasks.validate-voxcpm]
+description = "Caramel-2's whole validation suite, on VALIDATION_BACKEND in f32 and, on cuda, in bf16 too (fetches ~2.4 GB into the weights cache)"
+workspace = false
+script = "cd validation && cargo validate run --select tts::voxcpm::voxcpm --profile large-all --backend ${VALIDATION_BACKEND:-wgpu} --dtypes f32,bf16"
+
 [tasks.validate-all]
 description = "Every model's whole validation suite (fetches ~75 GB on a cold cache)"
 workspace = false
@@ -216,6 +221,7 @@ dependencies = [
     "validate-nanochat",
     "validate-zonos3",
     "validate-qwen3-tts",
+    "validate-voxcpm",
 ]
 
 # ── cards ─────────────────────────────────────────────────────────────────────

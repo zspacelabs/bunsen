@@ -5,6 +5,7 @@
 //! by the group of the model each kit builds, then by family (the kit):
 //!
 //! - [`qwen3_tts`] (`qwen3_tts`);
+//! - [`voxcpm`] (`voxcpm`);
 //! - [`zonos3`] (`zonos3`).
 //!
 //! A test's path is its group, its family, then its check and row
@@ -13,4 +14,5 @@
 //! (`validation/README.md`).
 
 pub mod qwen3_tts;
+pub mod voxcpm;
 pub mod zonos3;

@@ -3,4 +3,5 @@
 //! `gpu-tests` and `cuda`; each family's module says what it holds.
 
 pub mod qwen3_tts;
+pub mod voxcpm;
 pub mod zonos3;
