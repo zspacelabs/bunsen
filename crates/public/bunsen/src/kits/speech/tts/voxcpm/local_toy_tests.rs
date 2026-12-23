@@ -4,7 +4,8 @@
 //! `testdata/voxcpm/` holds a tiny Caramel-2 in the release's layouts
 //! (`toy.config.json`, `toy.model.safetensors`) and caramel.py's outputs on
 //! it (`toy.io.safetensors`), computed in f32 from the bf16-stored weights
-//! (`validation/tools/gen_voxcpm_toy_fixtures.py`). The geometry comes from
+//! (`validation/tools/gen_voxcpm_toy_fixtures.py`), read through
+//! [`VoxCpmToy`]. The geometry comes from
 //! `toy.config.json`: a 2-layer local encoder of width 16 and a 3-layer local
 //! diffusion transformer of width 24, both 4 query heads of 8 over the
 //! backbone's 2 key/value heads, under the backbone's `LongRoPE` (its long
@@ -21,42 +22,12 @@
 //! `2.3e-5` (7); the velocities `2.3e-5`; the solves `1.2e-5` (16 steps)
 //! and `3.5e-6` (7), growing from about `5e-7` over the steps.
 
-use burn::{
-    Tensor,
-    module::Module,
-    prelude::Device,
-};
-use serde_json::Value;
+use burn::Tensor;
 use serial_test::serial;
 
 use crate::{
-    blocks::transformers::embedding::RopeScaling,
-    burner::{
-        module::{
-            CanonicalKeys,
-            ModuleInit,
-            Rekey,
-            module_param_shapes,
-        },
-        tensor::Widening,
-    },
-    kits::{
-        language::generation::attention_lm::AttentionLmContractConfig,
-        speech::tts::voxcpm::{
-            blocks::{
-                VoxCpmLocalDit,
-                VoxCpmLocalDitConfig,
-                VoxCpmLocalEncoder,
-                VoxCpmLocalEncoderConfig,
-            },
-            interop::caramel::{
-                CARAMEL_LOCAL_DIT_PREFIX,
-                CARAMEL_LOCAL_ENCODER_PREFIX,
-                caramel_local_dit_rekey,
-                caramel_local_encoder_rekey,
-            },
-        },
-    },
+    burner::tensor::Widening,
+    kits::speech::tts::voxcpm::testing::VoxCpmToy,
     ops::flow::{
         EulerFlowConfig,
         EulerFlowPlan,
@@ -69,116 +40,10 @@ use crate::{
         ToyFixture,
         assert_io_close,
         guarded_performance_device,
-        performance_device,
         tensor_to_vec_as,
         testdata,
     },
 };
-
-/// `toy.config.json`.
-fn toy_config() -> Value {
-    let path = testdata!("voxcpm/toy.config.json");
-    serde_json::from_slice(&std::fs::read(&path).expect("read the toy config"))
-        .expect("parse the toy config")
-}
-
-/// A local stack's geometry, as caramel.py builds it: the section's widths,
-/// layers and heads, and the backbone's key/value heads, epsilon, base and
-/// `LongRoPE`.
-fn local_lm(
-    config: &Value,
-    section: &str,
-) -> AttentionLmContractConfig {
-    let (b, s) = (&config["backbone"], &config[section]);
-    let n = |v: &Value| v.as_u64().expect("a count") as usize;
-    let f = |v: &Value| v.as_f64().expect("a number");
-    let factors = |v: &Value| v.as_array().expect("a list").iter().map(f).collect();
-    AttentionLmContractConfig::new(
-        0,
-        n(&s["hidden_size"]),
-        n(&s["num_layers"]),
-        n(&s["num_heads"]),
-        n(&b["num_kv_heads"]),
-        n(&s["head_dim"]),
-        n(&s["intermediate_size"]),
-    )
-    .with_rms_eps(f(&b["rms_eps"]))
-    .with_rope_theta(f(&b["rope_theta"]))
-    .with_rope_scaling(RopeScaling::long_rope(
-        factors(&b["rope_short_factor"]),
-        factors(&b["rope_long_factor"]),
-        n(&b["rope_orig_max_pos"]),
-        n(&b["max_pos"]),
-    ))
-}
-
-/// Loads the model file's tensors under `prefix` into `model` by `rekey`
-/// (then the model's canonical names); every one of them loads, and every
-/// parameter is loaded.
-fn load<M: Module + CanonicalKeys>(
-    model: &mut M,
-    prefix: &str,
-    rekey: Rekey,
-    device: &Device,
-) {
-    let mut file = ToyFixture::load(testdata!("voxcpm/toy.model.safetensors"), device);
-    let tensors: Vec<_> = file
-        .take_weights()
-        .into_iter()
-        .filter(|t| t.name.starts_with(prefix))
-        .collect();
-    let count = tensors.len();
-    let applied = Rekey::drop_rest()
-        .mount(prefix, "", rekey)
-        .then(model.canonical_rekey())
-        .load(model, tensors, None)
-        .expect("load the toy");
-    assert!(applied.unused.is_empty(), "unused: {:?}", applied.unused);
-    let mut loaded = applied.applied;
-    loaded.sort();
-    let mut params: Vec<String> = module_param_shapes(model)
-        .into_iter()
-        .map(|p| p.path)
-        .collect();
-    params.sort();
-    assert_eq!(loaded, params);
-    assert_eq!(loaded.len(), count);
-}
-
-fn local_encoder(device: &Device) -> VoxCpmLocalEncoder {
-    let config = toy_config();
-    let config = VoxCpmLocalEncoderConfig::new(
-        local_lm(&config, "encoder"),
-        config["feat_dim"].as_u64().unwrap() as usize,
-    );
-    let mut model = config.init(device);
-    let rekey = caramel_local_encoder_rekey(&config);
-    load(&mut model, CARAMEL_LOCAL_ENCODER_PREFIX, rekey, device);
-    model
-}
-
-fn local_dit(device: &Device) -> VoxCpmLocalDit {
-    let config = toy_config();
-    let config = VoxCpmLocalDitConfig::new(
-        local_lm(&config, "flow"),
-        config["feat_dim"].as_u64().unwrap() as usize,
-    );
-    let mut model = config.init(device);
-    load(
-        &mut model,
-        CARAMEL_LOCAL_DIT_PREFIX,
-        caramel_local_dit_rekey(),
-        device,
-    );
-    model
-}
-
-fn io() -> ToyFixture {
-    ToyFixture::load_io(
-        testdata!("voxcpm/toy.io.safetensors"),
-        &performance_device(),
-    )
-}
 
 /// The release's flow at `steps`: sway 1, CFG-Zero*, `cosine125_180`,
 /// combined in f32.
@@ -206,8 +71,9 @@ fn patch_one(io: &ToyFixture) -> [Tensor<3>; 3] {
 #[serial]
 fn test_toy_local_encoder() {
     let (device, _memory) = guarded_performance_device();
-    let encoder = local_encoder(&device);
-    let io = io();
+    let toy = VoxCpmToy::load(testdata!("voxcpm"), &device);
+    let encoder = toy.local_encoder();
+    let io = &toy.io;
     assert_io_close(
         "local_encoder.output",
         encoder.forward(io.io::<4>("local_encoder.input")),
@@ -226,8 +92,9 @@ fn test_toy_local_encoder() {
 #[serial]
 fn test_toy_time_tables() {
     let (device, _memory) = guarded_performance_device();
-    let dit = local_dit(&device);
-    let io = io();
+    let toy = VoxCpmToy::load(testdata!("voxcpm"), &device);
+    let dit = toy.local_dit();
+    let io = &toy.io;
     let schedules = ToyFixture::load_io(testdata!("voxcpm/flow.safetensors"), &device);
     for steps in [16, 7] {
         let key = format!("time_table.{steps}");
@@ -250,10 +117,11 @@ fn test_toy_time_tables() {
 #[serial]
 fn test_toy_velocity() {
     let (device, _memory) = guarded_performance_device();
-    let dit = local_dit(&device);
-    let io = io();
+    let toy = VoxCpmToy::load(testdata!("voxcpm"), &device);
+    let dit = toy.local_dit();
+    let io = &toy.io;
     let plan = release_plan(16);
-    let [mu, cond, _] = patch_one(&io);
+    let [mu, cond, _] = patch_one(io);
     let mut field = dit.field(mu, cond, dit.time_table(&plan));
     let xs = io.io::<4>("velocity.x");
     let outs = io.io::<4>("velocity.out");
@@ -277,9 +145,10 @@ fn test_toy_velocity() {
 #[serial]
 fn test_toy_flow_solve() {
     let (device, _memory) = guarded_performance_device();
-    let dit = local_dit(&device);
-    let io = io();
-    let [mu, cond, noise] = patch_one(&io);
+    let toy = VoxCpmToy::load(testdata!("voxcpm"), &device);
+    let dit = toy.local_dit();
+    let io = &toy.io;
+    let [mu, cond, noise] = patch_one(io);
     for steps in [16, 7] {
         let plan = release_plan(steps);
         let mut field = dit.field(mu.clone(), cond.clone(), dit.time_table(&plan));
