@@ -68,6 +68,7 @@ use crate::{
             decoding::PoolRelease,
             text::{
                 BunsenLanguageTag,
+                InlineMarkup,
                 TextNormalizationConfig,
                 ZyphraNormalizationConfig,
             },
@@ -358,6 +359,7 @@ impl<T: Tokenizer> Zonos3Engine<T> {
             } else {
                 Vec::new()
             },
+            markup: InlineMarkup::default(),
         };
         Ok(Self {
             construct,

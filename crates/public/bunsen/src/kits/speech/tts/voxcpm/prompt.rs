@@ -18,7 +18,13 @@ use crate::{
         BunsenResult,
         ConstraintError,
     },
-    kits::support::tokens::Tokenizer,
+    kits::support::{
+        text::{
+            InlineMarkup,
+            InlineMarkupSpan,
+        },
+        tokens::Tokenizer,
+    },
 };
 
 /// Caramel-2's pause tags and their ids: 200, 500 and 900 milliseconds of
@@ -69,7 +75,8 @@ pub fn caramel_tone(name: &str) -> Option<&'static str> {
 ///
 /// A tag is declared by its literal spelling (Caramel-2's pauses, `<p:200>`,
 /// `<p:500>`, `<p:900>`); anything else that looks like a tag is ordinary
-/// text. At each place the longest declared tag that starts there is taken.
+/// text. At each place the longest declared tag that starts there is taken
+/// ([`InlineMarkup::split`]).
 #[derive(Config, Debug)]
 pub struct VoxCpmPromptConfig {
     /// The declared inline tags: each literal spelling, and the id it is read
@@ -85,16 +92,6 @@ pub struct VoxCpmPromptConfig {
     pub audio_start_id: i64,
 }
 
-/// A span of a prompt's text: text to tokenize, or a declared tag's id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum VoxCpmPromptSpan<'a> {
-    /// Text between tags.
-    Text(&'a str),
-
-    /// A declared tag.
-    Tag(i64),
-}
-
 impl VoxCpmPromptConfig {
     /// Caramel-2's prompt: BOS 1, audio start 101, and the pause tags
     /// ([`CARAMEL_PAUSE_TAGS`]).
@@ -105,6 +102,13 @@ impl VoxCpmPromptConfig {
                 .map(|(tag, id)| (tag.to_string(), *id))
                 .collect(),
         )
+    }
+
+    /// Its declared tags as [`InlineMarkup`], the form an engine declares
+    /// them in
+    /// ([`TtsCapabilities::markup`](crate::kits::speech::tts::driver::TtsCapabilities::markup)).
+    pub fn markup(&self) -> InlineMarkup {
+        InlineMarkup::new().with_tags(self.tags.keys().cloned().collect())
     }
 
     /// The ids of `text`, with `instruction` (a tone) before it, laid out as
@@ -131,10 +135,10 @@ impl VoxCpmPromptConfig {
             return Err(ConstraintError::zero_or_empty("VoxCpmPromptConfig", "text").into());
         }
         let mut ids = vec![self.bos_id];
-        for span in self.split(&text) {
+        for span in self.markup().split(&text) {
             match span {
-                VoxCpmPromptSpan::Tag(id) => ids.push(id),
-                VoxCpmPromptSpan::Text(chunk) => {
+                InlineMarkupSpan::Tag(tag) => ids.push(self.tags[tag]),
+                InlineMarkupSpan::Text(chunk) => {
                     let chunk = chunk.trim_matches(is_python_space);
                     if !chunk.is_empty() {
                         ids.extend(tokenizer.encode(chunk)?);
@@ -144,40 +148,6 @@ impl VoxCpmPromptConfig {
         }
         ids.push(self.audio_start_id);
         Ok(ids)
-    }
-
-    /// `text` split at the declared tags, scanning from the left; at each
-    /// place the longest tag that starts there is taken.
-    fn split<'a>(
-        &self,
-        text: &'a str,
-    ) -> Vec<VoxCpmPromptSpan<'a>> {
-        let mut tags: Vec<(&str, i64)> = self
-            .tags
-            .iter()
-            .filter(|(tag, _)| !tag.is_empty())
-            .map(|(tag, id)| (tag.as_str(), *id))
-            .collect();
-        tags.sort_by_key(|(tag, _)| core::cmp::Reverse(tag.len()));
-        let mut spans = Vec::new();
-        let (mut start, mut at) = (0, 0);
-        while at < text.len() {
-            let rest = &text[at..];
-            if let Some((tag, id)) = tags.iter().find(|(tag, _)| rest.starts_with(tag)) {
-                if start < at {
-                    spans.push(VoxCpmPromptSpan::Text(&text[start..at]));
-                }
-                spans.push(VoxCpmPromptSpan::Tag(*id));
-                at += tag.len();
-                start = at;
-            } else {
-                at += rest.chars().next().map_or(1, char::len_utf8);
-            }
-        }
-        if start < text.len() {
-            spans.push(VoxCpmPromptSpan::Text(&text[start..]));
-        }
-        spans
     }
 }
 
@@ -311,6 +281,13 @@ mod tests {
             [1, 73443, 101]
         );
         assert!(tok.texts().is_empty());
+    }
+
+    /// Its markup declares exactly its tags.
+    #[test]
+    fn test_markup() {
+        let markup = VoxCpmPromptConfig::caramel().markup();
+        assert_eq!(markup.tags, ["<p:200>", "<p:500>", "<p:900>"]);
     }
 
     /// The longest declared tag at a place wins.

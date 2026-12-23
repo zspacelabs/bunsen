@@ -9,6 +9,10 @@
 //!   text through a normalizer ([`TtsTextStage`]), an instruction dropped on
 //!   request ([`StripInstruction`]), or a caller's own. A stage that drops
 //!   input says so ([`TtsStageNote`]).
+//! - Inline tags: an engine declares the tags it reads in a text
+//!   ([`TtsCapabilities::markup`], an
+//!   [`InlineMarkup`](crate::kits::support::text::InlineMarkup)); the text
+//!   stage passes them through as written, and no take splits one.
 //! - Long text: split into takes at sentence, clause and word boundaries
 //!   ([`tts_split_text`]), each take seeded in turn, the takes joined by a
 //!   short gap ([`TtsDriverConfig`]).

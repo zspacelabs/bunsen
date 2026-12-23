@@ -25,6 +25,7 @@ use crate::{
         },
         support::text::{
             BunsenLanguageTag,
+            InlineMarkup,
             TextNormalizationConfig,
         },
     },
@@ -105,10 +106,19 @@ impl Scripted {
                 described_voices: false,
                 instruction,
                 clone_modes: Vec::new(),
+                markup: InlineMarkup::default(),
             },
             seen: Mutex::new(Vec::new()),
             stepped: false,
         }
+    }
+
+    /// One that declares the inline tags `<p:500>` and `<pause here>`.
+    fn tagged() -> Self {
+        let mut engine = Self::new(false);
+        engine.capabilities.markup =
+            InlineMarkup::new().with_tags(vec!["<p:500>".into(), "<pause here>".into()]);
+        engine
     }
 
     fn stepped(instruction: bool) -> Self {
@@ -289,6 +299,72 @@ fn test_text_stage() {
     let driver = driver.with_normalizer(TextNormalizationConfig::None.try_init().unwrap());
     driver.synthesize(&TtsRequest::new("Hello\nthere")).unwrap();
     assert_eq!(driver.engine().seen()[1].text, "Hello\nthere");
+}
+
+/// An engine's declared tags pass through the text stage as written, the
+/// config's normalizer or an injected one reading the text between them; an
+/// engine that declares none has its text normalized whole, tags and all.
+#[test]
+#[serial]
+fn test_declared_tags_pass_the_text_stage() {
+    let config =
+        TtsDriverConfig::new().with_normalization(TextNormalizationConfig::CollapseLineBreaks);
+    let text = "Hello\n<p:500>\nthere <pause here>\tyou";
+
+    let tagged = TtsDriver::try_new(Scripted::tagged(), config.clone()).unwrap();
+    assert_eq!(
+        tagged.stages()[0].name(),
+        "text: collapse-line-breaks + markup"
+    );
+    tagged.synthesize(&TtsRequest::new(text)).unwrap();
+    assert_eq!(
+        tagged.engine().seen()[0].text,
+        "Hello <p:500> there <pause here> you"
+    );
+
+    let tagged = tagged.with_normalizer(TextNormalizationConfig::Transcript.try_init().unwrap());
+    assert_eq!(tagged.stages()[0].name(), "text: transcript + markup");
+    tagged
+        .synthesize(&TtsRequest::new("Hello, <p:500>World! <P:500>"))
+        .unwrap();
+    assert_eq!(tagged.engine().seen()[1].text, "hello<p:500>world p500");
+
+    let plain = TtsDriver::try_new(Scripted::tagged(), TtsDriverConfig::new()).unwrap();
+    assert_eq!(plain.stages()[0].name(), "text: none + markup");
+
+    let untagged = driver(
+        false,
+        TtsDriverConfig::new().with_normalization(TextNormalizationConfig::Transcript),
+    );
+    assert_eq!(untagged.stages()[0].name(), "text: transcript");
+    untagged
+        .synthesize(&TtsRequest::new("Hello, <p:500>World!"))
+        .unwrap();
+    assert_eq!(untagged.engine().seen()[0].text, "hello p500world");
+}
+
+/// No take splits an engine's declared tag, a tag holding whitespace
+/// included; an engine that declares none splits there as anywhere.
+#[test]
+fn test_takes_keep_declared_tags_whole() {
+    let config = TtsDriverConfig::new().with_max_take_chars(20);
+    let text = "One two<pause here>three four.";
+    let tagged = TtsDriver::try_new(Scripted::tagged(), config.clone()).unwrap();
+    assert_eq!(tagged.takes(text), ["One", "two<pause here>three", "four."]);
+    tagged.synthesize(&TtsRequest::new(text)).unwrap();
+    assert_eq!(
+        tagged
+            .engine()
+            .seen()
+            .iter()
+            .map(|s| s.text.as_str())
+            .collect::<Vec<_>>(),
+        ["One", "two<pause here>three", "four."]
+    );
+    assert_eq!(
+        driver(false, config).takes(text),
+        ["One two<pause", "here>three four."]
+    );
 }
 
 /// An instruction reaches an engine that takes one. One that takes none
