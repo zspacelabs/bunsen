@@ -38,6 +38,7 @@ use crate::{
         BunsenResult,
     },
     kits::support::text::{
+        MarkupPassthrough,
         TextNormalizationConfig,
         TextNormalizer,
     },
@@ -68,8 +69,8 @@ pub struct TtsDriverConfig {
     #[config(default = true)]
     pub split: bool,
 
-    /// The most characters a take speaks, after normalization: about 20
-    /// seconds of speech.
+    /// The most characters a take speaks, after normalization, a declared
+    /// tag counting its characters: about 20 seconds of speech.
     #[config(default = 300)]
     pub max_take_chars: usize,
 
@@ -175,6 +176,10 @@ impl<E: TtsEngine> TtsDriver<E> {
     /// The driver of `engine`, its stages from `config`: the text stage,
     /// then [`StripInstruction`] when it is asked for.
     ///
+    /// When the engine declares inline tags
+    /// ([`markup`](TtsCapabilities::markup)), the text stage's normalizer
+    /// passes them through ([`MarkupPassthrough`]).
+    ///
     /// # Errors
     /// The normalizer's, building it;
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for takes of no
@@ -201,7 +206,7 @@ impl<E: TtsEngine> TtsDriver<E> {
         }
         let normalizer = config.normalization.try_init()?;
         let mut stages: Vec<Arc<dyn TtsRequestStage>> =
-            vec![Arc::new(TtsTextStage::new(normalizer))];
+            vec![Arc::new(Self::text_stage(&engine, normalizer))];
         if config.strip_instruction {
             stages.push(Arc::new(StripInstruction));
         }
@@ -212,13 +217,28 @@ impl<E: TtsEngine> TtsDriver<E> {
         })
     }
 
+    /// The text stage of `normalizer`, passing `engine`'s declared tags
+    /// through when it has any.
+    fn text_stage(
+        engine: &E,
+        normalizer: Arc<dyn TextNormalizer>,
+    ) -> TtsTextStage {
+        let markup = &engine.capabilities().markup;
+        if markup.is_empty() {
+            TtsTextStage::new(normalizer)
+        } else {
+            TtsTextStage::new(Arc::new(MarkupPassthrough::new(markup.clone(), normalizer)))
+        }
+    }
+
     /// With `normalizer` as its text stage, in place of the config's: a
-    /// normalizer bunsen does not ship, plugged in.
+    /// normalizer bunsen does not ship, plugged in; passing the engine's
+    /// declared tags through as the config's does.
     pub fn with_normalizer(
         mut self,
         normalizer: Arc<dyn TextNormalizer>,
     ) -> Self {
-        self.stages[0] = Arc::new(TtsTextStage::new(normalizer));
+        self.stages[0] = Arc::new(Self::text_stage(&self.engine, normalizer));
         self
     }
 
@@ -248,7 +268,7 @@ impl<E: TtsEngine> TtsDriver<E> {
 
     /// The text's takes: the text whole, or split
     /// ([`split`](TtsDriverConfig::split)) at the lower of the config's and
-    /// the engine's limits.
+    /// the engine's limits, never inside a tag the engine declares.
     pub fn takes(
         &self,
         text: &str,
@@ -267,7 +287,7 @@ impl<E: TtsEngine> TtsDriver<E> {
             .map_or(self.config.max_take_chars, |engine| {
                 engine.min(self.config.max_take_chars)
             });
-        tts_split_text(text, limit.max(1))
+        tts_split_text(text, limit.max(1), &self.engine.capabilities().markup)
     }
 
     /// `request`, spoken: its voice resolved, its stages run in its

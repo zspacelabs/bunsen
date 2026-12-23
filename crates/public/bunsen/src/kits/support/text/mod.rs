@@ -13,12 +13,16 @@
 //!   (`TokenizersTextNormalizer`, feature `tokenizer`: Unicode forms,
 //!   lowercasing, a model's own normalizer); [`TextNormalizationConfig`] names
 //!   them as config and builds them.
+//! - [`InlineMarkup`]: a model's declared inline tags (Caramel-2's pauses),
+//!   which [`MarkupPassthrough`] keeps as written while its inner normalizer
+//!   reads the text between them.
 //! - [`BunsenLanguageTag`]: a well-known language code (BCP 47), the language a
 //!   normalizer is told a text is in.
 
 mod basic;
 mod config;
 mod language;
+mod markup;
 mod normalizer;
 #[cfg(feature = "tokenizer")]
 mod tokenizers_normalizer;
@@ -27,6 +31,7 @@ mod zyphra;
 pub use basic::*;
 pub use config::*;
 pub use language::*;
+pub use markup::*;
 pub use normalizer::*;
 #[cfg(feature = "tokenizer")]
 pub use tokenizers_normalizer::*;

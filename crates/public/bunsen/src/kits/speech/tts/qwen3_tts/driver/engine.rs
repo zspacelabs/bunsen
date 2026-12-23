@@ -62,7 +62,10 @@ use crate::{
             },
         },
         support::{
-            text::BunsenLanguageTag,
+            text::{
+                BunsenLanguageTag,
+                InlineMarkup,
+            },
             tokens::Tokenizer,
         },
     },
@@ -196,6 +199,7 @@ impl<T: Tokenizer> Qwen3TtsEngine<T> {
             described_voices: construct.kind == Qwen3TtsModelKind::VoiceDesign,
             instruction: construct.instruction,
             clone_modes: Vec::new(),
+            markup: InlineMarkup::default(),
         };
         Ok(Self {
             construct,

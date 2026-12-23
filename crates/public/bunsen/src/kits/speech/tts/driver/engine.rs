@@ -28,7 +28,10 @@ use crate::{
     },
     kits::{
         speech::tts::TtsStop,
-        support::text::BunsenLanguageTag,
+        support::text::{
+            BunsenLanguageTag,
+            InlineMarkup,
+        },
     },
 };
 
@@ -64,6 +67,11 @@ pub struct TtsCapabilities {
     /// The modes it clones a voice in, its default first; none, it clones
     /// none.
     pub clone_modes: Vec<TtsCloneMode>,
+
+    /// The inline tags it reads in a text (a pause, say), which the driver's
+    /// text stage passes through as written and no take splits; none by
+    /// default.
+    pub markup: InlineMarkup,
 }
 
 impl TtsCapabilities {
