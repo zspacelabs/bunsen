@@ -1,6 +1,7 @@
 //! Testing support for TTS drivers: [`assert_stream_is_synthesis`], the check
-//! every engine's driver passes, that streaming a request is synthesizing it;
-//! and [`AudioMatcher`], a clip's samples clause by clause.
+//! every engine's driver passes, that streaming a request is synthesizing it,
+//! and [`stream_synthesis_gap`], the measure it bounds, under any chunk
+//! policy; and [`AudioMatcher`], a clip's samples clause by clause.
 
 use alloc::{
     boxed::Box,
@@ -54,6 +55,37 @@ pub fn assert_stream_is_synthesis<E: TtsEngine>(
             .assert(&streamed.samples);
     }
     whole
+}
+
+/// Streams `request` through `driver` in `chunks`, and measures the stream,
+/// joined, against `whole`, the driver's synthesis of `request`: the largest
+/// gap between a streamed sample and the synthesis's. A stream that is its
+/// render to rounding is held to a bound measured on its backend.
+///
+/// # Panics
+/// When a call fails, or the stream's takes or its count of samples differ
+/// from the synthesis's.
+#[track_caller]
+pub fn stream_synthesis_gap<E: TtsEngine>(
+    driver: &TtsDriver<E>,
+    request: &TtsRequest,
+    chunks: TtsChunkPolicy,
+    whole: &TtsSpeech,
+) -> f32 {
+    let mut stream = driver.stream(request, chunks).expect("the stream");
+    let streamed = TtsSpeech::from_stream(&mut stream).expect("the streamed speech");
+    assert_eq!(streamed.takes, whole.takes, "{chunks:?}: the takes");
+    assert_eq!(
+        streamed.samples.len(),
+        whole.samples.len(),
+        "{chunks:?}: the samples"
+    );
+    streamed
+        .samples
+        .iter()
+        .zip(&whole.samples)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max)
 }
 
 /// A check over a clip's samples.

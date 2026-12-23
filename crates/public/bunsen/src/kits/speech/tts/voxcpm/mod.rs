@@ -38,7 +38,8 @@
 //! - [`driver`]: the model as a TTS engine,
 //!   [`VoxCpmEngine`](driver::VoxCpmEngine): its stock voices
 //!   ([`CARAMEL_VOICES`]), a tone as its instruction, its pause tags as its
-//!   inline markup, a take's noise drawn from its seed;
+//!   inline markup, a take's noise drawn from its seed, a take streamed a patch
+//!   a step through the vocoder's stream;
 //!   [`VoxCpmDriver`](driver::VoxCpmDriver) is the [TTS driver](super::driver)
 //!   over it.
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoint,
