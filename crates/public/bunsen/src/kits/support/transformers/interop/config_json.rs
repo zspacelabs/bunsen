@@ -271,6 +271,21 @@ impl TransformersConfigJson {
             .ok_or_else(|| self.missing(name, "an array of non-negative integers"))
     }
 
+    /// The array of numbers at `name`.
+    ///
+    /// # Errors
+    /// As [`section`](Self::section), for a missing field or one that is not
+    /// such an array.
+    pub fn f64s(
+        &self,
+        name: &str,
+    ) -> BunsenResult<Vec<f64>> {
+        self.get(name)
+            .and_then(Value::as_array)
+            .and_then(|a| a.iter().map(Value::as_f64).collect::<Option<Vec<_>>>())
+            .ok_or_else(|| self.missing(name, "an array of numbers"))
+    }
+
     /// The array of non-negative integers at `name`, or `None` when it is
     /// absent or `null`.
     ///
@@ -341,7 +356,8 @@ mod tests {
     fn sample() -> TransformersConfigJson {
         TransformersConfigJson::parse(
             r#"{"model_type": "x", "n": 3, "eps": 1e-6, "flag": true,
-                "durations": [0, 1, 2], "sub": {"d": 8, "missing": null}}"#,
+                "durations": [0, 1, 2], "factors": [1, 1.5],
+                "sub": {"d": 8, "missing": null}}"#,
         )
         .unwrap()
     }
@@ -356,13 +372,14 @@ mod tests {
         assert!(c.bool_or("flag", false).unwrap());
         assert!(c.bool_or("absent", true).unwrap());
         assert_eq!(c.usizes("durations").unwrap(), [0, 1, 2]);
+        assert_eq!(c.f64s("factors").unwrap(), [1.0, 1.5]);
         c.check_str("model_type", "x").unwrap();
 
         let sub = c.section("sub").unwrap();
         assert_eq!(sub.usize("d").unwrap(), 8);
     }
 
-    /// A `null` required field is `Malformed` naming its dotted path;
+    /// A `null` or mistyped required field is `Malformed` naming its path;
     /// an `expect_*` mismatch is `Unsupported` naming the field and its
     /// value; a file that is not an object is `Malformed`.
     #[test]
@@ -378,6 +395,9 @@ mod tests {
         ErrorMatcher::unsupported()
             .message_contains("`sub.d` is 8")
             .assert_err(&sub.check_eq("d", 8, 16));
+        ErrorMatcher::malformed()
+            .message_contains("`model_type` is missing or not an array of numbers")
+            .assert_err(&c.f64s("model_type"));
         ErrorMatcher::malformed().assert_err(&TransformersConfigJson::parse("[1]"));
     }
 

@@ -191,7 +191,7 @@ impl AttentionLmContractConfig {
     ) -> RotaryEmbeddingConfig {
         RotaryEmbeddingConfig::new(seq_len, self.head_dim)
             .with_base(self.rope_theta)
-            .with_scaling(self.rope_scaling)
+            .with_scaling(self.rope_scaling.clone())
             .with_direction(self.rotary_direction)
     }
 
@@ -518,7 +518,7 @@ mod tests {
         let rotary = config.rotary(8);
         assert_eq!(
             (rotary.base, rotary.scaling, rotary.direction),
-            (500.0, config.rope_scaling, RotaryDirection::Reverse)
+            (500.0, config.rope_scaling.clone(), RotaryDirection::Reverse)
         );
         let layer = config.layer(false);
         let attn = attention(&layer);

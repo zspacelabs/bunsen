@@ -342,7 +342,7 @@ impl GemmaContractConfig {
                 ConstraintError::zero_or_empty("GemmaContractConfig", "sliding_window").into(),
             );
         }
-        let global = self.rotary(self.rope_theta, self.rope_scaling);
+        let global = self.rotary(self.rope_theta, self.rope_scaling.clone());
         let (alts, sliding_rotary) = match self.rope_local_theta {
             Some(theta) => (vec![self.rotary(theta, RopeScaling::None)], Some(0)),
             None => (Vec::new(), None),
