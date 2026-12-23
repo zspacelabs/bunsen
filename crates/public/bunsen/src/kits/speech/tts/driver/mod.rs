@@ -39,9 +39,11 @@
 //!   whole synthesis'.
 //!
 //! The engines: ZONOS3's
-//! ([`Zonos3Engine`](crate::kits::speech::tts::zonos3::driver::Zonos3Engine))
-//! and Qwen3-TTS's
-//! ([`Qwen3TtsEngine`](crate::kits::speech::tts::qwen3_tts::driver::Qwen3TtsEngine)).
+//! ([`Zonos3Engine`](crate::kits::speech::tts::zonos3::driver::Zonos3Engine)),
+//! Qwen3-TTS's
+//! ([`Qwen3TtsEngine`](crate::kits::speech::tts::qwen3_tts::driver::Qwen3TtsEngine))
+//! and `VoxCPM`'s
+//! ([`VoxCpmEngine`](crate::kits::speech::tts::voxcpm::driver::VoxCpmEngine)).
 //!
 //! A request's instruction is refused by an engine that takes none unless the
 //! driver is told to strip it

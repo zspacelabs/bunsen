@@ -7,7 +7,6 @@ pub(crate) use bunsen::{
             VoxCpmConstruct,
             VoxCpmTake,
             VoxCpmTakeConfig,
-            VoxCpmVoice,
             caramel_tone,
         },
         support::tokens::BunsenTokenizer,
@@ -187,13 +186,13 @@ pub fn start_take(
         reference.ints(&format!("{name}.ids")),
         "{name}: the ids"
     );
-    let VoxCpmVoice { base, residual, .. } = construct
+    let voice = construct
         .voices
         .get(&facts.voice)
         .unwrap_or_else(|| panic!("{name}: no voice {}", facts.voice));
     let config = take_config(construct, facts.steps);
     let shape = config
-        .try_shape(ids.len(), base.len(), construct.model.max_length)
+        .try_shape(ids.len(), voice.len(), construct.model.max_length)
         .expect("the take's shape");
     assert_eq!(shape.cap, facts.cap, "{name}: the cap");
     assert_eq!(shape.prefix, facts.prefix_len, "{name}: the prefix");
@@ -203,7 +202,7 @@ pub fn start_take(
         vec![noise, Tensor::zeros([facts.cap - STEPS, b, p, f], device)],
         0,
     );
-    let take = VoxCpmTake::try_start(&construct.model, &config, &ids, base, residual, noise)
+    let take = VoxCpmTake::try_start(&construct.model, &config, &ids, voice, noise)
         .expect("start the take");
     (take, facts)
 }

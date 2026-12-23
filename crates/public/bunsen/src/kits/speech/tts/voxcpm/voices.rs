@@ -7,6 +7,12 @@ use burn::{
 
 use crate::kits::speech::tts::voxcpm::blocks::VoxCpmKvPrefix;
 
+/// Caramel-2's stock voices, as its release names them (caramel.py's
+/// `VOICES`), each with the gender its name says; the first is the
+/// release's default.
+pub const CARAMEL_VOICES: [(&str, &str); 2] =
+    [("caramel-2-female", "female"), ("caramel-2-male", "male")];
+
 /// A stored voice: the base and the residual language model's key/value
 /// prefixes over a reference recording, which a decode starts from
 /// ([`VoxCpmBackbone::prefill`](crate::kits::speech::tts::voxcpm::blocks::VoxCpmBackbone::prefill)),

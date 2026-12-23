@@ -1881,6 +1881,21 @@
       row: cloudy/caramel/caramel-2
       test: voxcpm::voxcpm::take::caramel_2::prefill
       date: "2026-12-23"
+  round trip WER:
+    Cuda bf16:
+      used: 0.5758
+      bound: 0.15
+      measured: 0.08636
+      row: cloudy/caramel/caramel-2
+      test: voxcpm::voxcpm::driver::caramel_2::round_trip
+      date: "2026-12-23"
+    WgpuVulkan f32:
+      used: 0.5758
+      bound: 0.15
+      measured: 0.08636
+      row: cloudy/caramel/caramel-2
+      test: voxcpm::voxcpm::driver::caramel_2::round_trip
+      date: "2026-12-23"
   schedule times:
     WgpuVulkan f32:
       used: 0.6954

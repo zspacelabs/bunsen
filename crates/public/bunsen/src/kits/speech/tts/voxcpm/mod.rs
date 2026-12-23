@@ -35,6 +35,12 @@
 //! - [`VoxCpmConstruct`]: a loaded model, its acoustic model and vocoder with
 //!   their configs, the prompt layout, the release's take settings, the voices
 //!   and the tokenizer's file.
+//! - [`driver`]: the model as a TTS engine,
+//!   [`VoxCpmEngine`](driver::VoxCpmEngine): its stock voices
+//!   ([`CARAMEL_VOICES`]), a tone as its instruction, its pause tags as its
+//!   inline markup, a take's noise drawn from its seed;
+//!   [`VoxCpmDriver`](driver::VoxCpmDriver) is the [TTS driver](super::driver)
+//!   over it.
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoint,
 //!   `cloudy/caramel/caramel-2`, and the factory that loads it into a
 //!   construct, one loader per upstream layout (`caramel`).
@@ -69,6 +75,7 @@
 //! [ref:zhou2026voxcpm2]: https://arxiv.org/abs/2606.06928
 
 pub mod blocks;
+pub mod driver;
 pub mod interop;
 
 mod construct;

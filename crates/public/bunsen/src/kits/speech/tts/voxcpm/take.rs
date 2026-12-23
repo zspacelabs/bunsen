@@ -16,12 +16,14 @@ use burn::{
     tensor::DType,
 };
 
-use super::blocks::{
-    VoxCpmBackboneState,
-    VoxCpmBackboneStep,
-    VoxCpmKvPrefix,
-    VoxCpmModel,
-    VoxCpmModelMeta,
+use super::{
+    VoxCpmVoice,
+    blocks::{
+        VoxCpmBackboneState,
+        VoxCpmBackboneStep,
+        VoxCpmModel,
+        VoxCpmModelMeta,
+    },
 };
 use crate::{
     burner::tensor::Widening,
@@ -255,8 +257,8 @@ impl VoxCpmTake {
     /// - `model` - the model.
     /// - `config` - the take's policy.
     /// - `ids` - the prompt's ids ([`VoxCpmPromptConfig::ids`]).
-    /// - `base_prefix`, `residual_prefix` - the voice: each language model's
-    ///   prefix, of one row or `B`, of one length.
+    /// - `voice` - the voice: its language models' prefixes, of one row or `B`,
+    ///   of one length (its reference latent unread).
     /// - `noise` - `[cap, B, P, F]`: each patch's noise, `cap` the take's; cast
     ///   to the model's dtype.
     ///
@@ -274,11 +276,10 @@ impl VoxCpmTake {
         model: &VoxCpmModel,
         config: &VoxCpmTakeConfig,
         ids: &[i64],
-        base_prefix: &VoxCpmKvPrefix,
-        residual_prefix: &VoxCpmKvPrefix,
+        voice: &VoxCpmVoice,
         noise: Tensor<4>,
     ) -> BunsenResult<Self> {
-        let shape = config.try_shape(ids.len(), base_prefix.len(), model.max_length())?;
+        let shape = config.try_shape(ids.len(), voice.len(), model.max_length())?;
         let [cap, b] = crate::contracts::unpack_shape_contract!(
             ["cap", "B", "P", "F"],
             &noise.dims(),
@@ -303,8 +304,8 @@ impl VoxCpmTake {
             .backbone
             .prefill(
                 ids,
-                base_prefix,
-                residual_prefix,
+                &voice.base,
+                &voice.residual,
                 shape.positions,
                 config.storage,
             )

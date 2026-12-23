@@ -1,0 +1,395 @@
+//! [`VoxCpmEngine`]: a `VoxCPM` model as a TTS engine.
+
+use alloc::{
+    format,
+    string::{
+        String,
+        ToString,
+    },
+    sync::Arc,
+    vec,
+    vec::Vec,
+};
+
+use burn::{
+    Tensor,
+    config::Config,
+    tensor::Device,
+};
+
+use crate::{
+    errors::{
+        BunsenBlame,
+        BunsenError,
+        BunsenResult,
+        ConstraintError,
+        LookupError,
+    },
+    kits::{
+        speech::tts::{
+            TtsStop,
+            driver::{
+                TtsCapabilities,
+                TtsDriver,
+                TtsDriverConfig,
+                TtsEngine,
+                TtsLanguage,
+                TtsSamplingOverrides,
+                TtsTakeInfo,
+                TtsTakeRequest,
+                TtsVoiceChoice,
+                TtsVoiceInfo,
+                tts_samples,
+            },
+            voxcpm::{
+                CARAMEL_VOICES,
+                VoxCpmConstruct,
+                VoxCpmTake,
+                VoxCpmTakeConfig,
+                VoxCpmTakeRow,
+                VoxCpmVoice,
+                blocks::VoxCpmModelMeta,
+            },
+        },
+        support::{
+            text::BunsenLanguageTag,
+            tokens::Tokenizer,
+        },
+    },
+    ops::noise::SeededNormalNoise,
+};
+
+/// `VoxCPM`'s TTS driver: [`TtsDriver`] over [`VoxCpmEngine`].
+pub type VoxCpmDriver<T> = TtsDriver<VoxCpmEngine<T>>;
+
+/// The driver of `engine`. Its text is spoken as typed, as the release
+/// speaks it: the release has no normalizer. The engine's declared tags
+/// (Caramel-2's pauses) pass the text stage as written, and no take splits
+/// one.
+///
+/// # Errors
+/// As [`TtsDriver::try_new`].
+pub fn voxcpm_driver<T: Tokenizer + Send + Sync>(
+    engine: VoxCpmEngine<T>
+) -> BunsenResult<VoxCpmDriver<T>> {
+    TtsDriver::try_new(engine, TtsDriverConfig::new())
+}
+
+/// The seed of a take whose request has none: the release's
+/// (caramel.py's `generate` and `stream`).
+pub const CARAMEL_DEFAULT_SEED: u64 = 697;
+
+/// Config for [`VoxCpmEngine`]; its defaults are Caramel-2's release.
+#[derive(Config, Debug)]
+pub struct VoxCpmEngineConfig {
+    /// The stock voice a request that names none speaks in.
+    #[config(default = "String::from(\"caramel-2-female\")")]
+    pub default_voice: String,
+
+    /// The languages, each a language tag (`en`) that a request names it
+    /// by; the first is a request's when it names none.
+    #[config(default = "vec![String::from(\"en\")]")]
+    pub languages: Vec<String>,
+
+    /// The seed of a take whose request has none.
+    #[config(default = "CARAMEL_DEFAULT_SEED")]
+    pub default_seed: u64,
+
+    /// The take's policy (its flow solve, stop rule and cap); `None`, the
+    /// construct's ([`VoxCpmConstruct::take`], the release's).
+    #[config(default = "None")]
+    pub take: Option<VoxCpmTakeConfig>,
+}
+
+/// A voice, as [`VoxCpmEngine`] speaks in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum VoxCpmSpeaker {
+    /// A stock voice, by its name in the construct's
+    /// [`voices`](VoxCpmConstruct::voices).
+    Stock(String),
+}
+
+/// A `VoxCPM` model as a TTS engine ([`TtsEngine`]): a take's patches
+/// generated one at a time ([`VoxCpmTake`]) over a stock voice's prefixes,
+/// rendered whole by the vocoder.
+///
+/// - A voice is a stock voice of the construct's
+///   [`voices`](VoxCpmConstruct::voices) (Caramel-2's `caramel-2-female`, the
+///   default, and `caramel-2-male`); it clones none.
+/// - A language is one of the config's
+///   [`languages`](VoxCpmEngineConfig::languages) (`en` for Caramel-2).
+/// - An instruction is free text, a tone, put before the text in parentheses
+///   ([`VoxCpmPromptConfig::ids`]); the release's named tones are
+///   [`CARAMEL_TONES`](crate::kits::speech::tts::voxcpm::CARAMEL_TONES).
+/// - Inline tags: the prompt's declared tags ([`VoxCpmPromptConfig::markup`],
+///   Caramel-2's pauses `<p:200>`, `<p:500>`, `<p:900>`) are its
+///   [`markup`](TtsCapabilities::markup), each read as its own id.
+/// - The take is the release's ([`VoxCpmTakeConfig`]: 16 flow steps, the
+///   `cosine125_180` guidance weights), one row: the raw first attempt, as
+///   `best_of = 1`. Its noise is drawn on the host from the request's seed, or
+///   [`default_seed`](VoxCpmEngineConfig::default_seed) (697, the release's)
+///   without one, by [`SeededNormalNoise`]: the same take for a seed on every
+///   backend, but not the release's take for that seed, as MLX's random numbers
+///   are not drawn here. bunsen's take for a seed is its own.
+/// - A take ends on the stop head ([`TtsStop::End`]), or at its cap
+///   ([`TtsStop::Budget`]): the text's allowance, the release's 4096 patches,
+///   or the request's [`max_seconds`](TtsTakeRequest::max_seconds) at the patch
+///   rate (6.25 a second for Caramel-2, derived: 48000 / (1920 · 4)). Its
+///   frames are patches, one a generation step.
+/// - Sampling overrides are refused: a flow model samples no codes, so none
+///   applies, and none is ignored.
+///
+/// [`VoxCpmPromptConfig::ids`]: crate::kits::speech::tts::voxcpm::VoxCpmPromptConfig::ids
+/// [`VoxCpmPromptConfig::markup`]: crate::kits::speech::tts::voxcpm::VoxCpmPromptConfig::markup
+#[derive(Debug)]
+pub struct VoxCpmEngine<T: Tokenizer> {
+    construct: Arc<VoxCpmConstruct>,
+    tokenizer: T,
+    capabilities: TtsCapabilities,
+    config: VoxCpmEngineConfig,
+}
+
+impl<T: Tokenizer> VoxCpmEngine<T> {
+    /// The engine of a loaded model, its text read by `tokenizer` (the
+    /// construct's [`tokenizer`](VoxCpmConstruct::tokenizer) file).
+    ///
+    /// # Errors
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a default
+    /// voice the model does not have;
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no
+    /// languages, or one that is not a language tag.
+    pub fn try_new(
+        construct: Arc<VoxCpmConstruct>,
+        tokenizer: T,
+        config: VoxCpmEngineConfig,
+    ) -> BunsenResult<Self> {
+        if config.languages.is_empty() {
+            return Err(ConstraintError::zero_or_empty("VoxCpmEngineConfig", "languages").into());
+        }
+        let languages = config
+            .languages
+            .iter()
+            .map(|key| {
+                Ok(TtsLanguage {
+                    key: key.clone(),
+                    tag: BunsenLanguageTag::parse(key)?,
+                })
+            })
+            .collect::<BunsenResult<Vec<_>>>()?;
+        stock_voice(&construct, &config.default_voice)?;
+        let capabilities = TtsCapabilities {
+            languages,
+            default_voice: Some(config.default_voice.clone()),
+            stock_voices: true,
+            described_voices: false,
+            instruction: true,
+            clone_modes: Vec::new(),
+            markup: construct.prompt.markup(),
+        };
+        Ok(Self {
+            construct,
+            tokenizer,
+            capabilities,
+            config,
+        })
+    }
+
+    /// The model.
+    pub fn construct(&self) -> &VoxCpmConstruct {
+        &self.construct
+    }
+
+    /// The config.
+    pub fn config(&self) -> &VoxCpmEngineConfig {
+        &self.config
+    }
+
+    /// The take's policy: the config's, or the construct's.
+    pub fn take_config(&self) -> &VoxCpmTakeConfig {
+        self.config.take.as_ref().unwrap_or(&self.construct.take)
+    }
+
+    /// The patches a second of output holds: the sample rate over a patch's
+    /// samples (the vocoder's hop times the patch size).
+    pub fn patch_rate(&self) -> f64 {
+        let samples = self.construct.vocoder_config.hop() * self.construct.model.patch_size();
+        f64::from(self.construct.sample_rate) / samples as f64
+    }
+
+    fn device(&self) -> Device {
+        self.construct.model.local_dit.in_proj.weight.device()
+    }
+
+    /// A take's patches as the vocoder reads them: `[N, P, F]` to `[1, F, N
+    /// · P]`, in the vocoder's dtype.
+    fn latents(
+        &self,
+        patches: Tensor<3>,
+    ) -> Tensor<3> {
+        let [n, p, f] = patches.dims();
+        let dtype = self.construct.vocoder.output.conv.weight.val().dtype();
+        patches
+            .reshape([n * p, f])
+            .swap_dims(0, 1)
+            .unsqueeze_dim::<3>(0)
+            .cast(dtype)
+    }
+}
+
+/// The voice `name` of `construct`.
+///
+/// # Errors
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent), naming the
+/// voices, for one it does not have.
+fn stock_voice<'a>(
+    construct: &'a VoxCpmConstruct,
+    name: &str,
+) -> BunsenResult<&'a VoxCpmVoice> {
+    construct.voices.get(name).ok_or_else(|| {
+        BunsenError::absent(
+            LookupError::missing("voice", name).with_candidates(construct.voices.keys().cloned()),
+        )
+    })
+}
+
+impl<T: Tokenizer + Send + Sync> TtsEngine for VoxCpmEngine<T> {
+    type Take = VoxCpmTakeRow;
+    type Voice = VoxCpmSpeaker;
+
+    fn capabilities(&self) -> &TtsCapabilities {
+        &self.capabilities
+    }
+
+    fn sample_rate(&self) -> u32 {
+        self.construct.sample_rate
+    }
+
+    /// The construct's voices, each a stock voice of the default language;
+    /// Caramel-2's with the gender its name says ([`CARAMEL_VOICES`]).
+    fn voices(&self) -> Vec<TtsVoiceInfo> {
+        self.construct
+            .voices
+            .keys()
+            .map(|name| TtsVoiceInfo {
+                default_language: Some(self.config.languages[0].clone()),
+                gender: CARAMEL_VOICES
+                    .iter()
+                    .find(|(voice, _)| voice == name)
+                    .map(|(_, gender)| gender.to_string()),
+                ..TtsVoiceInfo::stock(name.clone())
+            })
+            .collect()
+    }
+
+    fn resolve_voice(
+        &self,
+        choice: &TtsVoiceChoice,
+    ) -> BunsenResult<VoxCpmSpeaker> {
+        let stock = |name: &str| {
+            stock_voice(&self.construct, name)?;
+            Ok(VoxCpmSpeaker::Stock(name.to_string()))
+        };
+        match choice {
+            TtsVoiceChoice::Default => stock(&self.config.default_voice),
+            TtsVoiceChoice::Stock(name) => stock(name),
+            other => Err(BunsenError::unsupported(format!(
+                "VoxCPM speaks in its stock voices; not {other:?}"
+            ))
+            .with_blame(BunsenBlame::Resource)),
+        }
+    }
+
+    fn language_tag(
+        &self,
+        language: Option<&str>,
+        _voice: &VoxCpmSpeaker,
+    ) -> BunsenResult<Option<BunsenLanguageTag>> {
+        let languages = &self.capabilities.languages;
+        let Some(key) = language else {
+            return Ok(Some(languages[0].tag.clone()));
+        };
+        languages
+            .iter()
+            .find(|l| l.key == key)
+            .map(|l| Some(l.tag.clone()))
+            .ok_or_else(|| {
+                BunsenError::absent(
+                    LookupError::missing("language", key)
+                        .with_candidates(languages.iter().map(|l| l.key.clone())),
+                )
+            })
+    }
+
+    /// The take: its prompt (the text, its instruction before it), its cap
+    /// (the take's policy, bounded by the request's length), its noise from
+    /// its seed, run to its end.
+    ///
+    /// # Errors
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
+    /// request that sets a sampling override; as
+    /// [`VoxCpmPromptConfig::ids`](crate::kits::speech::tts::voxcpm::VoxCpmPromptConfig::ids)
+    /// and [`VoxCpmTake::try_start`].
+    fn generate(
+        &self,
+        take: &TtsTakeRequest<'_, VoxCpmSpeaker>,
+    ) -> BunsenResult<VoxCpmTakeRow> {
+        if *take.sampling != TtsSamplingOverrides::default() {
+            return Err(BunsenError::unsupported(format!(
+                "VoxCPM solves each patch from noise by a flow, sampling no codes: a sampling \
+                 override ({:?}) does not apply to it",
+                take.sampling
+            )));
+        }
+        let VoxCpmSpeaker::Stock(name) = take.voice;
+        let voice = stock_voice(&self.construct, name)?;
+        let construct = &self.construct;
+        let model = &construct.model;
+        let ids = construct
+            .prompt
+            .ids(&self.tokenizer, take.text, take.instruction)?;
+        let mut config = self.take_config().clone();
+        if let Some(patches) = take.max_frames(self.patch_rate()) {
+            config.max_patches = config.max_patches.min(patches);
+        }
+        let shape = config.try_shape(ids.len(), voice.len(), model.max_length())?;
+        let noise = SeededNormalNoise::tensor(
+            take.seed.unwrap_or(self.config.default_seed),
+            [shape.cap, 1, model.patch_size(), model.feat_dim()],
+            &self.device(),
+        );
+        let run = VoxCpmTake::try_start(model, &config, &ids, voice, noise)?;
+        Ok(run
+            .run(model)
+            .into_iter()
+            .next()
+            .expect("a take of one row"))
+    }
+
+    fn render(
+        &self,
+        take: &VoxCpmTakeRow,
+    ) -> BunsenResult<Vec<f32>> {
+        tts_samples(
+            self.construct
+                .vocoder
+                .forward(self.latents(take.patches.clone())),
+        )
+    }
+
+    fn take_info(
+        &self,
+        take: &VoxCpmTakeRow,
+    ) -> TtsTakeInfo {
+        let frames = take.patches.dims()[0];
+        TtsTakeInfo {
+            frames,
+            steps: frames,
+            stop: if take.stopped {
+                TtsStop::End
+            } else {
+                TtsStop::Budget
+            },
+        }
+    }
+}

@@ -1,6 +1,7 @@
 //! bunsen's Caramel-2 held in bf16 on CUDA against caramel.py's own bf16 run
 //! (the release's compute dtype): the prefill, the components on the
-//! reference's inputs, and both takes teacher-forced and free-running.
+//! reference's inputs, and both takes teacher-forced and free-running; and
+//! the TTS driver's round trip through Whisper (`driver`).
 //!
 //! The device is CUDA's, its default float f32; the model loads in bf16 (its
 //! stored dtype) under [`LoadPolicy::performance`], the vocoder in f32 (its
@@ -31,6 +32,10 @@ use burn::{
     tensor::DType,
 };
 use tts_model_validation::voxcpm::voxcpm::{
+    driver::{
+        check_round_trip,
+        round_trip,
+    },
     fixtures::{
         FixtureFile,
         REFERENCE_BF16,
@@ -190,6 +195,22 @@ mod caramel_2 {
             assert_eq!(r.unmasked_flips, 0, "{name}: levels round apart: {r:?}");
             BF16_FREE_RUN_PATCH.assert_holds(&format!("{name}: patch"), r.patch, &device);
             BF16_FREE_RUN_LEVELS.assert_holds(&format!("{name}: levels"), r.levels, &device);
+        }
+    }
+}
+
+mod driver {
+    mod caramel_2 {
+        use super::super::*;
+
+        /// The release's sample prompts in both voices, the model in bf16,
+        /// transcribed by Whisper (f32): within the round trip's word error
+        /// rate, pooled.
+        #[test]
+        fn round_trip() {
+            let device = Device::cuda(0);
+            let takes = super::super::round_trip(construct(&device), &device);
+            check_round_trip(&takes, &device);
         }
     }
 }
