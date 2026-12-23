@@ -34,6 +34,7 @@ use crate::{
         BunsenResult,
         ConstraintError,
         Rule,
+        WithOkOrPanic,
     },
     ops::embedding::{
         RotaryTableDTypePolicy,
@@ -70,7 +71,8 @@ pub trait RotaryEmbeddingMeta {
 /// - ZONOS3 rotates half inputs in f32 ([`RotaryEmbeddingConfig::widening`]).
 /// - Gemma 3's global table scales its frequencies by [`RopeScaling::Linear`]
 ///   at 8; Llama 3.1's and 3.2's by [`RopeScaling::NtkByParts`] (factor 8 and
-///   32, over a pretraining context of 8192).
+///   32, over a pretraining context of 8192); `MiniCPM` 4's, `VoxCPM`'s and
+///   Phi-3's by [`RopeScaling::LongRope`], a factor per frequency.
 /// - [`RotaryDirection::Reverse`] is nanochat's convention;
 ///   [`RotaryDirection::Forward`] is the `RoFormer` convention, Llama's and
 ///   Qwen's.
@@ -152,9 +154,10 @@ pub struct RotaryEmbeddingConfig {
 ///
 /// - The kinds are `transformers`' `rope_type` (`rope_scaling` in older
 ///   configs): `default` is [`None`](Self::None), `linear`
-///   [`Linear`](Self::Linear), `llama3` [`NtkByParts`](Self::NtkByParts) and
-///   `yarn` [`Yarn`](Self::Yarn). An `original_context` is its
-///   `original_max_position_embeddings`.
+///   [`Linear`](Self::Linear), `llama3` [`NtkByParts`](Self::NtkByParts),
+///   `yarn` [`Yarn`](Self::Yarn) and `longrope` [`LongRope`](Self::LongRope).
+///   An `original_context` is its `original_max_position_embeddings`, and a
+///   `context` its `max_position_embeddings`.
 /// - NTK-by-parts interpolation is from `YaRN`'s paper (Peng et al. 2023), and
 ///   Llama 3.1 and 3.2 extend their context with it: Llama 3.1's is a factor of
 ///   8 over a context of 8192, its band from 1 to 4; Llama 3.2's a factor of
@@ -167,7 +170,15 @@ pub struct RotaryEmbeddingConfig {
 ///   [`yarn_mscale`](Self::yarn_mscale) is its `get_mscale`. `DeepSeek`'s
 ///   `mscale` and `mscale_all_dim` are the two magnitudes of
 ///   [`yarn_mscale`](Self::yarn_mscale)'s ratio.
-#[derive(Config, Copy, Debug, PartialEq)]
+/// - `LongRoPE` is Ding et al.'s (2024): factors found by search, one per
+///   frequency, a short list for the pretraining context and a long one past
+///   it. `MiniCPM` 4 (and `VoxCPM`, on it) chooses the list once, by the
+///   context the model is built for, as [`LongRope`](Self::LongRope) does;
+///   `transformers`' Phi-3 switches lists by the running sequence's length,
+///   which is not modelled. Its attention factor,
+///   [`long_rope_attention_factor`](Self::long_rope_attention_factor), is
+///   `MiniCPM`'s and `transformers`'.
+#[derive(Config, Debug, PartialEq)]
 pub enum RopeScaling {
     /// None.
     None,
@@ -230,6 +241,37 @@ pub enum RopeScaling {
         /// ([`yarn_mscale`](RopeScaling::yarn_mscale) of `factor` by default).
         attention_factor: f64,
     },
+
+    /// `LongRoPE`: each frequency divided by a factor of its own, from one of
+    /// two lists, and an attention factor.
+    ///
+    /// Frequency pair `i` of `R / 2` is divided by `long_factor[i]` when
+    /// `context` exceeds the pretraining context `original_context`, else by
+    /// `short_factor[i]`. The rotary tables are then multiplied by
+    /// `attention_factor`. Each list holds `R / 2` factors: a
+    /// [`RotaryEmbeddingConfig`] that rotates and whose lists do not is
+    /// refused at init.
+    /// [`RopeScaling::long_rope`] builds one with the default attention
+    /// factor.
+    LongRope {
+        /// The factors within the pretraining context, one per frequency pair.
+        short_factor: Vec<f64>,
+
+        /// The factors past the pretraining context, one per frequency pair.
+        long_factor: Vec<f64>,
+
+        /// The context the model was pretrained on.
+        original_context: usize,
+
+        /// The context the model is built for: the long factors apply when it
+        /// exceeds `original_context`.
+        context: usize,
+
+        /// The factor the rotary tables are multiplied by
+        /// ([`long_rope_attention_factor`](RopeScaling::long_rope_attention_factor)
+        /// of `context / original_context` by default).
+        attention_factor: f64,
+    },
 }
 
 impl RopeScaling {
@@ -267,27 +309,103 @@ impl RopeScaling {
         }
     }
 
-    /// The factor the rotary tables are multiplied by: `YaRN`'s attention
-    /// factor, else 1.
-    pub fn attention_factor(self) -> f64 {
+    /// `LongRoPE` with `short_factor` and `long_factor` over a pretraining
+    /// context of `original_context`, for a model built for `context`, at
+    /// the default attention factor:
+    /// [`long_rope_attention_factor(context / original_context,
+    /// original_context)`](Self::long_rope_attention_factor).
+    pub fn long_rope(
+        short_factor: Vec<f64>,
+        long_factor: Vec<f64>,
+        original_context: usize,
+        context: usize,
+    ) -> Self {
+        Self::LongRope {
+            short_factor,
+            long_factor,
+            original_context,
+            context,
+            attention_factor: Self::long_rope_attention_factor(
+                context as f64 / original_context as f64,
+                original_context,
+            ),
+        }
+    }
+
+    /// `LongRoPE`'s magnitude correction at `scale` over a pretraining
+    /// context of `original_context`: `sqrt(1 + ln(scale) /
+    /// ln(original_context))`, or 1 for a `scale` of at most 1.
+    pub fn long_rope_attention_factor(
+        scale: f64,
+        original_context: usize,
+    ) -> f64 {
+        if scale <= 1.0 {
+            1.0
+        } else {
+            (1.0 + scale.ln() / (original_context as f64).ln()).sqrt()
+        }
+    }
+
+    /// The factor the rotary tables are multiplied by: `YaRN`'s or
+    /// `LongRoPE`'s attention factor, else 1.
+    pub fn attention_factor(&self) -> f64 {
         match self {
             Self::Yarn {
                 attention_factor, ..
-            } => attention_factor,
+            }
+            | Self::LongRope {
+                attention_factor, ..
+            } => *attention_factor,
             _ => 1.0,
         }
     }
 
+    /// Requires a `LongRoPE`'s factor lists to hold one factor per frequency
+    /// pair of a rotary over `rotary_dim` dimensions; every other scaling
+    /// fits any.
+    fn check_factors(
+        &self,
+        rotary_dim: usize,
+    ) -> BunsenResult<()> {
+        if let Self::LongRope {
+            short_factor,
+            long_factor,
+            ..
+        } = self
+        {
+            for (name, factors) in [("short_factor", short_factor), ("long_factor", long_factor)] {
+                if factors.len() != rotary_dim / 2 {
+                    return Err(ConstraintError::new(
+                        "RotaryEmbeddingConfig",
+                        format!("scaling.{name}"),
+                        Rule::Relation {
+                            lhs: (format!("{name}.len()"), factors.len().to_string()),
+                            op: "==",
+                            rhs: ("rotary_dim / 2".into(), (rotary_dim / 2).to_string()),
+                        },
+                    )
+                    .into());
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The inverse frequencies of a rotary of `base` over `rotary_dim`
     /// dimensions, scaled.
+    ///
+    /// # Panics
+    /// When a `LongRoPE`'s factor lists do not hold `rotary_dim / 2` factors
+    /// ([`RotaryEmbeddingConfig`]'s init refuses them).
     pub fn inverse_frequencies(
-        self,
+        &self,
         base: f64,
         rotary_dim: usize,
         device: &Device,
     ) -> Tensor<1> {
+        self.check_factors(rotary_dim).ok_or_panic();
         let inv_freq = inverse_frequency_table(base, rotary_dim, device);
-        match self {
+        match *self {
             Self::None => inv_freq,
             Self::Linear { factor } => inv_freq.div_scalar(factor),
             Self::NtkByParts {
@@ -338,6 +456,21 @@ impl RopeScaling {
                     Tensor::<1>::from_floats(kept.as_slice(), device),
                     factor,
                 )
+            }
+            Self::LongRope {
+                ref short_factor,
+                ref long_factor,
+                original_context,
+                context,
+                ..
+            } => {
+                let factors = if context > original_context {
+                    long_factor
+                } else {
+                    short_factor
+                };
+                let factors: Vec<f32> = factors.iter().map(|&f| f as f32).collect();
+                inv_freq / Tensor::<1>::from_floats(factors.as_slice(), device)
             }
         }
     }
@@ -572,6 +705,7 @@ impl ModuleInit<RotaryEmbedding> for RotaryEmbeddingConfig {
                 sin: empty(),
             });
         }
+        self.scaling.check_factors(rotary_dim)?;
 
         let freq_matrix = frequency_table_range(
             self.start..self.start + self.seq_len,
@@ -592,7 +726,8 @@ impl ModuleInit<RotaryEmbedding> for RotaryEmbeddingConfig {
             Tensor::<2>::from_data(data, (device, DType::from(policy.keep_in)))
         };
 
-        // `YaRN`'s attention factor scales both tables, before the rounding.
+        // The attention factor (`YaRN`'s, `LongRoPE`'s) scales both tables,
+        // before the rounding.
         let magnitude = |t: Tensor<2>| match self.scaling.attention_factor() {
             1.0 => t,
             m => t.mul_scalar(m),
@@ -1029,7 +1164,7 @@ mod tests {
         let device = cpu_device();
         let yarn = RopeScaling::yarn(4.0, 64);
         let scaled: RotaryEmbedding = RotaryEmbeddingConfig::new(6, 16)
-            .with_scaling(yarn)
+            .with_scaling(yarn.clone())
             .init(&device);
         let frequencies = crate::ops::embedding::frequency_table(
             6,
@@ -1050,6 +1185,187 @@ mod tests {
         }
         assert_eq!(RopeScaling::Linear { factor: 2.0 }.attention_factor(), 1.0);
         assert_eq!(RopeScaling::yarn_mscale(1.0, 1.0), 1.0);
+    }
+
+    /// The toy `LongRoPE` of `validation/tools/gen_voxcpm_toy_fixtures.py`:
+    /// head 8, its short and long lists apart, at a context of 4096 over
+    /// 1024, or of 1024 (the short list).
+    fn toy_long_rope(context: usize) -> RopeScaling {
+        RopeScaling::long_rope(
+            vec![1.0, 1.25, 2.0, 3.5],
+            vec![1.0, 1.5, 3.0, 6.0],
+            1024,
+            context,
+        )
+    }
+
+    /// `LongRoPE`'s attention factor is `MiniCPM`'s, `sqrt(1 + ln s / ln C)`
+    /// (derived: 1.0954451150103321 for the toy's 4096 over 1024,
+    /// 1.1902380714238083 for Phi-3's 131072 over 4096), 1 at a scale of at
+    /// most 1; [`RopeScaling::long_rope`] defaults to it.
+    #[test]
+    fn test_long_rope_attention_factor() {
+        assert_scalar_close(
+            RopeScaling::long_rope_attention_factor(4.0, 1024),
+            1.0954451150103321,
+            1e-15,
+        );
+        assert_scalar_close(
+            RopeScaling::long_rope_attention_factor(32.0, 4096),
+            1.1902380714238083,
+            1e-15,
+        );
+        assert_eq!(RopeScaling::long_rope_attention_factor(1.0, 4096), 1.0);
+        assert_eq!(RopeScaling::long_rope_attention_factor(0.5, 4096), 1.0);
+        assert_scalar_close(
+            toy_long_rope(4096).attention_factor(),
+            1.0954451150103321,
+            1e-15,
+        );
+        assert_eq!(toy_long_rope(1024).attention_factor(), 1.0);
+    }
+
+    /// `LongRoPE`'s inverse frequencies and tables, against the closed form
+    /// in f64: pair `i`'s frequency `θ^(-2i/R)` divided by the long list's
+    /// factor past the pretraining context and the short list's within it,
+    /// and both tables multiplied by the attention factor.
+    #[test]
+    #[serial]
+    fn test_long_rope_closed_form() {
+        let device = cpu_device();
+        let (base, dim, len) = (10_000.0f64, 8usize, 64usize);
+        for (context, factors, magnitude) in [
+            (4096, [1.0, 1.5, 3.0, 6.0], 1.0954451150103321),
+            (1024, [1.0, 1.25, 2.0, 3.5], 1.0),
+        ] {
+            let scaling = toy_long_rope(context);
+            let expected: Vec<f64> = (0..dim / 2)
+                .map(|i| base.powf(-((2 * i) as f64) / dim as f64) / factors[i])
+                .collect();
+            let got: Vec<f32> = tensor_to_vec_as(&scaling.inverse_frequencies(base, dim, &device));
+            assert_eq!(got.len(), dim / 2);
+            for (got, expected) in got.iter().zip(&expected) {
+                assert_scalar_close(f64::from(*got), *expected, 1e-6 * expected);
+            }
+
+            let rotary: RotaryEmbedding = RotaryEmbeddingConfig::new(len, dim)
+                .with_scaling(scaling)
+                .init(&device);
+            let cos: Vec<f32> = tensor_to_vec_as(&rotary.cos);
+            let sin: Vec<f32> = tensor_to_vec_as(&rotary.sin);
+            for p in 0..len {
+                for (i, f) in expected.iter().enumerate() {
+                    let angle = p as f64 * f;
+                    // f32 angles: a few ulps of the angle.
+                    let tolerance = 1e-6 + 4e-7 * angle;
+                    let at = p * dim / 2 + i;
+                    assert_scalar_close(f64::from(cos[at]), magnitude * angle.cos(), tolerance);
+                    assert_scalar_close(f64::from(sin[at]), magnitude * angle.sin(), tolerance);
+                }
+            }
+        }
+    }
+
+    /// `LongRoPE`'s tables are caramel.py's `RotaryTable`'s, from
+    /// `testdata/voxcpm/rope.safetensors`: the toy (the long list, at its
+    /// magnitude of about 1.095), its short list (magnitude 1), and a head of
+    /// 128 at a release-shaped factor curve, out to position 8191. The
+    /// reference's tables are `[n, D]` in the halves layout, each half the
+    /// same; each case's parameters are its metadata.
+    #[cfg(feature = "store")]
+    #[test]
+    #[serial]
+    fn test_long_rope_matches_the_reference() {
+        use std::fs;
+
+        use safetensors::SafeTensors;
+
+        use crate::support::testing::{
+            ToyFixture,
+            testdata,
+        };
+
+        let device = cpu_device();
+        let path = testdata!("voxcpm/rope.safetensors");
+        let bytes = fs::read(&path).unwrap();
+        let (_, header) = SafeTensors::read_metadata(&bytes).unwrap();
+        let metadata = header.metadata().clone().unwrap();
+        let fixture = ToyFixture::load_io(&path, &device);
+        for case in ["toy", "short", "wide"] {
+            let meta: serde_json::Value = serde_json::from_str(&metadata[case]).unwrap();
+            let n = |key: &str| meta[key].as_u64().unwrap() as usize;
+            let factors = |key: &str| -> Vec<f64> {
+                meta[key]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_f64().unwrap())
+                    .collect()
+            };
+            let (head_dim, len) = (n("head_dim"), n("cache_len"));
+            let scaling = RopeScaling::long_rope(
+                factors("short_factor"),
+                factors("long_factor"),
+                n("orig_max_pos"),
+                n("max_pos"),
+            );
+            let magnitude = scaling.attention_factor();
+            let rotary: RotaryEmbedding = RotaryEmbeddingConfig::new(len, head_dim)
+                .with_base(meta["theta"].as_f64().unwrap())
+                .with_scaling(scaling)
+                .init(&device);
+            let half = head_dim / 2;
+            let positions = fixture.usizes(&format!("{case}.positions"));
+            for (table, name) in [(&rotary.cos, "cos"), (&rotary.sin, "sin")] {
+                let got: Vec<f32> = tensor_to_vec_as(table);
+                let expected: Vec<f32> =
+                    tensor_to_vec_as(&fixture.io::<2>(&format!("{case}.{name}")));
+                for (row, &p) in positions.iter().enumerate() {
+                    let expected = &expected[row * head_dim..(row + 1) * head_dim];
+                    assert_eq!(expected[..half], expected[half..], "{case}.{name}: halves");
+                    // Both sides' angles are f32, rounded apart: within
+                    // about two ulps of the top frequency's angle, `p`.
+                    let tolerance = 1e-6 + 1.5e-7 * p as f64;
+                    for i in 0..half {
+                        let (g, e) = (f64::from(got[p * half + i]), f64::from(expected[i]));
+                        assert_scalar_close(g, e, tolerance);
+                    }
+                }
+                assert!(
+                    expected.iter().any(|v| f64::from(v.abs()) > 1.0) == (magnitude > 1.0),
+                    "{case}: the magnitude"
+                );
+            }
+        }
+    }
+
+    /// A `LongRoPE` list that is not one factor per frequency pair is
+    /// refused at init, naming the list; an unrotated table uses none.
+    #[test]
+    #[serial]
+    fn test_long_rope_factor_lengths() {
+        let device = cpu_device();
+        for (short, long, field) in [
+            (vec![1.0; 3], vec![1.0; 4], "scaling.short_factor"),
+            (vec![1.0; 4], vec![1.0; 5], "scaling.long_factor"),
+        ] {
+            let built: BunsenResult<RotaryEmbedding> = RotaryEmbeddingConfig::new(4, 8)
+                .with_scaling(RopeScaling::long_rope(short, long, 1024, 4096))
+                .try_init(&device);
+            ErrorMatcher::constraint()
+                .display(text::contains(format!("RotaryEmbeddingConfig.{field}")))
+                .assert_err(&built);
+        }
+        let partial: BunsenResult<RotaryEmbedding> = RotaryEmbeddingConfig::new(4, 16)
+            .with_rotary_dim(Some(8))
+            .with_scaling(toy_long_rope(4096))
+            .try_init(&device);
+        assert!(partial.is_ok(), "the lists are over the rotated dimensions");
+        let unrotated: BunsenResult<RotaryEmbedding> = RotaryEmbeddingConfig::new(4, 8)
+            .with_rotary_dim(Some(0))
+            .with_scaling(toy_long_rope(4096))
+            .try_init(&device);
+        assert!(unrotated.is_ok());
     }
 
     /// Tables kept in bf16 hold the exact f32 tables' values rounded to bf16:

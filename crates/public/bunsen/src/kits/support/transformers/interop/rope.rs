@@ -16,13 +16,22 @@ impl TransformersConfigJson {
     /// `config.json` predates `rope_theta`); `None` requires one.
     ///
     /// The scaling's `rope_type` (the older `type`) is `default`, `linear`
-    /// ([`RopeScaling::Linear`]), `llama3` ([`RopeScaling::NtkByParts`]) or
+    /// ([`RopeScaling::Linear`]), `llama3` ([`RopeScaling::NtkByParts`]),
     /// `yarn` ([`RopeScaling::Yarn`], at `transformers`' defaults where the
     /// file is silent: `factor` the ratio of `max_position_embeddings` to
     /// `original_max_position_embeddings`, `beta_fast` 32, `beta_slow` 1,
     /// truncated, and the attention factor `attention_factor`, else
     /// `DeepSeek`'s `mscale` over `mscale_all_dim`, else
-    /// [`RopeScaling::yarn_mscale`] of the factor).
+    /// [`RopeScaling::yarn_mscale`] of the factor) or `longrope`
+    /// ([`RopeScaling::LongRope`]: `short_factor` and `long_factor`; the
+    /// pretraining context `original_max_position_embeddings` from the
+    /// scaling, else the config's top level (Phi-3's), else
+    /// `max_position_embeddings`; the context `max_position_embeddings`; and
+    /// the attention factor `attention_factor`, else
+    /// [`RopeScaling::long_rope_attention_factor`] of `factor`, else of the
+    /// context's ratio to the pretraining context). A `longrope` scaling's
+    /// lists are chosen once, by the context; `transformers`' Phi-3 chooses
+    /// them by the running sequence's length.
     ///
     /// # Errors
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
@@ -54,17 +63,23 @@ impl TransformersConfigJson {
         };
         let scaling = match scaling {
             None => RopeScaling::None,
-            Some(s) => s.rope_scaling(self.usize_opt("max_position_embeddings")?)?,
+            Some(s) => s.rope_scaling(
+                self.usize_opt("max_position_embeddings")?,
+                self.usize_opt("original_max_position_embeddings")?,
+            )?,
         };
         Ok((theta, scaling))
     }
 
     /// This section read as a rotary scaling: `rope_parameters`, or
     /// `rope_scaling`; `max_positions` is the config's
-    /// `max_position_embeddings`, which `YaRN`'s factor defaults from.
+    /// `max_position_embeddings`, which `YaRN`'s factor defaults from and
+    /// which is `LongRoPE`'s context, and `original_positions` its top-level
+    /// `original_max_position_embeddings`, if any.
     fn rope_scaling(
         &self,
         max_positions: Option<usize>,
+        original_positions: Option<usize>,
     ) -> BunsenResult<RopeScaling> {
         let kind = match self.str_opt("rope_type")? {
             Some(kind) => kind,
@@ -111,10 +126,37 @@ impl TransformersConfigJson {
                     attention_factor,
                 }
             }
+            "longrope" => {
+                let context = max_positions.ok_or_else(|| {
+                    BunsenError::malformed(
+                        "config.json: `max_position_embeddings` is missing or not a \
+                         non-negative integer, and a `longrope` scaling's context is it",
+                    )
+                })?;
+                let original_context = self
+                    .usize_opt("original_max_position_embeddings")?
+                    .or(original_positions)
+                    .unwrap_or(context);
+                let attention_factor = match self.f64_opt("attention_factor")? {
+                    Some(given) => given,
+                    None => RopeScaling::long_rope_attention_factor(
+                        self.f64_opt("factor")?
+                            .unwrap_or(context as f64 / original_context as f64),
+                        original_context,
+                    ),
+                };
+                RopeScaling::LongRope {
+                    short_factor: self.f64s("short_factor")?,
+                    long_factor: self.f64s("long_factor")?,
+                    original_context,
+                    context,
+                    attention_factor,
+                }
+            }
             other => {
                 return Err(BunsenError::unsupported(format!(
                     "config.json: a rope type of {other:?}; bunsen reads `default`, `linear`, \
-                     `llama3` and `yarn`"
+                     `llama3`, `yarn` and `longrope`"
                 )));
             }
         })
@@ -179,7 +221,7 @@ mod tests {
                 None
             )
             .unwrap(),
-            (500_000.0, llama3)
+            (500_000.0, llama3.clone())
         );
         assert_eq!(
             rope(
@@ -291,6 +333,93 @@ mod tests {
                 .1
                 .attention_factor(),
             1.5
+        );
+    }
+
+    /// `LongRoPE` as `VoxCPM2`'s `lm_config` writes it: the older `type`, the
+    /// pretraining context inside the scaling and equal to the context (so
+    /// the short list, at a magnitude of 1); the same through `transformers`
+    /// 5's `rope_parameters`.
+    #[test]
+    fn test_longrope_voxcpm2() {
+        let short: Vec<f64> = (0..64).map(|i| 1.0 + f64::from(i) / 2.0).collect();
+        let long: Vec<f64> = short.iter().map(|f| 1.5 * f).collect();
+        let lists = format!(r#""short_factor": {short:?}, "long_factor": {long:?}"#);
+        let expected = RopeScaling::long_rope(short, long, 32768, 32768);
+        assert_eq!(expected.attention_factor(), 1.0);
+        assert_eq!(
+            rope(
+                &format!(
+                    r#"{{"max_position_embeddings": 32768, "rope_theta": 10000,
+                    "rope_scaling": {{"type": "longrope", {lists},
+                    "original_max_position_embeddings": 32768}}}}"#
+                ),
+                None
+            )
+            .unwrap(),
+            (10_000.0, expected.clone())
+        );
+        assert_eq!(
+            rope(
+                &format!(
+                    r#"{{"max_position_embeddings": 32768, "rope_parameters": {{
+                    "rope_type": "longrope", "rope_theta": 10000.0, {lists},
+                    "original_max_position_embeddings": 32768}}}}"#
+                ),
+                None
+            )
+            .unwrap(),
+            (10_000.0, expected)
+        );
+        ErrorMatcher::malformed()
+            .message_contains("max_position_embeddings")
+            .assert_err(&rope(
+                &format!(
+                    r#"{{"rope_theta": 1e4, "rope_scaling": {{"type": "longrope", {lists}}}}}"#
+                ),
+                None,
+            ));
+        ErrorMatcher::malformed()
+            .message_contains("`rope_scaling.long_factor`")
+            .assert_err(&rope(
+                r#"{"rope_theta": 1e4, "max_position_embeddings": 64, "rope_scaling":
+                    {"type": "longrope", "short_factor": [1.0], "long_factor": "x"}}"#,
+                None,
+            ));
+    }
+
+    /// `LongRoPE` as Phi-3's 128k configs write it: the pretraining context
+    /// at the top level, 4096 under a context of 131072 (the long list, at
+    /// the derived attention factor `sqrt(1 + ln 32 / ln 4096)`); a given
+    /// `factor` or `attention_factor` sets the magnitude instead.
+    #[test]
+    fn test_longrope_phi3() {
+        let phi3 = |extra: &str| {
+            rope(
+                &format!(
+                    r#"{{"max_position_embeddings": 131072,
+                    "original_max_position_embeddings": 4096, "rope_theta": 10000.0,
+                    "rope_scaling": {{"type": "longrope",
+                    "short_factor": [1.0, 1.1], "long_factor": [1.5, 2.5]{extra}}}}}"#
+                ),
+                None,
+            )
+            .unwrap()
+            .1
+        };
+        let scaling = phi3("");
+        assert_eq!(
+            scaling,
+            RopeScaling::long_rope(vec![1.0, 1.1], vec![1.5, 2.5], 4096, 131072)
+        );
+        assert_eq!(scaling.attention_factor(), 1.1902380714238083);
+        assert_eq!(
+            phi3(r#", "factor": 4.0"#).attention_factor(),
+            RopeScaling::long_rope_attention_factor(4.0, 4096)
+        );
+        assert_eq!(
+            phi3(r#", "attention_factor": 1.25"#).attention_factor(),
+            1.25
         );
     }
 }
