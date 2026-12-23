@@ -41,7 +41,7 @@ Expected wall time: under a minute on one CPU thread; measured on an x86_64 mach
 (`torch.set_num_threads(1)`), so the float32 sums run in one order: two runs wrote the same
 bytes.
 
-What runs, all float32 (`[c2p_torch_checks]`, scratch/caramel2/PLAN.md §4.3):
+What runs, all float32:
 
 - the prefill, per take of the reference file: the voice's stored key/value prefix put into
   each language model's `StaticKVCache` with its own `fill_caches`, then the take's ids
@@ -174,7 +174,7 @@ CONFIG_OVERRIDES = {
     "lm_config.intermediate_size": 3072,
     "residual_lm_num_layers": 4,
 }
-"""VoxCPM2's config shrunk to Caramel-2's geometry (PLAN.md §4.3)."""
+"""VoxCPM2's config shrunk to Caramel-2's geometry."""
 
 TAKES = ("take_a", "take_b")
 """The reference file's takes, each prefilled."""

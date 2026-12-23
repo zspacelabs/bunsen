@@ -367,7 +367,7 @@ items = [
 
 [rotary_positions]
 page = "l-rope"
-cites = ["su2021", "chen2023pi", "peng2023yarn"]
+cites = ["su2021", "chen2023pi", "peng2023yarn", "ding2024longrope"]
 items = [
     "bunsen::blocks::transformers::embedding::RotaryEmbedding",
     "bunsen::blocks::transformers::embedding::RopeScaling",
@@ -693,6 +693,18 @@ items = [
     "bunsen::kits::speech::tts::zonos3",
     "bunsen::kits::speech::tts::zonos3::blocks::Zonos3Lm",
     "bunsen::kits::speech::tts::zonos3::blocks::Zonos3SpeakerEncoder",
+]
+
+[voxcpm]
+page = "f-voxcpm"
+cites = ["zhou2025voxcpm", "zhou2026voxcpm2", "cloudy2026caramel"]
+items = [
+    "bunsen::kits::speech::tts::voxcpm",
+    "bunsen::kits::speech::tts::voxcpm::blocks::VoxCpmModel",
+    "bunsen::kits::speech::tts::voxcpm::blocks::VoxCpmBackbone",
+    "bunsen::kits::speech::tts::voxcpm::blocks::VoxCpmLocalEncoder",
+    "bunsen::kits::speech::tts::voxcpm::blocks::VoxCpmLocalDit",
+    "bunsen::ops::flow",
 ]
 
 # V · Dense prediction

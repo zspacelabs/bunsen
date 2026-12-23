@@ -24,7 +24,7 @@ them, with the weights' sha256s): `caramel.py` sha256 d9950fca... (`naklecha/car
 f44268e), mlx 0.32.5 (mlx-cpu), tokenizers 0.22.2, numpy 2.2.6, scipy 1.15.3, soundfile
 0.13.1, pyloudnorm 0.2.0, Python 3.12, Linux x86_64.
 
-What runs (PLAN.md §4.1 `[c2p_ref_budget]`): two takes, each a voice's prefill and its first
+What runs: two takes, each a voice's prefill and its first
 `STEPS` (8) patches through the release's own prefill and compiled step functions, every step
 recorded; one take's patch 1 solved again at 7 steps, and its velocity at three steps; the
 local encoder on fixed patches; the time tables; and, with `--dtype f32` only, the vocoder on

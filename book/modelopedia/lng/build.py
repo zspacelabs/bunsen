@@ -75,6 +75,8 @@ PARTS = [
         ("f-qwen3tts", "Qwen3-TTS", "Family", "A Qwen3 talker, a depth decoder for the other codebooks, and a DAC-style codec."),
         ("f-zonos3", "ZONOS3-Mini", "Family",
          "Delayed codebooks, a hybrid stack without a residual stream, and an ISTFT codec."),
+        ("f-voxcpm", "VoxCPM", "Family",
+         "No codes: patches of continuous latents, each solved by flow matching and fed back; Caramel-2."),
     ]),
     ("Back matter", [
         ("references", "References", "Back matter", "The papers behind each family and combinator."),
@@ -127,6 +129,7 @@ CH = {
     "shared": ("act", "shared expert", "c-moe.html#shared"),
     "qkproj": ("norm", "QK-norm over the projection", "c-logits.html#projection"),
     "stream_sp": ("io", "streaming", "s-stream.html"),
+    "flow": ("reg", "flow matching", "f-voxcpm.html#flow"),
 }
 
 TREE = N("Residual language and speech models", "", "every kit below is one generic stack with its sockets filled", "algebra.html",
@@ -178,6 +181,11 @@ TREE = N("Residual language and speech models", "", "every kit below is one gene
                   "f-olmicro.html", ["deltanet", "gate", "nope", "placement", "beta", "embed"], flags="kit"),
                 N("OLMoE", "2024", "a mixture of 64 experts in every layer, 8 per token; QK-norm over the whole projection",
                   "f-olmoe.html", ["smoe", "qkproj"], flags="kit"),
+                N("VoxCPM", "2025", "MiniCPM 4 language models over patches of continuous latents, each solved by a "
+                  "flow-matching transformer", "f-voxcpm.html", ["ropescale", "flow", "codec"], [
+                    N("Caramel-2", "2026", "VoxCPM2 distilled to 1.1B: English, 48 kHz, voices as stored K/V prefixes",
+                      "f-voxcpm.html#caramel2", ["cache"]),
+                ], flags="kit"),
                 N("Qwen3", "2025", "QK-norm before RoPE; heads of 128 decoupled from the width; tied to 4B",
                   "f-qwen3.html", ["qknorm", "gqa", "tied"], [
                     N("Qwen3 MoE", "2025", "every feed-forward a mixture of 128 experts, 8 per token; a head of its own",
@@ -306,6 +314,9 @@ SP_MATRIX = [
                                       "split RVQ 16 · DAC · 24 kHz"]),
     ("ZONOS3-Mini", "f-zonos3.html", ["fbank (speaker clip)", "—", "MECT-B2 speaker encoder", "speaker + condition rows",
                                       "AttnRes GDN hybrid + latent MoE", "10 heads, delayed · sample", "10 cb · ISTFT · 44.1 kHz"]),
+    ("Caramel-2", "f-voxcpm.html", ["—", "patches of 4 latents · 6.25 Hz", "LocEnc per patch (feedback)",
+                                    "patch row + voice K/V prefix", "MiniCPM 4 base + residual, FSQ",
+                                    "LocDiT velocity · Euler flow, CFG-Zero* · stop", "64-d latents · DAC · 48 kHz"]),
 ]
 
 

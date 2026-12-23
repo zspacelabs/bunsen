@@ -98,7 +98,15 @@ that fits one. It also adds a correction to attention's temperature: the rotary 
 the key pass through the tables. Long contexts spread the softmax over more keys, and the sharper temperature
 compensates. Qwen3's model cards give a YaRN recipe for contexts past the native 32K, a factor of 4 over 32 768
 positions, and the kit reads it from a checkpoint's config when it is there.</p>
-<p>All three are settings of one rotary table: its frequencies are computed once, by whichever rule the config
+<p id="longrope"><b>LongRoPE</b> finds the factors by search instead of deriving them from a wavelength
+rule{{cite:ding2024longrope}}: one factor per pair, in two lists, a short one for contexts within the trained length
+and a long one past it. Past it, the tables are also multiplied by
+<span class="math">√(1 + ln s / ln C)</span>, <span class="math">s</span> the extension over the trained context
+<span class="math">C</span>. MiniCPM 4 picks its list once, by the context the model is built for, and so does
+bunsen; <code>transformers</code>' Phi-3 switches lists as the running sequence grows. <a href="f-voxcpm.html">VoxCPM</a>'s
+stacks are MiniCPM 4's: Caramel-2 is built for its trained context of 32 768, so it divides its pairs by the short
+list, from about 1 on the fastest pair to 31 on the slowest, and its attention factor is 1.</p>
+<p>All four are settings of one rotary table: its frequencies are computed once, by whichever rule the config
 names, and the rotation itself is unchanged.</p>
 </section>
 

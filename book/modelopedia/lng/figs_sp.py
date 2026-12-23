@@ -65,18 +65,19 @@ def speech_macro():
 
 
 RATES = [
-    ("waveform", 16000, "16 kHz (24, 44.1 kHz out)", "io"),
+    ("waveform", 16000, "16 kHz (24, 44.1, 48 kHz out)", "io"),
     ("log-mel frames", 100, "100 Hz: 10 ms hop", "conv"),
     ("Whisper, Voxtral encoder", 50, "50 Hz: 20 ms", "mix"),
     ("Qwen3-ASR encoder", 13, "13 Hz: 13 per 1 s chunk", "mix"),
     ("Parakeet, Voxtral decoder", 12.5, "12.5 Hz: 80 ms", "attn"),
     ("Qwen3-TTS codes", 12.5, "12.5 Hz: 1920 samples", "act"),
     ("ZONOS3 codes", 15, "15 Hz: 2940 samples", "act"),
+    ("Caramel-2 patches", 6.25, "6.25 Hz: 7680 samples", "act"),
 ]
 
 
 def frame_rates():
-    W, H = 960, 300
+    W, H = 960, 334
     o = ""
     x0, x1 = 230, 940
     span = 0.4
@@ -92,7 +93,7 @@ def frame_rates():
         step = (x1 - x0) / (span * hz)
         for i in range(n):
             o += rect(x0 + i * step + 1, y, max(step - 2, 1), 22, f"b {k}", 2)
-    o += text(480, 290, "every model steps down from samples to a frame rate a transformer can afford: 10 to 50 frames a second", "sm")
+    o += text(480, 324, "every model steps down from samples to a frame rate a transformer can afford: 6 to 50 frames a second", "sm")
     return svg(W, H, o, "Frame rates")
 
 

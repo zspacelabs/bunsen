@@ -46,9 +46,27 @@
 //!
 //! ## Discussion
 //!
-//! `VoxCPM` is `OpenBMB`'s (`OpenBMB/VoxCPM`, Apache-2.0), its stacks
-//! `MiniCPM` 4's layer. Caramel-2 is Cloudy's (`naklecha/caramel-2`,
-//! Apache-2.0), run by its own MLX reference, caramel.py.
+//! `VoxCPM` is `OpenBMB`'s ([Zhou et al. 2025][ref:zhou2025voxcpm];
+//! `OpenBMB/VoxCPM`, Apache-2.0), its stacks `MiniCPM` 4's layer, their
+//! rotary embedding [`LongRoPE`][ref:ding2024longrope]; `VoxCPM2`
+//! ([Zhou et al. 2026][ref:zhou2026voxcpm2]) is the same design at 2B
+//! parameters, in 30 languages at 48 kHz.
+//!
+//! Caramel-2 ([Cloudy 2026][ref:cloudy2026caramel]; `naklecha/caramel-2`)
+//! is Copyright 2026 Cloudy Softwares Inc. (<https://cloudy.so>), licensed
+//! under Apache-2.0, and distilled from `VoxCPM2` by `OpenBMB` (Apache-2.0),
+//! as its NOTICE states; it is run by its own MLX reference, caramel.py.
+//! bunsen ships neither's weights nor code: the catalog row fetches the
+//! release from its hub repository.
+//!
+//! The architecture, and how Caramel-2 fills it, is
+//! [the modelopedia's `VoxCPM` page][mp:voxcpm].
+//!
+//! [mp:voxcpm]: https://zspacelabs.ai/bunsen/book/modelopedia/f-voxcpm.html
+//! [ref:cloudy2026caramel]: https://huggingface.co/naklecha/caramel-2
+//! [ref:ding2024longrope]: https://arxiv.org/abs/2402.13753
+//! [ref:zhou2025voxcpm]: https://arxiv.org/abs/2509.24650
+//! [ref:zhou2026voxcpm2]: https://arxiv.org/abs/2606.06928
 
 pub mod blocks;
 pub mod interop;

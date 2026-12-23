@@ -170,14 +170,16 @@ pub struct RotaryEmbeddingConfig {
 ///   [`yarn_mscale`](Self::yarn_mscale) is its `get_mscale`. `DeepSeek`'s
 ///   `mscale` and `mscale_all_dim` are the two magnitudes of
 ///   [`yarn_mscale`](Self::yarn_mscale)'s ratio.
-/// - `LongRoPE` is Ding et al.'s (2024): factors found by search, one per
-///   frequency, a short list for the pretraining context and a long one past
-///   it. `MiniCPM` 4 (and `VoxCPM`, on it) chooses the list once, by the
-///   context the model is built for, as [`LongRope`](Self::LongRope) does;
-///   `transformers`' Phi-3 switches lists by the running sequence's length,
-///   which is not modelled. Its attention factor,
+/// - `LongRoPE` is [Ding et al. 2024][ref:ding2024longrope]'s: factors found by
+///   search, one per frequency, a short list for the pretraining context and a
+///   long one past it. `MiniCPM` 4 (and `VoxCPM`, on it) chooses the list once,
+///   by the context the model is built for, as [`LongRope`](Self::LongRope)
+///   does; `transformers`' Phi-3 switches lists by the running sequence's
+///   length, which is not modelled. Its attention factor,
 ///   [`long_rope_attention_factor`](Self::long_rope_attention_factor), is
 ///   `MiniCPM`'s and `transformers`'.
+///
+/// [ref:ding2024longrope]: https://arxiv.org/abs/2402.13753
 #[derive(Config, Debug, PartialEq)]
 pub enum RopeScaling {
     /// None.

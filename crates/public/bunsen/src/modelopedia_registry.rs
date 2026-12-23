@@ -361,6 +361,14 @@
 //! - [`crate::kits::speech::tts::zonos3::blocks::Zonos3Lm`]
 //! - [`crate::kits::speech::tts::zonos3::blocks::Zonos3SpeakerEncoder`]
 //!
+//! `voxcpm`:
+//! - [`crate::kits::speech::tts::voxcpm`]
+//! - [`crate::kits::speech::tts::voxcpm::blocks::VoxCpmModel`]
+//! - [`crate::kits::speech::tts::voxcpm::blocks::VoxCpmBackbone`]
+//! - [`crate::kits::speech::tts::voxcpm::blocks::VoxCpmLocalEncoder`]
+//! - [`crate::kits::speech::tts::voxcpm::blocks::VoxCpmLocalDit`]
+//! - [`crate::ops::flow`]
+//!
 //! `dense_prediction_algebra`:
 //! - [`crate::blocks::images::models::dense_prediction`]
 //! - [`crate::blocks::images::models::dense_prediction::DensePredictionModel`]
