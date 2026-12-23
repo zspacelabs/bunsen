@@ -1,0 +1,61 @@
+# The voxcpm kit's Caramel builds: a probe-contract source of the built-in catalog.
+$description: The Caramel text-to-speech checkpoints bunsen knows by name.
+cloudy:
+  $kind: namespace
+  $facet: publisher
+  $description: Cloudy.
+  caramel:
+    $kind: namespace
+    $facet: family
+    $description: >-
+      Cloudy's Caramel text-to-speech models, distilled from OpenBMB's VoxCPM2: a language model
+      over patches of continuous audio latents, each patch solved from noise by a flow-matching
+      diffusion transformer, and a vocoder, as Caramel's MLX release ships them.
+    $requires:
+      - parameters
+    caramel-2:
+      $kind: build
+      $description: >-
+        Caramel-2: 1.1 B parameters, 48 kHz English speech, 2 stock voices, a tone instruction
+        and pause tags.
+      $license: Apache-2.0
+      $origin: https://huggingface.co/naklecha/caramel-2
+      $contract: caramel-tts
+      parameters: 1100000000
+      instruction: true
+      language:
+        - en
+      $hub:
+        $repo: naklecha/caramel-2
+        $revision: c9d3330b16626cbbf49339387c67386326aed792
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        vocoder: vocoder
+        voices: voices
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+        # config.json, in Caramel's own schema, names no dtype.
+        $dtype: bfloat16
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      vocoder:
+        $kind: resource
+        $file: vocoder.safetensors
+        $format: safetensors
+        $dtype: float32
+      voices:
+        $kind: resource
+        $file: voices.safetensors
+        $format: safetensors
+        # bf16 key/value prefixes and f32 reference latents.
+        $dtype: bfloat16

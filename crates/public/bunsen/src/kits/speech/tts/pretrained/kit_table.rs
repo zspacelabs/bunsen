@@ -11,6 +11,7 @@ use crate::{
     errors::BunsenResult,
     kits::speech::tts::{
         qwen3_tts::pretrained::default_qwen3_tts_factory,
+        voxcpm::pretrained::default_caramel_factory,
         zonos3::pretrained::default_zonos3_factory,
     },
 };
@@ -24,6 +25,7 @@ pub fn tts_kit_factories() -> BunsenResult<Vec<Box<dyn KitFactory>>> {
     Ok(vec![
         Box::new(default_zonos3_factory()),
         Box::new(default_qwen3_tts_factory()),
+        Box::new(default_caramel_factory()),
     ])
 }
 
@@ -32,6 +34,7 @@ mod tests {
     use super::*;
     use crate::kits::speech::tts::{
         qwen3_tts::pretrained::QWEN3_TTS_KIT,
+        voxcpm::pretrained::VOXCPM_KIT,
         zonos3::pretrained::ZONOS3_KIT,
     };
 
@@ -40,7 +43,7 @@ mod tests {
     fn test_kits() {
         let kits = tts_kit_factories().unwrap();
         let names: Vec<&str> = kits.iter().map(|k| k.kit()).collect();
-        assert_eq!(names, [ZONOS3_KIT, QWEN3_TTS_KIT]);
+        assert_eq!(names, [ZONOS3_KIT, QWEN3_TTS_KIT, VOXCPM_KIT]);
         for kit in &kits {
             assert!(!kit.rows().unwrap().is_empty(), "{}", kit.kit());
         }

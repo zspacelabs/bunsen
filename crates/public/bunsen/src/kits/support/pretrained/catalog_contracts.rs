@@ -239,6 +239,10 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                     QWEN3_TTS_CONTRACT,
                     QWEN3_TTS_KIT,
                 },
+                voxcpm::pretrained::{
+                    VOXCPM_CONTRACT,
+                    VOXCPM_KIT,
+                },
                 zonos3::pretrained::{
                     ZONOS3_CONTRACT,
                     ZONOS3_KIT,
@@ -258,6 +262,7 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
             contract(SILERO_KIT, SILERO_CONTRACT),
             contract(QWEN3_TTS_KIT, QWEN3_TTS_CONTRACT),
             contract(ZONOS3_KIT, ZONOS3_CONTRACT),
+            contract(VOXCPM_KIT, VOXCPM_CONTRACT),
         ]);
     }
     contracts

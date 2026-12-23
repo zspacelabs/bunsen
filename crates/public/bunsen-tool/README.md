@@ -3258,6 +3258,16 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * qwen/qwen3-tts/qwen3-tts-12hz-1.7b-voicedesign: [4.52 GB f32]
   Qwen3-TTS-12Hz-1.7B-VoiceDesign: a voice from a description, in 10
   languages, 24 kHz speech; no stock voices.
+
+# contract: caramel-tts
+# A Caramel text-to-speech model as Caramel-2's release lays it out: the
+# acoustic model, the vocoder and the stock voices each in a safetensors
+# file, their geometry from Caramel's own `config.json`.
+# publisher: cloudy - Cloudy.
+
+* cloudy/caramel/caramel-2: [2.39 GB bf16 f32]
+  Caramel-2: 1.1 B parameters, 48 kHz English speech, 2 stock voices, a
+  tone instruction and pause tags.
 ```
 
 <!-- /card -->

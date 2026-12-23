@@ -887,6 +887,38 @@ $contracts:
         $description: "The stock voices: each one's reference codes and speaker embedding."
         $format:
           - safetensors
+  caramel-tts:
+    $kind: contract
+    $description: "A Caramel text-to-speech model as Caramel-2's release lays it out: the acoustic
+      model, the vocoder and the stock voices each in a safetensors file, their geometry from
+      Caramel's own `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The acoustic model under `VoxCPM`'s names: the language models at the root,
+          the local encoder under `feat_encoder.` and the local diffusion transformer under
+          `feat_decoder.estimator.`."
+        $format:
+          - safetensors
+      config:
+        $description: "`config.json`, in Caramel's own schema: the `backbone`, `encoder` and `flow`
+          sections, the patch, the quantization and the vocoder's rates."
+        $format:
+          - json
+      tokenizer:
+        $description: The text tokenizer.
+        $format:
+          - tokenizer.json
+      vocoder:
+        $description: >-
+          The vocoder, under caramel.py's short names in MLX's layouts; its width from
+          `in1.w`.
+        $format:
+          - safetensors
+      voices:
+        $description: "The stock voices: each one's language models' key/value prefixes (`bk`, `bv`,
+          `rk`, `rv`) and its reference latent (`vec`)."
+        $format:
+          - safetensors
 $formats:
   safetensors:
     $description: "A safetensors file: tensors and their header."

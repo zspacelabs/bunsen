@@ -209,6 +209,7 @@
 //! | `openai_whisper` | burn's `PytorchStore` (`.pt`) | | `whisper` |
 //! | `qwen_tts` | `data::formats::SafetensorsCheckpoint` | | `qwen3_tts` |
 //! | `zonos` | `data::formats::SafetensorsCheckpoint` | | `zonos3` |
+//! | `caramel` | `data::formats::SafetensorsCheckpoint` | | `voxcpm` (Caramel-2's release) |
 //! | `mistral_common` | | `kits::support::mistral_common::interop`: `tekken.json`, the vocabulary and an audio model's stream geometry | `voxtral` |
 //! | `nanochat` | `data::formats::read_pytorch_tensors` (`.pt`) | | `nanochat` |
 //! | `laya` | `data::formats::SafetensorsCheckpoint` | | `laya` (its encoder's `config.json` is `modernbert`'s) |
