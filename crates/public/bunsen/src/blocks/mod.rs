@@ -174,7 +174,8 @@
 //!   `LatentAttentionPool`, a learned query's attention.
 //! - [`quantization`]: a residual vector quantizer's decode, codes to their
 //!   latent: `EuclideanCodebook`, `ResidualVectorQuantizer` and
-//!   `SplitResidualVectorQuantizer`.
+//!   `SplitResidualVectorQuantizer`; and `ScalarQuantizationBottleneck`, a
+//!   latent rounded channel by channel to fixed levels (FSQ).
 //! - [`rnn`]: recurrent blocks: `FusedLstm`, a single-step LSTM with fused
 //!   gates, and its state type.
 //! - [`transformers`]: transformer blocks: the parts, and the layers, stacks
