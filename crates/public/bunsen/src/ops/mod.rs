@@ -174,8 +174,9 @@
 //! ### Signal processing
 //! - [`signal`]: the sliding-window STFT and its inverse, the coefficient
 //!   kernels (windows, sinc, mel), waveform-to-log-mel conversion
-//!   ([`signal::perceptive_audio`]), Kaldi filterbanks, resamplers, and quiet
-//!   cuts for long audio, with per-stream contexts.
+//!   ([`signal::perceptive_audio`]), Kaldi filterbanks, resamplers, IIR filters
+//!   ([`signal::iir`]), and quiet cuts for long audio, with per-stream
+//!   contexts.
 //!
 //! ### Flow matching
 //! - [`flow`]: an Euler solve of a flow-matching ODE from given noise, its time

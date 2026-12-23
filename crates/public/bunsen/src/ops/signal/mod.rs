@@ -58,6 +58,10 @@
 //!   Blackman-windowed sinc, and
 //!   [`HannSincResampler`](resample::HannSincResampler), `torchaudio`'s
 //!   `sinc_interp_hann` conversion; both on [`kernels::sinc`].
+//! - **IIR filters.** [`iir`]: Butterworth low-, high- and band-pass designs to
+//!   second-order sections, `sosfilt`, a biquad's `lfilter` and the cookbook's
+//!   peaking equalizer, on the host in `f64`, as scipy designs and applies
+//!   them.
 //! - **Long audio.** [`quiet_cuts`] cuts a long recording into bounded windows
 //!   at its quietest points, for models that take bounded utterances.
 //!
@@ -69,6 +73,7 @@
 //! [`PerceptiveAudioConverterStreamContext`]: perceptive_audio::PerceptiveAudioConverterStreamContext
 
 pub mod fft;
+pub mod iir;
 pub mod kernels;
 pub mod perceptive_audio;
 pub mod resample;
