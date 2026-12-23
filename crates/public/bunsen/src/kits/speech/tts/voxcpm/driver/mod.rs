@@ -11,9 +11,10 @@
 //! spoken as typed, as the release speaks it.
 //!
 //! [`caramel_release_master`] is the release's mastering as a driver audio
-//! stage: a 72 Hz high-pass, +1 dB of presence at 2.7 kHz, and -16 LUFS
-//! under a peak limiter, each take in turn. A driver masters with it when its
-//! config says so
+//! stage: a 72 Hz high-pass, +1 dB of presence at 2.7 kHz, an Opus round
+//! trip (by an `ffmpeg` binary, with the `ffmpeg` feature; skipped with a note
+//! without it), and -16 LUFS under a peak limiter, each take in turn. A driver
+//! masters with it when its config says so
 //! ([`TtsDriverConfig::master`](crate::kits::speech::tts::driver::TtsDriverConfig::master));
 //! [`voxcpm_driver`]'s takes are the raw render.
 

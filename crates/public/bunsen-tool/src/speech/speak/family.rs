@@ -112,8 +112,10 @@ impl TtsFamily {
     }
 
     /// How its release masters each take: Caramel's, a 72 Hz high-pass,
-    /// +1 dB of presence at 2.7 kHz and -16 LUFS under a peak limiter
-    /// ([`caramel_release_master`]); ZONOS3's and Qwen3-TTS's, none.
+    /// +1 dB of presence at 2.7 kHz, an Opus round trip (with an `ffmpeg` on
+    /// the `PATH` and the `video` feature; else skipped, with a note) and
+    /// -16 LUFS under a peak limiter ([`caramel_release_master`]); ZONOS3's
+    /// and Qwen3-TTS's, none.
     pub fn release_master(self) -> Option<TtsAudioStage> {
         match self {
             Self::Caramel => Some(caramel_release_master()),

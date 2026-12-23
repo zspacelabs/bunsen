@@ -101,7 +101,8 @@ pub struct TtsSpeech {
     /// Each take, in order.
     pub takes: Vec<TtsTakeInfo>,
 
-    /// What the request's stages did worth saying.
+    /// What the request's stages, and the master, did worth saying (a
+    /// master's note once, however many takes it was said for).
     pub notes: Vec<TtsStageNote>,
 }
 
@@ -308,8 +309,9 @@ impl<E: TtsEngine> TtsDriver<E> {
     /// `request`, spoken: its voice resolved, its stages run in its
     /// language, its text split into takes ([`takes`](Self::takes)), then
     /// each take the engine's, rendered, through the config's
-    /// [`master`](TtsDriverConfig::master) when it has one, the takes joined
-    /// by the config's gap. Take `i`'s seed is the request's plus `i`, so a
+    /// [`master`](TtsDriverConfig::master) when it has one (its notes added
+    /// to the stages', each once), the takes joined by the config's gap.
+    /// Take `i`'s seed is the request's plus `i`, so a
     /// seeded request repeats; [`max_seconds`](TtsRequest::max_seconds)
     /// bounds each take.
     ///
@@ -326,7 +328,7 @@ impl<E: TtsEngine> TtsDriver<E> {
         let TtsPrepared {
             voice,
             request,
-            notes,
+            mut notes,
             texts,
         } = self.prepare(request)?;
         let sample_rate = self.engine.sample_rate();
@@ -349,7 +351,15 @@ impl<E: TtsEngine> TtsDriver<E> {
             }
             let rendered = self.engine.render(&take)?;
             match &self.config.master {
-                Some(master) => samples.extend(master.try_apply(&rendered, sample_rate)?),
+                Some(master) => {
+                    let mastered = master.try_apply(&rendered, sample_rate)?;
+                    samples.extend(mastered.samples);
+                    for note in mastered.notes {
+                        if !notes.contains(&note) {
+                            notes.push(note);
+                        }
+                    }
+                }
                 None => samples.extend(rendered),
             }
         }
