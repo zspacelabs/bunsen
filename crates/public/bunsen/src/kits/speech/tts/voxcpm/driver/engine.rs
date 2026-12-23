@@ -117,6 +117,32 @@ pub struct VoxCpmEngineConfig {
     pub take: Option<VoxCpmTakeConfig>,
 }
 
+impl VoxCpmEngineConfig {
+    /// What the engine says of the stock voices `names`: each a stock voice
+    /// of the default language (the first of
+    /// [`languages`](Self::languages)); Caramel-2's with the gender its name
+    /// says ([`CARAMEL_VOICES`]).
+    ///
+    /// A listing that reads a release's voice names without loading its model
+    /// says the same of them as the engine.
+    pub fn voice_list<'a>(
+        &self,
+        names: impl IntoIterator<Item = &'a str>,
+    ) -> Vec<TtsVoiceInfo> {
+        names
+            .into_iter()
+            .map(|name| TtsVoiceInfo {
+                default_language: self.languages.first().cloned(),
+                gender: CARAMEL_VOICES
+                    .iter()
+                    .find(|(voice, _)| *voice == name)
+                    .map(|(_, gender)| gender.to_string()),
+                ..TtsVoiceInfo::stock(name.to_string())
+            })
+            .collect()
+    }
+}
+
 /// A voice, as [`VoxCpmEngine`] speaks in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -348,21 +374,11 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for VoxCpmEngine<T> {
         self.construct.sample_rate
     }
 
-    /// The construct's voices, each a stock voice of the default language;
-    /// Caramel-2's with the gender its name says ([`CARAMEL_VOICES`]).
+    /// The construct's voices, as [`VoxCpmEngineConfig::voice_list`] says
+    /// them.
     fn voices(&self) -> Vec<TtsVoiceInfo> {
-        self.construct
-            .voices
-            .keys()
-            .map(|name| TtsVoiceInfo {
-                default_language: Some(self.config.languages[0].clone()),
-                gender: CARAMEL_VOICES
-                    .iter()
-                    .find(|(voice, _)| voice == name)
-                    .map(|(_, gender)| gender.to_string()),
-                ..TtsVoiceInfo::stock(name.clone())
-            })
-            .collect()
+        self.config
+            .voice_list(self.construct.voices.keys().map(String::as_str))
     }
 
     fn resolve_voice(
@@ -500,5 +516,37 @@ impl<T: Tokenizer + Send + Sync> TtsTakeStream for VoxCpmTakeStream<'_, T> {
             samples,
             end: done.then(|| voxcpm_take_info(frames, self.run.lengths[0].is_some())),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each name a stock voice of the first language, with Caramel-2's
+    /// gender where its name has one; no language without languages.
+    #[test]
+    fn test_voice_list() {
+        let config = VoxCpmEngineConfig::new();
+        let voices = config.voice_list(["caramel-2-male", "other"]);
+        let said: Vec<(&str, Option<&str>, Option<&str>)> = voices
+            .iter()
+            .map(|v| {
+                (
+                    v.name.as_str(),
+                    v.gender.as_deref(),
+                    v.default_language.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("caramel-2-male", Some("male"), Some("en")),
+                ("other", None, Some("en")),
+            ]
+        );
+        let bare = config.with_languages(Vec::new());
+        assert_eq!(bare.voice_list(["x"])[0].default_language, None);
     }
 }

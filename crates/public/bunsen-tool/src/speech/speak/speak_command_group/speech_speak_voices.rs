@@ -1,9 +1,12 @@
 //! `speech speak voices`.
 
 use bunsen::{
-    data::resources::{
-        ResourceCache,
-        ResourceSet,
+    data::{
+        formats::SafetensorsCheckpoint,
+        resources::{
+            ResourceCache,
+            ResourceSet,
+        },
     },
     errors::{
         BunsenErrorCategory,
@@ -21,6 +24,18 @@ use bunsen::{
             pretrained::{
                 CONFIG,
                 default_qwen3_tts_factory,
+            },
+        },
+        voxcpm::{
+            driver::VoxCpmEngineConfig,
+            interop::caramel::{
+                CaramelConfigMirror,
+                check_caramel_voices,
+            },
+            pretrained::{
+                CONFIG as CARAMEL_CONFIG,
+                VOICES as CARAMEL_VOICE_FILE,
+                default_caramel_factory,
             },
         },
         zonos3::{
@@ -122,6 +137,7 @@ impl SpeechSpeakVoicesCommand {
         let voices = match family {
             TtsFamily::Zonos3 => self.zonos3_voices(&model, &cache)?,
             TtsFamily::Qwen3Tts => self.qwen3_tts_voices(&model, &cache)?,
+            TtsFamily::Caramel => self.caramel_voices(&model, &cache)?,
         };
         println!("# {model}: {} stock voices", voices.len());
         print!("{}", voice_table(&voices));
@@ -180,6 +196,35 @@ impl SpeechSpeakVoicesCommand {
                 path.display().to_string()
             })?;
         Ok(Qwen3TtsPromptMirror::prompt_config(&json)?.voices())
+    }
+
+    /// Caramel's voices, from its `config.json` and its voices' file alone:
+    /// the voices' names, from the file's header, said as the engine says
+    /// them ([`VoxCpmEngineConfig::voice_list`]).
+    fn caramel_voices(
+        &self,
+        model: &str,
+        cache: &ResourceCache,
+    ) -> BunsenResult<Vec<TtsVoiceInfo>> {
+        let plan = default_caramel_factory()
+            .resolve(model, cache)?
+            .plan(cache)?;
+        let mut set = ResourceSet::new(plan.name.clone());
+        for key in [CARAMEL_CONFIG, CARAMEL_VOICE_FILE] {
+            set.insert(plan.try_get(key)?.clone());
+        }
+        let loaded = cache.load(&set)?;
+        let config_path = loaded.try_path(CARAMEL_CONFIG)?;
+        let model_config = CaramelConfigMirror::from_path(config_path)?
+            .model_config()
+            .map_err(|e| e.context(config_path.display()))?;
+        let voices_path = loaded.try_path(CARAMEL_VOICE_FILE)?;
+        let voices = check_caramel_voices(
+            SafetensorsCheckpoint::single(voices_path).tensors()?,
+            &model_config,
+        )
+        .map_err(|e| e.context(voices_path.display()))?;
+        Ok(VoxCpmEngineConfig::new().voice_list(voices.keys().map(String::as_str)))
     }
 }
 

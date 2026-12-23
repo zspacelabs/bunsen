@@ -3256,7 +3256,7 @@ those models on the command line, in one `cargo install`:
 ```sh
 cargo install bunsen-tool --features wgpu                   # or vulkan, metal, cuda; the CPU is always there
 bunsen-tool speech transcribe live --diarize                # Parakeet, Qwen3-ASR, Voxtral, Whisper; Sortformer
-bunsen-tool speech speak run --play "Hello from Rust."      # ZONOS3-Mini, Qwen3-TTS
+bunsen-tool speech speak run --play "Hello from Rust."      # ZONOS3-Mini, Qwen3-TTS, Caramel-2
 bunsen-tool language chat repl                              # Qwen3/3.5, Gemma, nanochat
 bunsen-tool language decide run request.yml                 # Laya: typed questions, calibrated answers
 ```

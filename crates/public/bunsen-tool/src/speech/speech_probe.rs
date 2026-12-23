@@ -57,8 +57,8 @@ use crate::support::{
 pub struct SpeechProbeCommand {
     /// The kit the repo is a model of.
     ///
-    /// `parakeet`, `qwen3-asr`, `voxtral`, `whisper`, `sortformer`, `zonos3`
-    /// or `qwen3-tts`.
+    /// `parakeet`, `qwen3-asr`, `voxtral`, `whisper`, `sortformer`, `zonos3`,
+    /// `qwen3-tts` or `voxcpm` (Caramel-2's kit).
     #[arg(long)]
     pub family: String,
 
