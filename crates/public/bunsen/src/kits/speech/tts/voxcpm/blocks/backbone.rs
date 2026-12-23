@@ -426,6 +426,10 @@ impl VoxCpmBackboneMeta for VoxCpmBackbone {
 }
 
 impl VoxCpmBackbone {
+    /// The rows of [`mu`](Self::mu): the base model's and the residual
+    /// model's.
+    pub const MU_ROWS: usize = 2;
+
     /// The residual model's input: `fusion_concat_proj([base, input])`.
     ///
     /// # Arguments
@@ -558,7 +562,7 @@ impl VoxCpmBackbone {
     /// `res_to_dit_proj(res_h)`, as two rows.
     ///
     /// # Returns
-    /// `[B, 2, H_dit]`.
+    /// `[B, MU_ROWS, H_dit]` ([`MU_ROWS`](Self::MU_ROWS)).
     pub fn mu(
         &self,
         state: &VoxCpmBackboneState,

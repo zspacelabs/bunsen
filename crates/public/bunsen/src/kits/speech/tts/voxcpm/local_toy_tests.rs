@@ -112,7 +112,8 @@ fn test_toy_time_tables() {
 
 /// `FlowEstimator.velocity` at evaluated steps 1, 8 and 15 of 16, from the
 /// solve's state there: the conditional rows, then the unconditional ones,
-/// as one batch.
+/// as one batch. Under prebuilt rotary tables (the toy's `LongRoPE`), each
+/// velocity is the same, bit for bit.
 #[test]
 #[serial]
 fn test_toy_velocity() {
@@ -122,7 +123,13 @@ fn test_toy_velocity() {
     let io = &toy.io;
     let plan = release_plan(16);
     let [mu, cond, _] = patch_one(io);
-    let mut field = dit.field(mu, cond, dit.time_table(&plan));
+    let [_, m, _] = mu.dims();
+    let [_, p, _] = cond.dims();
+    let rotary = dit.rotary(m, p, p, &device);
+    let mut field = dit.field(mu.clone(), cond.clone(), dit.time_table(&plan));
+    let mut prebuilt = dit
+        .field(mu, cond, dit.time_table(&plan))
+        .with_rotary(&rotary);
     let xs = io.io::<4>("velocity.x");
     let outs = io.io::<4>("velocity.out");
     for (k, j) in io.usizes("velocity.j").into_iter().enumerate() {
@@ -130,10 +137,16 @@ fn test_toy_velocity() {
             .steps()
             .find(|s| s.index == j)
             .expect("an evaluated step");
-        let v = field.velocity(xs.clone().narrow(0, k, 1).squeeze_dim(0), &step);
+        let x = xs.clone().narrow(0, k, 1).squeeze_dim(0);
+        let v = field.velocity(x.clone(), &step);
+        let v = Tensor::cat(vec![v.conditional, v.unconditional.unwrap()], 0);
+        let w = prebuilt.velocity(x, &step);
+        Tensor::cat(vec![w.conditional, w.unconditional.unwrap()], 0)
+            .into_data()
+            .assert_eq(&v.clone().into_data(), true);
         assert_io_close(
             &format!("velocity at step {j}"),
-            Tensor::cat(vec![v.conditional, v.unconditional.unwrap()], 0),
+            v,
             outs.clone().narrow(0, k, 1).squeeze_dim(0),
         );
     }

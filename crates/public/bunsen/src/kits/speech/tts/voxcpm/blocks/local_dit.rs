@@ -27,6 +27,7 @@ use crate::{
                 DecoderStackMeta,
                 UniformStackConfig,
             },
+            embedding::RotarySet,
         },
     },
     burner::{
@@ -238,7 +239,27 @@ impl VoxCpmLocalDit {
         self.time_rows(&starts)
     }
 
-    /// The velocity of the state `x`.
+    /// The stack's rotary tables over a velocity's sequence: `mu_rows` rows
+    /// of `mu`, the time row, `cond_rows` rows of the condition patch and
+    /// `state_rows` of the state, from position 0: what
+    /// [`velocity_with`](Self::velocity_with) applies.
+    ///
+    /// The tables are built for exactly that length: a scaled rotary (as
+    /// `LongRoPE`'s) chooses its scale by the length, so a longer table
+    /// clipped to it is not the same table.
+    pub fn rotary(
+        &self,
+        mu_rows: usize,
+        cond_rows: usize,
+        state_rows: usize,
+        device: &Device,
+    ) -> RotarySet {
+        self.stack
+            .rotary(mu_rows + 1 + cond_rows + state_rows, device)
+    }
+
+    /// The velocity of the state `x`, the stack's rotary tables built for
+    /// the call.
     ///
     /// # Arguments
     /// - `x` - `[N, P, F]`: the state.
@@ -257,6 +278,43 @@ impl VoxCpmLocalDit {
         time: Tensor<2>,
         cond: Tensor<3>,
     ) -> Tensor<3> {
+        let (seq, rows) = self.velocity_sequence(x, mu, time, cond);
+        self.velocity_out(self.stack.encoder_forward(seq, None), rows)
+    }
+
+    /// [`velocity`](Self::velocity) under prebuilt rotary tables: those of
+    /// [`rotary`](Self::rotary) at the call's `M`, `C` and `P`, which a solve
+    /// at one shape builds once for every step. Equal to
+    /// [`velocity`](Self::velocity), bit for bit.
+    ///
+    /// # Panics
+    /// If `rotary` does not cover positions `0..M + 1 + C + P` exactly.
+    pub fn velocity_with(
+        &self,
+        x: Tensor<3>,
+        mu: Tensor<3>,
+        time: Tensor<2>,
+        cond: Tensor<3>,
+        rotary: &RotarySet,
+    ) -> Tensor<3> {
+        let (seq, rows) = self.velocity_sequence(x, mu, time, cond);
+        assert_eq!(
+            rotary.positions(),
+            0..rows.iter().sum::<usize>() + 1,
+            "VoxCpmLocalDit::velocity_with: the rotary tables cover the sequence"
+        );
+        self.velocity_out(self.stack.forward_hidden(seq, rotary, None), rows)
+    }
+
+    /// The stack's input sequence, `[N, M + 1 + C + P, H]`, and its `[M, C,
+    /// P]`.
+    fn velocity_sequence(
+        &self,
+        x: Tensor<3>,
+        mu: Tensor<3>,
+        time: Tensor<2>,
+        cond: Tensor<3>,
+    ) -> (Tensor<3>, [usize; 3]) {
         let d = self.d_model();
         let [n, p] = crate::contracts::unpack_shape_contract!(
             ["N", "P", "F"],
@@ -283,7 +341,16 @@ impl VoxCpmLocalDit {
         );
         let time = time.unsqueeze_dim::<3>(0).expand([n, 1, d]);
         let seq = Tensor::cat(vec![mu, time, cond, self.in_proj.forward(x)], 1);
-        let out = self.stack.encoder_forward(seq, None);
+        (seq, [m, c, p])
+    }
+
+    /// The velocity, `[N, P, F]`: [`out_proj`](Self::out_proj) of the
+    /// stack's output at the state's rows.
+    fn velocity_out(
+        &self,
+        out: Tensor<3>,
+        [m, c, p]: [usize; 3],
+    ) -> Tensor<3> {
         self.out_proj.forward(out.narrow(1, m + 1 + c, p))
     }
 
@@ -298,6 +365,10 @@ impl VoxCpmLocalDit {
     /// - `cond` - `[B, C, F]`: the condition patch.
     /// - `time_table` - `[S, H]`: the plan's time conditions
     ///   ([`time_table`](Self::time_table)), indexed by step.
+    ///
+    /// Each velocity builds the stack's rotary tables
+    /// ([`velocity`](Self::velocity)) unless the field is given prebuilt
+    /// ones ([`with_rotary`](VoxCpmLocalDitField::with_rotary)).
     pub fn field(
         &self,
         mu: Tensor<3>,
@@ -322,6 +393,7 @@ impl VoxCpmLocalDit {
             cond: Tensor::cat(vec![cond.clone(), cond], 0),
             time_table,
             batch,
+            rotary: None,
         }
     }
 }
@@ -348,6 +420,44 @@ pub struct VoxCpmLocalDitField<'a> {
 
     /// `B`.
     batch: usize,
+
+    /// The stack's rotary tables, prebuilt; `None`, each velocity builds its
+    /// own.
+    rotary: Option<&'a RotarySet>,
+}
+
+impl<'a> VoxCpmLocalDitField<'a> {
+    /// The field under prebuilt rotary tables: each velocity is
+    /// [`velocity_with`](VoxCpmLocalDit::velocity_with) them, bit for bit
+    /// the velocity that builds its own, without building them.
+    ///
+    /// # Arguments
+    /// - `rotary` - [`VoxCpmLocalDit::rotary`] at the field's `M` and `C`, and
+    ///   the state's `P`.
+    pub fn with_rotary(
+        self,
+        rotary: &'a RotarySet,
+    ) -> Self {
+        Self {
+            rotary: Some(rotary),
+            ..self
+        }
+    }
+
+    /// The velocity of `x` under `mu` and `cond`, at `time`: prebuilt rotary
+    /// tables or not.
+    fn velocity_of(
+        &self,
+        x: Tensor<3>,
+        mu: Tensor<3>,
+        time: Tensor<2>,
+        cond: Tensor<3>,
+    ) -> Tensor<3> {
+        match self.rotary {
+            Some(rotary) => self.dit.velocity_with(x, mu, time, cond, rotary),
+            None => self.dit.velocity(x, mu, time, cond),
+        }
+    }
 }
 
 impl FlowVelocityField<3> for VoxCpmLocalDitField<'_> {
@@ -360,7 +470,7 @@ impl FlowVelocityField<3> for VoxCpmLocalDitField<'_> {
     ) -> FlowVelocity<3> {
         let time = self.time_table.clone().narrow(0, step.index, 1);
         if step.guided {
-            FlowVelocity::from_halves(self.dit.velocity(
+            FlowVelocity::from_halves(self.velocity_of(
                 Tensor::cat(vec![x.clone(), x], 0),
                 self.mu.clone(),
                 time,
@@ -368,7 +478,7 @@ impl FlowVelocityField<3> for VoxCpmLocalDitField<'_> {
             ))
         } else {
             let b = self.batch;
-            FlowVelocity::unguided(self.dit.velocity(
+            FlowVelocity::unguided(self.velocity_of(
                 x,
                 self.mu.clone().narrow(0, 0, b),
                 time,
@@ -481,5 +591,81 @@ mod tests {
         let v = field.velocity(x, &unguided);
         assert!(v.unconditional.is_none());
         assert_tensors_close(&v.conditional, &conditional, REORDER);
+    }
+
+    /// Prebuilt rotary tables change nothing, bit for bit: a velocity under
+    /// them is the velocity that builds its own, and a field under them
+    /// solves the same patch, guided and unguided steps alike.
+    #[test]
+    #[serial]
+    fn test_prebuilt_rotary() {
+        let (device, _memory) = guarded_performance_device();
+        let model = config().init(&device);
+        let normal = Distribution::Normal(0.0, 1.0);
+        let mu = seeded_tensor(1, [2, 2, 16], normal, &device);
+        let cond = seeded_tensor(2, [2, 3, 6], normal, &device);
+        let x = seeded_tensor(3, [2, 4, 6], normal, &device);
+        let rotary = model.rotary(2, 3, 4, &device);
+        assert_eq!(rotary.positions(), 0..10);
+
+        let plan = EulerFlowConfig::new(4)
+            .with_guidance(FlowGuidance::CFG_ZERO_STAR)
+            .plan();
+        let table = model.time_table(&plan);
+        let time = table.clone().narrow(0, 1, 1);
+        let projected = model.cond_proj.forward(cond.clone());
+        model
+            .velocity_with(
+                x.clone(),
+                mu.clone(),
+                time.clone(),
+                projected.clone(),
+                &rotary,
+            )
+            .into_data()
+            .assert_eq(
+                &model
+                    .velocity(x.clone(), mu.clone(), time, projected)
+                    .into_data(),
+                true,
+            );
+
+        let mut general = model.field(mu.clone(), cond.clone(), table.clone());
+        let mut prebuilt = model.field(mu, cond, table).with_rotary(&rotary);
+        let unguided = plan.steps().map(|step| EulerFlowStep {
+            guided: false,
+            ..step
+        });
+        for step in plan.steps().chain(unguided) {
+            let (a, b) = (
+                prebuilt.velocity(x.clone(), &step),
+                general.velocity(x.clone(), &step),
+            );
+            a.conditional
+                .into_data()
+                .assert_eq(&b.conditional.into_data(), true);
+            assert_eq!(a.unconditional.is_some(), step.guided);
+            if let (Some(a), Some(b)) = (a.unconditional, b.unconditional) {
+                a.into_data().assert_eq(&b.into_data(), true);
+            }
+        }
+        plan.solve(x.clone(), &mut prebuilt)
+            .into_data()
+            .assert_eq(&plan.solve(x, &mut general).into_data(), true);
+    }
+
+    /// A velocity under rotary tables of another length is refused.
+    #[test]
+    #[serial]
+    #[should_panic(expected = "the rotary tables cover the sequence")]
+    fn test_prebuilt_rotary_of_another_length() {
+        let (device, _memory) = guarded_performance_device();
+        let model = config().init(&device);
+        let normal = Distribution::Normal(0.0, 1.0);
+        let x = seeded_tensor(3, [1, 4, 6], normal, &device);
+        let mu = seeded_tensor(1, [1, 2, 16], normal, &device);
+        let cond = seeded_tensor(2, [1, 3, 16], normal, &device);
+        let time = seeded_tensor(4, [1, 16], normal, &device);
+        model.velocity_with(x, mu, time, cond, &model.rotary(2, 3, 5, &device));
     }
 }

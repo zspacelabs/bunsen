@@ -22,6 +22,7 @@ use crate::{
             DecoderStackMeta,
             UniformStackConfig,
         },
+        embedding::RotarySet,
     },
     burner::{
         module::{
@@ -143,7 +144,22 @@ impl VoxCpmLocalEncoderMeta for VoxCpmLocalEncoder {
 }
 
 impl VoxCpmLocalEncoder {
-    /// Each patch's row.
+    /// The stack's rotary tables over a patch of `patch_size` latents and the
+    /// token before it, from position 0: what
+    /// [`forward_with`](Self::forward_with) applies.
+    ///
+    /// The tables are built for exactly that length: a scaled rotary (as
+    /// `LongRoPE`'s) chooses its scale by the length, so a longer table
+    /// clipped to it is not the same table.
+    pub fn rotary(
+        &self,
+        patch_size: usize,
+        device: &Device,
+    ) -> RotarySet {
+        self.stack.rotary(patch_size + 1, device)
+    }
+
+    /// Each patch's row, the stack's rotary tables built for the call.
     ///
     /// # Arguments
     /// - `patches` - `[B, T, P, F]`: `T` patches of `P` latents each.
@@ -154,6 +170,36 @@ impl VoxCpmLocalEncoder {
         &self,
         patches: Tensor<4>,
     ) -> Tensor<3> {
+        let (seq, [b, t]) = self.sequence(patches);
+        self.rows_out(self.stack.encoder_forward(seq, None), b, t)
+    }
+
+    /// [`forward`](Self::forward) under prebuilt rotary tables: those of
+    /// [`rotary`](Self::rotary) at the patches' `P`, which a take builds once
+    /// for every patch. Equal to [`forward`](Self::forward), bit for bit.
+    ///
+    /// # Panics
+    /// If `rotary` does not cover positions `0..P + 1` exactly.
+    pub fn forward_with(
+        &self,
+        patches: Tensor<4>,
+        rotary: &RotarySet,
+    ) -> Tensor<3> {
+        let (seq, [b, t]) = self.sequence(patches);
+        assert_eq!(
+            rotary.positions(),
+            0..seq.dims()[1],
+            "VoxCpmLocalEncoder::forward_with: the rotary tables cover the patch and its token"
+        );
+        self.rows_out(self.stack.forward_hidden(seq, rotary, None), b, t)
+    }
+
+    /// The stack's input, `[B T, P + 1, H]`: each patch's projected latents
+    /// after the token; and its `[B, T]`.
+    fn sequence(
+        &self,
+        patches: Tensor<4>,
+    ) -> (Tensor<3>, [usize; 2]) {
         let [b, t, p] = crate::contracts::unpack_shape_contract!(
             ["B", "T", "P", "F"],
             &patches.dims(),
@@ -167,10 +213,17 @@ impl VoxCpmLocalEncoder {
             .val()
             .reshape([1, 1, d])
             .expand([b * t, 1, d]);
-        let out = self
-            .stack
-            .encoder_forward(Tensor::cat(vec![token, rows], 1), None);
-        out.narrow(1, 0, 1).reshape([b, t, d])
+        (Tensor::cat(vec![token, rows], 1), [b, t])
+    }
+
+    /// Each patch's row, `[B, T, H]`: the stack's output at the token.
+    fn rows_out(
+        &self,
+        out: Tensor<3>,
+        b: usize,
+        t: usize,
+    ) -> Tensor<3> {
+        out.narrow(1, 0, 1).reshape([b, t, self.d_model()])
     }
 }
 
@@ -250,5 +303,31 @@ mod tests {
             .max()
             .into_scalar::<f32>();
         assert!(gap > 1e-3, "the token's row sees the last latent: {gap}");
+    }
+
+    /// Prebuilt rotary tables change nothing, bit for bit.
+    #[test]
+    #[serial]
+    fn test_prebuilt_rotary() {
+        let (device, _memory) = guarded_performance_device();
+        let model = config().init(&device);
+        let patches = seeded_tensor(1, [2, 3, 4, 6], Distribution::Normal(0.0, 1.0), &device);
+        let rotary = model.rotary(4, &device);
+        assert_eq!(rotary.positions(), 0..5);
+        model
+            .forward_with(patches.clone(), &rotary)
+            .into_data()
+            .assert_eq(&model.forward(patches).into_data(), true);
+    }
+
+    /// Rotary tables of another length are refused.
+    #[test]
+    #[serial]
+    #[should_panic(expected = "the rotary tables cover the patch and its token")]
+    fn test_prebuilt_rotary_of_another_length() {
+        let (device, _memory) = guarded_performance_device();
+        let model = config().init(&device);
+        let patches = seeded_tensor(1, [1, 1, 4, 6], Distribution::Normal(0.0, 1.0), &device);
+        model.forward_with(patches, &model.rotary(5, &device));
     }
 }
