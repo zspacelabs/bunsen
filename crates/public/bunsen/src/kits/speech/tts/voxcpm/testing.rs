@@ -1,11 +1,12 @@
 //! Testing support for `VoxCPM`: [`VoxCpmToy`], the toy Caramel-2 that
 //! `validation/tools/gen_voxcpm_toy_fixtures.py` writes in the release's
 //! layouts (`toy.config.json`, `toy.model.safetensors`,
-//! `toy.voices.safetensors`) with caramel.py's outputs on it
-//! (`toy.io.safetensors`), read once and built into each block.
+//! `toy.vocoder.safetensors`, `toy.voices.safetensors`) with caramel.py's
+//! outputs on it (`toy.io.safetensors`), read once and built into each block
+//! through [`interop::caramel`](super::interop::caramel).
 
 use alloc::{
-    format,
+    collections::BTreeMap,
     string::String,
     vec::Vec,
 };
@@ -16,37 +17,39 @@ use burn::{
     store::burn_pack::Tensor as PackTensor,
     tensor::Device,
 };
-use serde_json::Value;
 
 use crate::{
-    blocks::transformers::embedding::RopeScaling,
+    blocks::signals::DacDecoder,
     burner::module::{
         CanonicalKeys,
         ModuleInit,
         Rekey,
         module_param_shapes,
     },
-    kits::{
-        language::generation::attention_lm::AttentionLmContractConfig,
-        speech::tts::voxcpm::{
-            blocks::{
-                VoxCpmBackbone,
-                VoxCpmBackboneConfig,
-                VoxCpmKvPrefix,
-                VoxCpmLocalDit,
-                VoxCpmLocalDitConfig,
-                VoxCpmLocalEncoder,
-                VoxCpmLocalEncoderConfig,
-                VoxCpmModel,
-                VoxCpmModelConfig,
-            },
-            interop::caramel::{
-                CARAMEL_LOCAL_DIT_PREFIX,
-                CARAMEL_LOCAL_ENCODER_PREFIX,
-                caramel_backbone_rekey,
-                caramel_local_dit_rekey,
-                caramel_local_encoder_rekey,
-            },
+    kits::speech::tts::voxcpm::{
+        VoxCpmVoice,
+        blocks::{
+            VoxCpmBackbone,
+            VoxCpmBackboneConfig,
+            VoxCpmLocalDit,
+            VoxCpmLocalDitConfig,
+            VoxCpmLocalEncoder,
+            VoxCpmLocalEncoderConfig,
+            VoxCpmModel,
+            VoxCpmModelConfig,
+            VoxCpmVocoderConfig,
+        },
+        interop::caramel::{
+            CARAMEL_LOCAL_DIT_PREFIX,
+            CARAMEL_LOCAL_ENCODER_PREFIX,
+            CaramelConfigMirror,
+            caramel_backbone_rekey,
+            caramel_local_dit_rekey,
+            caramel_local_encoder_rekey,
+            caramel_vocoder_config,
+            load_caramel_model_tensors,
+            load_caramel_vocoder_tensors,
+            read_caramel_voices,
         },
     },
     support::testing::ToyFixture,
@@ -56,7 +59,7 @@ use crate::{
 /// voices, from which each block builds.
 pub struct VoxCpmToy {
     /// `toy.config.json`, in Caramel's own schema.
-    pub config: Value,
+    pub config: CaramelConfigMirror,
 
     /// `toy.io.safetensors`: caramel.py's inputs and outputs.
     pub io: ToyFixture,
@@ -64,8 +67,13 @@ pub struct VoxCpmToy {
     /// `toy.model.safetensors`'s tensors, under the release's names.
     pub weights: Vec<PackTensor>,
 
-    /// `toy.voices.safetensors`: each voice's prefixes and vector.
-    pub voices: ToyFixture,
+    /// `toy.vocoder.safetensors`'s tensors, under the release's names and
+    /// MLX layouts.
+    pub vocoder_weights: Vec<PackTensor>,
+
+    /// `toy.voices.safetensors`, each voice read
+    /// ([`read_caramel_voices`]).
+    pub voices: BTreeMap<String, VoxCpmVoice>,
 
     /// The device the blocks build on.
     pub device: Device,
@@ -75,86 +83,43 @@ impl VoxCpmToy {
     /// The toy in `dir` (`testdata!("voxcpm")`), on `device`.
     ///
     /// # Panics
-    /// When a file does not read.
+    /// When a file does not read, the config does not lower, or a voice does
+    /// not read.
     pub fn load(
         dir: impl AsRef<Path>,
         device: &Device,
     ) -> Self {
         let dir = dir.as_ref();
-        let config = serde_json::from_slice(
-            &std::fs::read(dir.join("toy.config.json")).expect("read the toy config"),
-        )
-        .expect("parse the toy config");
-        let mut model = ToyFixture::load(dir.join("toy.model.safetensors"), device);
+        let weights = |name: &str| ToyFixture::load(dir.join(name), device).take_weights();
+        let config = CaramelConfigMirror::from_path(&dir.join("toy.config.json"))
+            .expect("read the toy config");
+        let model_config = config.model_config().expect("the toy's parts join");
+        let voices = read_caramel_voices(weights("toy.voices.safetensors"), &model_config, device)
+            .expect("read the toy voices");
         Self {
             config,
             io: ToyFixture::load_io(dir.join("toy.io.safetensors"), device),
-            weights: model.take_weights(),
-            voices: ToyFixture::load_io(dir.join("toy.voices.safetensors"), device),
+            weights: weights("toy.model.safetensors"),
+            vocoder_weights: weights("toy.vocoder.safetensors"),
+            voices,
             device: device.clone(),
         }
-    }
-
-    /// A count in the config.
-    fn count(value: &Value) -> usize {
-        value.as_u64().expect("a count") as usize
-    }
-
-    /// The geometry of the stack of the config's `section` (`backbone`,
-    /// `encoder` or `flow`), as caramel.py builds it: the section's widths,
-    /// layers and heads (and vocabulary, if it has one), and the backbone's
-    /// key/value heads, epsilon, base and `LongRoPE`.
-    pub fn stack_lm(
-        &self,
-        section: &str,
-    ) -> AttentionLmContractConfig {
-        let (b, s) = (&self.config["backbone"], &self.config[section]);
-        let n = Self::count;
-        let f = |v: &Value| v.as_f64().expect("a number");
-        let factors = |v: &Value| v.as_array().expect("a list").iter().map(f).collect();
-        AttentionLmContractConfig::new(
-            s.get("vocab_size").map_or(0, n),
-            n(&s["hidden_size"]),
-            n(&s["num_layers"]),
-            n(&s["num_heads"]),
-            n(&b["num_kv_heads"]),
-            n(&s["head_dim"]),
-            n(&s["intermediate_size"]),
-        )
-        .with_rms_eps(f(&b["rms_eps"]))
-        .with_rope_theta(f(&b["rope_theta"]))
-        .with_rope_scaling(RopeScaling::long_rope(
-            factors(&b["rope_short_factor"]),
-            factors(&b["rope_long_factor"]),
-            n(&b["rope_orig_max_pos"]),
-            n(&b["max_pos"]),
-        ))
-    }
-
-    /// The latent width, `feat_dim`.
-    pub fn feat_dim(&self) -> usize {
-        Self::count(&self.config["feat_dim"])
     }
 
     /// The config's `max_length`: the most positions a decode's caches
     /// hold.
     pub fn max_length(&self) -> usize {
-        Self::count(&self.config["max_length"])
-    }
-
-    /// The latents a patch holds, `patch_size`.
-    pub fn patch_size(&self) -> usize {
-        Self::count(&self.config["patch_size"])
+        self.config.max_length
     }
 
     /// The local encoder's config.
     pub fn local_encoder_config(&self) -> VoxCpmLocalEncoderConfig {
-        VoxCpmLocalEncoderConfig::new(self.stack_lm("encoder"), self.feat_dim())
+        self.config.local_encoder_config()
     }
 
     /// The local diffusion transformer's config.
     pub fn local_dit_config(&self) -> VoxCpmLocalDitConfig {
-        VoxCpmLocalDitConfig::new(self.stack_lm("flow"), self.feat_dim())
+        self.config.local_dit_config()
     }
 
     /// The local encoder, its weights loaded.
@@ -186,17 +151,7 @@ impl VoxCpmToy {
     /// The language models' config: the backbone's geometry, its residual
     /// layers and rotary, the quantization, and the local stacks' widths.
     pub fn backbone_config(&self) -> VoxCpmBackboneConfig {
-        let c = &self.config;
-        let b = &c["backbone"];
-        VoxCpmBackboneConfig::new(
-            self.stack_lm("backbone"),
-            Self::count(&b["residual_layers"]),
-            Self::count(&c["fsq_dim"]),
-            Self::count(&c["fsq_scale"]),
-            Self::count(&c["encoder"]["hidden_size"]),
-            Self::count(&c["flow"]["hidden_size"]),
-        )
-        .with_residual_rope(!b["residual_no_rope"].as_bool().expect("a flag"))
+        self.config.backbone_config()
     }
 
     /// The language models, their weights loaded: every tensor outside the
@@ -210,45 +165,54 @@ impl VoxCpmToy {
         model
     }
 
-    /// The whole model's config: the parts', the patch size and
-    /// `max_length`.
+    /// The whole model's config ([`CaramelConfigMirror::model_config`]).
     pub fn model_config(&self) -> VoxCpmModelConfig {
-        VoxCpmModelConfig::new(
-            self.backbone_config(),
-            self.local_encoder_config(),
-            self.local_dit_config(),
-            self.patch_size(),
-            self.max_length(),
-        )
+        self.config.model_config().expect("the toy's parts join")
     }
 
-    /// The whole model, each part loaded as [`backbone`](Self::backbone),
-    /// [`local_encoder`](Self::local_encoder) and
-    /// [`local_dit`](Self::local_dit) load it: every tensor of the file.
+    /// The whole model, the whole model file loaded
+    /// ([`load_caramel_model_tensors`]).
+    ///
+    /// # Panics
+    /// When the load fails, or leaves a tensor unused.
     pub fn model(&self) -> VoxCpmModel {
-        self.model_config()
-            .try_check()
-            .expect("the toy's parts join");
-        VoxCpmModel {
-            backbone: self.backbone(),
-            local_encoder: self.local_encoder(),
-            local_dit: self.local_dit(),
-            patch_size: self.patch_size(),
-            max_length: self.max_length(),
-        }
+        let mut model = self.model_config().init(&self.device);
+        load_caramel_model_tensors(&mut model, self.weights.clone(), None)
+            .expect("load the toy model");
+        model
     }
 
-    /// The voice `name`'s prefixes: the base language model's
-    /// (`{name}.bk`, `{name}.bv`), then the residual one's (`.rk`, `.rv`).
+    /// The vocoder's config, at the width the vocoder file gives
+    /// ([`caramel_vocoder_config`]).
+    pub fn vocoder_config(&self) -> VoxCpmVocoderConfig {
+        caramel_vocoder_config(&self.config, &self.vocoder_weights)
+            .expect("the toy vocoder's width")
+    }
+
+    /// The vocoder, the whole vocoder file loaded
+    /// ([`load_caramel_vocoder_tensors`]).
+    ///
+    /// # Panics
+    /// When the load fails, or leaves a tensor unused.
+    pub fn vocoder(&self) -> DacDecoder {
+        let mut decoder = self.vocoder_config().init(&self.device);
+        load_caramel_vocoder_tensors(&mut decoder, self.vocoder_weights.clone(), None)
+            .expect("load the toy vocoder");
+        decoder
+    }
+
+    /// The voice `name`.
+    ///
+    /// # Panics
+    /// When the toy has no such voice.
     pub fn voice(
         &self,
         name: &str,
-    ) -> [VoxCpmKvPrefix; 2] {
-        let prefix = |k: &str, v: &str| VoxCpmKvPrefix {
-            keys: self.voices.io(&format!("{name}.{k}")),
-            values: self.voices.io(&format!("{name}.{v}")),
-        };
-        [prefix("bk", "bv"), prefix("rk", "rv")]
+    ) -> VoxCpmVoice {
+        self.voices
+            .get(name)
+            .unwrap_or_else(|| panic!("the toy has no voice {name:?}"))
+            .clone()
     }
 
     /// Loads the model file's tensors that `owns` picks into `model` by

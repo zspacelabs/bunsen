@@ -7,6 +7,9 @@ the `caramel.py` checkout) is `caramel_ref.py`'s; with it set up:
     venv/bin/python -I validation/tools/gen_voxcpm_toy_fixtures.py --caramel CHECKOUT \\
         --work WORK_DIR
 
+With `--release-headers WEIGHTS_DIR` (the release's files, `naklecha/caramel-2` @ c9d3330b, their
+sha256s checked) it writes only the release's header snapshot (below) and exits; nothing runs.
+
 `WORK_DIR` receives a copy of the toy under the release's own file names, which
 `caramel.CaramelEngine` loads (strictly) as it loads the release. Everything runs on the CPU
 behind `caramel_ref`'s f32 shim (the bf16-stored toy weights widened exactly, the compute in
@@ -147,6 +150,15 @@ The general pieces, in bunsen's record names and layouts:
     w, dt, out}` (`velocity` `[2B, 2, 8]`, cond rows then uncond): `b1`, `b2`, and `guided`
     (`x` zero, `dt` one: `out` is minus the guided velocity). `[c2tts_cfm]`
 
+The release's header snapshot, under `crates/public/bunsen/testdata/voxcpm-release/`
+(`--release-headers`):
+
+`caramel-2.headers.json`
+    `source` (the repo, revision and each file's sha256), the release's `config.json` as it is,
+    and the headers of its `model.safetensors` (415 tensors), `vocoder.safetensors` (145) and
+    `voices.safetensors` (10): each tensor's `dtype` and `shape`, no data. The kit holds the
+    release to its model from these alone (`[c2tts_interop]`), without the 2.4 GB of weights.
+
 Output sha256s of the committed files (the generator prints them):
 
     b708fe9eff01217834fc19526556278c94346309c14a425432f2fc95a135c169  dac.safetensors
@@ -167,6 +179,7 @@ import json
 import math
 import pathlib
 import shutil
+import struct
 import sys
 import types
 
@@ -179,6 +192,9 @@ from caramel_ref import Bf16, to_numpy, write_json, write_safetensors  # noqa: E
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "crates/public/bunsen/testdata/voxcpm"
+RELEASE_OUT = ROOT / "crates/public/bunsen/testdata/voxcpm-release"
+RELEASE = "naklecha/caramel-2"
+RELEASE_REVISION = "c9d3330b"
 
 SEED = 7006
 """The weights' seed; each piece draws from its own stream, `SEED + k`. Chosen by a search over
@@ -864,12 +880,56 @@ def flow_general_fixtures(caramel) -> dict:
     return io
 
 
+def safetensors_header(path: pathlib.Path) -> dict:
+    """A safetensors file's header: each tensor's dtype and shape, by name, without its data."""
+    with open(path, "rb") as f:
+        (length,) = struct.unpack("<Q", f.read(8))
+        header = json.loads(f.read(length))
+    return {k: {"dtype": v["dtype"], "shape": v["shape"]}
+            for k, v in sorted(header.items()) if k != "__metadata__"}
+
+
+def write_release_headers(weights: pathlib.Path) -> None:
+    """The release's header snapshot (`caramel-2.headers.json`), from `weights`, its sha256s
+    checked; one line per tensor."""
+    digests = caramel_ref.check_weights(weights)
+    sections = {"source": {"repo": RELEASE, "revision": RELEASE_REVISION, **digests},
+                "config.json": json.loads((weights / "config.json").read_text())}
+    for name in ("model.safetensors", "vocoder.safetensors", "voices.safetensors"):
+        sections[name] = safetensors_header(weights / name)
+    lines = ["{"]
+    for i, (section, value) in enumerate(sections.items()):
+        comma = "," if i + 1 < len(sections) else ""
+        if section.endswith(".safetensors"):
+            lines.append(f"  {json.dumps(section)}: {{")
+            entries = list(value.items())
+            for j, (k, v) in enumerate(entries):
+                tail = "," if j + 1 < len(entries) else ""
+                lines.append(f"    {json.dumps(k)}: {json.dumps(v)}{tail}")
+            lines.append("  }" + comma)
+        else:
+            lines.append(f"  {json.dumps(section)}: {json.dumps(value)}{comma}")
+    lines.append("}")
+    RELEASE_OUT.mkdir(parents=True, exist_ok=True)
+    out = RELEASE_OUT / "caramel-2.headers.json"
+    out.write_text("\n".join(lines) + "\n")
+    counts = {k: len(v) for k, v in sections.items() if k.endswith(".safetensors")}
+    print(f"    {caramel_ref.sha256(out)}  {out.name} {counts}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     caramel_ref.add_arguments(parser)
-    parser.add_argument("--work", type=pathlib.Path, required=True,
+    parser.add_argument("--work", type=pathlib.Path,
                         help="a scratch directory for the toy under the release's file names")
+    parser.add_argument("--release-headers", type=pathlib.Path, metavar="WEIGHTS_DIR",
+                        help="write only the release's header snapshot, from its files here")
     args = parser.parse_args()
+    if args.release_headers is not None:
+        write_release_headers(args.release_headers)
+        return
+    if args.work is None:
+        parser.error("--work is required")
     pins = caramel_ref.check_pins(args.caramel)
     caramel = caramel_ref.load_caramel(args.caramel, "f32")
     mx = caramel.mx

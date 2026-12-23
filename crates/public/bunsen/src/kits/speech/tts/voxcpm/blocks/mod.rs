@@ -22,6 +22,9 @@
 //!   [`ops::flow`](crate::ops::flow)).
 //! - **The model.** [`VoxCpmModel`] and [`VoxCpmModelConfig`]: the three parts,
 //!   joined, with the patch size and the most positions a decode's caches hold.
+//! - **The vocoder.** [`VoxCpmVocoderConfig`]: latents to a waveform, a
+//!   [`DacDecoder`](crate::blocks::signals::DacDecoder) with `VoxCPM`'s
+//!   options.
 //!
 //! Every stack is an
 //! [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig)'s
@@ -34,8 +37,10 @@ mod backbone;
 mod local_dit;
 mod local_encoder;
 mod model;
+mod vocoder;
 
 pub use backbone::*;
 pub use local_dit::*;
 pub use local_encoder::*;
 pub use model::*;
+pub use vocoder::*;
