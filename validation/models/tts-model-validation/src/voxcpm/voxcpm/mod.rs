@@ -31,8 +31,10 @@
 //!   guidance weight of 1.25) at 16 and 7 steps.
 //! - the TTS driver over the model ([`driver`]): the release's sample prompts
 //!   in both voices, each at its tone, at the release's settings (seed 697, one
-//!   take), transcribed by Whisper within a word error rate, pooled; in f32 and
-//!   again in bf16 on CUDA.
+//!   take), transcribed by Whisper within a word error rate, pooled; and a take
+//!   streamed a patch a step, held to its synthesis (the release's take under
+//!   the driver's default chunks, the release's 7-step stream in 2-patch
+//!   chunks); in f32 and again in bf16 on CUDA.
 //!
 //! A quantizer level that lands within a level bound of a rounding boundary
 //! may round either way in two implementations: such a level is masked and

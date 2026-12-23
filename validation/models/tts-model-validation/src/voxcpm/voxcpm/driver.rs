@@ -14,6 +14,13 @@
 //! The texts are the release's web page's examples (`web.py`'s `SAMPLES`):
 //! each with its tone, three with a pause tag, which the driver passes to
 //! the prompt whole and the transcript is not held to (the words are).
+//!
+//! The stream twin ([`stream_gaps`]): a take streamed a patch a step, its
+//! patches decoded through the vocoder's stream as a chunk policy groups
+//! them, is the synthesis: the same take, and its samples within
+//! [`STREAM_SAMPLE`]. At the release's take under the driver's default
+//! chunks, and at the release's stream (caramel.py's `stream`: 7 flow steps,
+//! 2 patches a decode).
 
 use bunsen::{
     kits::{
@@ -39,13 +46,16 @@ use bunsen::{
             tts::{
                 TtsStop,
                 driver::{
+                    TtsChunkPolicy,
                     TtsRequest,
                     TtsTakeInfo,
                     TtsVoiceChoice,
+                    testing::stream_synthesis_gap,
                 },
                 voxcpm::{
                     CARAMEL_VOICES,
                     driver::{
+                        CARAMEL_STREAM_CHUNKS,
                         VoxCpmEngine,
                         VoxCpmEngineConfig,
                         voxcpm_driver,
@@ -273,6 +283,75 @@ pub fn check_round_trip(
     ROUND_TRIP_WER.assert_holds("pooled over both voices", wer, device);
 }
 
+/// The most a streamed sample may stray from the synthesis': about twice
+/// the largest gap measured over [`stream_cases`], `9.6e-7` on CUDA with the
+/// model in bf16 (`6.7e-7` on wgpu f32). The takes are the same patch for
+/// patch; the vocoder (f32 on both) decodes a stream to rounding, as
+/// caramel.py's own stream differs from its whole decode by about `1e-6`.
+pub const STREAM_SAMPLE: NamedBound = NamedBound::new("stream sample", 2e-6);
+
+/// The stream twin's cases: what each is, its voice, its take's flow steps,
+/// and its chunk policy. The release's take (16 steps) under the driver's
+/// default chunks (1, 2, 4, 8, then 15 patches a decode); the release's
+/// stream (caramel.py's `stream`: 7 steps, [`CARAMEL_STREAM_CHUNKS`]).
+pub fn stream_cases() -> [(&'static str, &'static str, usize, TtsChunkPolicy); 2] {
+    [
+        (
+            "release take, default chunks",
+            "caramel-2-female",
+            16,
+            TtsChunkPolicy::new(),
+        ),
+        (
+            "release stream, 2-patch chunks",
+            "caramel-2-male",
+            7,
+            CARAMEL_STREAM_CHUNKS,
+        ),
+    ]
+}
+
+/// The stream twin on `construct`: [`SAMPLES`]' `serious` (a pause tag
+/// within), untoned and unseeded (seed 697), under each of
+/// [`stream_cases`]: streamed, then held to the synthesis (the same take, by
+/// [`stream_synthesis_gap`]). Returns each case's largest sample gap.
+pub fn stream_gaps(construct: Arc<VoxCpmConstruct>) -> Vec<(&'static str, f32)> {
+    let (_, _, text) = SAMPLES[4];
+    let mut gaps = Vec::new();
+    for (what, voice, steps, chunks) in stream_cases() {
+        let mut take = construct.take.clone();
+        take.flow.steps = steps;
+        let tokenizer = BunsenTokenizer::from_file(&construct.tokenizer).expect("the tokenizer");
+        let engine = VoxCpmEngine::try_new(
+            construct.clone(),
+            tokenizer,
+            VoxCpmEngineConfig::new().with_take(Some(take)),
+        )
+        .expect("the engine");
+        let driver = voxcpm_driver(engine).expect("the driver");
+        let request = TtsRequest::new(text).with_voice(TtsVoiceChoice::Stock(voice.to_string()));
+        let whole = driver.synthesize(&request).expect("the synthesis");
+        let gap = stream_synthesis_gap(&driver, &request, chunks, &whole);
+        eprintln!(
+            "{what} ({voice}, {steps} steps, {chunks:?}): {:?}, {:.2} s, gap {gap:.3e}",
+            whole.takes,
+            whole.samples.len() as f64 / f64::from(whole.sample_rate)
+        );
+        gaps.push((what, gap));
+    }
+    gaps
+}
+
+/// Each stream twin's gap within [`STREAM_SAMPLE`].
+pub fn check_stream(
+    gaps: &[(&'static str, f32)],
+    device: &Device,
+) {
+    for (what, gap) in gaps {
+        STREAM_SAMPLE.assert_holds(what, f64::from(*gap), device);
+    }
+}
+
 #[cfg(test)]
 mod caramel_2 {
     use bunsen::support::testing::guarded_performance_device;
@@ -288,5 +367,15 @@ mod caramel_2 {
         let (device, _memory) = guarded_performance_device();
         let takes = super::round_trip(load_construct(&device), &device);
         check_round_trip(&takes, &device);
+    }
+
+    /// The stream twin in f32: each of [`stream_cases`] streamed is the
+    /// synthesis, within [`STREAM_SAMPLE`].
+    #[test]
+    #[serial]
+    fn stream() {
+        let (device, _memory) = guarded_performance_device();
+        let gaps = stream_gaps(load_construct(&device));
+        check_stream(&gaps, &device);
     }
 }

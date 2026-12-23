@@ -1,6 +1,7 @@
 //! [`VoxCpmEngine`]: a `VoxCPM` model as a TTS engine.
 
 use alloc::{
+    boxed::Box,
     format,
     string::{
         String,
@@ -18,6 +19,7 @@ use burn::{
 };
 
 use crate::{
+    blocks::signals::DacDecoderStreamContext,
     errors::{
         BunsenBlame,
         BunsenError,
@@ -30,13 +32,16 @@ use crate::{
             TtsStop,
             driver::{
                 TtsCapabilities,
+                TtsChunkPolicy,
                 TtsDriver,
                 TtsDriverConfig,
                 TtsEngine,
                 TtsLanguage,
                 TtsSamplingOverrides,
+                TtsStreamStep,
                 TtsTakeInfo,
                 TtsTakeRequest,
+                TtsTakeStream,
                 TtsVoiceChoice,
                 TtsVoiceInfo,
                 tts_samples,
@@ -79,6 +84,17 @@ pub fn voxcpm_driver<T: Tokenizer + Send + Sync>(
 /// (caramel.py's `generate` and `stream`).
 pub const CARAMEL_DEFAULT_SEED: u64 = 697;
 
+/// The release's stream chunks (caramel.py's `stream`): every decode 2
+/// patches (0.32 s of Caramel-2's audio, derived: 2 / 6.25), the first
+/// included.
+///
+/// The release's stream is also its own take: 7 flow steps, not
+/// `generate`'s 16. That is a take policy
+/// ([`VoxCpmTakeConfig::flow`](crate::kits::speech::tts::voxcpm::VoxCpmTakeConfig::flow),
+/// through [`VoxCpmEngineConfig::take`]), not a chunk policy: an engine streams
+/// the take it generates.
+pub const CARAMEL_STREAM_CHUNKS: TtsChunkPolicy = TtsChunkPolicy { first: 2, max: 2 };
+
 /// Config for [`VoxCpmEngine`]; its defaults are Caramel-2's release.
 #[derive(Config, Debug)]
 pub struct VoxCpmEngineConfig {
@@ -112,7 +128,7 @@ pub enum VoxCpmSpeaker {
 
 /// A `VoxCPM` model as a TTS engine ([`TtsEngine`]): a take's patches
 /// generated one at a time ([`VoxCpmTake`]) over a stock voice's prefixes,
-/// rendered whole by the vocoder.
+/// rendered whole by the vocoder, or streamed.
 ///
 /// - A voice is a stock voice of the construct's
 ///   [`voices`](VoxCpmConstruct::voices) (Caramel-2's `caramel-2-female`, the
@@ -139,6 +155,14 @@ pub enum VoxCpmSpeaker {
 ///   frames are patches, one a generation step.
 /// - Sampling overrides are refused: a flow model samples no codes, so none
 ///   applies, and none is ignored.
+/// - A stream ([`start_stream`](TtsEngine::start_stream)) is the same take, a
+///   patch a step: each patch is final once solved (a stop ends the take after
+///   its patch, taking none back), and the final patches go through the
+///   vocoder's stream
+///   ([`DacDecoder::forward_stream`](crate::blocks::signals::DacDecoder::forward_stream))
+///   as the chunk policy groups them. Every vocoder layer is causal, so any
+///   grouping gives the render's samples, to rounding;
+///   [`CARAMEL_STREAM_CHUNKS`] is the release's grouping.
 ///
 /// [`VoxCpmPromptConfig::ids`]: crate::kits::speech::tts::voxcpm::VoxCpmPromptConfig::ids
 /// [`VoxCpmPromptConfig::markup`]: crate::kits::speech::tts::voxcpm::VoxCpmPromptConfig::markup
@@ -234,6 +258,65 @@ impl<T: Tokenizer> VoxCpmEngine<T> {
             .swap_dims(0, 1)
             .unsqueeze_dim::<3>(0)
             .cast(dtype)
+    }
+
+    /// A take, started: its prompt (the text, its instruction before it),
+    /// its cap (the take's policy, bounded by the request's length), its
+    /// noise from its seed, prefilled over its voice. What
+    /// [`generate`](TtsEngine::generate) and
+    /// [`start_stream`](TtsEngine::start_stream) share.
+    ///
+    /// # Errors
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
+    /// request that sets a sampling override; as
+    /// [`VoxCpmPromptConfig::ids`](crate::kits::speech::tts::voxcpm::VoxCpmPromptConfig::ids)
+    /// and [`VoxCpmTake::try_start`].
+    fn start_take(
+        &self,
+        take: &TtsTakeRequest<'_, VoxCpmSpeaker>,
+    ) -> BunsenResult<VoxCpmTake> {
+        if *take.sampling != TtsSamplingOverrides::default() {
+            return Err(BunsenError::unsupported(format!(
+                "VoxCPM solves each patch from noise by a flow, sampling no codes: a sampling \
+                 override ({:?}) does not apply to it",
+                take.sampling
+            )));
+        }
+        let VoxCpmSpeaker::Stock(name) = take.voice;
+        let voice = stock_voice(&self.construct, name)?;
+        let construct = &self.construct;
+        let model = &construct.model;
+        let ids = construct
+            .prompt
+            .ids(&self.tokenizer, take.text, take.instruction)?;
+        let mut config = self.take_config().clone();
+        if let Some(patches) = take.max_frames(self.patch_rate()) {
+            config.max_patches = config.max_patches.min(patches);
+        }
+        let shape = config.try_shape(ids.len(), voice.len(), model.max_length())?;
+        let noise = SeededNormalNoise::tensor(
+            take.seed.unwrap_or(self.config.default_seed),
+            [shape.cap, 1, model.patch_size(), model.feat_dim()],
+            &self.device(),
+        );
+        VoxCpmTake::try_start(model, &config, &ids, voice, noise)
+    }
+}
+
+/// What a take of `frames` patches was: a patch a step, ended by its stop
+/// when `stopped`, else by its cap.
+fn voxcpm_take_info(
+    frames: usize,
+    stopped: bool,
+) -> TtsTakeInfo {
+    TtsTakeInfo {
+        frames,
+        steps: frames,
+        stop: if stopped {
+            TtsStop::End
+        } else {
+            TtsStop::Budget
+        },
     }
 }
 
@@ -334,36 +417,32 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for VoxCpmEngine<T> {
         &self,
         take: &TtsTakeRequest<'_, VoxCpmSpeaker>,
     ) -> BunsenResult<VoxCpmTakeRow> {
-        if *take.sampling != TtsSamplingOverrides::default() {
-            return Err(BunsenError::unsupported(format!(
-                "VoxCPM solves each patch from noise by a flow, sampling no codes: a sampling \
-                 override ({:?}) does not apply to it",
-                take.sampling
-            )));
-        }
-        let VoxCpmSpeaker::Stock(name) = take.voice;
-        let voice = stock_voice(&self.construct, name)?;
-        let construct = &self.construct;
-        let model = &construct.model;
-        let ids = construct
-            .prompt
-            .ids(&self.tokenizer, take.text, take.instruction)?;
-        let mut config = self.take_config().clone();
-        if let Some(patches) = take.max_frames(self.patch_rate()) {
-            config.max_patches = config.max_patches.min(patches);
-        }
-        let shape = config.try_shape(ids.len(), voice.len(), model.max_length())?;
-        let noise = SeededNormalNoise::tensor(
-            take.seed.unwrap_or(self.config.default_seed),
-            [shape.cap, 1, model.patch_size(), model.feat_dim()],
-            &self.device(),
-        );
-        let run = VoxCpmTake::try_start(model, &config, &ids, voice, noise)?;
-        Ok(run
-            .run(model)
+        Ok(self
+            .start_take(take)?
+            .run(&self.construct.model)
             .into_iter()
             .next()
             .expect("a take of one row"))
+    }
+
+    /// [`generate`](TtsEngine::generate)'s take as a stream: a patch a step,
+    /// the final patches decoded through the vocoder's stream as `chunks`
+    /// groups them.
+    ///
+    /// # Errors
+    /// As `generate`.
+    fn start_stream<'a>(
+        &'a self,
+        take: &TtsTakeRequest<'_, VoxCpmSpeaker>,
+        chunks: TtsChunkPolicy,
+    ) -> BunsenResult<Box<dyn TtsTakeStream + 'a>> {
+        Ok(Box::new(VoxCpmTakeStream {
+            engine: self,
+            run: self.start_take(take)?,
+            vocoder: self.construct.vocoder.new_stream_context(),
+            decoded: 0,
+            chunks,
+        }))
     }
 
     fn render(
@@ -381,15 +460,45 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for VoxCpmEngine<T> {
         &self,
         take: &VoxCpmTakeRow,
     ) -> TtsTakeInfo {
-        let frames = take.patches.dims()[0];
-        TtsTakeInfo {
-            frames,
-            steps: frames,
-            stop: if take.stopped {
-                TtsStop::End
-            } else {
-                TtsStop::Budget
-            },
+        voxcpm_take_info(take.patches.dims()[0], take.stopped)
+    }
+}
+
+/// A `VoxCPM` take as a stream ([`TtsEngine::start_stream`]): a patch a
+/// step, each final once solved; the final patches not yet decoded go
+/// through the vocoder's stream as the chunk policy groups them.
+struct VoxCpmTakeStream<'a, T: Tokenizer> {
+    engine: &'a VoxCpmEngine<T>,
+    /// The take, of one row.
+    run: VoxCpmTake,
+    vocoder: DacDecoderStreamContext,
+    /// The patches decoded.
+    decoded: usize,
+    chunks: TtsChunkPolicy,
+}
+
+impl<T: Tokenizer + Send + Sync> TtsTakeStream for VoxCpmTakeStream<'_, T> {
+    fn step(&mut self) -> BunsenResult<TtsStreamStep> {
+        let construct = &self.engine.construct;
+        self.run.step(&construct.model);
+        let frames = self.run.index();
+        let done = self.run.is_done();
+        let mut samples = Vec::new();
+        if self
+            .chunks
+            .decode_now(frames - self.decoded, self.decoded, done)
+        {
+            let patches = Tensor::cat(self.run.patches[self.decoded..].to_vec(), 0);
+            samples = tts_samples(
+                construct
+                    .vocoder
+                    .forward_stream(self.engine.latents(patches), &mut self.vocoder),
+            )?;
+            self.decoded = frames;
         }
+        Ok(TtsStreamStep {
+            samples,
+            end: done.then(|| voxcpm_take_info(frames, self.run.lengths[0].is_some())),
+        })
     }
 }

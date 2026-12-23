@@ -169,9 +169,11 @@ take the same steps and draw the same samples.
 ### What is final, and when
 
 A frame is final when nothing later can change it. Qwen3-TTS's frames are
-final as soon as they are chosen. ZONOS3's codebooks are delayed, so a
-frame is final `n - 1` rows later, once its last codebook is sampled (a
-later end of audio can never take back a complete frame).
+final as soon as they are chosen, and Caramel-2's patches as soon as they
+are solved (a stop ends a take after its patch, taking none back). ZONOS3's
+codebooks are delayed, so a frame is final `n - 1` rows later, once its
+last codebook is sampled (a later end of audio can never take back a
+complete frame).
 
 The final frames go through the codec's stream in groups
 ([`TtsChunkPolicy`](bunsen::kits::speech::tts::driver::TtsChunkPolicy)):

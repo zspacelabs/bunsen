@@ -1936,6 +1936,21 @@
       row: cloudy/caramel/caramel-2
       test: voxcpm::voxcpm::take::caramel_2::ar_steps
       date: "2026-12-23"
+  stream sample:
+    Cuda bf16:
+      used: 0.4806
+      bound: 2.0e-6
+      measured: 9.611e-7
+      row: cloudy/caramel/caramel-2
+      test: voxcpm::voxcpm::driver::caramel_2::stream
+      date: "2026-12-23"
+    WgpuVulkan f32:
+      used: 0.3353
+      bound: 2.0e-6
+      measured: 6.706e-7
+      row: cloudy/caramel/caramel-2
+      test: voxcpm::voxcpm::driver::caramel_2::stream
+      date: "2026-12-23"
   time table:
     WgpuVulkan f32:
       used: 0.4563

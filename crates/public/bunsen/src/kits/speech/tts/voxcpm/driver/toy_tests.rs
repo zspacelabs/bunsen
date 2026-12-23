@@ -20,6 +20,9 @@ use crate::{
         speech::tts::{
             TtsStop,
             driver::{
+                TtsChunkPolicy,
+                TtsDriver,
+                TtsDriverConfig,
                 TtsEngine,
                 TtsRequest,
                 TtsSamplingOverrides,
@@ -27,7 +30,7 @@ use crate::{
                 TtsVoiceChoice,
                 testing::{
                     AudioMatcher,
-                    assert_stream_is_synthesis,
+                    stream_synthesis_gap,
                 },
             },
             voxcpm::{
@@ -353,14 +356,120 @@ fn test_instruction_and_tags() {
     assert_ne!(toned.samples, tagged.samples, "the instruction is read");
 }
 
-/// The default stream is the synthesis: the take generated whole, then
-/// rendered.
+/// The most a streamed sample may stray from the synthesis' on the toy:
+/// about twice the largest gap measured, `3.66e-6` on wgpu f32 (`2.62e-6` on
+/// the CPU), over every case of [`test_stream_is_the_synthesis`]. The
+/// vocoder's stream is its whole decode to rounding, as caramel.py's own is
+/// (within `1.9e-6` on the toy's take B).
+const STREAM_ABS: f32 = 8e-6;
+
+/// The chunk policies the toy streams under: the driver's default (1, 2, 4,
+/// …), a patch a decode, the release's ([`CARAMEL_STREAM_CHUNKS`], 2 a
+/// decode), and 2 then 3.
+fn chunk_policies() -> [TtsChunkPolicy; 4] {
+    [
+        TtsChunkPolicy::new(),
+        TtsChunkPolicy::new().with_max(1),
+        CARAMEL_STREAM_CHUNKS,
+        TtsChunkPolicy::new().with_first(2).with_max(3),
+    ]
+}
+
+/// The stream is the synthesis: the same takes, and their samples within
+/// [`STREAM_ABS`], under every policy of [`chunk_policies`]. The driver
+/// splits at 16 characters: three seeded takes and the gaps between them
+/// (one ended by its stop, two by their caps); two unseeded takes; and four
+/// takes each capped at 3 patches by `max_seconds` (so a 2-patch policy's
+/// last decode is a single patch).
 #[test]
 #[serial]
 fn test_stream_is_the_synthesis() {
     let (_device, _memory) = guarded_performance_device();
-    let driver = voxcpm_driver(engine(VoxCpmEngineConfig::new())).unwrap();
-    assert_stream_is_synthesis(&driver, &TtsRequest::new("hello world.").with_seed(1), 0.0);
+    let driver = TtsDriver::try_new(
+        engine(VoxCpmEngineConfig::new()),
+        TtsDriverConfig::new().with_max_take_chars(16),
+    )
+    .unwrap();
+    let requests = [
+        TtsRequest::new("hello world. this is a toy test.").with_seed(1),
+        TtsRequest::new("hello <p:500> world."),
+        TtsRequest::new("Hello, this is a toy test of the voice.")
+            .with_seed(3)
+            .with_max_seconds(0.2),
+    ];
+    let mut worst = 0.0f32;
+    for (request, takes) in requests.iter().zip([3, 2, 4]) {
+        let whole = driver.synthesize(request).unwrap();
+        assert_eq!(whole.takes.len(), takes, "{:?}", request.text);
+        for chunks in chunk_policies() {
+            let gap = stream_synthesis_gap(&driver, request, chunks, &whole);
+            eprintln!(
+                "{:?} {chunks:?}: {:?}, gap {gap:.3e}",
+                request.text, whole.takes
+            );
+            worst = worst.max(gap);
+        }
+    }
+    eprintln!("worst gap {worst:.3e}");
+    let capped = driver.synthesize(&requests[2]).unwrap();
+    assert!(
+        capped
+            .takes
+            .iter()
+            .all(|t| (t.frames, t.stop) == (3, TtsStop::Budget))
+    );
+    assert!(worst <= STREAM_ABS, "streamed against whole: {worst:.3e}");
+}
+
+/// The take's stream, step by step: a patch a step, every step but the last
+/// with no end; under the release's chunks, 2 patches' samples at every
+/// second step and the rest at the last; under the default chunks, the
+/// first patch's samples at the first step. The take is `generate`'s.
+#[test]
+#[serial]
+fn test_stream_steps() {
+    let (_device, _memory) = guarded_performance_device();
+    let engine = engine(VoxCpmEngineConfig::new());
+    let voice = VoxCpmSpeaker::Stock("caramel-2-female".into());
+    let none = TtsSamplingOverrides::default();
+    let request = take("hello world.", &voice, None, Some(1), &none);
+    let row = engine.generate(&request).unwrap();
+    let info = engine.take_info(&row);
+    let patches = info.frames;
+    assert!(patches >= 4, "{info:?}");
+
+    let mut stream = engine
+        .start_stream(&request, CARAMEL_STREAM_CHUNKS)
+        .unwrap();
+    let mut decoded = 0;
+    for step in 1..=patches {
+        let out = stream.step().unwrap();
+        let expected = if step == patches {
+            patches - decoded
+        } else if step % 2 == 0 {
+            2
+        } else {
+            0
+        };
+        decoded += expected;
+        assert_eq!(
+            out.samples.len(),
+            expected * SAMPLES_PER_PATCH,
+            "step {step} of {patches}"
+        );
+        assert_eq!(
+            out.end.as_ref(),
+            (step == patches).then_some(&info),
+            "step {step}"
+        );
+    }
+
+    let mut stream = engine
+        .start_stream(&request, TtsChunkPolicy::new())
+        .unwrap();
+    let first = stream.step().unwrap();
+    assert_eq!(first.samples.len(), SAMPLES_PER_PATCH);
+    assert_eq!(first.end, None);
 }
 
 /// Refused: each sampling override, a described voice, a voice or a

@@ -1,7 +1,8 @@
 //! bunsen's Caramel-2 held in bf16 on CUDA against caramel.py's own bf16 run
 //! (the release's compute dtype): the prefill, the components on the
 //! reference's inputs, and both takes teacher-forced and free-running; and
-//! the TTS driver's round trip through Whisper (`driver`).
+//! the TTS driver's round trip through Whisper and its stream twin
+//! (`driver`).
 //!
 //! The device is CUDA's, its default float f32; the model loads in bf16 (its
 //! stored dtype) under [`LoadPolicy::performance`], the vocoder in f32 (its
@@ -34,7 +35,9 @@ use burn::{
 use tts_model_validation::voxcpm::voxcpm::{
     driver::{
         check_round_trip,
+        check_stream,
         round_trip,
+        stream_gaps,
     },
     fixtures::{
         FixtureFile,
@@ -211,6 +214,14 @@ mod driver {
             let device = Device::cuda(0);
             let takes = super::super::round_trip(construct(&device), &device);
             check_round_trip(&takes, &device);
+        }
+
+        /// The stream twin, the model in bf16: each case streamed is the
+        /// synthesis, within the stream's bound.
+        #[test]
+        fn stream() {
+            let device = Device::cuda(0);
+            check_stream(&stream_gaps(construct(&device)), &device);
         }
     }
 }
