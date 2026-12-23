@@ -47,6 +47,7 @@ use bunsen::{
             },
             tts::{
                 qwen3_tts::pretrained::default_qwen3_tts_factory,
+                voxcpm::pretrained::default_caramel_factory,
                 zonos3::pretrained::default_zonos3_factory,
             },
         },
@@ -331,8 +332,17 @@ fn time_row(
             cache,
             device,
         ),
+        "voxcpm" => time_built(
+            family,
+            model,
+            &default_caramel_factory(),
+            |c| c,
+            args,
+            cache,
+            device,
+        ),
         other => Err(format!(
-            "{other} has no timing adapter yet (qwen3, qwen3_5, gemma, nanochat, whisper, voxtral, zonos3 and qwen3_tts do)"
+            "{other} has no timing adapter yet (qwen3, qwen3_5, gemma, nanochat, whisper, voxtral, zonos3, qwen3_tts and voxcpm do)"
         )),
     }
 }

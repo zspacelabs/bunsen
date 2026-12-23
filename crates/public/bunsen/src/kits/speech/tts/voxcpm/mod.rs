@@ -32,6 +32,11 @@
 //!   past a minimum, the take by its rows or its cap.
 //! - A stored voice, [`VoxCpmVoice`]: the language models' key/value prefixes
 //!   over a reference recording, and its reference latent.
+//! - [`VoxCpmTimedState`]: the construct as a
+//!   [`TimedDecode`](crate::kits::support::timing::TimedDecode), for a
+//!   throughput harness: the prompt prefilled over a stock voice, then a patch
+//!   per step (the flow solve, the stop rule, the local encoder and the
+//!   language models' step).
 //! - [`VoxCpmConstruct`]: a loaded model, its acoustic model and vocoder with
 //!   their configs, the prompt layout, the release's take settings, the voices
 //!   and the tokenizer's file.
@@ -82,11 +87,13 @@ pub mod interop;
 mod construct;
 mod prompt;
 mod take;
+mod timed_decode;
 mod voices;
 
 pub use construct::*;
 pub use prompt::*;
 pub use take::*;
+pub use timed_decode::*;
 pub use voices::*;
 
 #[cfg(all(feature = "store", feature = "cache"))]
