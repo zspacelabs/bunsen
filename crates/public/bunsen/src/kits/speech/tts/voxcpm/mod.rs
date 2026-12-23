@@ -32,6 +32,12 @@
 //!   past a minimum, the take by its rows or its cap.
 //! - A stored voice, [`VoxCpmVoice`]: the language models' key/value prefixes
 //!   over a reference recording, and its reference latent.
+//! - [`VoxCpmConstruct`]: a loaded model, its acoustic model and vocoder with
+//!   their configs, the prompt layout, the release's take settings, the voices
+//!   and the tokenizer's file.
+//! - [`pretrained`] (features `store` and `cache`): the named checkpoint,
+//!   `cloudy/caramel/caramel-2`, and the factory that loads it into a
+//!   construct, one loader per upstream layout (`caramel`).
 //! - [`interop`]: its checkpoints' ecosystems. [`interop::caramel`] reads
 //!   Caramel-2's release: its `config.json`, its model's and vocoder's names
 //!   and layouts, its voices.
@@ -47,13 +53,18 @@
 pub mod blocks;
 pub mod interop;
 
+mod construct;
 mod prompt;
 mod take;
 mod voices;
 
+pub use construct::*;
 pub use prompt::*;
 pub use take::*;
 pub use voices::*;
+
+#[cfg(all(feature = "store", feature = "cache"))]
+pub mod pretrained;
 
 #[cfg(all(feature = "testing", feature = "store"))]
 pub mod testing;

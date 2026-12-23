@@ -1,0 +1,32 @@
+# What the voxcpm kit's loaders read, one contract per upstream layout: Caramel-2's release, as
+# caramel.py reads it.
+caramel-tts:
+  $kind: contract
+  $description: >-
+    A Caramel text-to-speech model as Caramel-2's release lays it out: the acoustic model, the
+    vocoder and the stock voices each in a safetensors file, their geometry from Caramel's own
+    `config.json`.
+  $resources:
+    checkpoint:
+      $format: [safetensors]
+      $description: >-
+        The acoustic model under `VoxCPM`'s names: the language models at the root, the local
+        encoder under `feat_encoder.` and the local diffusion transformer under
+        `feat_decoder.estimator.`.
+    config:
+      $format: [json]
+      $description: >-
+        `config.json`, in Caramel's own schema: the `backbone`, `encoder` and `flow` sections,
+        the patch, the quantization and the vocoder's rates.
+    tokenizer:
+      $format: [tokenizer.json]
+      $description: "The text tokenizer."
+    vocoder:
+      $format: [safetensors]
+      $description: >-
+        The vocoder, under caramel.py's short names in MLX's layouts; its width from `in1.w`.
+    voices:
+      $format: [safetensors]
+      $description: >-
+        The stock voices: each one's language models' key/value prefixes (`bk`, `bv`, `rk`,
+        `rv`) and its reference latent (`vec`).

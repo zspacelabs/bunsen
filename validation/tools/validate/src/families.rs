@@ -140,6 +140,10 @@ use bunsen::{
                     Qwen3TtsConstruct,
                     pretrained::Qwen3TtsConstructConfig,
                 },
+                voxcpm::{
+                    VoxCpmConstruct,
+                    pretrained::CaramelConstructConfig,
+                },
                 zonos3::{
                     Zonos3Construct,
                     pretrained::Zonos3ConstructConfig,
@@ -226,6 +230,7 @@ own_group! {
     SileroConstruct => "silero_vad",
     Qwen3TtsConstruct => "qwen3_tts",
     Zonos3Construct => "zonos3",
+    VoxCpmConstruct => "voxcpm",
 }
 
 /// A kit, by its name ([`ConstructInit::KIT`]), and its group.
@@ -286,6 +291,7 @@ pub const KIT_GROUPS: &[KitGroup] = &[
     kit_group::<SileroConstructConfig>(),
     kit_group::<Qwen3TtsConstructConfig>(),
     kit_group::<Zonos3ConstructConfig>(),
+    kit_group::<CaramelConstructConfig>(),
 ];
 
 /// The group of kit `kit`, by [`KIT_GROUPS`].

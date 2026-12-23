@@ -1,6 +1,6 @@
 //! # Speech models
 //!
-//! Seven kits that work on audio, grouped by the task each does. Each task
+//! Nine kits that work on audio, grouped by the task each does. Each task
 //! module holds its kits and the parts of the task that do not depend on the
 //! model:
 //!
@@ -26,7 +26,15 @@
 //!   - [`silero_vad`](vad::silero_vad): the Silero voice-activity detector. A
 //!     small recurrent model that gives, per chunk of audio, the probability
 //!     that it holds speech.
-//! - [`tts`]: text to speech; the kit:
+//! - [`tts`]: text to speech. [`tts::driver`] is the model-generic TTS driver;
+//!   the kits:
+//!   - [`qwen3_tts`](tts::qwen3_tts): Qwen's Qwen3-TTS: a talker over the first
+//!     of sixteen audio codebooks, a code predictor for the rest, and the codec
+//!     that decodes them.
+//!   - [`voxcpm`](tts::voxcpm): `OpenBMB`'s `VoxCPM` line (Cloudy's Caramel-2):
+//!     a language model over patches of continuous audio latents, each patch
+//!     solved from noise by a flow-matching diffusion transformer, and the
+//!     vocoder that decodes them.
 //!   - [`zonos3`](tts::zonos3): Zyphra's ZONOS3-Mini: a language model over
 //!     rows of audio codec codes and text, without a residual stream, and the
 //!     codec that decodes its codes.
