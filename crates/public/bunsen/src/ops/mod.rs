@@ -175,6 +175,11 @@
 //!   ([`signal::perceptive_audio`]), Kaldi filterbanks, resamplers, and quiet
 //!   cuts for long audio, with per-stream contexts.
 //!
+//! ### Flow matching
+//! - [`flow`]: an Euler solve of a flow-matching ODE from given noise, its time
+//!   schedule and classifier-free guidance (CFG-Zero* among them) as policy,
+//!   and the velocity behind a seam.
+//!
 //! ### Images
 //! - [`images`]: the tensor half of image preprocessing (center crops, with
 //!   padding where an image is smaller, at torchvision's offsets, and
@@ -193,6 +198,7 @@ pub mod clamp;
 pub mod conv;
 pub mod drop;
 pub mod embedding;
+pub mod flow;
 pub mod images;
 pub mod math;
 pub mod noise;
