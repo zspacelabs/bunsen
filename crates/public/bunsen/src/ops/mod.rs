@@ -175,7 +175,8 @@
 //! - [`signal`]: the sliding-window STFT and its inverse, the coefficient
 //!   kernels (windows, sinc, mel), waveform-to-log-mel conversion
 //!   ([`signal::perceptive_audio`]), Kaldi filterbanks, resamplers, IIR filters
-//!   ([`signal::iir`]), and quiet cuts for long audio, with per-stream
+//!   ([`signal::iir`]), loudness metering and normalization
+//!   ([`signal::loudness`]), and quiet cuts for long audio, with per-stream
 //!   contexts.
 //!
 //! ### Flow matching
