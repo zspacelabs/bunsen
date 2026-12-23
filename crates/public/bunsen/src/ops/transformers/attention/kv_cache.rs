@@ -819,8 +819,14 @@ impl KVCache {
         self.pos = other.pos;
     }
 
-    /// `layer`'s `(k, v)` history, its first [`pos`](Self::pos) positions.
-    fn history(
+    /// `layer`'s `(k, v)` history, each `[B, H_kv, T, D]`: its first
+    /// [`pos`](Self::pos) positions, or, for a layer with a sliding window,
+    /// the positions it retains.
+    ///
+    /// # Panics
+    /// If the cache holds nothing yet (no step has written it), or `layer` is
+    /// past its layers.
+    pub fn history(
         &self,
         layer: usize,
     ) -> (Tensor<4>, Tensor<4>) {

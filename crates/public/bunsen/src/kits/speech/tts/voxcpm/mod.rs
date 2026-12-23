@@ -7,6 +7,11 @@
 //! checkpoint.
 //!
 //! - [`blocks`]: the Modules it is built from, each with its config.
+//!   - The language models, [`VoxCpmBackbone`](blocks::VoxCpmBackbone): a base
+//!     model over the text and each patch, its output quantized at patches, and
+//!     a residual model over the base model's output; their last hidden states
+//!     condition the next patch and the stop head. A decode starts over a
+//!     voice's stored key/value prefixes.
 //!   - The local encoder, [`VoxCpmLocalEncoder`](blocks::VoxCpmLocalEncoder)
 //!     (`LocEnc`): each patch of latents to one row for the language model, the
 //!     output of a bidirectional stack at a learned token put before the patch.
@@ -18,6 +23,8 @@
 //!     guidance, through [`VoxCpmLocalDitField`](blocks::VoxCpmLocalDitField).
 //! - [`interop`]: its checkpoints' ecosystems. [`interop::caramel`] maps
 //!   Caramel-2's `model.safetensors` names onto the blocks'.
+//! - `testing` (feature `testing`): the toy Caramel-2 the kit's tests run
+//!   against caramel.py, `VoxCpmToy`.
 //!
 //! ## Discussion
 //!
@@ -28,5 +35,10 @@
 pub mod blocks;
 pub mod interop;
 
+#[cfg(all(feature = "testing", feature = "store"))]
+pub mod testing;
+
+#[cfg(all(test, feature = "store"))]
+mod backbone_toy_tests;
 #[cfg(all(test, feature = "store"))]
 mod local_toy_tests;
