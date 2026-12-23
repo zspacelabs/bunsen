@@ -41,7 +41,7 @@ use crate::{
     burner::module::ToStructureConfig,
     errors::BunsenResult,
     ops::{
-        embedding::timestep_embedding,
+        embedding::TimestepEmbeddingConfig,
         transformers::attention::{
             KVCache,
             KVCacheConfig,
@@ -274,7 +274,7 @@ impl VoxtralTextModel {
 
     /// The condition every layer is told a delay of `delay_tokens` decoder
     /// positions by: its sinusoidal embedding
-    /// ([`timestep_embedding`](crate::ops::embedding::timestep_embedding)).
+    /// (the default [`TimestepEmbeddingConfig`] at [`VOXTRAL_TIME_THETA`]).
     ///
     /// # Returns
     /// `[1, 1, d_model]`.
@@ -283,13 +283,10 @@ impl VoxtralTextModel {
         delay_tokens: usize,
         device: &Device,
     ) -> Tensor<3> {
-        timestep_embedding(
-            delay_tokens as f32,
-            self.d_model(),
-            VOXTRAL_TIME_THETA,
-            device,
-        )
-        .reshape([1, 1, self.d_model()])
+        TimestepEmbeddingConfig::new(self.d_model())
+            .with_theta(f64::from(VOXTRAL_TIME_THETA))
+            .embed(delay_tokens as f32, device)
+            .reshape([1, 1, self.d_model()])
     }
 
     /// Runs the decoder over input embeddings at positions
