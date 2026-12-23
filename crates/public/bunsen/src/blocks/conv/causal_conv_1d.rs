@@ -2,6 +2,7 @@
 
 use alloc::{
     format,
+    string::ToString,
     vec::Vec,
 };
 
@@ -25,6 +26,7 @@ use crate::{
     errors::{
         BunsenResult,
         ConstraintError,
+        Rule,
     },
     ops::conv::{
         CausalConvStreamContext,
@@ -141,7 +143,8 @@ impl CausalConv1dMeta for CausalConv1dConfig {
 impl ModuleInit<CausalConv1d> for CausalConv1dConfig {
     /// # Errors
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a stride of 0
-    /// or over the receptive field.
+    /// or over the receptive field, or groups that do not divide both channel
+    /// counts.
     fn try_init(
         &self,
         device: &Device,
@@ -156,6 +159,21 @@ impl ModuleInit<CausalConv1d> for CausalConv1dConfig {
             .into());
         }
         let [c_in, c_out] = self.channels;
+        if self.groups == 0
+            || !c_in.is_multiple_of(self.groups)
+            || !c_out.is_multiple_of(self.groups)
+        {
+            return Err(ConstraintError::new(
+                "CausalConv1dConfig",
+                "groups",
+                Rule::Relation {
+                    lhs: ("the groups".into(), self.groups.to_string()),
+                    op: "divides",
+                    rhs: ("both channel counts".into(), format!("{c_in} and {c_out}")),
+                },
+            )
+            .into());
+        }
         Ok(CausalConv1d {
             conv: Conv1dConfig::new(c_in, c_out, self.kernel_size)
                 .with_stride(self.stride)
@@ -1002,6 +1020,23 @@ mod tests {
         let other = CausalConv1dConfig::new([1, 1], 3).init(&device);
         let mut ctx = other.new_stream_context();
         let _ = conv.forward_stream(Tensor::ones([1, 1, 2], &device), &mut ctx);
+    }
+
+    /// Groups of 0, or not dividing both channel counts, are refused.
+    #[test]
+    fn test_illegal_groups() {
+        let device = cpu_device();
+        for (channels, groups) in [([4, 4], 0), ([4, 6], 4), ([3, 6], 2)] {
+            ErrorMatcher::constraint()
+                .constraint_on("CausalConv1dConfig", "groups")
+                .assert_err(
+                    &ModuleInit::<CausalConv1d>::try_init(
+                        &CausalConv1dConfig::new(channels, 3).with_groups(groups),
+                        &device,
+                    )
+                    .map(|_| ()),
+                );
+        }
     }
 
     /// A stride of 0, or past what the kernel covers, is refused.

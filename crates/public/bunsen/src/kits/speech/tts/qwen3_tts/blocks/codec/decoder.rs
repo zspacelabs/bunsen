@@ -164,8 +164,10 @@ pub struct Qwen3TtsCodecTrace {
     /// Each upsampler's, `[B, L, T_i]`.
     pub upsample: Vec<Tensor<3>>,
 
-    /// The vocoder's input convolution's, each block's, the output
-    /// activation's and the output convolution's (before the clamp).
+    /// The vocoder's input's
+    /// ([`input_forward`](crate::blocks::signals::DacDecoder::input_forward)),
+    /// each block's, the output activation's and the output convolution's
+    /// (through its `tanh`, if any; before the clamp).
     pub vocoder: Vec<Tensor<3>>,
 }
 
@@ -280,7 +282,7 @@ impl Qwen3TtsCodecDecoder {
         }
         let vocoder = &self.decoder;
         let mut steps = Vec::with_capacity(vocoder.blocks.len() + 3);
-        let mut y = vocoder.input.forward(z);
+        let mut y = vocoder.input_forward(z);
         steps.push(y.clone());
         for block in &vocoder.blocks {
             y = block.forward(y);
@@ -289,6 +291,9 @@ impl Qwen3TtsCodecDecoder {
         y = vocoder.output_act.forward(y);
         steps.push(y.clone());
         y = vocoder.output.forward(y);
+        if vocoder.output_tanh {
+            y = y.tanh();
+        }
         steps.push(y.clone());
         let audio = match self.output_clamp {
             Some(c) => y.clamp(-c, c),

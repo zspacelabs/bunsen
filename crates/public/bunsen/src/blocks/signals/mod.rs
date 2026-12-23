@@ -14,12 +14,14 @@
 //!   sub-pixel convolution).
 //!
 //! And the waveform out of frames: [`DacDecoder`], a vocoder's decoder: a
-//! convolution into its width, blocks that each upsample by a factor through
-//! a causal transposed convolution and run residual units of `SnakeBeta` and
-//! dilated causal convolutions ([`DacDecoderBlock`], [`DacResidualUnit`]), and
-//! a convolution to one channel. It also runs as a stream, over chunks
-//! of latents through a [`DacDecoderStreamContext`], each chunk's samples
-//! final at once and, joined, the whole forward's.
+//! convolution into its width (or a separable one), blocks that each upsample
+//! by a factor through a causal transposed convolution and run residual units
+//! of Snake and dilated causal convolutions ([`DacDecoderBlock`],
+//! [`DacResidualUnit`]), and a convolution to one channel; its activation, the
+//! residual units' groups, an affine per block ([`DacChannelAffine`]) and an
+//! output `tanh` are options. It also runs as a stream, over chunks of latents
+//! through a [`DacDecoderStreamContext`], each chunk's samples final at once
+//! and, joined, the whole forward's.
 //!
 //! And [`EncoderSubsampling`], an encoder's front end chosen by config, over
 //! the two downsamplings: what a
@@ -32,7 +34,8 @@
 //! - [`DwStridingSubsampling`] is the `FastConformer`'s subsampling.
 //! - [`SubpixelUpsample1d`] is the sub-pixel convolution of Shi et al. (2016).
 //! - [`DacDecoder`] is the decoder of DAC (Descript Audio Codec, Kumar et al.
-//!   2023), and Qwen3-TTS's codec vocoder.
+//!   2023), and Qwen3-TTS's codec vocoder; with its options, `VoxCPM`'s vocoder
+//!   (Caramel-2's).
 //! - `Nemotron-3-Diarization` stacks 10 ms mel frames into 80 ms encoder frames
 //!   and upsamples them back to 10 ms before its classifier.
 

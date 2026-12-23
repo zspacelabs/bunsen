@@ -218,7 +218,7 @@
 //! - The Llama and Whisper layer names are in
 //!   `kits::support::transformers::interop`, and `PyTorch`'s
 //!   `nn.TransformerEncoderLayer`'s in `kits::support::torch::interop`.
-//! - `DacDecoder` is DAC's decoder.
+//! - `DacDecoder` is DAC's decoder; with its options, `VoxCPM`'s vocoder.
 //! - The Conformer encoder, with its depthwise-striding subsampling
 //!   (`DwStridingSubsampling`), is the `FastConformer`'s; `PatchEmbed` is the
 //!   Swin Transformer V2 patch embedding; and `SplitResidualVectorQuantizer` is
