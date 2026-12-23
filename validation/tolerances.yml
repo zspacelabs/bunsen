@@ -39,6 +39,117 @@
       row: qwen/qwen3-asr-0.6b
       test: qwen3_asr::qwen3_asr::staged::qwen3_asr_0_6b::text_matches_onnxruntime
       date: "2026-12-21"
+"asr::voxtral::voxtral":
+  audio and logits:
+    Cuda f32:
+      used: 0.7617
+      relative: 0.01
+      absolute: 0.002
+      max_abs: 0.1994
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: voxtral::voxtral::cross::voxtral_mini_4b_realtime_2602::matches_onnxruntime
+      date: "2026-12-23"
+    WgpuVulkan f32:
+      used: 0.2866
+      relative: 0.01
+      absolute: 0.002
+      max_abs: 0.06687
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: voxtral::voxtral::cross::voxtral_mini_4b_realtime_2602::matches_onnxruntime
+      date: "2026-12-23"
+  embedding rows:
+    Cuda f32:
+      used: 0.0
+      relative: 1.0e-6
+      absolute: 1.0e-6
+      max_abs: 0.0
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: voxtral::voxtral::cross::voxtral_mini_4b_realtime_2602::matches_onnxruntime
+      date: "2026-12-23"
+    WgpuVulkan f32:
+      used: 0.0
+      relative: 1.0e-6
+      absolute: 1.0e-6
+      max_abs: 0.0
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: voxtral::voxtral::cross::voxtral_mini_4b_realtime_2602::matches_onnxruntime
+      date: "2026-12-23"
+  encoder states:
+    Cuda f32:
+      used: 0.7835
+      relative: 0.001
+      absolute: 0.001
+      max_abs: 0.001042
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: >-
+        voxtral::voxtral::speech::voxtral_mini_4b_realtime_2602::features_and_audio_match_transformers
+      date: "2026-12-23"
+    WgpuVulkan f32:
+      used: 0.8123
+      relative: 0.001
+      absolute: 0.001
+      max_abs: 0.001041
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: >-
+        voxtral::voxtral::speech::voxtral_mini_4b_realtime_2602::features_and_audio_match_transformers
+      date: "2026-12-23"
+  onnx deep cache:
+    Cuda f32:
+      used: 0.7381
+      relative: 0.05
+      absolute: 0.005
+      max_abs: 0.009262
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: >-
+        voxtral::voxtral::reference_tests::voxtral_mini_4b_realtime_2602::decoder_matches_onnxruntime
+      date: "2026-12-23"
+    WgpuVulkan f32:
+      used: 0.02638
+      relative: 0.01
+      absolute: 0.001
+      max_abs: 0.00003821
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: >-
+        voxtral::voxtral::reference_tests::voxtral_mini_4b_realtime_2602::decoder_matches_onnxruntime
+      date: "2026-12-23"
+  onnx first cache:
+    Cuda f32:
+      used: 0.7615
+      relative: 0.002
+      absolute: 0.0002
+      max_abs: 0.0003555
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: >-
+        voxtral::voxtral::reference_tests::voxtral_mini_4b_realtime_2602::decoder_matches_onnxruntime
+      date: "2026-12-23"
+    WgpuVulkan f32:
+      used: 0.005858
+      relative: 0.001
+      absolute: 0.0001
+      max_abs: 2.444e-6
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: >-
+        voxtral::voxtral::reference_tests::voxtral_mini_4b_realtime_2602::decoder_matches_onnxruntime
+      date: "2026-12-23"
+  onnx padding cache:
+    Cuda f32:
+      used: 0.003964
+      relative: 0.0001
+      absolute: 0.0001
+      max_abs: 5.066e-7
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: >-
+        voxtral::voxtral::reference_tests::voxtral_mini_4b_realtime_2602::encoder_matches_onnxruntime
+      date: "2026-12-23"
+    WgpuVulkan f32:
+      used: 0.003964
+      relative: 0.0001
+      absolute: 0.0001
+      max_abs: 5.066e-7
+      row: mistralai/voxtral-mini-4b-realtime-2602
+      test: >-
+        voxtral::voxtral::reference_tests::voxtral_mini_4b_realtime_2602::encoder_matches_onnxruntime
+      date: "2026-12-23"
 "classification::conv_net::regnet":
   timm conv net:
     WgpuVulkan f32:

@@ -3247,7 +3247,7 @@ what the families share into common parts. **Upstream**: hand the stable parts t
 
 **[bunsen](https://crates.io/crates/bunsen)** is where that work lives: a "batteries included"
 standard library for the frontier of burn. It has the blocks models are built from, a kit per
-model family, a pinned catalog of 87 pretrained checkpoints that load by name, and the drivers
+model family, a pinned catalog of pretrained checkpoints that load by name, and the drivers
 that run them: streaming speech recognition, chat, text to speech, typed decisions.
 
 **[bunsen-tool](https://crates.io/crates/bunsen-tool)** is the loot you can carry out today:
@@ -3352,7 +3352,11 @@ solution.
     <td></td>
   </tr>
   <tr>
-    <td colspan="5">pretrained public model catalog: 87 models</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td>Caramel-2</td>
+    <td></td>
   </tr>
   <tr>
     <th colspan="5" align="left">Consolidation</th>

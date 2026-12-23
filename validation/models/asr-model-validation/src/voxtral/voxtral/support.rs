@@ -1,6 +1,7 @@
 pub(crate) use bunsen::support::testing::{
     NamedTolerance,
     TensorRecord,
+    TestBackend,
 };
 pub(crate) use burn::prelude::*;
 pub(crate) use serde::Deserialize;
@@ -239,13 +240,17 @@ pub const ONNX_PADDING_CACHE: NamedTolerance =
     NamedTolerance::new("onnx padding cache", 1e-4, 1e-4);
 
 /// The tolerance of the generated decoder's first layer's cache, against
-/// onnxruntime's run of the published graph: relative `1e-3`, absolute `1e-4`.
-pub const ONNX_FIRST_CACHE: NamedTolerance = NamedTolerance::new("onnx first cache", 1e-3, 1e-4);
+/// onnxruntime's run of the published graph: relative `1e-3`, absolute `1e-4`;
+/// on CUDA, whose f32 matmuls run in TF32, relative `2e-3`, absolute `2e-4`.
+pub const ONNX_FIRST_CACHE: NamedTolerance =
+    NamedTolerance::new("onnx first cache", 1e-3, 1e-4).on_backend(TestBackend::Cuda, 2e-3, 2e-4);
 
 /// The tolerance of a deep layer's cache, against onnxruntime's run of the
 /// published graph: the error of every layer below it: relative `1e-2`,
-/// absolute `1e-3`.
-pub const ONNX_DEEP_CACHE: NamedTolerance = NamedTolerance::new("onnx deep cache", 1e-2, 1e-3);
+/// absolute `1e-3`; on CUDA, whose f32 matmuls run in TF32, relative `5e-2`,
+/// absolute `5e-3`.
+pub const ONNX_DEEP_CACHE: NamedTolerance =
+    NamedTolerance::new("onnx deep cache", 1e-2, 1e-3).on_backend(TestBackend::Cuda, 5e-2, 5e-3);
 
 pub use validation_support::weights_cache;
 

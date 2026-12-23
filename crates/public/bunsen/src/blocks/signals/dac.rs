@@ -1153,7 +1153,7 @@ mod tests {
         assert_eq!(unit.conv1.conv.weight.dims(), [2, 2, 7]);
     }
 
-    /// `[dac_opt_snake]`: the config's activation is every activation's,
+    /// The config's activation is every activation's,
     /// each over its own channels; its own channels are ignored.
     #[test]
     #[serial]
@@ -1181,7 +1181,7 @@ mod tests {
         assert!(!paths(&decoder).iter().any(|p| p.ends_with(".beta")));
     }
 
-    /// `[dac_opt_depthwise_residual]`: a unit's groups reach its dilated
+    /// A unit's groups reach its dilated
     /// convolution alone, and groups that do not divide its channels are
     /// refused.
     #[test]
@@ -1205,7 +1205,7 @@ mod tests {
             );
     }
 
-    /// `[dac_opt_separable_input]`: the input convolution maps the latents
+    /// The input convolution maps the latents
     /// onto themselves in its groups, the pointwise one into the width, and
     /// [`input_forward`](DacDecoder::input_forward) runs both; without the
     /// pointwise convolution it is the input convolution alone.
@@ -1246,7 +1246,7 @@ mod tests {
             );
     }
 
-    /// `[dac_opt_block_affine]`: a block's affine starts at the identity, and
+    /// A block's affine starts at the identity, and
     /// scales and shifts each input channel before the activation.
     #[test]
     #[serial]
@@ -1275,7 +1275,7 @@ mod tests {
         );
     }
 
-    /// `[dac_opt_tanh]`: the output is the plain decoder's, through `tanh`.
+    /// The output is the plain decoder's, through `tanh`.
     #[test]
     #[serial]
     fn test_output_tanh() {

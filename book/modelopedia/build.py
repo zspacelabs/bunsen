@@ -82,7 +82,7 @@ PARTS = [
     ("III · Language families", [lng(s) for s in ("f-llama", "f-mllama", "f-nanochat", "f-qwen3", "f-gemma", "f-qwen35", "f-olmicro",
                                               "f-olmoe", "f-modernbert", "f-laya")]),
     ("IV · Speech", [lng("sp-algebra")] + [lng(s) for s in LMETA if s.startswith("s-")]),
-    ("IV · Speech families", [lng(s) for s in ("f-whisper", "f-qwen3asr", "f-voxtral", "f-parakeet", "f-qwen3tts", "f-zonos3")]),
+    ("IV · Speech families", [lng(s) for s in ("f-whisper", "f-qwen3asr", "f-voxtral", "f-parakeet", "f-qwen3tts", "f-zonos3", "f-voxcpm")]),
     ("V · Dense prediction", [
         ("dense-algebra", "The Dense-Prediction Algebra", "Orientation",
          "An image to maps: a backbone's taps, a pyramid fusion and heads, returning named sets of raw maps.", "dense"),

@@ -68,6 +68,14 @@ impl<const D: usize> FlowVelocity<D> {
 ///   `u` first scaled by its optimized scale per batch row, `s = <c, u> / (<u,
 ///   u> + 1e-8)` over the row; and the first steps of a solve are zeroed (no
 ///   velocity; the sample stays at the noise).
+///
+/// ## Discussion
+///
+/// CFG-Zero* is [Fan et al. 2025][ref:fan2025cfgzero]'s;
+/// [`CFG_ZERO_STAR`](Self::CFG_ZERO_STAR)'s zero-init fraction is `VoxCPM`'s
+/// `UnifiedCFM`'s.
+///
+/// [ref:fan2025cfgzero]: https://arxiv.org/abs/2503.18886
 #[derive(Config, Copy, Debug, PartialEq)]
 pub enum FlowGuidance {
     /// No guidance: the conditional velocity.
@@ -87,7 +95,7 @@ pub enum FlowGuidance {
 }
 
 impl FlowGuidance {
-    /// CFG-Zero* at the zero-init fraction of its reference, 0.04.
+    /// CFG-Zero* at a zero-init fraction of 0.04.
     pub const CFG_ZERO_STAR: Self = Self::CfgZeroStar {
         zero_init_fraction: 0.04,
     };

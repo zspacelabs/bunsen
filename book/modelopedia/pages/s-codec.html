@@ -47,7 +47,12 @@ parameter-free reshape that halves the width and doubles the rate. The windows s
 convolution (×8, ×5, ×4, ×3) and three dilated residual units, halving the width each time from 1536 to 96 channels,
 then one convolution to a single sample stream. Its activations are <b>Snake</b>, <span class="math">x +
 sin²(αx)/β</span>, with learned α and β per channel{{cite:ziyin2020}}: a monotone function with a learned periodic
-ripple, which helps a network produce periodic signals, as BigVGAN showed for vocoders{{cite:lee2023bigvgan}}.</p>
+ripple, which helps a network produce periodic signals, as BigVGAN showed for vocoders{{cite:lee2023bigvgan}}.
+<a href="f-voxcpm.html">Caramel-2</a>'s vocoder, the decoder of VoxCPM's audio VAE, is the same decoder with options:
+a separable input (a depthwise convolution over its 64 latent channels, then a pointwise one into 2048), an affine
+per channel before each block, depthwise dilated convolutions in the residual units, plain Snake
+(<span class="math">x + sin²(αx)/α</span>), and a <code>tanh</code> on the output; six blocks
+(×8, ×6, ×5, ×2, ×2, ×2) take 25 latents a second to 48 kHz.</p>
 <figure class="fig">{{fig:snake}}
 <figcaption><b>Snake.</b> The ripple's frequency is learned per channel.</figcaption></figure>
 <p><b>ISTFT heads</b> (ZONOS3) don't generate samples at all. After eight ConvNeXt blocks at 240 Hz, each frame

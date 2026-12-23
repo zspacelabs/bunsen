@@ -75,8 +75,11 @@
 //! ([`GuidanceWeightSchedule::NAMED`]; `cosine125_180` by default, 16 steps,
 //! 7 when streaming), and combines in f32
 //! ([`Widening::F32`](crate::burner::tensor::Widening::F32)). Sway sampling
-//! is F5-TTS's; CFG-Zero* is from "CFG-Zero*: Improved Classifier-Free
-//! Guidance for Flow Matching Models" (Fan et al., 2025).
+//! is F5-TTS's ([Chen et al. 2024][ref:chen2024f5tts]); CFG-Zero* is
+//! [Fan et al. 2025][ref:fan2025cfgzero]'s.
+//!
+//! [ref:chen2024f5tts]: https://arxiv.org/abs/2410.06885
+//! [ref:fan2025cfgzero]: https://arxiv.org/abs/2503.18886
 
 mod euler;
 mod guidance;

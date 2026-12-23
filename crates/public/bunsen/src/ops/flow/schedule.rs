@@ -14,6 +14,12 @@ use num_traits::Float;
 
 /// The times an Euler flow solve visits: `steps + 1` times from 1 (the noise)
 /// down to 0 (the sample), from `steps` equal intervals, optionally warped.
+///
+/// ## Discussion
+///
+/// Sway sampling is F5-TTS's ([Chen et al. 2024][ref:chen2024f5tts]).
+///
+/// [ref:chen2024f5tts]: https://arxiv.org/abs/2410.06885
 #[derive(Config, Copy, Debug, PartialEq)]
 pub enum FlowTimeSchedule {
     /// Equal intervals: `t_i = (steps - i) / steps`.

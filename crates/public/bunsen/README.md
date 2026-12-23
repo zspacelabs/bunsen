@@ -3320,7 +3320,11 @@ solution.
     <td></td>
   </tr>
   <tr>
-    <td colspan="5">pretrained public model catalog: 87 models</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td>Caramel-2</td>
+    <td></td>
   </tr>
   <tr>
     <th colspan="5" align="left">Consolidation</th>

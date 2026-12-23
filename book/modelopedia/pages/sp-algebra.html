@@ -1,7 +1,7 @@
 <div class="prose">
 <p>bunsen's speech kits are language models with a signal path attached at one end. A recognizer (Whisper,
 Qwen3-ASR, Voxtral Realtime, Parakeet) puts an <b>audio encoder</b> in front of a decoder; a synthesizer (Qwen3-TTS,
-ZONOS3) puts a <b>codec</b> after one. Between the signal and the decoder sits a <b>bridge</b>, and that is where the
+ZONOS3, Caramel-2) puts a <b>codec</b> or a vocoder after one. Between the signal and the decoder sits a <b>bridge</b>, and that is where the
 recognizers differ most. Inside, the decoders are the ones Part III describes: Qwen3-ASR's text
 model and Qwen3-TTS's talker are Qwen3, built by the <code>attention_lm</code> kit's contract, Voxtral's is a Mistral decoder built from the same block, and
 ZONOS3's is a gated-DeltaNet hybrid like Qwen3.5's.</p>
@@ -15,7 +15,8 @@ them. A synthesizer has a decoder write codec codes, which a codec decoder turns
 <p>Both directions need audio turned into a short sequence of vectors: a transformer cannot attend over 16 000
 samples a second. Recognizers compute a log-mel spectrogram and subsample it with strided convolutions. Synthesizers
 use a <a href="s-codec.html">neural codec</a>, trained separately, whose quantized latents are the tokens the
-decoder writes. Either way the decoder runs at a frame rate between 12.5 and 50 Hz.</p>
+decoder writes; <a href="f-voxcpm.html">VoxCPM</a> writes continuous latents instead, four to a step, each patch
+solved by flow matching. Either way the decoder runs at a frame rate between 6.25 and 50 Hz.</p>
 <figure class="fig">{{fig:frame_rates}}
 <figcaption><b>The grids.</b> Each kit's working frame rate, on 0.4 s of audio. An 80 ms frame (12.5 Hz) is about
 the length of a short syllable.</figcaption></figure>

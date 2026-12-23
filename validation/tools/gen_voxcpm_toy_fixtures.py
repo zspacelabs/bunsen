@@ -48,7 +48,7 @@ The self-checks, run before anything is written (their gaps in `toy.io`'s metada
 Outputs, under `crates/public/bunsen/testdata/voxcpm/` (the safetensors files' metadata: the
 pins, `generator`, `compute` `f32-shim`, `device` `cpu`, `seed`; JSON where structured):
 
-The kit's files, in the release's layouts (`[c2tts_interop]` reads them):
+The kit's files, in the release's layouts (its `interop::caramel` reads them):
 
 `toy.config.json`
     The toy's `config.json`, in Caramel's own schema (the release's keys, in its order).
@@ -75,18 +75,17 @@ The kit's files, in the release's layouts (`[c2tts_interop]` reads them):
       `audio_start` (101), as `_prepare_prefix` builds it; the cases (metadata `prompts`: text,
       tone, prompt text) cover a plain text, whitespace runs, a release tone, a free-text tone,
       each pause tag, a tag alone, a tone with a tag, and an undeclared `<p:300>` (ordinary
-      text). Pause ids are 73442-73444, past the toy's vocabulary: prompts only. `[c2tts_model]`
+      text). Pause ids are 73442-73444, past the toy's vocabulary: prompts only.
     - `local_encoder.input` `[1, 3, 2, 8]`, `local_encoder.output` `[1, 3, 16]`: `PatchEncoder`
-      on fixed patches. `[c2tts_local]`
+      on fixed patches.
     - `time_table.{16,7}` `[n, 24]`: `FlowEstimator.time_table` over `cosine125_180`'s times.
     - `velocity.{j, x, out}`: `FlowEstimator.velocity` at take A's patch 1 (its `mu` and the
       previous patch as `cond`), at evaluated steps `j` (I32 `[3]`) 1, 8, 15 of 16, from the
       ODE's state `x` `[3, 1, 2, 8]`: `out` `[3, 2, 2, 8]`, cond then uncond rows.
-      `[c2tts_local]`
     - `flow16.trajectory` `[15, 1, 2, 8]`, `flow7.trajectory` `[6, 1, 2, 8]`: one ODE patch
       (take A's patch 1: its noise, `mu`, `cond`) through the release's compiled flow step at
       16 and 7 steps (`cosine125_180`), the state after each evaluated step; the last row of
-      `flow16` is take A's patch 1. `[c2tts_local]`
+      `flow16` is take A's patch 1.
     - `take_{a,b}.*`, a take each (metadata `take_{a,b}`: voice, tone, text, prompt text,
       steps, schedule, seed, voice prefix length, `prefix_len`, `cap`, `cache_len`, `zero`,
       patches, whether the stop head ended it): `ids` (I32); `noise` `[cap, 1, 2, 8]`, as the
@@ -103,12 +102,11 @@ The kit's files, in the release's layouts (`[c2tts_interop]` reads them):
       `cosine125_180`, seed 697 (`generate`'s settings, best of 1); the stop head ends it
       after 7 patches (cap 21). Take B: the male voice, no tone, 7 steps, seed 697 (`stream`'s
       settings); its stop at patch 0 is ignored (the `i > 2` rule) and it runs to its cap, 34
-      patches. `[c2tts_backbone]`, `[c2tts_model]`
+      patches.
     - `take_b.stream` `[samples]` and `take_b.stream_chunks` (I32): `CaramelEngine.stream`'s
-      chunks (2 patches each), joined, and their lengths. `[c2tts_stream]`
+      chunks (2 patches each), joined, and their lengths.
     - `batch2.*`: take A's request at best of 2 (`_patches_batch`, seeds 697 and 698 over one
       prefill): `noise` `[cap, 2, 2, 8]`, `patches.{0,1}`, `done` (I32 `[2]`).
-      `[c2tts_model]`, `[c2tts_best_of]`
 
 The general pieces, in bunsen's record names and layouts:
 
@@ -119,21 +117,20 @@ The general pieces, in bunsen's record names and layouts:
     magnitude about 1.095; 64 rows, the local stacks' table and the LM's first 48), `short`
     (the toy's lists with `max_pos == orig_max_pos`: short factors, magnitude 1), `wide`
     (head 128, theta 1e4, 32768 over 32768 as the release, a release-shaped factor curve; 12
-    rows up to position 8191). `[c2tts_longrope]`
+    rows up to position 8191).
 `timestep.safetensors`
     `FlowEstimator._sin_emb`: `t` `[18]` (`cosine125_180`'s 17 16-step times and 0.3) with
     `embedding.24` `[18, 24]` (the toy LocDiT's width), and `t_wide` `[4]` with
     `embedding.1024` `[4, 1024]` (the release's width); f32, before the release's bf16 cast.
-    `[c2tts_timestep]`
 `fsq.safetensors`
     The toy's FSQ (`BottleneckQuantizer`) as a `ScalarQuantizationBottleneck` record:
     `{in,out}_proj.{weight,bias}` (`[out, in]`, PyTorch's layout); `io.x` `[6, 32]` (the last
     row large, saturating `tanh`), `io.levels` `[6, 8]` (pre-round), `io.rounded`, `io.y`
     `[6, 32]`; `io.ties.in`, `io.ties.out`: `mx.round` on halves (metadata `round_ties`:
-    `even`, as numpy's and burn's). `[c2tts_fsq]`
+    `even`, as numpy's and burn's).
 `dac.safetensors`
     The toy vocoder (`toy.vocoder.safetensors`'s weights) as a `DacDecoder` record with the
-    Caramel options, named as PLAN.md §2.5 names them: `input.conv.*`
+    Caramel options: `input.conv.*`
     (depthwise, `[8, 1, 7]`), `input_pointwise.conv.*` (`[16, 8, 1]`),
     `blocks.{i}.input_affine.{scale,bias}` `[C_in]`, `blocks.{i}.act.alpha`,
     `blocks.{i}.upsample.conv.{weight,bias}` (`[C_in, C_out, 2r]`),
@@ -142,13 +139,13 @@ The general pieces, in bunsen's record names and layouts:
     weights `[O, I/g, K]` (burn's and PyTorch's); plain Snake (`alpha` as is, no `beta`).
     `io.latents` `[1, 8, 16]` (`[B, C, T]`), `io.audio` `[1, 1, 96]` (`CaramelVocoder.decode`),
     `io.stream.{1,2,3}` `[1, 1, 96]` (the same latents decoded in chunks of 1, 2, 3 patches
-    with its carried state, joined). `[c2tts_dac_opts]`
+    with its carried state, joined).
 `flow.safetensors`
     `_guidance_schedule`, `schedule.{name}.{n}.{t,w,dt}` (`t` `[n + 1]`, `w` and `dt` `[n]`,
     f32) and `.zero` (I32 `[1]`) for the four presets at n = 2, 7, 10, 16, 49; CFG-zero*
     through the release's compiled flow step on given velocities, `combine.{case}.{x, velocity,
     w, dt, out}` (`velocity` `[2B, 2, 8]`, cond rows then uncond): `b1`, `b2`, and `guided`
-    (`x` zero, `dt` one: `out` is minus the guided velocity). `[c2tts_cfm]`
+    (`x` zero, `dt` one: `out` is minus the guided velocity).
 
 The release's header snapshot, under `crates/public/bunsen/testdata/voxcpm-release/`
 (`--release-headers`):
@@ -157,7 +154,7 @@ The release's header snapshot, under `crates/public/bunsen/testdata/voxcpm-relea
     `source` (the repo, revision and each file's sha256), the release's `config.json` as it is,
     and the headers of its `model.safetensors` (415 tensors), `vocoder.safetensors` (145) and
     `voices.safetensors` (10): each tensor's `dtype` and `shape`, no data. The kit holds the
-    release to its model from these alone (`[c2tts_interop]`), without the 2.4 GB of weights.
+    release to its model from these alone, without the 2.4 GB of weights.
 
 Output sha256s of the committed files (the generator prints them):
 

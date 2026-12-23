@@ -1,0 +1,76 @@
+<div class="prose">
+<p>VoxCPM{{cite:zhou2025voxcpm}} is OpenBMB's tokenizer-free synthesizer: no codec codes at all. A language model
+steps once per <b>patch</b> of continuous audio latents, a small diffusion transformer solves each patch from noise by
+flow matching, and each finished patch is encoded back into the language model's next input row. A vocoder turns the
+latents into a waveform. Caramel-2{{cite:cloudy2026caramel}}, Cloudy's 1.1B English model distilled from
+VoxCPM2{{cite:zhou2026voxcpm2}}, is the kit's checkpoint.</p>
+</div>
+
+<section>
+<h2 id="design">VoxCPM</h2>
+<p><b>Design.</b></p>
+<ul>
+<li><b>Prompt.</b> The BOS, then the text with an optional instruction in front of it in parentheses (a tone, for
+Caramel-2), then an audio-start token. Inline tags the model declares, such as Caramel-2's pauses
+(<code>&lt;p:200&gt;</code>, <code>&lt;p:500&gt;</code>, <code>&lt;p:900&gt;</code>), are ids of their own.</li>
+<li><b>Two language models.</b> A <b>base</b> model reads the text, then each patch's row; its output at every patch
+passes through a finite scalar quantization (each channel squashed by <code>tanh</code> and rounded to one of 19
+levels, in a 512-wide latent). A <b>residual</b> model reads the quantized output fused with the same input. Both
+are MiniCPM 4 stacks: RMS norms, grouped-query attention, a SwiGLU and <a href="c-rope.html#longrope">LongRoPE</a>;
+Caramel-2's base model is 14 × 2048 (16 query heads, 2 key/value heads of 128) and its residual model 4 layers of
+the same, unrotated.</li>
+<li><b>Conditioning.</b> The two models' last hidden states, each projected to the diffusion transformer's width,
+are two rows, <code>mu</code>. A stop head reads the base model's alone.</li>
+<li><b>Local diffusion transformer</b> (LocDiT). A bidirectional stack (12 × 1024 in Caramel-2) over
+<code>mu</code>, one row for the flow time, the previous patch, and the patch being solved; its output at the last
+rows is the velocity. Classifier-free guidance runs the same stack with <code>mu</code> zeroed.</li>
+<li><b>Local encoder</b> (LocEnc). Each finished patch, four 64-d latents, goes through a second bidirectional stack
+behind a learned token, like a class token; the stack's output there, projected to the language models' width, is
+the next input row.</li>
+<li><b>Vocoder.</b> The decoder of VoxCPM's audio VAE, DAC's decoder with options: a separable input, an affine per
+block, depthwise residual units, plain Snake and a <code>tanh</code> output. Caramel-2's upsamples by
+8·6·5·2·2·2 = 1920 from 25 latents a second to 48 kHz, so a patch is 160 ms and the language models run at 6.25
+steps a second.</li>
+</ul>
+<p><b>Why.</b> Codes force a choice between a tokenizer that is easy to predict and a signal that keeps the detail;
+continuous latents keep the detail and move the hard part into the flow solve. VoxCPM's paper describes the
+bottleneck as a hierarchy: the base model, behind the quantization, plans what is said and how, and the residual
+model recovers the acoustic detail for the diffusion transformer to render. The whole model trains end to end on the diffusion
+objective. Patches keep the language model's rate low, and the local stacks see one patch at a time, so their cost
+per step is fixed.</p>
+<p class="circuit-key">Circuit key: four rows, audio in to audio out, each read left to right. Solid chips are
+components (click one for its chapter); dashed sockets are empty. <b>Δ</b> marks the sockets a variant changes
+relative to its parent.</p>
+{{circuit:caramel2|No codes: the AUDIO IN row is the feedback path, each generated patch encoded into the next row, and the heads solve a patch of latents.}}
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="c-rope.html#longrope">LongRoPE</a> · <a href="c-attention.html#gqa">grouped queries</a> ·
+<a href="c-cache.html">decode state</a> · <a href="s-codec.html#vocoders">DAC's decoder</a></div>
+</section>
+
+<section>
+<h2 id="flow">Solving a patch</h2>
+<p>Flow matching learns a velocity that carries noise at time 1 to data at time 0; sampling integrates it. VoxCPM
+takes Euler steps, <span class="math">x ← x − Δt · v</span>, from fresh noise for each patch, with two refinements.
+The step times are warped by F5-TTS's <b>sway sampling</b>{{cite:chen2024f5tts}},
+<span class="math">t + c (cos(πt/2) − 1 + t)</span> with <span class="math">c</span> = 1, which spends more of the
+steps near the noise end. And the guidance is <b>CFG-Zero*</b>{{cite:fan2025cfgzero}}: the unconditional velocity
+<span class="math">u</span> is first scaled by <span class="math">s = ⟨c, u⟩ / ⟨u, u⟩</span>, its projection onto the
+conditional one, before <span class="math">s u + w (c − s u)</span>, and the first steps of a solve (4% of them, at
+least one) take no velocity at all, leaving the sample at the noise.</p>
+<p>Caramel-2's release runs 16 steps (7 when streaming) and ramps the guidance weight
+<span class="math">w</span> over the evaluated steps along a raised cosine from 1.25 to 1.80, combining in f32;
+VoxCPM keeps one weight throughout. A take draws every patch's noise up front, so it is reproducible from a seed,
+and ends a row at the first patch, past a minimum of two, whose stop logits choose the stop. The loop has no weights
+of its own: bunsen's Euler solve is general, with the schedule and the guidance as policy, and the diffusion
+transformer is one velocity behind its seam.</p>
+</section>
+
+<section>
+<h2 id="caramel2">Caramel-2</h2>
+<p>Caramel-2 is Cloudy Softwares Inc.'s release of December 2026 (Apache-2.0), distilled from OpenBMB's VoxCPM2
+(Apache-2.0), with its own MLX reference, <code>caramel.py</code>. It keeps VoxCPM's architecture at 1.1B parameters
+and speaks English at 48 kHz. Its two stock voices are stored key/value prefixes, each language model's cache over a
+reference recording, so a take starts as a continuation of the voice with no audio encoder. Its six tones are
+instructions in words; its pauses are the three declared tags, hints rather than exact lengths. The release script
+also keeps the best of four takes by its own scorer and masters the result; those are outside the model.</p>
+</section>

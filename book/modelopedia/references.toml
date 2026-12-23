@@ -108,6 +108,13 @@ title = "Extending Context Window of Large Language Models via Positional Interp
 venue = "arXiv"
 url = "https://arxiv.org/abs/2306.15595"
 
+[chen2024f5tts]
+authors = "Y. Chen, Z. Niu, Z. Ma, K. Deng, C. Wang, J. Zhao, K. Yu, X. Chen"
+year = 2024
+title = "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2410.06885"
+
 [chen2025vda]
 authors = "S. Chen, H. Guo, S. Zhu, F. Zhang, Z. Huang, J. Feng, B. Kang"
 year = 2025
@@ -128,6 +135,13 @@ year = 2022
 title = "PaLM: Scaling Language Modeling with Pathways"
 venue = "JMLR 2023"
 url = "https://arxiv.org/abs/2204.02311"
+
+[cloudy2026caramel]
+authors = "Cloudy Softwares Inc."
+year = 2026
+title = "Caramel-2 model card"
+venue = "Hugging Face"
+url = "https://huggingface.co/naklecha/caramel-2"
 
 [copet2023]
 authors = "J. Copet, F. Kreuk, I. Gat, et al."
@@ -206,6 +220,13 @@ title = "BERT: Pre-training of Deep Bidirectional Transformers for Language Unde
 venue = "NAACL 2019"
 url = "https://arxiv.org/abs/1810.04805"
 
+[ding2024longrope]
+authors = "Y. Ding, L. L. Zhang, C. Zhang, Y. Xu, N. Shang, J. Xu, F. Yang, M. Yang"
+year = 2024
+title = "LongRoPE: Extending LLM Context Window Beyond 2 Million Tokens"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2402.13753"
+
 [dollar2021]
 authors = "P. Dollár, M. Singh, R. Girshick"
 year = 2021
@@ -240,6 +261,13 @@ year = 2021
 title = "XCiT: Cross-Covariance Image Transformers"
 venue = "NeurIPS 2021"
 url = "https://arxiv.org/abs/2106.09681"
+
+[fan2025cfgzero]
+authors = "W. Fan, A. Y. Zheng, R. A. Yeh, Z. Liu"
+year = 2025
+title = "CFG-Zero*: Improved Classifier-Free Guidance for Flow Matching Models"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2503.18886"
 
 [fang2023eva]
 authors = "Y. Fang, W. Wang, B. Xie, et al."
@@ -1276,6 +1304,20 @@ year = 2024
 title = "Value Residual Learning For Alleviating Attention Concentration In Transformers"
 venue = "arXiv"
 url = "https://arxiv.org/abs/2410.17897"
+
+[zhou2025voxcpm]
+authors = "Y. Zhou, G. Zeng, X. Liu, X. Li, R. Yu, Z. Wang, et al."
+year = 2025
+title = "VoxCPM: Tokenizer-Free TTS for Context-Aware Speech Generation and True-to-Life Voice Cloning"
+venue = "ICLR 2026"
+url = "https://arxiv.org/abs/2509.24650"
+
+[zhou2026voxcpm2]
+authors = "Y. Zhou, G. Zeng, X. Liu, X. Li, R. Yu, J. Gui, et al."
+year = 2026
+title = "VoxCPM2 Technical Report"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2606.06928"
 
 [ziyin2020]
 authors = "L. Ziyin, T. Hartwig, M. Ueda"
