@@ -29,7 +29,8 @@
 //!   pauses, [`CARAMEL_PAUSE_TAGS`]), the audio start.
 //! - A take, [`VoxCpmTake`] under a [`VoxCpmTakeConfig`]: patches generated one
 //!   at a time for one or more rows of noise, each row ended by the stop head
-//!   past a minimum, the take by its rows or its cap.
+//!   past a minimum, the take by its rows, its cap, or the runaway cap over its
+//!   rows ([`VoxCpmRunawayCap`]).
 //! - A stored voice, [`VoxCpmVoice`]: the language models' key/value prefixes
 //!   over a reference recording, and its reference latent.
 //! - [`VoxCpmTimedState`]: the construct as a
@@ -43,8 +44,10 @@
 //! - [`driver`]: the model as a TTS engine,
 //!   [`VoxCpmEngine`](driver::VoxCpmEngine): its stock voices
 //!   ([`CARAMEL_VOICES`]), a tone as its instruction, its pause tags as its
-//!   inline markup, a take's noise drawn from its seed, a take streamed a patch
-//!   a step through the vocoder's stream;
+//!   inline markup, a take's noise drawn from its seed, a take the best of its
+//!   candidates by the release's scorer
+//!   ([`CaramelBestOfScorer`](driver::CaramelBestOfScorer)), a take streamed a
+//!   patch a step through the vocoder's stream;
 //!   [`VoxCpmDriver`](driver::VoxCpmDriver) is the [TTS driver](super::driver)
 //!   over it.
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoint,

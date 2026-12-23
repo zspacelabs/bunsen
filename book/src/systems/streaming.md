@@ -146,7 +146,11 @@ is [`synthesize`](bunsen::kits::speech::tts::driver::TtsDriver::synthesize)'s.
 The one exception is mastering: a driver's
 [`master`](bunsen::kits::speech::tts::driver::TtsDriverConfig::master)
 works on whole takes (its loudness, its limiter), so a stream skips it and
-its first notes say so.
+its first notes say so. An engine can leave out more, and says what in the
+same notes
+([`TtsEngine::stream_notes`](bunsen::kits::speech::tts::driver::TtsEngine::stream_notes)):
+Caramel-2's takes are the best of several candidates, a choice among whole
+takes, so its stream speaks each take's first candidate.
 
 ### Pulled, a step at a time
 

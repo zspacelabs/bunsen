@@ -191,8 +191,9 @@ pub struct SpeechSpeakRunCommand {
     ///
     /// With `--play`, playback starts within `--prebuffer-ms` of the first
     /// audio, while the rest is synthesized. The audio is the same as
-    /// without it, unmastered (`--master`); the summary adds when the first
-    /// audio came.
+    /// without it, unmastered (`--master`), and for Caramel the first of
+    /// each take's candidates (`--best-of`, skipped with a note); the summary
+    /// adds when the first audio came.
     #[arg(long)]
     stream: bool,
 
@@ -425,12 +426,15 @@ impl SpeechSpeakRunCommand {
     /// The driver's config for `family`: the flags' normalization,
     /// mastering, splitting and instruction stripping. The release's
     /// mastering is the default, as its normalization is; a stream skips it,
-    /// and the driver's note says so.
+    /// and the driver's note says so (as it says a stream skips Caramel's
+    /// best-of).
     ///
     /// # Errors
     /// A spec's, as [`TextNormalizationConfig::parse_specs`] reads it;
     /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
-    /// for `--master release` with `--stream`, which masters no take.
+    /// for `--master release` with `--stream`, which masters no take, or
+    /// `--best-of` over 1 with `--stream`
+    /// ([`TtsFlowArgs::check_stream`](crate::speech::speak::TtsFlowArgs::check_stream)).
     fn driver_config(
         &self,
         family: TtsFamily,
@@ -451,6 +455,7 @@ impl SpeechSpeakRunCommand {
             Some(TtsMasterChoice::None) => None,
             Some(TtsMasterChoice::Release) | None => family.release_master(),
         };
+        self.family_args.flow.check_stream(self.stream)?;
         Ok(TtsDriverConfig::new()
             .with_normalization(normalization)
             .with_master(master)
@@ -755,6 +760,28 @@ mod tests {
                 .message_contains("--master release")
                 .assert_err(&release.driver_config(family));
         }
+    }
+
+    /// A stream speaks each take's first candidate: `--best-of` over 1 is
+    /// refused with `--stream`, the user's to fix; `--best-of 1` and the
+    /// default stream. Without `--stream`, `--best-of` parses into the
+    /// caramel flags.
+    #[test]
+    fn test_best_of_with_stream() {
+        let run = cli(&["-o", "o.wav", "--best-of", "2", "Hi"]);
+        assert_eq!(run.family_args.flow.best_of, Some(2));
+        run.driver_config(TtsFamily::Caramel).unwrap();
+        for argv in [
+            &["-o", "o.wav", "--stream", "Hi"][..],
+            &["-o", "o.wav", "--stream", "--best-of", "1", "Hi"],
+        ] {
+            cli(argv).driver_config(TtsFamily::Caramel).unwrap();
+        }
+        let streamed = cli(&["-o", "o.wav", "--stream", "--best-of", "4", "Hi"]);
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_contains("--best-of 4")
+            .assert_err(&streamed.driver_config(TtsFamily::Caramel));
     }
 
     #[test]

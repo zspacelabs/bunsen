@@ -252,13 +252,14 @@ SAFETENSORS_DTYPES = {
     np.dtype(np.float32): "F32",
     np.dtype(np.float64): "F64",
     np.dtype(np.int32): "I32",
+    np.dtype(np.int16): "I16",
 }
 
 
 def write_safetensors(path: pathlib.Path, tensors: Mapping[str, object],
                       metadata: Mapping[str, str]) -> None:
     """A safetensors file whose bytes are a function of its contents: the tensors (numpy
-    float32, float64 or int32 arrays, or `Bf16`) in name order, the header's keys sorted
+    float32, float64, int32 or int16 arrays, or `Bf16`) in name order, the header's keys sorted
     and padded to 8 bytes, `__metadata__` (strings) sorted. Makes its directory."""
     header = {"__metadata__": {k: str(metadata[k]) for k in sorted(metadata)}}
     blobs, offset = [], 0

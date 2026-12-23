@@ -9,6 +9,7 @@ use core::fmt::Debug;
 
 use super::{
     TtsChunkPolicy,
+    TtsStageNote,
     TtsTakeRequest,
     TtsTakeStream,
     TtsVoiceChoice,
@@ -331,10 +332,19 @@ pub trait TtsEngine: Debug + Send + Sync {
         take: &Self::Take,
     ) -> TtsTakeInfo;
 
+    /// What a stream of this engine's takes leaves out that
+    /// [`generate`](Self::generate)'s take has, each said once in the
+    /// stream's notes ([`TtsDriver::stream`](super::TtsDriver::stream)): a
+    /// choice among whole takes, say. The default leaves out nothing.
+    fn stream_notes(&self) -> Vec<TtsStageNote> {
+        Vec::new()
+    }
+
     /// One take as a stream ([`TtsTakeStream`]): generated a step at a time,
     /// its final frames decoded as `chunks` groups them, its samples
     /// returned as they become final. Joined, they are
-    /// [`render`](Self::render)'s of [`generate`](Self::generate)'s take.
+    /// [`render`](Self::render)'s of [`generate`](Self::generate)'s take,
+    /// less what [`stream_notes`](Self::stream_notes) says.
     /// The stream copies what it needs of `take`.
     ///
     /// The default generates the take whole here and renders it whole at
