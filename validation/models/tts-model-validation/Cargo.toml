@@ -1,6 +1,6 @@
 [package]
 name = "tts-model-validation"
-description = "Validates bunsen's speech synthesis kits (Qwen3-TTS, ZONOS3) against upstream's own runs: the codecs, the language models' logits, the drivers. Fetches its model assets; hosts none."
+description = "Validates bunsen's speech synthesis kits (Qwen3-TTS, Caramel-2, ZONOS3) against upstream's own runs: the codecs, the language models' logits, the drivers. Fetches its model assets; hosts none."
 publish = false
 
 authors.workspace = true

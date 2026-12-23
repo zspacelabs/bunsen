@@ -47,7 +47,7 @@ formatting check, by hand. Each crate's features opt in:
 | `cargo make validate-<model>` | one family's every model (`large-all`, `--select` its test path), optimized, with debug assertions (the `validate` cargo profile), on `VALIDATION_BACKEND` (default `wgpu`) |
 | `cargo make validate-all` | every model's whole suite (~95 GB on a cold cache) |
 
-`<model>` is `silero`, `whisper`, `parakeet`, `qwen3-asr`, `qwen3`, `sortformer`, `voxtral`, `nanochat`, `zonos3` or `qwen3-tts`.
+`<model>` is `silero`, `whisper`, `parakeet`, `qwen3-asr`, `qwen3`, `sortformer`, `voxtral`, `nanochat`, `zonos3`, `qwen3-tts` or `voxcpm`.
 
 ## Crates, groups and families
 
@@ -81,7 +81,7 @@ decision         laya: laya
 asr              whisper: whisper; parakeet: parakeet; qwen3_asr: qwen3_asr; voxtral: voxtral
 diarization      sortformer: sortformer
 vad              silero_vad: silero_vad
-tts              qwen3_tts: qwen3_tts; zonos3: zonos3
+tts              qwen3_tts: qwen3_tts; voxcpm: voxcpm; zonos3: zonos3
 ```
 
 The group and family are the kits' code's: `cargo validate check` holds each
