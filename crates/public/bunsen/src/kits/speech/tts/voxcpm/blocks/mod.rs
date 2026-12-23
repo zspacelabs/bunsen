@@ -20,6 +20,8 @@
 //!   ([`time_table`](VoxCpmLocalDit::time_table)), and a patch's guided
 //!   velocity as a flow solve's seam ([`VoxCpmLocalDitField`], for
 //!   [`ops::flow`](crate::ops::flow)).
+//! - **The model.** [`VoxCpmModel`] and [`VoxCpmModelConfig`]: the three parts,
+//!   joined, with the patch size and the most positions a decode's caches hold.
 //!
 //! Every stack is an
 //! [`AttentionLmContractConfig`](crate::kits::language::generation::attention_lm::AttentionLmContractConfig)'s
@@ -31,7 +33,9 @@
 mod backbone;
 mod local_dit;
 mod local_encoder;
+mod model;
 
 pub use backbone::*;
 pub use local_dit::*;
 pub use local_encoder::*;
+pub use model::*;
