@@ -3390,6 +3390,7 @@ network target delivers from its own thread, so a slow one never holds the audio
 bunsen-tool speech speak run -o hello.wav "Hello, this is ZONOS3."
 bunsen-tool speech speak run --play "Spoken, not saved."
 bunsen-tool speech speak run --model qwen3-tts --voice ryan -o ryan.wav "Hello from Qwen."
+bunsen-tool speech speak run --family caramel --tone happy -o caramel.wav "Hello from Caramel. <p:500> Bye!"
 bunsen-tool speech speak voices                                   # a model's stock voices
 ```
 
@@ -3398,6 +3399,15 @@ words (`--describe`). The text is normalized as the model's release normalizes i
 dollars fifty cents", and long text is spoken as several takes. A take is sampled (`--temperature`, `--top-k`,
 `--top-p`, and Qwen3-TTS's code predictor's `--predictor-temperature`, `--predictor-top-k`, `--predictor-top-p`);
 `--seed` repeats one.
+
+Caramel-2 (`--family caramel`) speaks English at 48 kHz in two stock voices, `caramel-2-female` (the default) and
+`caramel-2-male`, the text as typed, with its pause tags (`<p:200>`, `<p:500>`, `<p:900>`) passed through. Its
+instruction is a tone in words (`--instruct`), or one of the release's six by name with `--tone` (`normal`, `thinking`,
+`happy`, `excited`, `serious`, `shout`). It samples no codes: each patch of its audio is solved from noise by a flow, so
+the sampling flags are refused, and its take has flags of its own: `--flow-steps N` (at least 2; the release's 16) and
+`--guidance-schedule PRESET` (`cosine125_180`, the release's; `cosine130_185`, `linear120_185`, `flat125`). A family's
+own flags are refused for another family, never ignored. `--seed` repeats a take, though not the release's take for
+that seed: its noise is drawn by bunsen, not by MLX.
 
 How a model speaks is its policy, as ASR's is: a patch in `--model`'s expression sets its settings, a YAML mapping
 (quote it), and `--patch` is the same patch as a flag, merged over the expression's.
@@ -3425,11 +3435,12 @@ first frames are decoded and `--prebuffer-ms` (200 by default) is queued, rather
 process compiles its GPU kernels first, which can take seconds. The audio is the same as without it. When synthesis is
 slower than real time, playback runs dry and fills again; the summary counts the underruns, and a larger
 `--prebuffer-ms` waits longer before it starts. `--first-chunk` and `--max-chunk` set how many frames each decode takes
-(1, then up to 15).
+(1, then up to 15). Caramel-2's frames are its patches (0.16 s each); its release streams with `--flow-steps 7
+--first-chunk 2 --max-chunk 2`.
 
 ### Cloning a voice
 
-ZONOS3-Mini speaks in a voice cloned from recordings of a speaker. Qwen3-TTS's checkpoints clone none.
+ZONOS3-Mini speaks in a voice cloned from recordings of a speaker. Qwen3-TTS's and Caramel-2's checkpoints clone none.
 
 ```sh
 bunsen-tool speech speak clone ada.voice-ref ada-1.wav ada-2.mp3 --voice-dir voices
@@ -3857,7 +3868,7 @@ preferring the one named for the slot); `--arg name=VALUE` (or `name=@FILE`, a Y
 argument, such as a geometry.
 
 `speech probe --family F hf:org/repo` does the same for a speech model, its kit named with `--family` (`parakeet`,
-`qwen3-asr`, `voxtral`, `whisper`, `sortformer`, `zonos3`, `qwen3-tts`): a repo's files don't say which kit reads
+`qwen3-asr`, `voxtral`, `whisper`, `sortformer`, `zonos3`, `qwen3-tts`, `voxcpm`): a repo's files don't say which kit reads
 them. A contract with variants (Qwen3-ASR's, Voxtral's) takes its `probed` form when the repo has a `config.json`,
 and its `stated` one otherwise, whose geometry is read from the checkpoint where the kit can (Whisper's `.pt`,
 fetched into the weights cache) or given with `--arg geometry=@FILE`.

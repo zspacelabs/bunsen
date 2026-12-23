@@ -29,6 +29,17 @@ use bunsen::{
                     default_qwen3_tts_factory,
                 },
             },
+            voxcpm::{
+                driver::{
+                    VoxCpmEngine,
+                    VoxCpmEngineConfig,
+                },
+                pretrained::{
+                    DEFAULT_CARAMEL_MODEL,
+                    VOXCPM_KIT,
+                    default_caramel_factory,
+                },
+            },
             zonos3::{
                 driver::{
                     Zonos3Engine,
@@ -49,6 +60,8 @@ use bunsen::{
 };
 use burn::tensor::Device;
 
+use crate::speech::speak::TtsFlowArgs;
+
 /// A TTS model family: one kit, its factory, its default model, and its
 /// release's text normalization.
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,17 +72,21 @@ pub enum TtsFamily {
     /// Alibaba's Qwen3-TTS.
     #[value(name = "qwen3-tts")]
     Qwen3Tts,
+
+    /// Cloudy's Caramel-2 and its fine-tunes, through the `VoxCPM` kit.
+    Caramel,
 }
 
 impl TtsFamily {
     /// Every family, in listing order.
-    pub const ALL: [Self; 2] = [Self::Zonos3, Self::Qwen3Tts];
+    pub const ALL: [Self; 3] = [Self::Zonos3, Self::Qwen3Tts, Self::Caramel];
 
     /// Its name, as `--family` takes it.
     pub fn name(self) -> &'static str {
         match self {
             Self::Zonos3 => "zonos3",
             Self::Qwen3Tts => "qwen3-tts",
+            Self::Caramel => "caramel",
         }
     }
 
@@ -78,16 +95,17 @@ impl TtsFamily {
         match self {
             Self::Zonos3 => DEFAULT_ZONOS3_MODEL,
             Self::Qwen3Tts => DEFAULT_QWEN3_TTS_MODEL,
+            Self::Caramel => DEFAULT_CARAMEL_MODEL,
         }
     }
 
     /// How its release normalizes a text: ZONOS3's, Zyphra's normalizer
-    /// after line breaks are collapsed; Qwen3-TTS's, none (the text as
-    /// typed).
+    /// after line breaks are collapsed; Qwen3-TTS's and Caramel's, none (the
+    /// text as typed).
     pub fn release_normalization(self) -> TextNormalizationConfig {
         match self {
             Self::Zonos3 => zonos3_release_normalization(),
-            Self::Qwen3Tts => TextNormalizationConfig::None,
+            Self::Qwen3Tts | Self::Caramel => TextNormalizationConfig::None,
         }
     }
 
@@ -100,6 +118,7 @@ impl TtsFamily {
         let name = match self {
             Self::Zonos3 => ZONOS3_KIT,
             Self::Qwen3Tts => QWEN3_TTS_KIT,
+            Self::Caramel => VOXCPM_KIT,
         };
         tts_kit_factories()?
             .into_iter()
@@ -110,11 +129,12 @@ impl TtsFamily {
     /// `model` loaded on `device` under `policy`, and its driver over it,
     /// configured by `driver`: the family's engine at the construct's
     /// settings (the release's, with the model's policy over them), with
-    /// `predictor`'s code predictor sampling over Qwen3-TTS's take.
+    /// `flags`' family flags over its take: Qwen3-TTS's code predictor
+    /// sampling, Caramel's flow solve.
     ///
     /// # Errors
-    /// As [`TtsPredictorArgs::check`]; as the factory's, the tokenizer's, the
-    /// engine's and the driver's.
+    /// As [`TtsFamilyArgs::check`] and [`TtsFlowArgs::take`]; as the
+    /// factory's, the tokenizer's, the engine's and the driver's.
     pub fn load(
         self,
         model: &str,
@@ -122,9 +142,10 @@ impl TtsFamily {
         device: &Device,
         policy: LoadPolicy,
         driver: TtsDriverConfig,
-        predictor: &TtsPredictorArgs,
+        flags: &TtsFamilyArgs,
     ) -> BunsenResult<Arc<dyn TtsSynthesizer>> {
-        predictor.check(self)?;
+        flags.check(self)?;
+        let TtsFamilyArgs { predictor, flow } = flags;
         match self {
             Self::Zonos3 => {
                 let construct =
@@ -154,7 +175,44 @@ impl TtsFamily {
                 let engine = Qwen3TtsEngine::try_new(construct, tokenizer, config)?;
                 Ok(Arc::new(TtsDriver::try_new(engine, driver)?))
             }
+            Self::Caramel => {
+                let construct =
+                    default_caramel_factory().load_construct(model, cache, device, policy)?;
+                let tokenizer = BunsenTokenizer::from_file(&construct.tokenizer)?;
+                let config = VoxCpmEngineConfig::new().with_take(flow.take(&construct.take)?);
+                let engine = VoxCpmEngine::try_new(construct, tokenizer, config)?;
+                Ok(Arc::new(TtsDriver::try_new(engine, driver)?))
+            }
         }
+    }
+}
+
+/// The flags one family alone takes: Qwen3-TTS's code predictor sampling
+/// ([`TtsPredictorArgs`]) and Caramel's tone and flow solve
+/// ([`TtsFlowArgs`]). Read when the checkpoint loads; each refused for
+/// another family, never ignored. For `#[command(flatten)]`.
+#[derive(clap::Args, Clone, Debug, Default)]
+pub struct TtsFamilyArgs {
+    /// Qwen3-TTS's code predictor sampling.
+    #[clap(flatten)]
+    pub predictor: TtsPredictorArgs,
+
+    /// Caramel's tone and flow solve.
+    #[clap(flatten)]
+    pub flow: TtsFlowArgs,
+}
+
+impl TtsFamilyArgs {
+    /// Checks that each flag given is `family`'s.
+    ///
+    /// # Errors
+    /// As [`TtsPredictorArgs::check`] and [`TtsFlowArgs::check`].
+    pub fn check(
+        &self,
+        family: TtsFamily,
+    ) -> BunsenResult<()> {
+        self.predictor.check(family)?;
+        self.flow.check(family)
     }
 }
 
@@ -238,22 +296,86 @@ mod tests {
             .flags
     }
 
-    /// The predictor's flags pass for Qwen3-TTS and are refused for ZONOS3,
-    /// naming both; none pass for either.
+    /// The predictor's flags pass for Qwen3-TTS and are refused for ZONOS3
+    /// and Caramel, naming both; none pass for any.
     #[test]
     fn test_check() {
         let qwen = flags(&["--predictor-top-k", "20"]);
         qwen.check(TtsFamily::Qwen3Tts).unwrap();
-        let error = qwen.check(TtsFamily::Zonos3).unwrap_err();
-        assert_eq!(error.category(), BunsenErrorCategory::Constraint);
-        assert!(
-            error
-                .to_string()
-                .contains("--predictor-top-k is a qwen3-tts flag; the checkpoint is a zonos3"),
-            "{error}"
+        for family in [TtsFamily::Zonos3, TtsFamily::Caramel] {
+            let error = qwen.check(family).unwrap_err();
+            assert_eq!(error.category(), BunsenErrorCategory::Constraint);
+            let want = format!(
+                "--predictor-top-k is a qwen3-tts flag; the checkpoint is a {}",
+                family.name()
+            );
+            assert!(error.to_string().contains(&want), "{error}");
+        }
+        for family in TtsFamily::ALL {
+            TtsPredictorArgs::default().check(family).unwrap();
+        }
+    }
+
+    /// Both families' flags are checked: each family refuses the other's.
+    #[test]
+    fn test_family_args_check() {
+        #[derive(Parser, Debug)]
+        struct FamilyCli {
+            #[command(flatten)]
+            flags: TtsFamilyArgs,
+        }
+        let parse = |argv: &[&str]| {
+            FamilyCli::try_parse_from([&["tts"], argv].concat())
+                .unwrap()
+                .flags
+        };
+        let qwen = parse(&["--predictor-top-p", "0.9"]);
+        let caramel = parse(&["--flow-steps", "7"]);
+        qwen.check(TtsFamily::Qwen3Tts).unwrap();
+        caramel.check(TtsFamily::Caramel).unwrap();
+        assert!(qwen.check(TtsFamily::Caramel).is_err());
+        assert!(caramel.check(TtsFamily::Qwen3Tts).is_err());
+        for family in TtsFamily::ALL {
+            TtsFamilyArgs::default().check(family).unwrap();
+        }
+    }
+
+    /// The family table: each family's name is its `--family` value, its
+    /// kit is in bunsen's table with its default checkpoint among the kit's
+    /// rows, and its release's normalization.
+    #[test]
+    fn test_family_table() {
+        use clap::ValueEnum;
+
+        assert_eq!(
+            TtsFamily::ALL.map(TtsFamily::name),
+            ["zonos3", "qwen3-tts", "caramel"]
         );
-        TtsPredictorArgs::default()
-            .check(TtsFamily::Zonos3)
-            .unwrap();
+        assert_eq!(TtsFamily::value_variants(), TtsFamily::ALL);
+        for family in TtsFamily::ALL {
+            assert_eq!(TtsFamily::from_str(family.name(), false).unwrap(), family);
+            let kit = family.kit().unwrap();
+            let rows: Vec<String> = kit
+                .rows()
+                .unwrap()
+                .into_iter()
+                .map(|(_, row)| row.name.to_string())
+                .collect();
+            assert!(
+                rows.iter().any(|row| row.ends_with(family.default_model())),
+                "{}: {} among {rows:?}",
+                family.name(),
+                family.default_model()
+            );
+        }
+        assert_eq!(TtsFamily::Caramel.kit().unwrap().kit(), "voxcpm");
+        assert_eq!(
+            TtsFamily::Caramel.default_model(),
+            "cloudy/caramel/caramel-2"
+        );
+        assert_eq!(
+            TtsFamily::Caramel.release_normalization(),
+            TextNormalizationConfig::None
+        );
     }
 }

@@ -2,12 +2,10 @@
 
 use bunsen::kits::speech::tts::driver::TtsSamplingOverrides;
 
-use crate::speech::speak::TtsPredictorArgs;
-
 /// How a take's codes are sampled, over the release's: the talker's
-/// sampling and the seed, a request's; and the code predictor's
-/// ([`TtsPredictorArgs`]), Qwen3-TTS's, read when it loads. For
-/// `#[command(flatten)]`.
+/// sampling and the seed, a request's. The code predictor's, Qwen3-TTS's,
+/// is a family flag ([`TtsPredictorArgs`](crate::speech::speak::TtsPredictorArgs)).
+/// For `#[command(flatten)]`.
 #[derive(clap::Args, Clone, Debug, Default)]
 pub struct TtsSamplingArgs {
     /// The sampling temperature; the release's when omitted.
@@ -28,10 +26,6 @@ pub struct TtsSamplingArgs {
     /// The seed is printed with the speech either way.
     #[arg(long)]
     pub seed: Option<u64>,
-
-    /// The code predictor's sampling.
-    #[clap(flatten)]
-    pub predictor: TtsPredictorArgs,
 }
 
 impl TtsSamplingArgs {

@@ -44,6 +44,7 @@ use crate::{
     speech::speak::{
         SpeechSpeakTask,
         TtsFamily,
+        TtsFamilyArgs,
         TtsLoaded,
         TtsModelArgs,
         TtsSamplingArgs,
@@ -68,8 +69,8 @@ pub struct SpeechSpeakRunCommand {
     /// A stock voice (`speech speak voices` lists them), else a voice file in
     /// `--voice-dir`.
     ///
-    /// The model's default voice when omitted: ZONOS3's Savannah; Qwen3-TTS
-    /// has none, and needs one named.
+    /// The model's default voice when omitted: ZONOS3's Savannah, Caramel's
+    /// caramel-2-female; Qwen3-TTS has none, and needs one named.
     #[arg(long)]
     voice: Option<String>,
 
@@ -99,12 +100,13 @@ pub struct SpeechSpeakRunCommand {
 
     /// A style instruction, for a model that takes one.
     ///
-    /// Qwen3-TTS `CustomVoice` 1.7B takes one; a model that takes none refuses
-    /// it unless `--strip-instruction`.
-    #[arg(long)]
+    /// Qwen3-TTS `CustomVoice` 1.7B and Caramel (a tone, in words; `--tone`
+    /// names the release's) take one; a model that takes none refuses it
+    /// unless `--strip-instruction`.
+    #[arg(long, conflicts_with = "tone")]
     instruct: Option<String>,
 
-    /// Drop `--instruct`, with a note, for a model that takes none.
+    /// Drop the instruction, with a note, for a model that takes none.
     #[arg(long)]
     strip_instruction: bool,
 
@@ -125,7 +127,8 @@ pub struct SpeechSpeakRunCommand {
     /// `release` is the model's release's; a spec names a normalizer, as
     /// `text normalize` takes them, and repeated they run in order. The
     /// release's is ZONOS3's Zyphra normalizer (line breaks collapsed,
-    /// then numbers, money and dates spoken), Qwen3-TTS's the text as typed.
+    /// then numbers, money and dates spoken), Qwen3-TTS's and Caramel's the
+    /// text as typed.
     /// A spec: `none`, `collapse-line-breaks`, `zyphra`, `tokenizers:NFKC`,
     /// `FILE.json`, ... (`text normalizers` lists them).
     #[arg(long = "normalize", value_name = "SPEC")]
@@ -134,15 +137,19 @@ pub struct SpeechSpeakRunCommand {
     /// The text's language, as one of the model's keys.
     ///
     /// ZONOS3's request codes (`en_us`, `fr_fr`) or a language tag;
-    /// Qwen3-TTS's languages (`english`, `sichuan_dialect`) or `auto`. The
-    /// model's default when omitted (ZONOS3's `en_us`, Qwen3-TTS's
-    /// `auto`).
+    /// Qwen3-TTS's languages (`english`, `sichuan_dialect`) or `auto`;
+    /// Caramel-2's `en`. The model's default when omitted (ZONOS3's `en_us`,
+    /// Qwen3-TTS's `auto`, Caramel-2's `en`).
     #[arg(long)]
     language: Option<String>,
 
     /// How the takes are sampled.
     #[clap(flatten)]
     sampling: TtsSamplingArgs,
+
+    /// The flags one family alone takes.
+    #[clap(flatten)]
+    family_args: TtsFamilyArgs,
 
     /// Speak the text as one take, however long.
     ///
@@ -168,6 +175,8 @@ pub struct SpeechSpeakRunCommand {
     ///
     /// Each later decode waits for as many more frames as were decoded
     /// before it, up to `--max-chunk`: 1, 2, 4, 8, 15, ... by default.
+    /// Caramel's frames are patches; its release streams 2 at a time
+    /// (`--first-chunk 2 --max-chunk 2`, with `--flow-steps 7`).
     #[arg(long, default_value_t = 1, requires = "stream")]
     first_chunk: usize,
 
@@ -204,10 +213,9 @@ impl SpeechSpeakRunCommand {
         let text = self.read_text()?;
         let TtsLoaded {
             synthesizer, model, ..
-        } = self.model.load(
-            |family| self.driver_config(family),
-            &self.sampling.predictor,
-        )?;
+        } = self
+            .model
+            .load(|family| self.driver_config(family), &self.family_args)?;
 
         let seed = self.sampling.seed.unwrap_or_else(clock_seed);
         let mut request = self.request(text, seed);
@@ -364,8 +372,8 @@ impl SpeechSpeakRunCommand {
         }
     }
 
-    /// The request: the text in the flags' voice, language and instruction,
-    /// seeded, at their sampling and length.
+    /// The request: the text in the flags' voice, language and instruction
+    /// (`--instruct`, or `--tone`'s), seeded, at their sampling and length.
     fn request(
         &self,
         text: String,
@@ -381,7 +389,10 @@ impl SpeechSpeakRunCommand {
             .with_seed(seed)
             .with_sampling(self.sampling.overrides());
         request.language.clone_from(&self.language);
-        request.instruction.clone_from(&self.instruct);
+        request.instruction = self
+            .instruct
+            .clone()
+            .or_else(|| self.family_args.flow.instruction());
         request.max_seconds = self.max_seconds;
         request
     }
@@ -581,8 +592,75 @@ mod tests {
             "4",
             "Hi",
         ]);
-        assert_eq!(run.sampling.predictor.predictor_top_k, Some(20));
+        assert_eq!(run.family_args.predictor.predictor_top_k, Some(20));
         assert_eq!(run.sampling.seed, Some(4));
+    }
+
+    /// `--tone` is the request's instruction, the release's words for it
+    /// (`normal`, none); it stands in for `--instruct`, never beside it.
+    /// Caramel's flow flags parse beside the rest.
+    #[test]
+    fn test_tone_and_flow() {
+        let happy = cli(&["-o", "o.wav", "--tone", "happy", "Hi"]);
+        assert_eq!(
+            happy.request("Hi".into(), 1).instruction.as_deref(),
+            Some("warm, smiling, cheerful tone")
+        );
+        let normal = cli(&["-o", "o.wav", "--tone", "normal", "Hi"]);
+        assert_eq!(normal.request("Hi".into(), 1).instruction, None);
+        assert!(
+            Cli::try_parse_from([
+                "tts",
+                "-o",
+                "o.wav",
+                "--tone",
+                "happy",
+                "--instruct",
+                "calm",
+                "Hi"
+            ])
+            .is_err()
+        );
+
+        let run = cli(&[
+            "-o",
+            "o.wav",
+            "--flow-steps",
+            "7",
+            "--guidance-schedule",
+            "flat125",
+            "--stream",
+            "--first-chunk",
+            "2",
+            "--max-chunk",
+            "2",
+            "Hi",
+        ]);
+        assert_eq!(run.family_args.flow.flow_steps, Some(7));
+        assert_eq!(
+            run.family_args.flow.guidance_schedule.as_deref(),
+            Some("flat125")
+        );
+        assert_eq!((run.first_chunk, run.max_chunk), (2, 2));
+        assert!(Cli::try_parse_from(["tts", "-o", "o.wav", "--flow-steps", "1", "Hi"]).is_err());
+    }
+
+    /// Caramel's driver speaks the text as typed, by default and as
+    /// `release`.
+    #[test]
+    fn test_caramel_driver_config() {
+        for argv in [
+            &["-o", "o.wav", "Hi"][..],
+            &["-o", "o.wav", "--normalize", "release", "Hi"],
+        ] {
+            assert_eq!(
+                cli(argv)
+                    .driver_config(TtsFamily::Caramel)
+                    .unwrap()
+                    .normalization,
+                TextNormalizationConfig::None
+            );
+        }
     }
 
     #[test]

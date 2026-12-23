@@ -18,11 +18,12 @@ use crate::{
 };
 
 /// `bunsen-tool speech speak`'s commands: text to speech with every TTS
-/// family's checkpoints (ZONOS3-Mini, Qwen3-TTS). `run` speaks a text in a
-/// voice to a WAV file or a speaker; `voices` lists a checkpoint's stock
-/// voices; `list` and `fetch` are the checkpoints'. Cloning is in two steps:
-/// `collect-voice` makes a model-free reference from clips, `build-voice`
-/// makes a checkpoint's voice file from a reference; `clone` does both.
+/// family's checkpoints (ZONOS3-Mini, Qwen3-TTS, Caramel-2). `run` speaks a
+/// text in a voice to a WAV file or a speaker; `voices` lists a checkpoint's
+/// stock voices; `list` and `fetch` are the checkpoints'. Cloning is in two
+/// steps: `collect-voice` makes a model-free reference from clips,
+/// `build-voice` makes a checkpoint's voice file from a reference; `clone` does
+/// both.
 #[derive(clap::Args, Debug)]
 pub struct SpeechSpeakCommandGroup {
     #[clap(subcommand)]
