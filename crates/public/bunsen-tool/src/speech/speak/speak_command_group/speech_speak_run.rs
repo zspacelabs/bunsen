@@ -56,6 +56,17 @@ use crate::{
     },
 };
 
+/// What `speech speak run --master` masters each take with.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TtsMasterChoice {
+    /// The model's release's chain
+    /// ([`TtsFamily::release_master`]); none for a release without one.
+    Release,
+
+    /// None: each take as the model renders it.
+    None,
+}
+
 /// Speaks a text, to a WAV file.
 #[derive(clap::Args, Debug)]
 #[command(after_long_help = run_model_help(<SpeechSpeakTask as ModelTask>::EXAMPLES))]
@@ -134,6 +145,16 @@ pub struct SpeechSpeakRunCommand {
     #[arg(long = "normalize", value_name = "SPEC")]
     normalizers: Vec<String>,
 
+    /// How each take is mastered: `release` (the default), or `none`.
+    ///
+    /// `release` is the model's release's chain: Caramel's high-passes at
+    /// 72 Hz, adds +1 dB of presence at 2.7 kHz and normalizes to -16 LUFS
+    /// under a peak limiter; ZONOS3's and Qwen3-TTS's releases master
+    /// nothing. A stream is not mastered: with `--stream` the release's
+    /// chain is skipped, with a note, and `--master release` is refused.
+    #[arg(long, value_enum, value_name = "CHAIN")]
+    master: Option<TtsMasterChoice>,
+
     /// The text's language, as one of the model's keys.
     ///
     /// ZONOS3's request codes (`en_us`, `fr_fr`) or a language tag;
@@ -167,7 +188,8 @@ pub struct SpeechSpeakRunCommand {
     ///
     /// With `--play`, playback starts within `--prebuffer-ms` of the first
     /// audio, while the rest is synthesized. The audio is the same as
-    /// without it; the summary adds when the first audio came.
+    /// without it, unmastered (`--master`); the summary adds when the first
+    /// audio came.
     #[arg(long)]
     stream: bool,
 
@@ -398,10 +420,14 @@ impl SpeechSpeakRunCommand {
     }
 
     /// The driver's config for `family`: the flags' normalization,
-    /// splitting and instruction stripping.
+    /// mastering, splitting and instruction stripping. The release's
+    /// mastering is the default, as its normalization is; a stream skips it,
+    /// and the driver's note says so.
     ///
     /// # Errors
-    /// A spec's, as [`TextNormalizationConfig::parse_specs`] reads it.
+    /// A spec's, as [`TextNormalizationConfig::parse_specs`] reads it;
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for `--master release` with `--stream`, which masters no take.
     fn driver_config(
         &self,
         family: TtsFamily,
@@ -411,8 +437,20 @@ impl SpeechSpeakRunCommand {
             [only] if only == "release" => family.release_normalization(),
             specs => TextNormalizationConfig::parse_specs(specs)?,
         };
+        let master = match self.master {
+            Some(TtsMasterChoice::Release) if self.stream => {
+                return Err(BunsenError::constraint(
+                    "--master release masters whole takes, and a stream (--stream) is not \
+                     mastered: drop one of them",
+                )
+                .with_blame(BunsenBlame::User));
+            }
+            Some(TtsMasterChoice::None) => None,
+            Some(TtsMasterChoice::Release) | None => family.release_master(),
+        };
         Ok(TtsDriverConfig::new()
             .with_normalization(normalization)
+            .with_master(master)
             .with_split(!self.no_split)
             .with_strip_instruction(self.strip_instruction))
     }
@@ -660,6 +698,59 @@ mod tests {
                     .normalization,
                 TextNormalizationConfig::None
             );
+        }
+    }
+
+    /// The release's mastering by default (or `release`), as normalization
+    /// is: Caramel's chain, none for ZONOS3 and Qwen3-TTS; `none` masters
+    /// nothing.
+    #[test]
+    fn test_master() {
+        for argv in [
+            &["-o", "o.wav", "Hi"][..],
+            &["-o", "o.wav", "--master", "release", "Hi"],
+        ] {
+            let run = cli(argv);
+            for family in TtsFamily::ALL {
+                assert_eq!(
+                    run.driver_config(family).unwrap().master,
+                    family.release_master(),
+                    "{argv:?} {}",
+                    family.name()
+                );
+            }
+            assert!(
+                run.driver_config(TtsFamily::Caramel)
+                    .unwrap()
+                    .master
+                    .is_some()
+            );
+        }
+        let none = cli(&["-o", "o.wav", "--master", "none", "Hi"]);
+        for family in TtsFamily::ALL {
+            assert_eq!(none.driver_config(family).unwrap().master, None);
+        }
+        assert!(Cli::try_parse_from(["tts", "-o", "o.wav", "--master", "loud", "Hi"]).is_err());
+    }
+
+    /// A stream is not mastered: by default the release's chain is still
+    /// the driver's (its stream notes the skip), `--master none` is
+    /// accepted, and `--master release` is refused, the user's to fix.
+    #[test]
+    fn test_master_with_stream() {
+        let default = cli(&["-o", "o.wav", "--stream", "Hi"]);
+        assert_eq!(
+            default.driver_config(TtsFamily::Caramel).unwrap().master,
+            TtsFamily::Caramel.release_master()
+        );
+        let none = cli(&["-o", "o.wav", "--stream", "--master", "none", "Hi"]);
+        assert_eq!(none.driver_config(TtsFamily::Caramel).unwrap().master, None);
+        let release = cli(&["-o", "o.wav", "--stream", "--master", "release", "Hi"]);
+        for family in TtsFamily::ALL {
+            ErrorMatcher::constraint()
+                .blame(BunsenBlame::User)
+                .message_contains("--master release")
+                .assert_err(&release.driver_config(family));
         }
     }
 

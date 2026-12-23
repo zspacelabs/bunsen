@@ -77,6 +77,27 @@ samples, pass count, per-pass `limited`, `ceiling_scaled`):
   high-pass and peaking EQ, before `_master_audio`'s float32 cast;
 - `limiter.{case}.before` `[1]`, `.gains` `[passes]`, `.afters` `[passes]`: the loudness
   before, and each pass's gain (dB) and loudness after (LUFS).
+
+Output, `crates/public/bunsen/testdata/mastering/caramel.safetensors` (bunsen's Caramel-2
+release master, `voxcpm::driver::caramel_release_master`, is held to it), F32; metadata: the
+pins, `generator`, `seed`, `ffmpeg` (`hidden`: no Opus round trip), `min_peak` (the release's
+0.001), and a JSON map `cases` (each case's rate, samples, whether `_master_audio` masters it,
+its pass count and `ceiling_scaled`):
+
+- `master.{case}.samples` `[n]`: `_master_audio`'s input, float32 as the vocoder gives it:
+  speech-like takes (a voiced harmonic series under a syllable envelope, breath noise, a 30 Hz
+  hum for the high-pass, plosive bursts) at 48 kHz (`speech_48k`), shorter than a gating block
+  (`short_48k`) and at 24 kHz (`speech_24k`); a click train limited on every pass
+  (`plosives_48k`); a take whose peak is the largest float32 under 0.001 (`near_silent_48k`,
+  returned as it is), one whose peak is float32 0.001 (`threshold_48k`, mastered: filtered,
+  below the loudness floor), and silence (`silent_48k`);
+- `master.{case}.output` `[n]`: `_master_audio(samples, rate)` itself, run with `ffmpeg` hidden
+  from the `PATH`: the whole chain less Opus (the high-pass, the presence EQ, the loudness
+  normalization under the limiter, the float32 cast), or the input as it is under 0.001.
+
+Its self-check, run before it is written: each mastered case's output is
+`limited_normalization` after the release's filters, cast to float32, to the bit; each case
+under 0.001 is its input, to the bit.
 """
 
 import argparse
@@ -84,6 +105,7 @@ import json
 import math
 import os
 import pathlib
+import shutil
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -98,6 +120,7 @@ from caramel_ref import write_safetensors  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 IIR_OUT = ROOT / "crates/public/bunsen/testdata/iir/filters.safetensors"
 LOUDNESS_OUT = ROOT / "crates/public/bunsen/testdata/loudness/loudness.safetensors"
+MASTER_OUT = ROOT / "crates/public/bunsen/testdata/mastering/caramel.safetensors"
 
 SEED = 7020
 SAMPLES = 2048
@@ -428,6 +451,96 @@ def write_loudness_fixture(pins: dict, checkout: pathlib.Path) -> None:
           checked, "limiter cases bit-equal to _master_audio")
 
 
+MASTER_SEED = 7022
+
+MASTER_MIN_PEAK = 0.001
+"""`_master_audio` returns a take whose peak is under this as it is."""
+
+
+def master_cases(rng: np.random.Generator) -> dict:
+    """Each whole-chain case: `(rate, samples)`, mono float32, `_master_audio`'s input."""
+
+    def speech_like(rate: int, seconds: float) -> np.ndarray:
+        n = int(round(seconds * rate))
+        t = np.arange(n) / rate
+        f0 = 170.0 + 25.0 * np.sin(2.0 * np.pi * 3.0 * t)
+        phase = 2.0 * np.pi * np.cumsum(f0) / rate
+        voiced = sum(np.sin(k * phase) / k for k in range(1, 12))
+        syllables = np.clip(np.sin(2.0 * np.pi * 4.0 * t), 0.0, None) ** 2
+        x = 0.05 * voiced * syllables + 0.004 * rng.standard_normal(n)
+        x += 0.05 * np.sin(2.0 * np.pi * 30.0 * t)
+        burst = rate // 500
+        for k in range(rate // 10, n, rate // 5):
+            x[k:k + burst] += 0.3 * rng.standard_normal(len(x[k:k + burst]))
+        return x
+
+    def plosives(rate: int, seconds: float, every: int) -> np.ndarray:
+        n = int(round(seconds * rate))
+        x = 0.01 * rng.standard_normal(n)
+        x[::every] = 0.9
+        return x
+
+    def peaked(rate: int, seconds: float, peak: np.float32) -> np.ndarray:
+        n = int(round(seconds * rate))
+        x = 0.5 * float(peak) * np.sin(2.0 * np.pi * 220.0 * np.arange(n) / rate)
+        x[n // 3] = float(peak)
+        return x
+
+    below = np.nextafter(np.float32(MASTER_MIN_PEAK), np.float32(0.0))
+    at = np.float32(MASTER_MIN_PEAK)
+    assert float(below) < MASTER_MIN_PEAK <= float(at), (below, at)
+    return {k: (rate, x.astype(np.float32)) for k, (rate, x) in {
+        "speech_48k": (48000, speech_like(48000, 0.3)),
+        "short_48k": (48000, speech_like(48000, 0.1)),
+        "speech_24k": (24000, speech_like(24000, 0.3)),
+        "plosives_48k": (48000, plosives(48000, 0.2, 1200)),
+        "near_silent_48k": (48000, peaked(48000, 0.05, below)),
+        "threshold_48k": (48000, peaked(48000, 0.05, at)),
+        "silent_48k": (48000, np.zeros(2400)),
+    }.items()}
+
+
+def write_master_fixture(pins: dict, checkout: pathlib.Path) -> None:
+    """`testdata/mastering/caramel.safetensors`: `_master_audio` whole, `ffmpeg` hidden."""
+    caramel = caramel_ref.load_caramel(checkout, "f32")
+    assert not pathlib.Path("/opt/homebrew/bin/ffmpeg").exists()
+    rng = np.random.default_rng(MASTER_SEED)
+    tensors, cases = {}, {}
+    path = os.environ.get("PATH")
+    os.environ["PATH"] = ""
+    try:
+        assert shutil.which("ffmpeg") is None
+        for name, (rate, x) in master_cases(rng).items():
+            assert x.dtype == np.float32
+            release = caramel._master_audio(x, rate)
+            assert release.dtype == np.float32 and release.shape == x.shape, name
+            mastered = bool(np.max(np.abs(x)) >= MASTER_MIN_PEAK)
+            entry = {"sample_rate": rate, "samples": int(x.shape[0]), "mastered": mastered}
+            if mastered:
+                run = limited_normalization(release_master_input(x, rate), rate)
+                assert np.array_equal(release, run["output"].astype(np.float32)), name
+                entry.update(passes=len(run["gains"]), limited=run["limited"],
+                             ceiling_scaled=run["ceiling_scaled"])
+            else:
+                assert np.array_equal(release, x), name
+            tensors[f"master.{name}.samples"] = x
+            tensors[f"master.{name}.output"] = release
+            cases[name] = entry
+            print("master", name, entry)
+    finally:
+        os.environ["PATH"] = path
+    meta = {
+        **pins,
+        "generator": "validation/tools/gen_caramel2_post_fixtures.py",
+        "seed": str(MASTER_SEED),
+        "ffmpeg": "hidden",
+        "min_peak": str(MASTER_MIN_PEAK),
+        "cases": json.dumps(cases, sort_keys=True, allow_nan=False),
+    }
+    write_safetensors(MASTER_OUT, tensors, meta)
+    print(MASTER_OUT, MASTER_OUT.stat().st_size, "bytes,", len(tensors), "tensors")
+
+
 def write_iir_fixture(pins: dict) -> None:
     """`testdata/iir/filters.safetensors`."""
     rng = np.random.default_rng(SEED)
@@ -482,6 +595,7 @@ def main() -> None:
     self_check_release_source(args.caramel)
     write_iir_fixture(pins)
     write_loudness_fixture(pins, args.caramel)
+    write_master_fixture(pins, args.caramel)
 
 
 if __name__ == "__main__":

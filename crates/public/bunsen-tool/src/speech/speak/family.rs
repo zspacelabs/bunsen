@@ -16,6 +16,7 @@ use bunsen::{
     kits::{
         speech::tts::{
             driver::{
+                TtsAudioStage,
                 TtsDriver,
                 TtsDriverConfig,
                 TtsSynthesizer,
@@ -33,6 +34,7 @@ use bunsen::{
                 driver::{
                     VoxCpmEngine,
                     VoxCpmEngineConfig,
+                    caramel_release_master,
                 },
                 pretrained::{
                     DEFAULT_CARAMEL_MODEL,
@@ -63,7 +65,7 @@ use burn::tensor::Device;
 use crate::speech::speak::TtsFlowArgs;
 
 /// A TTS model family: one kit, its factory, its default model, and its
-/// release's text normalization.
+/// release's text normalization and mastering.
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TtsFamily {
     /// Zyphra's ZONOS3-Mini.
@@ -106,6 +108,16 @@ impl TtsFamily {
         match self {
             Self::Zonos3 => zonos3_release_normalization(),
             Self::Qwen3Tts | Self::Caramel => TextNormalizationConfig::None,
+        }
+    }
+
+    /// How its release masters each take: Caramel's, a 72 Hz high-pass,
+    /// +1 dB of presence at 2.7 kHz and -16 LUFS under a peak limiter
+    /// ([`caramel_release_master`]); ZONOS3's and Qwen3-TTS's, none.
+    pub fn release_master(self) -> Option<TtsAudioStage> {
+        match self {
+            Self::Caramel => Some(caramel_release_master()),
+            Self::Zonos3 | Self::Qwen3Tts => None,
         }
     }
 
@@ -342,7 +354,7 @@ mod tests {
 
     /// The family table: each family's name is its `--family` value, its
     /// kit is in bunsen's table with its default checkpoint among the kit's
-    /// rows, and its release's normalization.
+    /// rows, and its release's normalization and mastering.
     #[test]
     fn test_family_table() {
         use clap::ValueEnum;
@@ -377,5 +389,12 @@ mod tests {
             TtsFamily::Caramel.release_normalization(),
             TextNormalizationConfig::None
         );
+        assert_eq!(
+            TtsFamily::Caramel.release_master(),
+            Some(caramel_release_master())
+        );
+        for family in [TtsFamily::Zonos3, TtsFamily::Qwen3Tts] {
+            assert_eq!(family.release_master(), None, "{}", family.name());
+        }
     }
 }

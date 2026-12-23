@@ -143,6 +143,10 @@ A TTS request can be spoken as a stream: its audio returned as it becomes
 final, while the rest is still generated. The stream is the whole
 synthesis cut into pieces, never an approximation of it: joined, its audio
 is [`synthesize`](bunsen::kits::speech::tts::driver::TtsDriver::synthesize)'s.
+The one exception is mastering: a driver's
+[`master`](bunsen::kits::speech::tts::driver::TtsDriverConfig::master)
+works on whole takes (its loudness, its limiter), so a stream skips it and
+its first notes say so.
 
 ### Pulled, a step at a time
 

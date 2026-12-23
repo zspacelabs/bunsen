@@ -70,7 +70,9 @@ pub type VoxCpmDriver<T> = TtsDriver<VoxCpmEngine<T>>;
 /// The driver of `engine`. Its text is spoken as typed, as the release
 /// speaks it: the release has no normalizer. The engine's declared tags
 /// (Caramel-2's pauses) pass the text stage as written, and no take splits
-/// one.
+/// one. Its takes are the model's raw render, unmastered: a config with the
+/// release's mastering ([`caramel_release_master`](super::caramel_release_master))
+/// masters them.
 ///
 /// # Errors
 /// As [`TtsDriver::try_new`].

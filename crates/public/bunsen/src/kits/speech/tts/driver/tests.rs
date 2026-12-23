@@ -29,6 +29,7 @@ use crate::{
             TextNormalizationConfig,
         },
     },
+    ops::signal::iir::ButterworthDesign,
     support::testing::cpu_device,
 };
 
@@ -488,6 +489,100 @@ fn test_takes() {
         ErrorMatcher::constraint()
             .assert_err(&TtsDriver::try_new(Scripted::new(false), bad).map(|_| ()));
     }
+}
+
+/// A master of one low-pass, at the scripted engine's 8 Hz.
+fn low_pass_master() -> TtsAudioStage {
+    TtsAudioStage::new(
+        "low-pass".into(),
+        vec![TtsAudioStep::Butterworth(ButterworthDesign::low_pass(
+            1, 1.0,
+        ))],
+    )
+}
+
+/// The master runs over each take as the engine renders it, from rest,
+/// before the takes are joined: each take is the stage's output for its
+/// render alone, and the gaps stay silent. A take under the stage's
+/// `min_peak` is left as rendered.
+#[test]
+fn test_master_per_take() {
+    let config = TtsDriverConfig::new()
+        .with_max_take_chars(12)
+        .with_take_gap_seconds(0.25);
+    let text = "One two. Three four. Five.";
+    let request = TtsRequest::new(text).with_seed(10);
+    let master = low_pass_master();
+    let mastered = driver(false, config.clone().with_master(Some(master.clone())));
+    let speech = mastered.synthesize(&request).unwrap();
+    let mut want = Vec::new();
+    for (i, n) in [8usize, 11, 5].into_iter().enumerate() {
+        if i > 0 {
+            want.extend([0.0; 2]);
+        }
+        want.extend(master.apply(&vec![0.25; n], 8));
+    }
+    assert_eq!(speech.samples, want);
+    assert!(speech.notes.is_empty());
+    let plain = driver(false, config.clone()).synthesize(&request).unwrap();
+    assert_ne!(speech.samples, plain.samples);
+    assert_eq!(speech.takes, plain.takes);
+
+    let quiet = driver(false, config.with_master(Some(master.with_min_peak(0.5))));
+    assert_eq!(quiet.synthesize(&request).unwrap(), plain);
+}
+
+/// A stream skips the master, with a note naming it, first: its audio,
+/// joined, is the unmastered synthesis.
+#[test]
+fn test_stream_skips_the_master() {
+    let config = TtsDriverConfig::new().with_max_take_chars(12);
+    let text = "One two. Three four. Five.";
+    let request = TtsRequest::new(text).with_seed(10);
+    let plain = TtsDriver::try_new(Scripted::stepped(false), config.clone())
+        .unwrap()
+        .synthesize(&request)
+        .unwrap();
+    let mastered = TtsDriver::try_new(
+        Scripted::stepped(false),
+        config.with_master(Some(low_pass_master())),
+    )
+    .unwrap();
+    let mut stream = mastered.stream(&request, TtsChunkPolicy::new()).unwrap();
+    let Some(TtsEvent::Notes(notes)) = stream.next_event().unwrap() else {
+        panic!("the note comes first");
+    };
+    assert_eq!(
+        notes,
+        [TtsStageNote {
+            stage: "low-pass".into(),
+            note: "a stream's takes are not mastered: the stage works on whole takes".into(),
+        }]
+    );
+    let rest = TtsSpeech::from_stream(&mut stream).unwrap();
+    assert_eq!(rest.samples, plain.samples);
+    assert_eq!(rest.takes, plain.takes);
+}
+
+/// A master the engine's rate cannot run is refused when the driver is
+/// built: a 72 Hz high-pass at 8 Hz.
+#[test]
+fn test_master_checked_at_the_engine_rate() {
+    let master = TtsAudioStage::new(
+        "high-pass".into(),
+        vec![TtsAudioStep::Butterworth(ButterworthDesign::high_pass(
+            2, 72.0,
+        ))],
+    );
+    ErrorMatcher::constraint()
+        .constraint_on("ButterworthDesign", "band.cutoff_hz")
+        .assert_err(
+            &TtsDriver::try_new(
+                Scripted::new(false),
+                TtsDriverConfig::new().with_master(Some(master)),
+            )
+            .map(|_| ()),
+        );
 }
 
 /// A reference of one clip, with `transcript`.

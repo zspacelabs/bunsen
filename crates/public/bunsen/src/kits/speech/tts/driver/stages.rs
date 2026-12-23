@@ -19,8 +19,9 @@ use crate::{
     },
 };
 
-/// What a stage did to a request that its caller should know: a change
-/// beyond the text's normalization, such as input dropped.
+/// What a stage did that its caller should know: a change to a request
+/// beyond the text's normalization, such as input dropped, or an audio
+/// stage ([`TtsAudioStage`](super::TtsAudioStage)) a stream skipped.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TtsStageNote {
     /// The stage's name.
