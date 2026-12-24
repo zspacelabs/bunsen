@@ -231,9 +231,12 @@ images = [
 
 ## A video file's frames, and a camera's, decoded by an `ffmpeg` binary
 ## (`kits::images::support::frames::FfmpegFrames`): `ffmpeg` runs as a child
-## process and writes each frame to a pipe as 8-bit RGB. Nothing links
-## against ffmpeg's libraries; the binary is found on the `PATH` at run time,
-## and never downloaded (`ffmpeg-sidecar`, without its `download_ffmpeg`).
+## process and writes each frame to a pipe as 8-bit RGB. Also the TTS
+## driver's Opus round trip (`kits::speech::tts::driver::OpusRoundTrip`, a
+## take through libopus and back over `ffmpeg`'s stdin and stdout), which
+## without this feature is skipped with a note. Nothing links against
+## ffmpeg's libraries; the binary is found on the `PATH` at run time, and
+## never downloaded (`ffmpeg-sidecar`, without its `download_ffmpeg`).
 ffmpeg = [
     "kits",
     "images",

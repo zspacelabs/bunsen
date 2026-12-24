@@ -57,7 +57,8 @@ fusion = ["bunsen-app/fusion"]
 ## video's frames are read from image files), and `video depth live`, a
 ## camera's depth as it captures, in a preview window (`minifb`: X11 on Linux,
 ## `libX11` loaded at run time, through Xwayland in a Wayland session; Cocoa on
-## macOS; Win32 on Windows) with Ctrl-C as a clean stop.
+## macOS; Win32 on Windows) with Ctrl-C as a clean stop. Also Caramel-2's
+## release master's Opus round trip (`speech speak run --master release`).
 video = ["bunsen/ffmpeg", "dep:minifb", "dep:ctrlc"]
 
 [dependencies]

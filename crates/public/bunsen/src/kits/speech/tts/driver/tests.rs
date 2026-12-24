@@ -55,6 +55,8 @@ struct Scripted {
     /// frame, decoded as the chunk policy groups them; else the default
     /// whole-take stream.
     stepped: bool,
+    /// Its sample rate, in Hz: 8 unless set.
+    sample_rate: u32,
 }
 
 /// [`Scripted`]'s own take stream: a frame a step, the frames' samples
@@ -111,6 +113,7 @@ impl Scripted {
             },
             seen: Mutex::new(Vec::new()),
             stepped: false,
+            sample_rate: 8,
         }
     }
 
@@ -143,7 +146,7 @@ impl TtsEngine for Scripted {
     }
 
     fn sample_rate(&self) -> u32 {
-        8
+        self.sample_rate
     }
 
     fn voices(&self) -> Vec<TtsVoiceInfo> {
@@ -520,7 +523,7 @@ fn test_master_per_take() {
         if i > 0 {
             want.extend([0.0; 2]);
         }
-        want.extend(master.apply(&vec![0.25; n], 8));
+        want.extend(master.apply(&vec![0.25; n], 8).samples);
     }
     assert_eq!(speech.samples, want);
     assert!(speech.notes.is_empty());
@@ -562,6 +565,44 @@ fn test_stream_skips_the_master() {
     let rest = TtsSpeech::from_stream(&mut stream).unwrap();
     assert_eq!(rest.samples, plain.samples);
     assert_eq!(rest.takes, plain.takes);
+}
+
+/// A master's note, said for each take, is the speech's once: without the
+/// `ffmpeg` feature the Opus round trip is skipped on every take, and the
+/// takes are the rest of the master's.
+#[cfg(not(feature = "ffmpeg"))]
+#[test]
+fn test_master_notes_once() {
+    let engine = || Scripted {
+        sample_rate: 8000,
+        ..Scripted::new(false)
+    };
+    let low_pass = TtsAudioStage::new(
+        "master".into(),
+        vec![TtsAudioStep::Butterworth(ButterworthDesign::low_pass(
+            1, 1000.0,
+        ))],
+    );
+    let mut with_opus = low_pass.clone();
+    with_opus
+        .steps
+        .push(TtsAudioStep::OpusRoundTrip(OpusRoundTrip::new()));
+    let config = TtsDriverConfig::new().with_max_take_chars(12);
+    let request = TtsRequest::new("One two. Three four. Five.").with_seed(10);
+    let speech = TtsDriver::try_new(engine(), config.clone().with_master(Some(with_opus)))
+        .unwrap()
+        .synthesize(&request)
+        .unwrap();
+    assert_eq!(speech.takes.len(), 3);
+    assert_eq!(speech.notes.len(), 1, "{:?}", speech.notes);
+    assert_eq!(speech.notes[0].stage, "master");
+    assert!(speech.notes[0].note.contains("Opus round trip is skipped"));
+    let plain = TtsDriver::try_new(engine(), config.with_master(Some(low_pass)))
+        .unwrap()
+        .synthesize(&request)
+        .unwrap();
+    assert_eq!(speech.samples, plain.samples);
+    assert!(plain.notes.is_empty());
 }
 
 /// A master the engine's rate cannot run is refused when the driver is

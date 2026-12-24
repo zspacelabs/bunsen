@@ -3411,8 +3411,11 @@ own flags are refused for another family, never ignored. `--seed` repeats a take
 that seed: its noise is drawn by bunsen, not by MLX.
 
 Each take is mastered as the model's release masters it (`--master release`, the default; `--master none` keeps the
-raw render). Caramel-2's release high-passes at 72 Hz, adds +1 dB of presence at 2.7 kHz and normalizes to -16 LUFS
-under a peak limiter, leaving near silence as it is; ZONOS3's and Qwen3-TTS's master nothing.
+raw render). Caramel-2's release high-passes at 72 Hz, adds +1 dB of presence at 2.7 kHz, round-trips the take through
+Opus (libopus `voip`, 48 kbit/s) and normalizes to -16 LUFS under a peak limiter, leaving near silence as it is;
+ZONOS3's and Qwen3-TTS's master nothing. The Opus round trip runs an `ffmpeg` (built with libopus) found on the `PATH`,
+in a build with the `video` feature (bunsen's `ffmpeg`); without either it is skipped, and a note says so, as the
+release skips it with no `ffmpeg`.
 
 How a model speaks is its policy, as ASR's is: a patch in `--model`'s expression sets its settings, a YAML mapping
 (quote it), and `--patch` is the same patch as a flag, merged over the expression's.

@@ -4,6 +4,7 @@ use alloc::vec;
 
 use crate::{
     kits::speech::tts::driver::{
+        OpusRoundTrip,
         TtsAudioStage,
         TtsAudioStep,
     },
@@ -30,15 +31,18 @@ pub const CARAMEL_MASTER_MIN_PEAK: f64 = 0.001;
 ///
 /// 1. a high-pass, Butterworth of order 2 at 72 Hz;
 /// 2. presence, +1 dB at 2.7 kHz (a peaking EQ, Q 0.8);
-/// 3. loudness normalization to -16 LUFS under a smooth peak limiter
+/// 3. a round trip through Opus ([`OpusRoundTrip::new`], the release's: a 0.8
+///    pre-scale peak, libopus `voip` at 48 kbit/s in 20 ms frames, a variable
+///    bitrate, in Ogg), by an `ffmpeg` binary;
+/// 4. loudness normalization to -16 LUFS under a smooth peak limiter
 ///    ([`LimitedLoudnessNormalizer::SPEECH_MINUS_16_LUFS`]: one gain of at most
 ///    +24 dB, up to three passes, a -1.35 dB ceiling).
 ///
 /// A take whose peak is under [`CARAMEL_MASTER_MIN_PEAK`] is left as it
-/// is. With `ffmpeg` on its `PATH`, the release also round-trips each take
-/// through Opus (48 kbit/s) between the presence EQ and the loudness step;
-/// this chain is the release's without it, as `_master_audio` runs with no
-/// `ffmpeg`.
+/// is. The Opus round trip runs with bunsen's `ffmpeg` feature and an
+/// `ffmpeg` (built with libopus) on the `PATH`; without either it is
+/// skipped, and the speech's notes say so: the take is then the release's
+/// with no `ffmpeg`, as `_master_audio` runs without one.
 ///
 /// The driver over [`VoxCpmEngine`](super::VoxCpmEngine)
 /// ([`voxcpm_driver`](super::voxcpm_driver)) has no master by default: its
@@ -53,6 +57,7 @@ pub fn caramel_release_master() -> TtsAudioStage {
                 gain_db: 1.0,
                 q: 0.8,
             }),
+            TtsAudioStep::OpusRoundTrip(OpusRoundTrip::new()),
             TtsAudioStep::Loudness(LimitedLoudnessNormalizer::SPEECH_MINUS_16_LUFS),
         ],
     )

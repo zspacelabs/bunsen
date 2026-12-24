@@ -98,6 +98,29 @@ its pass count and `ceiling_scaled`):
 Its self-check, run before it is written: each mastered case's output is
 `limited_normalization` after the release's filters, cast to float32, to the bit; each case
 under 0.001 is its input, to the bit.
+
+Output, `crates/public/bunsen/testdata/mastering/caramel_opus.safetensors` (bunsen's release
+master with its Opus round trip is held to it, loosely: Opus is lossy and libopus' output
+differs between its versions), F32; it needs an `ffmpeg` with libopus on the `PATH`. Metadata:
+the pins, `generator`, `seed`, `ffmpeg_version` (`ffmpeg -version`'s first line), `libopus`
+(`yes`: `ffmpeg -hide_banner -encoders` lists it), `inputs` (the cases' inputs are
+`caramel.safetensors`' `master.{case}.samples`, the same seed's), `min_peak`, and a JSON map
+`cases` (each case's rate, samples, the Opus pre-scale, its pass count, `ceiling_scaled`, and
+the output's pyloudnorm loudness (measured padded to 0.4 s, as `_master_audio` measures;
+`null` under the absolute gate) and peak):
+
+- `opus.{case}.output` `[n]`: `_master_audio(samples, rate)` itself, run with `ffmpeg` on the
+  `PATH`: the high-pass, the presence EQ, the Opus round trip (pre-scaled to a 0.8 peak, libopus
+  `voip` at 48 kbit/s in 20 ms frames, a variable bitrate, Ogg, decoded by libopus, trimmed to
+  the input's length, un-scaled), the loudness normalization under the limiter, the float32
+  cast; for the mastered cases `speech_48k`, `short_48k`, `speech_24k`, `plosives_48k`,
+  `threshold_48k`;
+- `opus.{case}.round_trip` `[n]`, for `speech_48k` and `speech_24k`: the Opus round trip
+  alone (after the filters, before the loudness step), cast to float32.
+
+Its self-check: `opus_round_trip` (this generator's copy of the release's two `ffmpeg` calls)
+after the release's filters, then `limited_normalization`, cast to float32, is
+`_master_audio`'s output, to the bit.
 """
 
 import argparse
@@ -106,6 +129,7 @@ import math
 import os
 import pathlib
 import shutil
+import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -121,6 +145,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 IIR_OUT = ROOT / "crates/public/bunsen/testdata/iir/filters.safetensors"
 LOUDNESS_OUT = ROOT / "crates/public/bunsen/testdata/loudness/loudness.safetensors"
 MASTER_OUT = ROOT / "crates/public/bunsen/testdata/mastering/caramel.safetensors"
+OPUS_OUT = ROOT / "crates/public/bunsen/testdata/mastering/caramel_opus.safetensors"
 
 SEED = 7020
 SAMPLES = 2048
@@ -541,6 +566,81 @@ def write_master_fixture(pins: dict, checkout: pathlib.Path) -> None:
     print(MASTER_OUT, MASTER_OUT.stat().st_size, "bytes,", len(tensors), "tensors")
 
 
+OPUS_CASES = ["speech_48k", "short_48k", "speech_24k", "plosives_48k", "threshold_48k"]
+"""The mastered cases the Opus fixture runs `_master_audio` on with `ffmpeg` present."""
+
+OPUS_ROUND_TRIP_CASES = ["speech_48k", "speech_24k"]
+"""The cases whose Opus round trip alone the Opus fixture also records."""
+
+
+def opus_round_trip(y: np.ndarray, rate: int, ffmpeg: str) -> tuple:
+    """`_master_audio`'s Opus round trip on `y` (after its filters), by `ffmpeg`: its pre-scale
+    and its two `ffmpeg` calls, as the release writes them. Returns `(y, scale)`."""
+    scale = min(1.0, 0.80 / max(float(np.max(np.abs(y))), 1e-9))
+    fmt = ["-f", "f32le", "-ar", str(rate), "-ac", "1"]
+    ff = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error"]
+    enc = subprocess.check_output(
+        ff + fmt + ["-i", "-", "-c:a", "libopus", "-application", "voip", "-b:a", "48k",
+                    "-frame_duration", "20", "-vbr", "on", "-f", "ogg", "-"],
+        input=(y * scale).astype("<f4").tobytes(),
+    )
+    dec = subprocess.check_output(ff + ["-f", "ogg", "-c:a", "libopus", "-i", "-"] + fmt + ["-"],
+                                  input=enc)
+    out = np.frombuffer(dec, "<f4").astype(np.float64)
+    assert len(out) >= len(y), (len(out), len(y))
+    return out[:len(y)] / scale, scale
+
+
+def ffmpeg_with_libopus() -> tuple:
+    """The `ffmpeg` on the `PATH`, `ffmpeg -version`'s first line; asserts it lists libopus."""
+    ffmpeg = shutil.which("ffmpeg")
+    assert ffmpeg, "the Opus fixture needs an ffmpeg on the PATH"
+    version = subprocess.check_output([ffmpeg, "-version"], text=True).splitlines()[0]
+    encoders = subprocess.check_output([ffmpeg, "-hide_banner", "-encoders"], text=True)
+    assert any(line.split()[1:2] == ["libopus"] for line in encoders.splitlines()), encoders
+    return ffmpeg, version
+
+
+def write_opus_master_fixture(pins: dict, checkout: pathlib.Path) -> None:
+    """`testdata/mastering/caramel_opus.safetensors`: `_master_audio` whole, `ffmpeg` present."""
+    caramel = caramel_ref.load_caramel(checkout, "f32")
+    ffmpeg, version = ffmpeg_with_libopus()
+    all_cases = master_cases(np.random.default_rng(MASTER_SEED))
+    tensors, cases = {}, {}
+    for name in OPUS_CASES:
+        rate, x = all_cases[name]
+        release = caramel._master_audio(x, rate)
+        assert release.dtype == np.float32 and release.shape == x.shape, name
+        y, scale = opus_round_trip(release_master_input(x, rate), rate, ffmpeg)
+        run = limited_normalization(y, rate)
+        assert np.array_equal(release, run["output"].astype(np.float32)), name
+        measured = round(rate * LIMITER["measure_seconds"])
+        padded = np.pad(release.astype(np.float64), (0, max(0, measured - len(release))))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            lufs = float(pyloudnorm.Meter(rate).integrated_loudness(padded))
+        entry = {"sample_rate": rate, "samples": int(x.shape[0]), "prescale": scale,
+                 "passes": len(run["gains"]), "ceiling_scaled": run["ceiling_scaled"],
+                 "lufs": lufs if np.isfinite(lufs) else None,
+                 "peak": float(np.max(np.abs(release)))}
+        tensors[f"opus.{name}.output"] = release
+        if name in OPUS_ROUND_TRIP_CASES:
+            tensors[f"opus.{name}.round_trip"] = y.astype(np.float32)
+        cases[name] = entry
+        print("opus", name, entry)
+    meta = {
+        **pins,
+        "generator": "validation/tools/gen_caramel2_post_fixtures.py",
+        "seed": str(MASTER_SEED),
+        "ffmpeg_version": version,
+        "libopus": "yes",
+        "inputs": "mastering/caramel.safetensors master.{case}.samples",
+        "min_peak": str(MASTER_MIN_PEAK),
+        "cases": json.dumps(cases, sort_keys=True, allow_nan=False),
+    }
+    write_safetensors(OPUS_OUT, tensors, meta)
+    print(OPUS_OUT, OPUS_OUT.stat().st_size, "bytes,", len(tensors), "tensors")
+
+
 def write_iir_fixture(pins: dict) -> None:
     """`testdata/iir/filters.safetensors`."""
     rng = np.random.default_rng(SEED)
@@ -596,6 +696,7 @@ def main() -> None:
     write_iir_fixture(pins)
     write_loudness_fixture(pins, args.caramel)
     write_master_fixture(pins, args.caramel)
+    write_opus_master_fixture(pins, args.caramel)
 
 
 if __name__ == "__main__":

@@ -19,9 +19,10 @@
 //! - Mastering: an audio stage ([`TtsAudioStage`], the config's
 //!   [`master`](TtsDriverConfig::master)) each take's samples go through after
 //!   the engine renders them, before the takes are joined: a named list of
-//!   steps ([`TtsAudioStep`]: Butterworth filters, a peaking EQ, loudness
-//!   normalization under a peak limiter). A stream is not mastered, and says so
-//!   in a note.
+//!   steps ([`TtsAudioStep`]: Butterworth filters, a peaking EQ, a round trip
+//!   through the Opus codec ([`OpusRoundTrip`], by an `ffmpeg` binary with the
+//!   `ffmpeg` feature; skipped with a note without it), loudness normalization
+//!   under a peak limiter). A stream is not mastered, and says so in a note.
 //! - [`TtsEngine`]: a model's capabilities ([`TtsCapabilities`]), voices
 //!   ([`TtsVoiceInfo`]), its voice and language resolution, its take and its
 //!   render ([`TtsTakeInfo`]).
@@ -59,6 +60,7 @@
 mod audio_stage;
 mod engine;
 pub mod interop;
+mod opus_round_trip;
 mod request;
 mod split;
 mod stages;
@@ -71,6 +73,7 @@ mod voice_reference_dir;
 
 pub use audio_stage::*;
 pub use engine::*;
+pub use opus_round_trip::*;
 pub use request::*;
 pub use split::*;
 pub use stages::*;
