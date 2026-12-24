@@ -869,8 +869,6 @@ impl BunsenCatalogStack {
         let top = self.layers.len() - 1;
         let occurrences: Vec<&LayerEntry> = self.layers[top].entries().iter().collect();
         let mut errors = Vec::new();
-        let mut builds: BTreeSet<CatalogName> = BTreeSet::new();
-        let mut changes_entries = false;
         for occurrence in &occurrences {
             let Some(entry) = self.declaration(&occurrence.name) else {
                 continue;
@@ -878,15 +876,10 @@ impl BunsenCatalogStack {
             let at = |e: BunsenError| e.at(entry.name());
             match occurrence.merge() {
                 MergeMode::Deny | MergeMode::Replace => {
-                    changes_entries |= occurrence.merge() == MergeMode::Replace;
                     errors.extend(self.check_naming_scope(entry).into_iter().map(at));
                     errors.extend(self.check_declaration(entry).into_iter().map(at));
-                    if entry.kind() == EntryKind::Build {
-                        builds.insert(entry.name().clone());
-                    }
                 }
                 MergeMode::Update => {
-                    changes_entries = true;
                     errors.extend(self.check_update(entry, occurrence).into_iter().map(at));
                     if entry.kind() == EntryKind::Alias {
                         errors.extend(self.check_declaration(entry).into_iter().map(at));
@@ -894,14 +887,7 @@ impl BunsenCatalogStack {
                 }
             }
         }
-        // A replacement or an update can change any build's resolution.
-        if changes_entries {
-            builds.extend(
-                self.of_kind(EntryKind::Build)
-                    .iter()
-                    .map(|b| b.name().clone()),
-            );
-        }
+        let builds = self.builds_to_validate();
         for build in &builds {
             if let Err(found) = self.resolve_build(build) {
                 errors.extend(found.members());
@@ -909,6 +895,51 @@ impl BunsenCatalogStack {
         }
         errors.extend(self.check_release_order(&builds));
         errors
+    }
+
+    /// The builds the top catalog's validation resolves: the builds it
+    /// declares, or every build when it replaces an entry or updates one
+    /// that isn't a namespace.
+    ///
+    /// A build's resolution reads its own fields and its own resources, the
+    /// groups of its scope and their joins, its template-class chain, and
+    /// the entries its references name. A replacement, or an update of an
+    /// alias, a resource or a build (whose new children its resolution
+    /// reads as its own), can change what an existing build reads, so
+    /// every build is resolved again.
+    ///
+    /// A namespace update changes no entry: [`update`] lets it carry only
+    /// its `$kind`, a `$facet` it expects (checked, not set) and children,
+    /// and leaves the namespace as declared. Each child is an occurrence of
+    /// its own, judged by its own merge mode, so a namespace update weighs
+    /// here as a catalog that only declares new entries does: the builds
+    /// it declares are resolved, and an earlier build's resolution is
+    /// unchanged, because a declared entry can't take an earlier reference
+    /// ([`check_captures`](Self::check_captures) refuses one that would).
+    fn builds_to_validate(&self) -> BTreeSet<CatalogName> {
+        let top = self.layers.len() - 1;
+        let mut builds: BTreeSet<CatalogName> = BTreeSet::new();
+        for occurrence in self.layers[top].entries() {
+            let Some(entry) = self.declaration(&occurrence.name) else {
+                continue;
+            };
+            match occurrence.merge() {
+                MergeMode::Deny => {
+                    if entry.kind() == EntryKind::Build {
+                        builds.insert(entry.name().clone());
+                    }
+                }
+                MergeMode::Update if entry.kind() == EntryKind::Namespace => {}
+                MergeMode::Replace | MergeMode::Update => {
+                    return self
+                        .of_kind(EntryKind::Build)
+                        .iter()
+                        .map(|b| b.name().clone())
+                        .collect();
+                }
+            }
+        }
+        builds
     }
 
     /// What an update checks against the state: a namespace's expected
@@ -2558,6 +2589,112 @@ openai:
             v2.description, "Whisper large-v2.",
             "the build is unchanged"
         );
+    }
+
+    /// A namespace update changes no entry, so its catalog's validation
+    /// resolves only the builds the catalog declares; a replacement, or an
+    /// update of a build (and so of its resources), resolves every build
+    /// again, and finds the earlier builds a replacement breaks.
+    #[test]
+    fn test_a_namespace_update_resolves_only_the_builds_it_declares() {
+        // After a push, the top catalog is the one pushed and the state is
+        // the one its validation saw, so `builds_to_validate` names the
+        // builds that validation resolved.
+        let mut stack = fixtures::example_stack().unwrap();
+        let every_build = |stack: &BunsenCatalogStack| -> BTreeSet<CatalogName> {
+            stack
+                .of_kind(EntryKind::Build)
+                .iter()
+                .map(|b| b.name().clone())
+                .collect()
+        };
+
+        // Namespace updates that only add children: the new build alone.
+        stack
+            .push_yaml(
+                "extend",
+                r#"
+qwen:
+  $kind: namespace
+  $merge: update
+  qwen3:
+    $kind: namespace
+    $merge: update
+    $facet: family
+    qwen3-0.6b-again:
+      $kind: build
+      $description: "Qwen3-0.6B, declared again under another name."
+      $license: Apache-2.0
+      $template_class: hybrid
+      $resources: { checkpoint: qwen3-0.6b/checkpoint, config: qwen3-0.6b/config, tokenizer: qwen3-0.6b/tokenizer }
+      parameters: 600000000
+"#,
+            )
+            .unwrap();
+        assert_eq!(
+            stack.builds_to_validate(),
+            BTreeSet::from([n("qwen/qwen3/qwen3-0.6b-again")])
+        );
+        assert!(stack.builds_to_validate().len() < every_build(&stack).len());
+        stack
+            .resolve_build(&n("qwen/qwen3/qwen3-0.6b-again"))
+            .unwrap();
+
+        // An update of a build (to update one of its resources): every
+        // build.
+        stack
+            .push_yaml(
+                "sources",
+                r#"
+qwen:
+  $kind: namespace
+  $merge: update
+  qwen3:
+    $kind: namespace
+    $merge: update
+    qwen3-0.6b:
+      $kind: build
+      $merge: update
+      config:
+        $kind: resource
+        $merge: update
+        $file: config.json
+        $format: json
+        $sha256: "1000000000000000000000000000000000000000000000000000000000000002"
+        $sources: [{ $url: "https://mirror.example/qwen3-0.6b/config.json" }]
+"#,
+            )
+            .unwrap();
+        assert_eq!(stack.builds_to_validate(), every_build(&stack));
+
+        // A replacement: every build, and the earlier builds it breaks are
+        // found. Replacing the family without its `$facet` leaves its
+        // builds in no `family` group.
+        let before = stack.layers().len();
+        let errors = stack
+            .push_yaml(
+                "no-family",
+                r#"
+qwen:
+  $kind: namespace
+  $merge: update
+  qwen3:
+    $kind: namespace
+    $merge: replace
+    $description: "Qwen3, in no family."
+    $requires: [parameters]
+"#,
+            )
+            .unwrap_err();
+        assert_eq!(stack.layers().len(), before);
+        assert!(errors.mentions("in no `family` group"), "{errors}");
+        let at: BTreeSet<&str> = errors
+            .problems()
+            .iter()
+            .filter_map(|p| p.entry.as_deref())
+            .collect();
+        assert!(at.contains("qwen/qwen3/qwen3-0.6b"), "{errors}");
+        assert!(at.contains("qwen/qwen3/qwen3-0.6b-again"), "{errors}");
     }
 
     /// A templated resource is a numbered set of files: its `$shards`, when
