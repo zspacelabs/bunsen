@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
-"""Generate the Caramel-2 validation fixtures: caramel.py on the release's own weights.
+"""Generate the Caramel validation fixtures: caramel.py on each release's own weights.
 
-Run once per compute dtype; commit the outputs. Regenerating is not part of CI. The reference
-runtime (venv, pins, the `caramel.py` checkout) is `caramel_ref.py`'s; with it set up and the
-release's files (`naklecha/caramel-2` @ c9d3330b: `config.json`, `tokenizer.json`,
-`model.safetensors`, `vocoder.safetensors`, `voices.safetensors`) in `WEIGHTS_DIR`:
+Run once per row and compute dtype; commit the outputs. Regenerating is not part of CI. The
+reference runtime (venv, pins, the `caramel.py` checkout) is `caramel_ref.py`'s; with it set up
+and a release's files (`config.json`, `tokenizer.json`, `model.safetensors`,
+`vocoder.safetensors`, `voices.safetensors`) in `WEIGHTS_DIR`:
 
     venv/bin/python -I validation/tools/gen_caramel2_fixtures.py --caramel CHECKOUT \\
-        --weights WEIGHTS_DIR --dtype f32
+        --weights WEIGHTS_DIR --dtype f32 [--row ROW]
     venv/bin/python -I validation/tools/gen_caramel2_fixtures.py --caramel CHECKOUT \\
-        --weights WEIGHTS_DIR --dtype bf16
+        --weights WEIGHTS_DIR --dtype bf16 [--row ROW]
 
-The two invocations are apart, so either can be redone alone. `--dtype f32` runs the release's
+`--row` (`ROWS`) names the release: `caramel-2` (the default; `naklecha/caramel-2` @
+c9d3330b), `caramel-2-hindi-marathi` (`pratos/caramel-2-hindi-marathi` @ c5620396) or
+`caramel-2-tr` (`ekremcet/caramel-2-tr` @ 30fe0705), each with its weights' sha256s pinned.
+The fine-tunes run on the same pinned `caramel.py`: their model, sampler and vocoder code is
+Caramel-2's (Caramel-2 TR's own `caramel.py` differs in its voice names, which the generator
+sets as `caramel.py`'s `VOICES`, and a Turkish number normalizer, the identity on its takes'
+texts). Each writes its reference files alone; the prompts and the vocoder are Caramel-2's
+(the fine-tunes ship its `tokenizer.json` and `vocoder.safetensors` byte for byte).
+
+The invocations are apart, so any can be redone alone. `--dtype f32` runs the release's
 bf16-stored weights in f32 behind `caramel_ref`'s f32 shim; `--dtype bf16` runs them as the
-release does. Both run on the CPU (`mlx[cpu]`), single-threaded: measured on an x86_64
-machine, 962 s (16 minutes) for `f32`, about 57 s a 16-step patch, and 447 s (7.5 minutes) for
-`bf16`, peak RSS 8.9 GB and 3.6 GB. `--row` names
-the row the fixtures are for; `caramel-2` is the only one (the community fine-tunes, with
-their own weights and pins, join it later).
+release does. All run on the CPU (`mlx[cpu]`), single-threaded, measured on an x86_64
+machine: `caramel-2` 962 s (16 minutes) for `f32`, about 57 s a 16-step patch, and 447 s (7.5
+minutes) for `bf16`; `caramel-2-hindi-marathi` 1144 s and 550 s (its Devanagari prompts are
+longer); `caramel-2-tr` 919 s and 476 s; peak RSS 8.9 GB and 3.6 GB.
 
 Pinned versions used to produce the committed fixtures (every file's `__metadata__` carries
 them, with the weights' sha256s): `caramel.py` sha256 d9950fca... (`naklecha/caramel-2`
@@ -34,7 +42,10 @@ outputs; the f32 checks bunsen's f32 to the f32 ones.
 
 The takes (`TAKES`): take A is the female voice (a 61-position prefix), the `happy` tone, 16
 flow steps, `cosine125_180`, seed 697 (`generate`'s settings, best of 1); take B the male
-voice (36 positions), no tone, 7 steps, seed 697 (`stream`'s settings). Neither take reaches
+voice (36 positions), no tone, 7 steps, seed 697 (`stream`'s settings). A fine-tune's takes
+are the same settings over its own texts and voices (`row_takes`): Caramel-2 Hindi + Marathi's
+take A in Hindi, take B in Marathi, in Caramel-2's voices; Caramel-2 TR's in Turkish, take A in
+`caramel-2-tr-female-2` (44 positions), take B in `caramel-2-tr-male` (43). No take reaches
 its stop in 8 patches; its stop logits are recorded at each.
 
 The self-checks, run before anything is written (their gaps in each file's metadata
@@ -52,22 +63,23 @@ The self-checks, run before anything is written (their gaps in each file's metad
   (`caramel_ref.assert_engine_dtype`).
 
 Outputs, under `validation/models/tts-model-validation/testdata/voxcpm/voxcpm/` (each file's
-metadata: the pins, the weights' sha256s, `generator`, `row`, `compute` (`f32-shim` or `bf16`),
-`device` `cpu`; JSON where structured). A float tensor of the bf16 run is stored `BF16` where
+metadata: the pins, the weights' sha256s, `generator`, `row`, `weights` (the source),
+`compute` (`f32-shim` or `bf16`), `device` `cpu`, and for a row of its own voice names
+`voices`; JSON where structured). A float tensor of the bf16 run is stored `BF16` where
 its values are bfloat16's (the release's bf16 outputs, exactly), else `F32`. A large tensor is
 kept as a summary, `{name}.sums` (F64 `[3]`: its sum, absolute sum and sum of squares),
 `{name}.sample` (every `{name}.stride`-th value, flattened; the stride odd, I32 `[1]`) and
 `{name}.shape` (I32):
 
-`caramel-2.prompts.safetensors` (with `--dtype f32`)
+`caramel-2.prompts.safetensors` (with `--dtype f32`, `caramel-2` alone)
     `{case}.ids` (I32): `CaramelTokenizer.encode` of the case's prompt text, then the audio
     start (101), as `_prepare_prefix` builds it (checked against the text the release's
     `_prepare_prefix` hands its tokenizer); metadata `prompts`, each case's text, tone and
     prompt text: plain text, punctuation and digits, whitespace runs, a release tone, a
     free-text tone, each pause tag (`<p:200>`, `<p:500>`, `<p:900>`), a tag alone, a tone with
     a tag, and an undeclared `<p:300>` (ordinary text).
-`caramel-2.reference.safetensors` (`--dtype f32`), `caramel-2.reference_bf16.safetensors`
-    (`--dtype bf16`)
+`{row}.reference.safetensors` (`--dtype f32`), `{row}.reference_bf16.safetensors`
+    (`--dtype bf16`), each row's
     Metadata `takes` (each take's voice, tone, text, prompt text, steps, schedule, seed, voice
     prefix length, `prefix_len`, `cap`, `cache_len`, `zero`, the patches recorded, the smallest
     distance of a level from a rounding boundary, the smallest stop margin), `steps`,
@@ -97,7 +109,7 @@ kept as a summary, `{name}.sums` (F64 `[3]`: its sum, absolute sum and sum of sq
       `[1, 3, 1024]`: `PatchEncoder` on them;
     - `schedule.{name}.{n}.{t,w,dt}` (F32; `t` `[n + 1]`, `w` and `dt` `[n]`) and `.zero` (I32
       `[1]`): `_guidance_schedule` for the four presets at n = 7, 10, 16.
-`caramel-2.vocoder.safetensors` (`--dtype f32`)
+`caramel-2.vocoder.safetensors` (`--dtype f32`, `caramel-2` alone)
     `latents` `[32, 64]` (take A's 8 f32 patches, joined); `audio.*` (`CaramelVocoder.decode`,
     whole) and `stream.*` (decoded 2 patches a chunk with its carried state, joined, as
     `CaramelEngine.stream` does; `stream.chunks`, I32, the chunks' lengths), each `stats` (F64
@@ -111,6 +123,10 @@ Output sha256s of the committed files (the generator prints them):
     bc19bf10df899fbc7a208e4cca92a616e74c4073f7c4a38a057d3f34f2d47312  caramel-2.reference.safetensors
     82742c18ddb014a3e75edcc5358be98880d6f9508419d1e1ff5f6c6e6b904a35  caramel-2.reference_bf16.safetensors
     d9861813f52ca4d17c3929ba432e8fa34845afea65761e42e3c74fa099cf554c  caramel-2.vocoder.safetensors
+    f7fe2011293fb568de3097e733fcf2fa5583a93bb47ed773d2e157d9b93e76cc  caramel-2-hindi-marathi.reference.safetensors
+    07188286fed9bf4e7908307d13ae78810b919cacea9f3c77bfd1a271bd006061  caramel-2-hindi-marathi.reference_bf16.safetensors
+    fd5cbcffdb8f6d743a6527525bbf409aea9d32bf28b88d330f55d7a93d3c5f72  caramel-2-tr.reference.safetensors
+    b7b7b6541cde9e31844d32881fa328c2967a69c7e73587a8787b9c8e2fad5767  caramel-2-tr.reference_bf16.safetensors
 """
 
 import argparse
@@ -130,8 +146,69 @@ from caramel_ref import Bf16, to_numpy, write_safetensors  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "validation/models/tts-model-validation/testdata/voxcpm/voxcpm"
 
-ROWS = {"caramel-2": "naklecha/caramel-2 @ c9d3330b"}
-"""The rows the generator writes fixtures for, with their weights' source."""
+TAKES = {
+    "take_a": dict(text=("Hello! This is Caramel, reading a short sentence for the validation "
+                         "suite."),
+                   voice="caramel-2-female", style="happy", steps=16, schedule="cosine125_180",
+                   seed=697),
+    "take_b": dict(text="The quick brown fox jumps over the lazy dog.", voice="caramel-2-male",
+                   style="normal", steps=7, schedule="cosine125_180", seed=697),
+}
+"""Caramel-2's takes: take A at `generate`'s settings, take B at `stream`'s."""
+
+
+def row_takes(take_a: str, voice_a: str, take_b: str, voice_b: str) -> dict:
+    """`TAKES`' settings with other texts and voices."""
+    return {
+        "take_a": {**TAKES["take_a"], "text": take_a, "voice": voice_a},
+        "take_b": {**TAKES["take_b"], "text": take_b, "voice": voice_b},
+    }
+
+
+TR_VOICES = ("caramel-2-tr-female-2", "caramel-2-tr-male", "caramel-2-tr-narrator",
+             "caramel-2-tr-assistant-m")
+"""`ekremcet/caramel-2-tr`'s voices, as its own `caramel.py` names them (`VOICES`; the first its
+default)."""
+
+ROWS = {
+    "caramel-2": dict(
+        source="naklecha/caramel-2 @ c9d3330b", weights=caramel_ref.WEIGHTS_SHA256,
+        voices=None, takes=TAKES, prompts=True, vocoder=True),
+    "caramel-2-hindi-marathi": dict(
+        source="pratos/caramel-2-hindi-marathi @ c5620396",
+        weights={
+            "model.safetensors":
+                "4670dbedd079a5f95cc2da289bcd54f159dd868b40a5ac5fd347d736010749e0",
+            "vocoder.safetensors":
+                "ca9f684d651c06ce388a091300afac81675102c10a11b39f4454adc721fe1e73",
+            "voices.safetensors":
+                "61a060946b2863a5208794cdb61225f3fcf097d6a8cb8bcc7c8f1a0391a8769e",
+        },
+        voices=None,
+        takes=row_takes(
+            "नमस्ते! यह कैरामेल है, जो जाँच के लिए एक छोटा वाक्य पढ़ रहा है।", "caramel-2-female",
+            "नमस्कार, आज हवा खूप छान आहे आणि आपण बाहेर फिरायला जाऊया.", "caramel-2-male"),
+        prompts=False, vocoder=False),
+    "caramel-2-tr": dict(
+        source="ekremcet/caramel-2-tr @ 30fe0705",
+        weights={
+            "model.safetensors":
+                "2316d184eab314d032ab5119d774ae25f45b5ec4c1625be350c00806bba845c2",
+            "vocoder.safetensors":
+                "ca9f684d651c06ce388a091300afac81675102c10a11b39f4454adc721fe1e73",
+            "voices.safetensors":
+                "3dfa02860557ee46e45e78d23bde437d6ac048d7ac0a3cd0f73ee683587a097e",
+        },
+        voices=TR_VOICES,
+        takes=row_takes(
+            "Merhaba! Bu Caramel, doğrulama için kısa bir cümle okuyor.", TR_VOICES[0],
+            "Hızlı kahverengi tilki tembel köpeğin üzerinden atlar.", TR_VOICES[1]),
+        prompts=False, vocoder=False),
+}
+"""The rows the generator writes fixtures for: each one's weights' source and pinned sha256s;
+the voices it has, when not the release's (`caramel.py`'s `VOICES`, set to them before the
+engine loads); its takes; whether it writes the prompts and the vocoder fixtures (Caramel-2's
+alone: the fine-tunes' tokenizer and vocoder are Caramel-2's, byte for byte)."""
 
 SEED = 7012
 """The seed of the local encoder's fixed patches."""
@@ -141,15 +218,6 @@ STEPS = 8
 
 RELEASE_CHECK_PATCHES = 2
 """The patches of each take checked bitwise against `CaramelEngine._patches`."""
-
-TAKES = {
-    "take_a": dict(text=("Hello! This is Caramel, reading a short sentence for the validation "
-                         "suite."),
-                   voice="caramel-2-female", style="happy", steps=16, schedule="cosine125_180",
-                   seed=697),
-    "take_b": dict(text="The quick brown fox jumps over the lazy dog.", voice="caramel-2-male",
-                   style="normal", steps=7, schedule="cosine125_180", seed=697),
-}
 
 PROMPTS = {
     "plain": ("The quick brown fox jumps over the lazy dog.", None),
@@ -457,28 +525,34 @@ def main() -> None:
                         help="the row the fixtures are for")
     args = parser.parse_args()
     T0 = time.time()
+    row = ROWS[args.row]
     pins = caramel_ref.check_pins(args.caramel)
-    pins.update(caramel_ref.check_weights(args.weights))
+    pins.update(caramel_ref.check_weights(args.weights, row["weights"]))
     caramel = caramel_ref.load_caramel(args.caramel, args.dtype)
     compute = "f32-shim" if args.dtype == "f32" else "bf16"
     meta = {**pins, "generator": "validation/tools/gen_caramel2_fixtures.py", "row": args.row,
-            "weights": ROWS[args.row], "compute": compute, "device": "cpu"}
+            "weights": row["source"], "compute": compute, "device": "cpu"}
+    if row["voices"] is not None:
+        caramel.VOICES = row["voices"]
+        meta["voices"] = json.dumps(row["voices"])
 
     engine = caramel.CaramelEngine(args.weights)
     caramel_ref.assert_engine_dtype(engine, args.dtype)
+    assert tuple(engine.voices) == tuple(caramel.VOICES), \
+        f"the release's voices: {tuple(engine.voices)}, not {caramel.VOICES}"
     b = engine.cfg["backbone"]
     checks = caramel_ref.self_check_causal_mask(caramel, SEED + 1, b["num_heads"],
                                                 b["num_kv_heads"], b["head_dim"], past=5,
                                                 length=7)
     print(f"loaded and checked in {time.time() - T0:.0f} s", flush=True)
     outputs = {}
-    if args.dtype == "f32":
+    if args.dtype == "f32" and row["prompts"]:
         prompts_io, prompts = prompt_fixtures(caramel, engine)
         outputs[f"{args.row}.prompts.safetensors"] = (prompts_io, {
             **meta, "prompts": json.dumps(prompts)})
 
     io, facts, ctxs = {}, {}, {}
-    for name, take in TAKES.items():
+    for name, take in row["takes"].items():
         take_io, facts[name], ctxs[name], take_checks = run_take(caramel, engine, take,
                                                                  args.dtype)
         io.update({f"{name}.{k}": v for k, v in take_io.items()})
@@ -489,7 +563,7 @@ def main() -> None:
         **meta, "steps": str(STEPS), "takes": json.dumps(facts),
         "self_checks": json.dumps(checks, sort_keys=True)})
 
-    if args.dtype == "f32":
+    if args.dtype == "f32" and row["vocoder"]:
         voc_io, voc_meta = vocoder_fixtures(caramel, engine, ctxs["take_a"]["patches"])
         outputs[f"{args.row}.vocoder.safetensors"] = (voc_io, {**meta, **voc_meta})
 

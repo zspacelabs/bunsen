@@ -1703,7 +1703,7 @@ crates:
             core: true
             dtypes: [f32, bf16]
             checks: [model, driver, header]
-            varies: the only model - VoxCPM's tokenizer-free layout over continuous latents, a
+            varies: Cloudy's release - VoxCPM's tokenizer-free layout over continuous latents, a
               base language model under LongRoPE and an unrotated residual one, each over a
               stock voice's key/value prefix, FSQ at patches, a local encoder, a local
               diffusion transformer solved by Euler steps under CFG-Zero*, the stop head; the
@@ -1711,6 +1711,24 @@ crates:
               and affine blocks, f32), whole and streamed; the three files from their headers;
               the TTS driver, the release's sample prompts in both voices transcribed by Whisper,
               and a take streamed a patch a step held to its synthesis
+          pratos/caramel/caramel-2-hindi-marathi:
+            size: medium
+            gb: 2.4
+            core: false
+            dtypes: [f32, bf16]
+            checks: [model, driver, header]
+            varies: a community full fine-tune - its own weights and voice prefixes in Caramel-2's
+              layout; takes in Hindi and Marathi (Devanagari through the byte fallback); the
+              files from their headers; the driver's English round trip in both voices
+          ekremcet/caramel/caramel-2-tr:
+            size: medium
+            gb: 2.4
+            core: false
+            dtypes: [f32, bf16]
+            checks: [model, driver, header]
+            varies: a community LoRA fine-tune - its own weights and four voices of its own in
+              Caramel-2's layout; takes in Turkish; the files from their headers; the driver's
+              Turkish round trip over its card's samples, transcribed by Whisper in Turkish
       zonos3::zonos3:
         models:
           zonos3-mini:

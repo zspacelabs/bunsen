@@ -1,5 +1,7 @@
-//! The committed fixtures: caramel.py's outputs on Caramel-2's release, as
-//! `validation/tools/gen_caramel2_fixtures.py` writes them, and the `voxcpm`
+//! The committed fixtures: caramel.py's outputs on Caramel-2's release and
+//! on each fine-tune's (`{leaf}.reference.safetensors`, by the leaf of the
+//! row's name), as `validation/tools/gen_caramel2_fixtures.py` writes them
+//! (`--row`), and the `voxcpm`
 //! package's torch modules' on the same inputs, as
 //! `validation/tools/gen_voxcpm_torch_fixtures.py` writes them (each
 //! generator's docstring is its files' full description).
@@ -28,23 +30,39 @@ use serde::Deserialize;
 /// The prompt cases' ids, from caramel.py's tokenizer.
 pub const PROMPTS: &str = "caramel-2.prompts.safetensors";
 
-/// caramel.py's float32 run (behind its f32 shim): both takes and the
-/// components.
-pub const REFERENCE: &str = "caramel-2.reference.safetensors";
+/// caramel.py's float32 run (behind its f32 shim) on the row `row`'s
+/// release: both takes and the components (`{leaf}.reference.safetensors`,
+/// the leaf of the row's name).
+pub fn reference(row: &str) -> String {
+    row_fixture(row, "reference")
+}
 
-/// The same in bfloat16, as the release runs.
-pub const REFERENCE_BF16: &str = "caramel-2.reference_bf16.safetensors";
+/// The same in bfloat16, as the release runs
+/// (`{leaf}.reference_bf16.safetensors`).
+pub fn reference_bf16(row: &str) -> String {
+    row_fixture(row, "reference_bf16")
+}
+
+/// The row `row`'s fixture `kind`: `{leaf}.{kind}.safetensors`, the leaf
+/// the generator's `--row` names.
+fn row_fixture(
+    row: &str,
+    kind: &str,
+) -> String {
+    let leaf = row.rsplit('/').next().unwrap_or(row);
+    format!("{leaf}.{kind}.safetensors")
+}
 
 /// The vocoder's audio from take A's float32 patches, whole and streamed.
 pub const VOCODER: &str = "caramel-2.vocoder.safetensors";
 
 /// The `voxcpm` package's torch modules (`OpenBMB/VoxCPM` @ 300e4260) on
-/// Caramel-2's weights, in float32 on the CPU, run on [`REFERENCE`]'s inputs
-/// (copied in, under the same names): the prefill, the local encoder, the
-/// velocity and `flat125` solves at 16 and 7 steps.
+/// Caramel-2's weights, in float32 on the CPU, run on Caramel-2's
+/// [`reference`]'s inputs (copied in, under the same names): the prefill,
+/// the local encoder, the velocity and `flat125` solves at 16 and 7 steps.
 pub const TORCH: &str = "caramel-2.torch.safetensors";
 
-/// The inputs [`TORCH`] copies from [`REFERENCE`], bitwise.
+/// The inputs [`TORCH`] copies from Caramel-2's [`reference`], bitwise.
 pub const TORCH_INPUTS: [&str; 6] = [
     "local_encoder.input",
     "flow.mu",
@@ -90,8 +108,8 @@ pub struct FixtureFile {
 }
 
 impl FixtureFile {
-    /// The fixture `name` (one of [`PROMPTS`], [`REFERENCE`],
-    /// [`REFERENCE_BF16`], [`VOCODER`], [`TORCH`]) in [`testdata`].
+    /// The fixture `name` (one of [`PROMPTS`], a row's [`reference`] or
+    /// [`reference_bf16`], [`VOCODER`], [`TORCH`]) in [`testdata`].
     ///
     /// # Panics
     /// When the file does not read.
@@ -312,6 +330,11 @@ fn read_metadata(path: &Path) -> BTreeMap<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::voxcpm::voxcpm::{
+        MODEL,
+        ROWS,
+        row_voices,
+    };
 
     const PINS: [&str; 6] = [
         "caramel_py_sha256",
@@ -323,51 +346,74 @@ mod tests {
     ];
 
     /// Every file reads, carries the same pins, and has the shapes the
-    /// generator documents.
+    /// generator documents: each row's reference files their row's, each
+    /// over its own weights, the vocoder Caramel-2's in every row; Caramel-2's
+    /// prompt and vocoder files its reference's pins.
     #[test]
     fn test_fixtures_read() {
-        let reference = FixtureFile::load(REFERENCE);
-        let bf16 = FixtureFile::load(REFERENCE_BF16);
+        let caramel = FixtureFile::load(&reference(MODEL));
+        for row in ROWS {
+            let reference = FixtureFile::load(&reference(row));
+            let bf16 = FixtureFile::load(&reference_bf16(row));
+            let leaf = row.rsplit('/').next().unwrap();
+            for pin in PINS {
+                assert_eq!(bf16.metadata(pin), reference.metadata(pin), "{row} {pin}");
+            }
+            for pin in &PINS[..3] {
+                assert_eq!(
+                    reference.metadata(pin),
+                    caramel.metadata(pin),
+                    "{row} {pin}"
+                );
+            }
+            assert_eq!(
+                reference.metadata("weights.vocoder.safetensors"),
+                caramel.metadata("weights.vocoder.safetensors"),
+                "{row}: Caramel-2's vocoder"
+            );
+            assert_eq!(reference.metadata("compute"), "f32-shim");
+            assert_eq!(bf16.metadata("compute"), "bf16");
+
+            for file in [&reference, &bf16] {
+                assert_eq!(file.metadata("row"), leaf);
+                assert_eq!(file.metadata("steps"), STEPS.to_string());
+                for name in TAKES {
+                    let facts = file.take(name);
+                    assert!(row_voices(row).contains(&facts.voice.as_str()), "{row}");
+                    let at = |k: &str| format!("{name}.{k}");
+                    assert_eq!(facts.patches, STEPS);
+                    assert!(facts.cap >= STEPS);
+                    let ids = file.shape(&at("ids"))[0];
+                    assert_eq!(facts.prefix_len, facts.voice_prefix_len + ids);
+                    assert_eq!(file.shape(&at("noise")), [STEPS, 1, 4, 64]);
+                    assert_eq!(file.shape(&at("steps.lm_h")), [STEPS + 1, 2048]);
+                    assert_eq!(file.shape(&at("steps.res_h")), [STEPS + 1, 2048]);
+                    assert_eq!(file.shape(&at("steps.mu")), [STEPS, 2, 1024]);
+                    assert_eq!(file.shape(&at("steps.stop_logits")), [STEPS, 2]);
+                    assert_eq!(file.shape(&at("steps.stop")), [STEPS]);
+                    assert_eq!(file.shape(&at("steps.levels")), [STEPS, 512]);
+                    assert_eq!(file.shape(&at("steps.patches")), [STEPS, 4, 64]);
+                    for hidden in ["base_hidden", "residual_hidden"] {
+                        let key = |k: &str| at(&format!("prefill.{hidden}.{k}"));
+                        assert_eq!(file.ints(&key("shape")), [1, ids as i64, 2048]);
+                        assert_eq!(file.shape(&key("sums")), [3]);
+                    }
+                }
+                assert_eq!(file.shape("flow16.trajectory"), [15, 1, 4, 64]);
+                assert_eq!(file.shape("flow7.trajectory"), [6, 1, 4, 64]);
+                assert_eq!(file.shape("velocity.out"), [3, 2, 4, 64]);
+                assert_eq!(file.shape("time_table.16"), [16, 1024]);
+                assert_eq!(file.shape("local_encoder.output"), [1, 3, 1024]);
+            }
+        }
+
         let prompts = FixtureFile::load(PROMPTS);
         let vocoder = FixtureFile::load(VOCODER);
-        for file in [&bf16, &prompts, &vocoder] {
+        for file in [&prompts, &vocoder] {
             for pin in PINS {
-                assert_eq!(file.metadata(pin), reference.metadata(pin), "{pin}");
+                assert_eq!(file.metadata(pin), caramel.metadata(pin), "{pin}");
             }
         }
-        assert_eq!(reference.metadata("compute"), "f32-shim");
-        assert_eq!(bf16.metadata("compute"), "bf16");
-
-        for file in [&reference, &bf16] {
-            assert_eq!(file.metadata("steps"), STEPS.to_string());
-            for name in TAKES {
-                let facts = file.take(name);
-                let at = |k: &str| format!("{name}.{k}");
-                assert_eq!(facts.patches, STEPS);
-                assert!(facts.cap >= STEPS);
-                let ids = file.shape(&at("ids"))[0];
-                assert_eq!(facts.prefix_len, facts.voice_prefix_len + ids);
-                assert_eq!(file.shape(&at("noise")), [STEPS, 1, 4, 64]);
-                assert_eq!(file.shape(&at("steps.lm_h")), [STEPS + 1, 2048]);
-                assert_eq!(file.shape(&at("steps.res_h")), [STEPS + 1, 2048]);
-                assert_eq!(file.shape(&at("steps.mu")), [STEPS, 2, 1024]);
-                assert_eq!(file.shape(&at("steps.stop_logits")), [STEPS, 2]);
-                assert_eq!(file.shape(&at("steps.stop")), [STEPS]);
-                assert_eq!(file.shape(&at("steps.levels")), [STEPS, 512]);
-                assert_eq!(file.shape(&at("steps.patches")), [STEPS, 4, 64]);
-                for hidden in ["base_hidden", "residual_hidden"] {
-                    let key = |k: &str| at(&format!("prefill.{hidden}.{k}"));
-                    assert_eq!(file.ints(&key("shape")), [1, ids as i64, 2048]);
-                    assert_eq!(file.shape(&key("sums")), [3]);
-                }
-            }
-            assert_eq!(file.shape("flow16.trajectory"), [15, 1, 4, 64]);
-            assert_eq!(file.shape("flow7.trajectory"), [6, 1, 4, 64]);
-            assert_eq!(file.shape("velocity.out"), [3, 2, 4, 64]);
-            assert_eq!(file.shape("time_table.16"), [16, 1024]);
-            assert_eq!(file.shape("local_encoder.output"), [1, 3, 1024]);
-        }
-
         for case in PROMPT_CASES {
             let facts = prompts.prompt(case);
             assert!(!facts.prompt_text.is_empty(), "{case}");
@@ -395,14 +441,14 @@ mod tests {
     /// its inputs bitwise, and has the shapes its generator documents.
     #[test]
     fn test_torch_fixture_read() {
-        let reference = FixtureFile::load(REFERENCE);
+        let reference = FixtureFile::load(&reference(MODEL));
         let torch = FixtureFile::load(TORCH);
         for pin in &PINS[3..] {
             assert_eq!(torch.metadata(pin), reference.metadata(pin), "{pin}");
         }
         assert_eq!(torch.metadata("compute"), "f32");
         assert_eq!(torch.metadata("device"), "cpu");
-        assert_eq!(torch.metadata("inputs_from"), REFERENCE);
+        assert_eq!(torch.metadata("inputs_from"), super::reference(MODEL));
         assert_eq!(torch.metadata("takes"), reference.metadata("takes"));
         for key in TORCH_INPUTS {
             assert_eq!(torch.shape(key), reference.shape(key), "{key}");

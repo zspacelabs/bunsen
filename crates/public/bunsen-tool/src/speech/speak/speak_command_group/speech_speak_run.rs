@@ -80,8 +80,9 @@ pub struct SpeechSpeakRunCommand {
     /// A stock voice (`speech speak voices` lists them), else a voice file in
     /// `--voice-dir`.
     ///
-    /// The model's default voice when omitted: ZONOS3's Savannah, Caramel's
-    /// caramel-2-female; Qwen3-TTS has none, and needs one named.
+    /// The model's default voice when omitted: ZONOS3's Savannah, Caramel-2's
+    /// caramel-2-female (Caramel-2 TR's caramel-2-tr-female-2); Qwen3-TTS
+    /// has none, and needs one named.
     #[arg(long)]
     voice: Option<String>,
 
@@ -162,8 +163,9 @@ pub struct SpeechSpeakRunCommand {
     ///
     /// ZONOS3's request codes (`en_us`, `fr_fr`) or a language tag;
     /// Qwen3-TTS's languages (`english`, `sichuan_dialect`) or `auto`;
-    /// Caramel-2's `en`. The model's default when omitted (ZONOS3's `en_us`,
-    /// Qwen3-TTS's `auto`, Caramel-2's `en`).
+    /// Caramel-2's `en` (its fine-tunes': `hi`, `mr`, `en`; `tr`). The model's
+    /// default when omitted (ZONOS3's `en_us`, Qwen3-TTS's `auto`, a Caramel
+    /// row's first: Caramel-2's `en`).
     #[arg(long)]
     language: Option<String>,
 

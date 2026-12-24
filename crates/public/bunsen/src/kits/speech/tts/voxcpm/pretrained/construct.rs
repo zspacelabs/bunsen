@@ -2,7 +2,9 @@
 
 use alloc::{
     format,
+    string::String,
     sync::Arc,
+    vec::Vec,
 };
 use std::path::Path;
 
@@ -52,6 +54,7 @@ use crate::{
                 VoxCpmModelConfig,
                 VoxCpmVocoderConfig,
             },
+            driver::VoxCpmEngineConfig,
             interop::caramel::{
                 CaramelConfigMirror,
                 caramel_vocoder_config,
@@ -70,8 +73,9 @@ use crate::{
 /// and, at the width the vocoder file gives, the vocoder's; the checkpoint
 /// and the vocoder file load into them whole, each in the dtype the load
 /// policy resolves its stored dtype to (the model is bf16 in its file, the
-/// vocoder f32); the stock voices are read; the prompt layout and the take
-/// are Caramel-2's release's
+/// vocoder f32); the stock voices are read; the languages are the row's
+/// ([`caramel_languages`]); the prompt layout and the take are Caramel-2's
+/// release's
 /// ([`VoxCpmPromptConfig::caramel`](crate::kits::speech::tts::voxcpm::VoxCpmPromptConfig::caramel),
 /// [`VoxCpmTakeConfig`]'s defaults); the tokenizer is handed back as a path.
 /// Together, a [`VoxCpmConstruct`].
@@ -115,7 +119,7 @@ impl ConstructInit for CaramelConstructConfig {
 
     fn try_init(
         &self,
-        _model: &BuildRef,
+        build: &BuildRef,
         loaded: &LoadedResourceSet,
         device: &Device,
         policy: LoadPolicy,
@@ -144,9 +148,43 @@ impl ConstructInit for CaramelConstructConfig {
             take: VoxCpmTakeConfig::new(),
             sample_rate: config.sample_rate,
             voices,
+            languages: caramel_languages(build)?,
             tokenizer: loaded.try_path(TOKENIZER)?.to_path_buf(),
         }))
     }
+}
+
+/// The catalog tag a Caramel build's languages are read from.
+pub const CARAMEL_LANGUAGE_TAG: &str = "language";
+
+/// The languages a Caramel build speaks: its catalog row's
+/// [`language`](CARAMEL_LANGUAGE_TAG) tag, in order (the first its default);
+/// for a given resource set, or a row without the tag, Caramel-2's
+/// ([`VoxCpmEngineConfig`]'s default, `en`).
+///
+/// # Errors
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a tag
+/// that is not a list of language tags.
+pub fn caramel_languages(model: &BuildRef) -> BunsenResult<Vec<String>> {
+    let Some(value) = model
+        .build()
+        .and_then(|(_, build)| build.tag(CARAMEL_LANGUAGE_TAG))
+    else {
+        return Ok(VoxCpmEngineConfig::new().languages);
+    };
+    value
+        .as_array()
+        .and_then(|tags| {
+            tags.iter()
+                .map(|tag| tag.as_str().map(String::from))
+                .collect::<Option<Vec<_>>>()
+        })
+        .ok_or_else(|| {
+            BunsenError::malformed(format!(
+                "{}: the `{CARAMEL_LANGUAGE_TAG}` tag {value} is not a list of language tags",
+                model.id()
+            ))
+        })
 }
 
 /// The dtype `policy` resolves the floats of `tensors` to on `device`: their
@@ -331,6 +369,11 @@ mod tests {
         assert_eq!(construct.prompt.tags.len(), CARAMEL_PAUSE_TAGS.len());
         assert_eq!(construct.take.min_len, VoxCpmTakeConfig::new().min_len);
         assert_eq!(construct.tokenizer, dir.join("toy.tokenizer.json"));
+        assert_eq!(
+            construct.languages,
+            ["en"],
+            "a given set speaks Caramel-2's"
+        );
 
         // As stored: the model keeps its file's bf16, the vocoder its f32.
         let stored = init(&loaded, LoadPolicy::load_as_stored()).unwrap();

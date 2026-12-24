@@ -1,8 +1,9 @@
 //! bunsen against the `voxcpm` package's torch modules (`OpenBMB/VoxCPM` @
 //! 300e4260), the parent model's own code, in float32: Caramel-2's weights
 //! in those modules, run on the inputs caramel.py's float32 fixtures were
-//! made from ([`TORCH`], copied from [`REFERENCE`](super::fixtures::REFERENCE)
-//! and held to it bitwise by the fixtures' tests). The prefill over each
+//! made from ([`TORCH`], copied from Caramel-2's
+//! [`reference`](super::fixtures::reference) and held to it bitwise by the
+//! fixtures' tests); Caramel-2's row alone. The prefill over each
 //! voice's key/value prefix, the local encoder, the local diffusion
 //! transformer's velocity, and a `flat125` patch (voxcpm's `UnifiedCFM` loop
 //! at a constant `cfg_value` of 1.25) at 16 and 7 steps.
@@ -60,7 +61,7 @@ mod caramel_2 {
     #[serial]
     fn prefill() {
         let (device, _memory) = guarded_performance_device();
-        let construct = load_construct(&device);
+        let construct = load_construct(MODEL, &device);
         let torch = FixtureFile::load(TORCH);
         for name in TAKES {
             let r = prefill_report(&construct, &torch, name, &device);
@@ -75,7 +76,7 @@ mod caramel_2 {
     #[serial]
     fn local_encoder() {
         let (device, _memory) = guarded_performance_device();
-        let construct = load_construct(&device);
+        let construct = load_construct(MODEL, &device);
         let torch = FixtureFile::load(TORCH);
         let gap = local_encoder_gap(&construct, &torch, &device);
         eprintln!("local encoder: relative gap {gap:.2e}");
@@ -89,7 +90,7 @@ mod caramel_2 {
     #[serial]
     fn velocity() {
         let (device, _memory) = guarded_performance_device();
-        let construct = load_construct(&device);
+        let construct = load_construct(MODEL, &device);
         let torch = FixtureFile::load(TORCH);
         let gap = velocity_gap(&construct, &torch, &device);
         eprintln!("velocity: relative gap {gap:.2e}");
@@ -103,7 +104,7 @@ mod caramel_2 {
     #[serial]
     fn flat125_patch() {
         let (device, _memory) = guarded_performance_device();
-        let construct = load_construct(&device);
+        let construct = load_construct(MODEL, &device);
         let torch = FixtureFile::load(TORCH);
         for steps in TORCH_FLAT125_STEPS {
             let mut flow = take_config(&construct, steps).flow;

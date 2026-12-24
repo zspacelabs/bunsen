@@ -136,11 +136,12 @@ def check_pins(checkout: Optional[pathlib.Path]) -> dict:
     return pins
 
 
-def check_weights(weights: pathlib.Path) -> dict:
-    """Checks the release's three safetensors files against their pinned sha256s (about
-    2.4 GB read); returns them as metadata (`weights.<file>`)."""
+def check_weights(weights: pathlib.Path, pins: Mapping[str, str] = WEIGHTS_SHA256) -> dict:
+    """Checks a release's safetensors files against their pinned sha256s (`pins`, by file
+    name; Caramel-2's three by default, about 2.4 GB read); returns them as metadata
+    (`weights.<file>`)."""
     out = {}
-    for name, want in WEIGHTS_SHA256.items():
+    for name, want in pins.items():
         got = sha256(weights / name)
         if got != want:
             sys.exit(f"{weights / name}: sha256 {got}, not the pinned {want}")

@@ -31,28 +31,73 @@ pub(crate) use super::fixtures::{
     TakeFacts,
 };
 
-/// bunsen's row for Caramel-2.
+/// The `test => "row"` pairs of [`ROWS`]: `voxcpm_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! voxcpm_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            caramel_2 => "cloudy/caramel/caramel-2",
+            caramel_2_hindi_marathi => "pratos/caramel/caramel-2-hindi-marathi",
+            caramel_2_tr => "ekremcet/caramel/caramel-2-tr",
+        );
+    };
+}
+voxcpm_rows!(
+    /// The family's rows, by bunsen's row name: Caramel-2 and its community
+    /// fine-tunes, each with its own fixtures.
+    pub const ROWS
+);
+
+/// bunsen's row for Caramel-2: the row the checks of what the fine-tunes
+/// share with it byte for byte (the tokenizer's prompts, the vocoder), and
+/// the torch cross-check, run on.
 pub const MODEL: &str = "cloudy/caramel/caramel-2";
+
+/// The stock voices of `row`, one of [`ROWS`], as its release names them:
+/// Caramel-2's two, which its Hindi + Marathi fine-tune keeps; Caramel-2
+/// TR's four, its default first.
+///
+/// # Panics
+/// For a row not of [`ROWS`].
+pub fn row_voices(row: &str) -> &'static [&'static str] {
+    match row {
+        "cloudy/caramel/caramel-2" | "pratos/caramel/caramel-2-hindi-marathi" => {
+            &["caramel-2-female", "caramel-2-male"]
+        }
+        "ekremcet/caramel/caramel-2-tr" => &[
+            "caramel-2-tr-female-2",
+            "caramel-2-tr-male",
+            "caramel-2-tr-narrator",
+            "caramel-2-tr-assistant-m",
+        ],
+        other => panic!("{other} is not a row of {ROWS:?}"),
+    }
+}
 
 #[cfg(feature = "checkpoints")]
 pub use validation_support::weights_cache;
 
-/// Caramel-2, in f32 at least: what the f32 checks hold to the reference's
-/// f32.
+/// The row `row`, in f32 at least: what the f32 checks hold to the
+/// reference's f32.
 #[cfg(feature = "checkpoints")]
-pub fn load_construct(device: &Device) -> Arc<VoxCpmConstruct> {
-    load_construct_with(device, LoadPolicy::min_precision(FloatDType::F32))
+pub fn load_construct(
+    row: &str,
+    device: &Device,
+) -> Arc<VoxCpmConstruct> {
+    load_construct_with(row, device, LoadPolicy::min_precision(FloatDType::F32))
 }
 
-/// Caramel-2 under `policy`.
+/// The row `row` under `policy`.
 #[cfg(feature = "checkpoints")]
 pub fn load_construct_with(
+    row: &str,
     device: &Device,
     policy: LoadPolicy,
 ) -> Arc<VoxCpmConstruct> {
     bunsen::kits::speech::tts::voxcpm::pretrained::default_caramel_factory()
-        .load_construct(MODEL, &weights_cache(), device, policy)
-        .unwrap_or_else(|e| panic!("load {MODEL}: {e}"))
+        .load_construct(row, &weights_cache(), device, policy)
+        .unwrap_or_else(|e| panic!("load {row}: {e}"))
 }
 
 /// The dtype the acoustic model computes in.
@@ -176,7 +221,7 @@ pub fn start_take(
 ) -> (VoxCpmTake, TakeFacts) {
     let facts = reference.take(name);
     let tokenizer =
-        BunsenTokenizer::from_file(&construct.tokenizer).expect("read Caramel-2's tokenizer");
+        BunsenTokenizer::from_file(&construct.tokenizer).expect("read the row's tokenizer");
     let ids = construct
         .prompt
         .ids(&tokenizer, &facts.text, caramel_tone(&facts.tone))

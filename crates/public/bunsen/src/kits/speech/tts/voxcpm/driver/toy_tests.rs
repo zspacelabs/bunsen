@@ -107,6 +107,7 @@ fn construct_at(
         take,
         sample_rate,
         voices: toy.voices.clone(),
+        languages: vec!["en".into()],
         tokenizer: dir.join("toy.tokenizer.json"),
     })
 }
@@ -224,6 +225,86 @@ fn test_resolve() {
     assert_eq!(
         engine_default_voice(male),
         VoxCpmSpeaker::Stock("caramel-2-male".into())
+    );
+}
+
+/// A release's engine config is its construct's: Caramel-2's female voice
+/// and `en`; for a release of other voices and languages (the toy's voices
+/// renamed to two of Caramel-2 TR's, its default not the first by name, and
+/// `tr`), the first of the Caramel releases' voices it has, and its
+/// languages, the first the default.
+#[test]
+#[serial]
+fn test_release_engine_config() {
+    let (_device, _memory) = guarded_performance_device();
+    let caramel = construct();
+    assert_eq!(caramel.default_voice(), Some("caramel-2-female"));
+    let config = caramel.engine_config();
+    assert_eq!(config.default_voice, "caramel-2-female");
+    assert_eq!(config.languages, ["en"]);
+
+    let dir = testdata!("voxcpm");
+    let toy = VoxCpmToy::load(&dir, &performance_device());
+    let mut voices = toy.voices.clone();
+    let female = voices.remove("caramel-2-female").unwrap();
+    let male = voices.remove("caramel-2-male").unwrap();
+    voices.insert("caramel-2-tr-female-2".into(), female);
+    voices.insert("caramel-2-tr-assistant-m".into(), male);
+    let turkish = Arc::new(VoxCpmConstruct {
+        model: toy.model(),
+        model_config: toy.model_config(),
+        vocoder: toy.vocoder(),
+        vocoder_config: toy.vocoder_config(),
+        prompt: toy_prompt(),
+        take: VoxCpmTakeConfig::new().with_best_of(1),
+        sample_rate: toy.config.sample_rate,
+        voices,
+        languages: vec!["tr".into()],
+        tokenizer: dir.join("toy.tokenizer.json"),
+    });
+    assert_eq!(
+        turkish.voices.keys().next().map(String::as_str),
+        Some("caramel-2-tr-assistant-m")
+    );
+    assert_eq!(turkish.default_voice(), Some("caramel-2-tr-female-2"));
+    let engine = VoxCpmEngine::try_new(turkish.clone(), tokenizer(), turkish.engine_config())
+        .expect("the release's engine");
+    assert_eq!(
+        engine.resolve_voice(&TtsVoiceChoice::Default).unwrap(),
+        VoxCpmSpeaker::Stock("caramel-2-tr-female-2".into())
+    );
+    let described: Vec<(String, Option<String>, Option<String>)> = TtsEngine::voices(&engine)
+        .into_iter()
+        .map(|v| (v.name, v.gender, v.default_language))
+        .collect();
+    assert_eq!(
+        described,
+        [
+            (
+                "caramel-2-tr-assistant-m".into(),
+                Some("male".into()),
+                Some("tr".into())
+            ),
+            (
+                "caramel-2-tr-female-2".into(),
+                Some("female".into()),
+                Some("tr".into())
+            ),
+        ]
+    );
+    let voice = VoxCpmSpeaker::Stock("caramel-2-tr-female-2".into());
+    assert_eq!(
+        engine
+            .language_tag(None, &voice)
+            .unwrap()
+            .unwrap()
+            .to_string(),
+        "tr"
+    );
+    assert!(engine.language_tag(Some("en"), &voice).is_err());
+    assert!(
+        VoxCpmEngine::try_new(turkish, tokenizer(), VoxCpmEngineConfig::new()).is_err(),
+        "Caramel-2's default voice is not this release's"
     );
 }
 
