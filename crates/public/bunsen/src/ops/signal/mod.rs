@@ -62,6 +62,9 @@
 //!   second-order sections, `sosfilt`, a biquad's `lfilter` and the cookbook's
 //!   peaking equalizer, on the host in `f64`, as scipy designs and applies
 //!   them.
+//! - **Loudness.** [`loudness`]: BS.1770 integrated loudness (pyloudnorm's
+//!   meter), a smooth peak limiter, and loudness normalization to a target
+//!   under it, on the host in `f64`.
 //! - **Long audio.** [`quiet_cuts`] cuts a long recording into bounded windows
 //!   at its quietest points, for models that take bounded utterances.
 //!
@@ -75,6 +78,7 @@
 pub mod fft;
 pub mod iir;
 pub mod kernels;
+pub mod loudness;
 pub mod perceptive_audio;
 pub mod resample;
 

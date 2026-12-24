@@ -6,10 +6,13 @@ the `caramel.py` checkout) is `caramel_ref.py`'s; with it set up:
 
     venv/bin/python -I validation/tools/gen_caramel2_post_fixtures.py --caramel CHECKOUT
 
-The oracle is scipy 1.15.3 itself, at the parameters `caramel.py` (`naklecha/caramel-2` f44268e)
-calls it with; `caramel.py` is not imported, only read: its pinned sha256 is checked and the
-lines that name each release design are found in it (the self-check below). Everything is
-float64 on the CPU and runs in well under a second. Seeded and deterministic: a regeneration is
+The oracles are scipy 1.15.3 and pyloudnorm 0.2.0 themselves, at the parameters `caramel.py`
+(`naklecha/caramel-2` f44268e) calls them with. For the filters `caramel.py` is only read: its
+pinned sha256 is checked and the lines that name each release design are found in it. For the
+loudness normalization it is imported (`caramel_ref.load_caramel`) and its `_master_audio` run,
+with `ffmpeg` hidden from the `PATH` (no Opus round trip), to check that this generator's
+`limited_normalization` is the release's to the bit (the self-checks below). Everything is
+float64 on the CPU and runs in a few seconds. Seeded and deterministic: a regeneration is
 byte-identical.
 
 Pinned versions used to produce the committed fixtures (the file's `__metadata__` carries them):
@@ -43,25 +46,58 @@ The self-checks, run before anything is written:
 - the pinned `caramel.py` names the release's designs: its source holds the `butter` calls and
   the peaking lines (`w`, `a`, `alpha`, `mid`) whose parameters `DESIGNS` and `PEAKING` record;
 - the peaking coefficients as `_master_audio` writes them (`alpha = sin(w) / 1.6`) equal the
-  RBJ cookbook's at Q 0.8 (`alpha = sin(w) / (2 Q)`), to the bit.
+  RBJ cookbook's at Q 0.8 (`alpha = sin(w) / (2 Q)`), to the bit;
+- `limited_normalization` (by `LIMITER`'s settings) after the release's high-pass and peaking
+  EQ is `_master_audio` itself, to the bit of its float32 output, on every limiter case it
+  masters (peak at least 0.001: all but `silent_16k`); the count is the metadata's
+  `release_checked_cases`.
+
+Output, `crates/public/bunsen/testdata/loudness/loudness.safetensors` (bunsen's
+`ops::signal::loudness` tests read it), F64 unless marked; metadata: the pins, `generator`,
+`seed`, `limiter` (`LIMITER`, the release's settings), `release_checked_cases`, and JSON maps
+`meters` (each meter case's rate, channels, samples) and `limiters` (each limiter case's rate,
+samples, pass count, per-pass `limited`, `ceiling_scaled`):
+
+- `meter.{case}.samples` `[n]` or `[n, channels]` (F32; the meter reads them as float64):
+  seeded noise, one block (`short_16k`), a few blocks at a rate whose block bounds are
+  fractional (`short_22k05`), `noise_24k`, clipped at full scale (`clipping_48k`), under the
+  absolute gate (`below_gate_16k`), digital silence (`silent_16k`), two channels
+  (`stereo_16k`), five (`five_channel_8k`);
+- `meter.long_16k.pattern` `[4000]` (F32) and `meter.long_16k.gains` `[48]`: the long case,
+  12 s, the pattern scaled by each gain in turn (loud, quiet and silent segments, so both gates
+  drop blocks);
+- `meter.{case}.integrated` `[1]`: `pyloudnorm.Meter(rate).integrated_loudness(x)` (`-inf`
+  for silence and sub-gate input); `meter.{case}.blocks` `[blocks]`: its `blockwise_loudness`;
+- `limiter.{case}.samples` `[n]` (F32): `_master_audio`'s input: bursts and clicks limited on
+  all three passes (`bursts_48k`, `clicks_16k`, `bursts_44k1`), a click train shorter than a
+  block (`short_48k`, measured padded; two passes), unlimited (`tone_16k`; `clipping_16k`, cut
+  by about 16 dB), the gain capped at +24 dB (`capped_16k`), below the -55 LUFS floor
+  (`below_floor_16k`), silence (`silent_16k`);
+- `limiter.{case}.output` `[n]`: `limited_normalization` of the case after the release's
+  high-pass and peaking EQ, before `_master_audio`'s float32 cast;
+- `limiter.{case}.before` `[1]`, `.gains` `[passes]`, `.afters` `[passes]`: the loudness
+  before, and each pass's gain (dB) and loudness after (LUFS).
 """
 
 import argparse
 import json
 import math
+import os
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import numpy as np  # noqa: E402
-from scipy import signal  # noqa: E402
+import pyloudnorm  # noqa: E402
+from scipy import ndimage, signal  # noqa: E402
 
 import caramel_ref  # noqa: E402
 from caramel_ref import write_safetensors  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "crates/public/bunsen/testdata/iir/filters.safetensors"
+IIR_OUT = ROOT / "crates/public/bunsen/testdata/iir/filters.safetensors"
+LOUDNESS_OUT = ROOT / "crates/public/bunsen/testdata/loudness/loudness.safetensors"
 
 SEED = 7020
 SAMPLES = 2048
@@ -144,13 +180,256 @@ def self_check_release_source(checkout: pathlib.Path) -> None:
     assert np.array_equal(release, cookbook), (release, cookbook)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    caramel_ref.add_arguments(parser)
-    args = parser.parse_args()
-    pins = caramel_ref.check_pins(args.caramel)
-    self_check_release_source(args.caramel)
+LOUDNESS_SEED = 7021
 
+BLOCK_SECONDS = 0.4
+"""pyloudnorm's `Meter` defaults: 0.4 s gating blocks, overlapped by 0.75."""
+
+LIMITER = {
+    "target_lufs": -16.0,
+    "max_gain_db": 24.0,
+    "quiet_floor_lufs": -55.0,
+    "max_passes": 3,
+    "settle_lu": 0.06,
+    "measure_seconds": 0.4,
+    "peak_window_seconds": 0.001,
+    "ceiling_db": -1.35,
+    "hold_width": 45,
+    "hold_origin": 10,
+    "smoothing_sigma": 4.0,
+    "smoothing_truncate": 2.5,
+}
+"""The release's loudness normalization and limiter settings (`_master_audio`'s), by the field
+names of bunsen's `LimitedLoudnessNormalizer` and `SmoothPeakLimiter`."""
+
+LONG_PATTERN_SECONDS = 0.25
+LONG_GAINS = [0.3, 0.3, 0.25, 0.0, 0.0, 0.05, 0.3, 0.35, 0.002, 0.002, 0.002, 0.002,
+              0.4, 0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.3, 0.3, 0.0, 0.3,
+              0.25, 0.25, 0.25, 0.0005, 0.0005, 0.0005, 0.0005, 0.0005, 0.3, 0.32, 0.34, 0.36,
+              0.38, 0.4, 0.42, 0.44, 0.03, 0.03, 0.03, 0.03, 0.3, 0.2, 0.1, 0.3]
+"""The long case's segment gains: 48 segments of the pattern (12 s), loud, quiet and silent,
+so both gates drop blocks."""
+
+
+def f32_valued(x: np.ndarray) -> np.ndarray:
+    """`x` rounded to float32 and widened back: stored as `F32`, read back exactly."""
+    return x.astype(np.float32).astype(np.float64)
+
+
+def loudness_cases(rng: np.random.Generator) -> dict:
+    """Each meter case: `(rate, samples)`, samples `[n]` (mono) or `[n, channels]`, float32
+    values in float64."""
+
+    def noise(seconds: float, rate: int, sigma: float, channels: int = 0) -> np.ndarray:
+        n = int(round(seconds * rate))
+        shape = (n, channels) if channels else (n,)
+        return f32_valued(sigma * rng.standard_normal(shape))
+
+    return {
+        # Exactly one block.
+        "short_16k": (16000, noise(0.4, 16000, 0.1)),
+        # A few blocks at a rate whose block bounds are not whole numbers of samples.
+        "short_22k05": (22050, noise(0.47, 22050, 0.2)),
+        "noise_24k": (24000, noise(0.6, 24000, 0.05)),
+        # Clipped at full scale: the loudest input.
+        "clipping_48k": (48000, f32_valued(np.clip(noise(0.4, 48000, 1.5), -1.0, 1.0))),
+        # Every block below the absolute gate, and digital silence: -inf.
+        "below_gate_16k": (16000, noise(0.5, 16000, 1e-5)),
+        "silent_16k": (16000, np.zeros(8000)),
+        "stereo_16k": (16000, noise(0.8, 16000, 0.1, channels=2)),
+        # Five channels: the surround pair weighted 1.41.
+        "five_channel_8k": (8000, noise(0.5, 8000, 0.1, channels=5)),
+    }
+
+
+def long_case(rng: np.random.Generator) -> tuple:
+    """The long case: `(rate, pattern, gains, samples)`, the samples the pattern scaled by
+    each gain in turn (rebuilt exactly from the pattern and gains by the reader)."""
+    rate = 16000
+    pattern = f32_valued(rng.standard_normal(int(LONG_PATTERN_SECONDS * rate)))
+    gains = np.array(LONG_GAINS, dtype=np.float64)
+    samples = np.concatenate([g * pattern for g in gains])
+    return rate, pattern, gains, samples
+
+
+def limiter_cases(rng: np.random.Generator) -> dict:
+    """Each limiter case: `(rate, samples)`, mono float32 values in float64, the input of
+    `_master_audio` (before its high-pass and peaking EQ)."""
+
+    def noise(n: int, sigma: float) -> np.ndarray:
+        return sigma * rng.standard_normal(n)
+
+    def bursts(rate: int, seconds: float, every: int, length: int) -> np.ndarray:
+        n = int(round(seconds * rate))
+        x = noise(n, 0.003)
+        for k in range(0, n, every):
+            x[k:k + length] += noise(len(x[k:k + length]), 0.5)
+        return x
+
+    def clicks(rate: int, seconds: float, every: int) -> np.ndarray:
+        n = int(round(seconds * rate))
+        x = noise(n, 0.01)
+        x[::every] = 0.9
+        return x
+
+    t16 = np.arange(4800) / 16000
+    return {k: (rate, f32_valued(x)) for k, (rate, x) in {
+        # Limited on every pass, the loudness still short of the target: three passes.
+        "bursts_48k": (48000, bursts(48000, 0.3, 2400, 30)),
+        "clicks_16k": (16000, clicks(16000, 0.3, 1600)),
+        "bursts_44k1": (44100, bursts(44100, 0.25, 2205, 25)),
+        # Shorter than a gating block: measured padded with zeros.
+        "short_48k": (48000, clicks(48000, 0.1, 1200)),
+        # Not limited: one pass at the full gain (a cut, for the clipped input).
+        "tone_16k": (16000, 0.02 * np.sin(2 * np.pi * 440.0 * t16)),
+        "clipping_16k": (16000, np.clip(noise(4800, 1.5), -1.0, 1.0)),
+        # The gain capped at `max_gain_db`; below the quiet floor (no gain); silence.
+        "capped_16k": (16000, noise(4800, 0.003)),
+        "below_floor_16k": (16000, noise(4800, 0.001)),
+        "silent_16k": (16000, np.zeros(3200)),
+    }.items()}
+
+
+def integrated_loudness(x: np.ndarray, rate: int) -> tuple:
+    """pyloudnorm's integrated loudness and its per-block loudness (`blockwise_loudness`)."""
+    meter = pyloudnorm.Meter(rate)
+    lufs = float(meter.integrated_loudness(x))
+    return lufs, np.array(meter.blockwise_loudness, dtype=np.float64)
+
+
+def release_master_input(x: np.ndarray, rate: int) -> np.ndarray:
+    """`_master_audio`'s first two steps on `x`: the high-pass and the peaking EQ (the
+    limiter's input when there is no Opus round trip)."""
+    sos = signal.butter(2, 72, btype="highpass", fs=rate, output="sos")
+    ba = release_peaking_ba(float(rate))
+    return signal.lfilter(ba[0], ba[1], signal.sosfilt(sos, x))
+
+
+def limited_normalization(y: np.ndarray, rate: int, s: dict = LIMITER) -> dict:
+    """The release's loudness normalization and smooth peak limiter on `y`, by `LIMITER`'s
+    settings: the self-check holds it to `_master_audio` itself. Returns the output (float64)
+    and the trace: the loudness before, each pass's gain and loudness after, whether each
+    pass limited, and whether the final ceiling scaled the output."""
+    meter = pyloudnorm.Meter(rate)
+    measured = round(rate * s["measure_seconds"])
+
+    def loudness(z: np.ndarray) -> float:
+        padded = np.pad(z, (0, max(0, measured - len(z))))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return float(meter.integrated_loudness(padded))
+
+    target, max_gain = s["target_lufs"], s["max_gain_db"]
+    before = loudness(y)
+    usable = bool(np.isfinite(before) and before > s["quiet_floor_lufs"])
+    gain = min(max_gain, target - before) if usable else 0.0
+    window = int(rate * s["peak_window_seconds"])
+    assert window == rate // 1000, (rate, window)
+    peaks = np.maximum.reduceat(np.abs(y), np.arange(0, len(y), window))
+    ceiling = 10.0 ** (s["ceiling_db"] / 20.0)
+    gains, afters, limited = [], [], []
+    for _ in range(s["max_passes"]):
+        gains.append(gain)
+        factor = 10.0 ** (gain / 20.0)
+        trim = np.minimum(0.0, 20.0 * np.log10(ceiling / np.maximum(peaks * factor, 1e-9)))
+        limited.append(bool(trim.min() < 0.0))
+        if limited[-1]:
+            held = ndimage.minimum_filter1d(trim, s["hold_width"], origin=s["hold_origin"],
+                                            mode="nearest")
+            smooth = ndimage.gaussian_filter1d(held, s["smoothing_sigma"],
+                                               truncate=s["smoothing_truncate"], mode="nearest")
+            envelope = np.interp(np.arange(len(y)) / window, np.arange(len(smooth)), smooth)
+            out = y * (10.0 ** ((gain + envelope) / 20.0))
+        else:
+            out = y * factor
+        after = loudness(out)
+        afters.append(after)
+        if not np.isfinite(after) or not usable or gain >= max_gain or target - after < s["settle_lu"]:
+            break
+        gain = min(max_gain, gain + target - after)
+    peak = float(np.max(np.abs(out)))
+    scaled = peak > ceiling
+    if scaled:
+        out = out * (ceiling / peak)
+    return {"output": out, "before": before, "gains": gains, "afters": afters,
+            "limited": limited, "ceiling_scaled": scaled}
+
+
+def self_check_limiter_is_release(checkout: pathlib.Path, cases: dict) -> int:
+    """`limited_normalization` after the release's filters is `_master_audio` itself, to the
+    bit of its float32 output, with `ffmpeg` hidden (no Opus round trip), on every limiter
+    case loud enough for `_master_audio` to master (its peak at least 0.001). Returns how many
+    cases were checked."""
+    caramel = caramel_ref.load_caramel(checkout, "f32")
+    assert not pathlib.Path("/opt/homebrew/bin/ffmpeg").exists()
+    path = os.environ.get("PATH")
+    os.environ["PATH"] = ""
+    try:
+        checked = 0
+        for name, (rate, x) in cases.items():
+            if np.max(np.abs(x)) < 0.001:
+                continue
+            release = caramel._master_audio(x, rate)
+            mirror = limited_normalization(release_master_input(x, rate), rate)["output"]
+            assert release.dtype == np.float32
+            assert np.array_equal(release, mirror.astype(np.float32)), name
+            checked += 1
+    finally:
+        os.environ["PATH"] = path
+    return checked
+
+
+def write_loudness_fixture(pins: dict, checkout: pathlib.Path) -> None:
+    """`testdata/loudness/loudness.safetensors`."""
+    rng = np.random.default_rng(LOUDNESS_SEED)
+    tensors, meters = {}, {}
+    for name, (rate, x) in loudness_cases(rng).items():
+        lufs, blocks = integrated_loudness(x, rate)
+        tensors[f"meter.{name}.samples"] = x.astype(np.float32)
+        tensors[f"meter.{name}.integrated"] = np.array([lufs])
+        tensors[f"meter.{name}.blocks"] = blocks
+        meters[name] = {"sample_rate": rate, "channels": 1 if x.ndim == 1 else x.shape[1],
+                        "samples": x.shape[0]}
+        print("meter", name, rate, x.shape, lufs)
+    rate, pattern, gains, x = long_case(rng)
+    lufs, blocks = integrated_loudness(x, rate)
+    tensors["meter.long_16k.pattern"] = pattern.astype(np.float32)
+    tensors["meter.long_16k.gains"] = gains
+    tensors["meter.long_16k.integrated"] = np.array([lufs])
+    tensors["meter.long_16k.blocks"] = blocks
+    meters["long_16k"] = {"sample_rate": rate, "channels": 1, "samples": x.shape[0]}
+    print("meter long_16k", rate, x.shape, lufs)
+
+    limits = limiter_cases(rng)
+    checked = self_check_limiter_is_release(checkout, limits)
+    limiters = {}
+    for name, (rate, x) in limits.items():
+        run = limited_normalization(release_master_input(x, rate), rate)
+        tensors[f"limiter.{name}.samples"] = x.astype(np.float32)
+        tensors[f"limiter.{name}.output"] = run["output"]
+        tensors[f"limiter.{name}.gains"] = np.array(run["gains"])
+        tensors[f"limiter.{name}.afters"] = np.array(run["afters"])
+        tensors[f"limiter.{name}.before"] = np.array([run["before"]])
+        limiters[name] = {"sample_rate": rate, "samples": x.shape[0],
+                          "passes": len(run["gains"]), "limited": run["limited"],
+                          "ceiling_scaled": run["ceiling_scaled"]}
+        print("limiter", name, limiters[name])
+
+    meta = {
+        **pins,
+        "generator": "validation/tools/gen_caramel2_post_fixtures.py",
+        "seed": str(LOUDNESS_SEED),
+        "limiter": json.dumps(LIMITER, sort_keys=True, allow_nan=False),
+        "meters": json.dumps(meters, sort_keys=True, allow_nan=False),
+        "limiters": json.dumps(limiters, sort_keys=True, allow_nan=False),
+        "release_checked_cases": str(checked),
+    }
+    write_safetensors(LOUDNESS_OUT, tensors, meta)
+    print(LOUDNESS_OUT, LOUDNESS_OUT.stat().st_size, "bytes,", len(tensors), "tensors,",
+          checked, "limiter cases bit-equal to _master_audio")
+
+
+def write_iir_fixture(pins: dict) -> None:
+    """`testdata/iir/filters.safetensors`."""
     rng = np.random.default_rng(SEED)
     noise = 0.25 * rng.standard_normal(SAMPLES)
     noise_f32 = noise.astype(np.float32)
@@ -191,8 +470,18 @@ def main() -> None:
         "designs": json.dumps(designs, sort_keys=True),
         "peaking": json.dumps(peaking, sort_keys=True),
     }
-    write_safetensors(OUT, tensors, meta)
-    print(OUT, OUT.stat().st_size, "bytes,", len(tensors), "tensors")
+    write_safetensors(IIR_OUT, tensors, meta)
+    print(IIR_OUT, IIR_OUT.stat().st_size, "bytes,", len(tensors), "tensors")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    caramel_ref.add_arguments(parser)
+    args = parser.parse_args()
+    pins = caramel_ref.check_pins(args.caramel)
+    self_check_release_source(args.caramel)
+    write_iir_fixture(pins)
+    write_loudness_fixture(pins, args.caramel)
 
 
 if __name__ == "__main__":
