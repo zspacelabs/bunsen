@@ -22,12 +22,13 @@ use crate::speech::speak::TtsFamily;
 /// patch (the release refuses fewer, as here).
 pub const TTS_MIN_FLOW_STEPS: usize = 2;
 
-/// Caramel's take, over the release's: a named tone, and each patch's flow
-/// solve (its steps and guidance weights). Read when the checkpoint loads;
-/// refused for another family. For `#[command(flatten)]`.
+/// Caramel's take, over the release's: a named tone, each patch's flow
+/// solve (its steps and guidance weights), and the candidates a take is
+/// chosen from. Read when the checkpoint loads; refused for another family.
+/// For `#[command(flatten)]`.
 ///
 /// The release's stream (caramel.py's `stream`) is `--flow-steps 7`, with
-/// `--stream --first-chunk 2 --max-chunk 2`.
+/// `--stream --first-chunk 2 --max-chunk 2`, and no best-of.
 #[derive(clap::Args, Clone, Debug, Default)]
 pub struct TtsFlowArgs {
     /// Caramel: a tone the release names, spoken as its instruction.
@@ -50,6 +51,17 @@ pub struct TtsFlowArgs {
     /// by its name.
     #[arg(long, value_name = "PRESET", value_parser = PossibleValuesParser::new(GuidanceWeightSchedule::NAMED.map(|(name, _)| name)))]
     pub guidance_schedule: Option<String>,
+
+    /// Caramel: the candidates each take is chosen from, 1 to 4 (the
+    /// release's 4).
+    ///
+    /// The candidates run as one batch, each from its own seed (the take's,
+    /// plus 1, ...); each is scored for clarity, clean pauses, speaker match
+    /// and pace, and the best kept. 1 is the first candidate alone, about a
+    /// quarter of the work. A stream speaks the first candidate (with a
+    /// note), so `--stream` refuses more than 1.
+    #[arg(long, value_name = "N", value_parser = parse_best_of)]
+    pub best_of: Option<usize>,
 }
 
 impl TtsFlowArgs {
@@ -59,6 +71,7 @@ impl TtsFlowArgs {
             ("--tone", self.tone.is_some()),
             ("--flow-steps", self.flow_steps.is_some()),
             ("--guidance-schedule", self.guidance_schedule.is_some()),
+            ("--best-of", self.best_of.is_some()),
         ]
         .into_iter()
         .filter(|(_, given)| *given)
@@ -86,6 +99,27 @@ impl TtsFlowArgs {
         }
     }
 
+    /// Checks that the flags suit a stream when `stream`: best of more than
+    /// one chooses among whole takes, and a stream speaks a take as it is
+    /// generated.
+    ///
+    /// # Errors
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for `--best-of` over 1 with `stream`.
+    pub fn check_stream(
+        &self,
+        stream: bool,
+    ) -> BunsenResult<()> {
+        match self.best_of {
+            Some(n) if stream && n > 1 => Err(BunsenError::constraint(format!(
+                "--best-of {n} chooses among whole takes, and a stream (--stream) speaks each \
+                 take as it is made: drop one of them, or take --best-of 1"
+            ))
+            .with_blame(BunsenBlame::User)),
+            _ => Ok(()),
+        }
+    }
+
     /// The instruction `--tone` names: the release's for it, or `None` for
     /// `normal` (no instruction) or no `--tone`.
     pub fn instruction(&self) -> Option<String> {
@@ -97,17 +131,20 @@ impl TtsFlowArgs {
     }
 
     /// `release`'s take under the flags: its flow's steps and guidance
-    /// weights as given; `None` when neither is, the release's own.
+    /// weights, and its candidates, as given; `None` when none is, the
+    /// release's own.
     ///
     /// # Errors
     /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
-    /// for fewer than [`TTS_MIN_FLOW_STEPS`] steps, or a schedule that is not
-    /// a preset: what the parser refuses, for flags built in code.
+    /// for fewer than [`TTS_MIN_FLOW_STEPS`] steps, a schedule that is not a
+    /// preset, or candidates outside 1 to
+    /// [`MAX_BEST_OF`](VoxCpmTakeConfig::MAX_BEST_OF): what the parser
+    /// refuses, for flags built in code.
     pub fn take(
         &self,
         release: &VoxCpmTakeConfig,
     ) -> BunsenResult<Option<VoxCpmTakeConfig>> {
-        if self.flow_steps.is_none() && self.guidance_schedule.is_none() {
+        if self.flow_steps.is_none() && self.guidance_schedule.is_none() && self.best_of.is_none() {
             return Ok(None);
         }
         let mut take = release.clone();
@@ -121,7 +158,31 @@ impl TtsFlowArgs {
                     .with_blame(BunsenBlame::User)
             })?;
         }
+        if let Some(n) = self.best_of {
+            take.best_of = best_of_in_bounds(n)
+                .map_err(|e| BunsenError::constraint(e).with_blame(BunsenBlame::User))?;
+        }
         Ok(Some(take))
+    }
+}
+
+/// `--best-of`: a count, 1 to [`MAX_BEST_OF`](VoxCpmTakeConfig::MAX_BEST_OF).
+fn parse_best_of(arg: &str) -> Result<usize, String> {
+    let n: usize = arg
+        .parse()
+        .map_err(|e| format!("{arg:?} is not a candidate count: {e}"))?;
+    best_of_in_bounds(n)
+}
+
+/// `n`, when it is 1 to [`MAX_BEST_OF`](VoxCpmTakeConfig::MAX_BEST_OF).
+fn best_of_in_bounds(n: usize) -> Result<usize, String> {
+    if (1..=VoxCpmTakeConfig::MAX_BEST_OF).contains(&n) {
+        Ok(n)
+    } else {
+        Err(format!(
+            "{n} candidates: 1 to {} (the release's batch bound)",
+            VoxCpmTakeConfig::MAX_BEST_OF
+        ))
     }
 }
 
@@ -236,6 +297,11 @@ mod tests {
         }
         assert!(Cli::try_parse_from(["tts", "--guidance-schedule", "steep"]).is_err());
 
+        let take = flags(&["--best-of", "1"]).take(&release).unwrap().unwrap();
+        assert_eq!(take.best_of, 1);
+        assert_eq!(take.flow, release.flow);
+        assert_eq!(release.best_of, 4);
+
         let one = TtsFlowArgs {
             flow_steps: Some(1),
             ..TtsFlowArgs::default()
@@ -252,6 +318,48 @@ mod tests {
             .blame(BunsenBlame::User)
             .message_contains("steep")
             .assert_err(&unnamed.take(&release));
+        let five = TtsFlowArgs {
+            best_of: Some(5),
+            ..TtsFlowArgs::default()
+        };
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_contains("1 to 4")
+            .assert_err(&five.take(&release));
+    }
+
+    /// `--best-of`: 1 to 4, parsed; anything else refused when parsed.
+    #[test]
+    fn test_best_of_bounds() {
+        for n in 1..=4 {
+            assert_eq!(flags(&["--best-of", &n.to_string()]).best_of, Some(n));
+        }
+        assert_eq!(flags(&[]).best_of, None);
+        for bad in ["0", "5", "-1", "four"] {
+            assert!(
+                Cli::try_parse_from(["tts", "--best-of", bad]).is_err(),
+                "{bad}"
+            );
+        }
+        assert!(parse_best_of("5").unwrap_err().contains("1 to 4"));
+    }
+
+    /// A stream refuses `--best-of` over 1, the user's to fix; `--best-of 1`
+    /// and no `--best-of` stream; without a stream, any count passes.
+    #[test]
+    fn test_check_stream() {
+        for argv in [&[][..], &["--best-of", "1"]] {
+            flags(argv).check_stream(true).unwrap();
+        }
+        for n in ["2", "4"] {
+            let given = flags(&["--best-of", n]);
+            given.check_stream(false).unwrap();
+            ErrorMatcher::constraint()
+                .blame(BunsenBlame::User)
+                .message_contains(&format!("--best-of {n}"))
+                .message_contains("--stream")
+                .assert_err(&given.check_stream(true));
+        }
     }
 
     /// The flags pass for Caramel and are refused for the other families,
@@ -262,6 +370,7 @@ mod tests {
             &["--tone", "happy"][..],
             &["--flow-steps", "7"],
             &["--guidance-schedule", "flat125"],
+            &["--best-of", "2"],
         ] {
             let given = flags(argv);
             given.check(TtsFamily::Caramel).unwrap();

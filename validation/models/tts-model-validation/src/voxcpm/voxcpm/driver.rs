@@ -4,8 +4,9 @@
 //!
 //! A take's noise is bunsen's own for its seed (the release's MLX draws are
 //! not reproduced), so a take matches the release's in distribution, never
-//! sample for sample: this holds the raw first attempt (`best_of = 1`, the
-//! release's seed 697) to what a take must be. It ends on the stop head,
+//! sample for sample: this holds the raw first attempt (`best_of = 1`, set
+//! here over the release's 4: [`raw_take`]; the release's seed 697) to what
+//! a take must be. It ends on the stop head,
 //! within a plausible length, its samples bounded; and what it says is
 //! understood: Whisper (`openai/base`, English, f32) transcribes the takes
 //! within [`ROUND_TRIP_WER`], pooled over both voices ([`round_trip`]). Each
@@ -176,18 +177,24 @@ pub fn english_whisper(
     }
 }
 
+/// `construct`'s take at `best_of = 1`: the raw first attempt, which the
+/// checks hold (the release's best-of-N chooses among such takes).
+pub fn raw_take(construct: &VoxCpmConstruct) -> VoxCpmTakeConfig {
+    construct.take.clone().with_best_of(1)
+}
+
 /// Every sample of [`SAMPLES`] in each of Caramel-2's voices
 /// ([`CARAMEL_VOICES`]), through `construct`'s driver at the release's
-/// settings (unseeded: seed 697), each at its tone, transcribed by
-/// [`english_whisper`] on `device`.
+/// settings but its first candidate alone ([`raw_take`]; unseeded: seed
+/// 697), each at its tone, transcribed by [`english_whisper`] on `device`.
 pub fn round_trip(
     construct: Arc<VoxCpmConstruct>,
     device: &Device,
 ) -> Vec<DriverTake> {
     let tokenizer = BunsenTokenizer::from_file(&construct.tokenizer).expect("the tokenizer");
     let markup = construct.prompt.markup();
-    let engine =
-        VoxCpmEngine::try_new(construct, tokenizer, VoxCpmEngineConfig::new()).expect("the engine");
+    let config = VoxCpmEngineConfig::new().with_take(Some(raw_take(&construct)));
+    let engine = VoxCpmEngine::try_new(construct, tokenizer, config).expect("the engine");
     let driver = voxcpm_driver(engine).expect("the driver");
     let mut transcribe = english_whisper(device);
     let mut takes = Vec::new();
@@ -319,7 +326,7 @@ pub fn stream_gaps(construct: Arc<VoxCpmConstruct>) -> Vec<(&'static str, f32)> 
     let (_, _, text) = SAMPLES[4];
     let mut gaps = Vec::new();
     for (what, voice, steps, chunks) in stream_cases() {
-        let mut take = construct.take.clone();
+        let mut take = raw_take(&construct);
         take.flow.steps = steps;
         let tokenizer = BunsenTokenizer::from_file(&construct.tokenizer).expect("the tokenizer");
         let engine = VoxCpmEngine::try_new(

@@ -4,7 +4,9 @@
 //! vocoder's hop 6), 12.5 patches a second; its text is read by its
 //! word-level `toy.tokenizer.json`. Its text table is 128 rows, so its
 //! prompt declares Caramel-2's pause tags at toy ids (110, 111, 112) in
-//! place of the release's.
+//! place of the release's. Its rate is under the best-of scorer's bands
+//! (80-3400 Hz), so its take is the release's at `best_of = 1`; the best-of
+//! tests label it 48 kHz ([`construct_at`]) to choose among its candidates.
 
 use std::sync::Arc;
 
@@ -24,8 +26,12 @@ use crate::{
                 TtsDriver,
                 TtsDriverConfig,
                 TtsEngine,
+                TtsEvent,
                 TtsRequest,
                 TtsSamplingOverrides,
+                TtsSpeech,
+                TtsSpeechStream,
+                TtsStageNote,
                 TtsTakeRequest,
                 TtsVoiceChoice,
                 testing::{
@@ -36,6 +42,7 @@ use crate::{
             voxcpm::{
                 VoxCpmConstruct,
                 VoxCpmPromptConfig,
+                VoxCpmRunawayCap,
                 VoxCpmTake,
                 VoxCpmTakeConfig,
                 VoxCpmTakeRow,
@@ -72,8 +79,23 @@ fn toy_prompt() -> VoxCpmPromptConfig {
 }
 
 /// The toy as a construct: its model, vocoder and voices, the toy prompt,
-/// the release's take.
+/// the release's take at `best_of = 1` (the toy's rate is under the scorer's
+/// bands).
 fn construct() -> Arc<VoxCpmConstruct> {
+    let toy = VoxCpmToy::load(testdata!("voxcpm"), &performance_device());
+    construct_at(
+        toy.config.sample_rate,
+        VoxCpmTakeConfig::new().with_best_of(1),
+    )
+}
+
+/// The toy as a construct whose take is `take`, labelled `sample_rate`: the
+/// best-of tests label it 48 kHz, the release's, so the scorer runs on its
+/// (150 Hz) samples.
+fn construct_at(
+    sample_rate: u32,
+    take: VoxCpmTakeConfig,
+) -> Arc<VoxCpmConstruct> {
     let dir = testdata!("voxcpm");
     let toy = VoxCpmToy::load(&dir, &performance_device());
     Arc::new(VoxCpmConstruct {
@@ -82,8 +104,8 @@ fn construct() -> Arc<VoxCpmConstruct> {
         vocoder: toy.vocoder(),
         vocoder_config: toy.vocoder_config(),
         prompt: toy_prompt(),
-        take: VoxCpmTakeConfig::new(),
-        sample_rate: toy.config.sample_rate,
+        take,
+        sample_rate,
         voices: toy.voices.clone(),
         tokenizer: dir.join("toy.tokenizer.json"),
     })
@@ -257,7 +279,7 @@ fn test_generate_is_the_seeded_take() {
                 "{text}: the instruction before the text"
             );
         }
-        let config = VoxCpmTakeConfig::new();
+        let config = VoxCpmTakeConfig::new().with_best_of(1);
         let voice = &construct.voices[name];
         let cap = config
             .try_shape(ids.len(), voice.len(), model.max_length())
@@ -537,4 +559,213 @@ fn test_refusals() {
     )
     .unwrap_err();
     ErrorMatcher::constraint().assert(&error);
+}
+
+/// The most a batch row's patch may stray from its one-row take's on the
+/// toy (the batch's matmuls round otherwise than one row's). Measured on
+/// wgpu f32: 0 (bit-equal), as the two-row batch of the model's toy tests.
+const BATCH_ABS: f32 = 1e-5;
+
+/// A take's candidates, one batch of four rows: row `k` is the one-row take
+/// of the seed plus `k` (bit-equal, over the patches the batch kept), row 0
+/// the take `generate` makes at `best_of = 1`; a row the batch cut was cut
+/// by the release's runaway cap, set by the rows that stopped. Without a
+/// seed, the rows are 697 to 700's.
+#[test]
+#[serial]
+fn test_candidates_are_seeded_rows() {
+    let (_device, _memory) = guarded_performance_device();
+    let engine = engine(VoxCpmEngineConfig::new());
+    let construct = engine.construct();
+    let model = &construct.model;
+    let none = TtsSamplingOverrides::default();
+    let text = "Hello, this is a toy test of the voice.";
+    let name = "caramel-2-female";
+    let voice = VoxCpmSpeaker::Stock(name.into());
+    for seed in [Some(5), None] {
+        let request = take(text, &voice, None, seed, &none);
+        let rows = engine.candidates(&request, 4).unwrap();
+        assert_eq!(rows.len(), 4);
+        let first = engine.generate(&request).unwrap();
+        assert_eq!(host(&rows[0]), host(&first), "{seed:?}: row 0 is the take");
+        assert_eq!(rows[0].stopped, first.stopped);
+
+        let ids = construct.prompt.ids(&tokenizer(), text, None).unwrap();
+        let config = engine.take_config();
+        let toy_voice = &construct.voices[name];
+        let cap = config
+            .try_shape(ids.len(), toy_voice.len(), model.max_length())
+            .unwrap()
+            .cap;
+        let base = seed.unwrap_or(CARAMEL_DEFAULT_SEED);
+        let mut worst = 0f32;
+        for (k, row) in rows.iter().enumerate() {
+            let noise = SeededNormalNoise::tensor(
+                base + k as u64,
+                [cap, 1, model.patch_size(), model.feat_dim()],
+                &model.local_dit.in_proj.weight.device(),
+            );
+            let alone = VoxCpmTake::try_start(model, config, &ids, toy_voice, noise)
+                .unwrap()
+                .run(model);
+            expect_variant!(let [alone] = alone.as_slice());
+            let kept = row.patches.dims()[0];
+            assert!(alone.patches.dims()[0] >= kept, "{seed:?} row {k}");
+            let ours = host(row);
+            let theirs = tensor_to_vec_as::<f32, _>(&alone.patches.clone().narrow(0, 0, kept));
+            for (a, b) in ours.iter().zip(&theirs) {
+                worst = worst.max((a - b).abs());
+            }
+            if row.stopped {
+                assert_eq!((alone.patches.dims()[0], alone.stopped), (kept, true));
+            }
+        }
+        assert!(
+            worst <= BATCH_ABS,
+            "{seed:?}: rows against their takes, {worst:.3e}"
+        );
+        let stopped: Vec<usize> = rows
+            .iter()
+            .filter(|r| r.stopped)
+            .map(|r| r.patches.dims()[0])
+            .collect();
+        let longest = rows.iter().map(|r| r.patches.dims()[0]).max().unwrap();
+        let runaway = VoxCpmRunawayCap::RELEASE
+            .cap(4, &stopped)
+            .map(|c| c.min(cap));
+        if rows.iter().any(|r| !r.stopped) {
+            assert_eq!(Some(longest), runaway.or(Some(cap)), "{seed:?}: the cut");
+        }
+        eprintln!(
+            "{seed:?}: rows {:?}, runaway cap {runaway:?} of cap {cap}, gap {worst:.3e}",
+            rows.iter()
+                .map(|r| (r.patches.dims()[0], r.stopped))
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+/// Best of four, on the toy labelled 48 kHz: `generate` renders and scores
+/// the candidates and keeps the scorer's choice (the toy's takes are too
+/// short to score, so the first: the one-row take). A stream speaks the
+/// first candidate, its notes say so, and it is that take; at `best_of =
+/// 1`, no note.
+#[test]
+#[serial]
+fn test_best_of_generate_and_stream() {
+    let (_device, _memory) = guarded_performance_device();
+    let best_of = VoxCpmEngine::try_new(
+        construct_at(48000, VoxCpmTakeConfig::new()),
+        tokenizer(),
+        VoxCpmEngineConfig::new(),
+    )
+    .unwrap();
+    assert_eq!(best_of.take_config().best_of, 4);
+    let scorer = best_of.scorer().expect("a scorer at best of 4");
+    assert_eq!(scorer.sample_rate(), 48000);
+    let voice = VoxCpmSpeaker::Stock("caramel-2-female".into());
+    let none = TtsSamplingOverrides::default();
+    let request = take(
+        "hello world. this is a toy test.",
+        &voice,
+        None,
+        Some(3),
+        &none,
+    );
+    let rows = best_of.candidates(&request, 4).unwrap();
+    let candidates: Vec<CaramelBestOfCandidate> = rows
+        .iter()
+        .map(|row| CaramelBestOfCandidate {
+            latents: host(row),
+            samples: best_of.render(row).unwrap(),
+            stopped: row.stopped,
+        })
+        .collect();
+    let reference =
+        tensor_to_vec_as::<f32, _>(&best_of.construct().voices["caramel-2-female"].latent);
+    let pick = scorer.pick(&candidates, &reference, &performance_device());
+    assert_eq!(pick.chosen, 0);
+    assert!(
+        pick.features.iter().all(Option::is_none),
+        "too short to score"
+    );
+    assert!(
+        candidates
+            .iter()
+            .all(|c| c.samples.len() < 4 * scorer.window())
+    );
+    let chosen = best_of.generate(&request).unwrap();
+    assert_eq!(host(&chosen), host(&rows[pick.chosen]));
+
+    let driver = voxcpm_driver(best_of).unwrap();
+    let speech = TtsRequest::new("hello world. this is a toy test.").with_seed(3);
+    let whole = driver.synthesize(&speech).unwrap();
+    assert!(whole.notes.is_empty());
+    let mut stream = driver.stream(&speech, TtsChunkPolicy::new()).unwrap();
+    let Some(TtsEvent::Notes(notes)) = stream.next_event().unwrap() else {
+        panic!("the note comes first");
+    };
+    assert_eq!(
+        notes,
+        [TtsStageNote {
+            stage: CARAMEL_BEST_OF.into(),
+            note: "a stream speaks each take's first candidate: best of 4 chooses among whole \
+                   takes"
+                .into(),
+        }]
+    );
+    let streamed = TtsSpeech::from_stream(&mut stream).unwrap();
+    assert_eq!(
+        streamed.takes, whole.takes,
+        "here the first candidate is the take"
+    );
+
+    let one = voxcpm_driver(engine(VoxCpmEngineConfig::new())).unwrap();
+    let mut stream = one.stream(&speech, TtsChunkPolicy::new()).unwrap();
+    assert!(!matches!(
+        stream.next_event().unwrap(),
+        Some(TtsEvent::Notes(_))
+    ));
+}
+
+/// Refused: a take's `best_of` of 0 or past 4, and best of more than one at
+/// a rate the scorer cannot run at (the toy's 150 Hz); candidates of 0 or 5
+/// rows.
+#[test]
+#[serial]
+fn test_best_of_refusals() {
+    let (_device, _memory) = guarded_performance_device();
+    for best_of in [0, 5] {
+        let error = VoxCpmEngine::try_new(
+            construct(),
+            tokenizer(),
+            VoxCpmEngineConfig::new()
+                .with_take(Some(VoxCpmTakeConfig::new().with_best_of(best_of))),
+        )
+        .unwrap_err();
+        ErrorMatcher::constraint()
+            .message_contains("best_of")
+            .assert(&error);
+    }
+    let toy = VoxCpmToy::load(testdata!("voxcpm"), &performance_device());
+    let error = VoxCpmEngine::try_new(
+        construct_at(toy.config.sample_rate, VoxCpmTakeConfig::new()),
+        tokenizer(),
+        VoxCpmEngineConfig::new(),
+    )
+    .unwrap_err();
+    ErrorMatcher::constraint()
+        .message_contains("Nyquist")
+        .assert(&error);
+
+    let engine = engine(VoxCpmEngineConfig::new());
+    let voice = VoxCpmSpeaker::Stock("caramel-2-male".into());
+    let none = TtsSamplingOverrides::default();
+    let request = take("hello world.", &voice, None, Some(1), &none);
+    for rows in [0, 5] {
+        let error = engine.candidates(&request, rows).unwrap_err();
+        ErrorMatcher::constraint()
+            .message_contains("rows")
+            .assert(&error);
+    }
 }

@@ -3406,9 +3406,12 @@ Caramel-2 (`--family caramel`) speaks English at 48 kHz in two stock voices, `ca
 instruction is a tone in words (`--instruct`), or one of the release's six by name with `--tone` (`normal`, `thinking`,
 `happy`, `excited`, `serious`, `shout`). It samples no codes: each patch of its audio is solved from noise by a flow, so
 the sampling flags are refused, and its take has flags of its own: `--flow-steps N` (at least 2; the release's 16) and
-`--guidance-schedule PRESET` (`cosine125_180`, the release's; `cosine130_185`, `linear120_185`, `flat125`). A family's
-own flags are refused for another family, never ignored. `--seed` repeats a take, though not the release's take for
-that seed: its noise is drawn by bunsen, not by MLX.
+`--guidance-schedule PRESET` (`cosine125_180`, the release's; `cosine130_185`, `linear120_185`, `flat125`). Each take
+is the best of `--best-of N` candidates (1 to 4; the release's 4), run as one batch from consecutive seeds and scored
+as the release scores them (harmonic clarity, vocal fry, murmur in the pauses, speaker match, pace, a clean stop);
+`--best-of 1` is the first candidate alone, about a quarter of the work. A family's own flags are refused for another
+family, never ignored. `--seed` repeats a take, though not the release's take for that seed: its noise is drawn by
+bunsen, not by MLX.
 
 Each take is mastered as the model's release masters it (`--master release`, the default; `--master none` keeps the
 raw render). Caramel-2's release high-passes at 72 Hz, adds +1 dB of presence at 2.7 kHz, round-trips the take through
@@ -3435,13 +3438,14 @@ bunsen-tool speech speak run --model 'qwen3-tts{placement: Interleaved}' --voice
 
 ```sh
 bunsen-tool speech speak run --stream --play "Spoken while the rest is still being made."
-bunsen-tool speech speak run --stream -o out.wav "..."      # as without --stream, unmastered
+bunsen-tool speech speak run --stream -o out.wav "..."      # as without --stream, unmastered, no best-of
 ```
 
 `--stream` speaks each take as it is generated: its frames are decoded as they become final, so `--play` starts once the
 first frames are decoded and `--prebuffer-ms` (200 by default) is queued, rather than after the whole text. A fresh
 process compiles its GPU kernels first, which can take seconds. The audio is the same as without it, but unmastered:
-mastering works on whole takes, so a stream skips the release's (with a note) and refuses `--master release`. When
+mastering works on whole takes, so a stream skips the release's (with a note) and refuses `--master release`. For the
+same reason a Caramel-2 stream speaks each take's first candidate (with a note) and refuses `--best-of` over 1. When
 synthesis is slower than real time, playback runs dry and fills again; the summary counts the underruns, and a larger
 `--prebuffer-ms` waits longer before it starts. `--first-chunk` and `--max-chunk` set how many frames each decode takes
 (1, then up to 15). Caramel-2's frames are its patches (0.16 s each); its release streams with `--flow-steps 7

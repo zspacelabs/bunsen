@@ -46,8 +46,9 @@ use crate::{
 };
 
 /// A take's policy: each patch's flow solve, the stop rule, the patch cap,
-/// and the caches' storage. The defaults are Caramel-2's release
-/// (caramel.py's `generate`).
+/// the runaway cap over several rows, the caches' storage, and the rows a
+/// take is chosen from. The defaults are Caramel-2's release (caramel.py's
+/// `generate`).
 #[derive(Config, Debug)]
 pub struct VoxCpmTakeConfig {
     /// Each patch's flow solve, from its noise to the patch.
@@ -73,9 +74,80 @@ pub struct VoxCpmTakeConfig {
     #[config(default = 10)]
     pub extra_patches: usize,
 
+    /// The cap a take of several rows takes once half of them have stopped
+    /// ([`VoxCpmRunawayCap`]); `None`, none (every row runs to its stop or
+    /// the take's cap). A take of one row ends at its stop either way.
+    #[config(default = "Some(VoxCpmRunawayCap::RELEASE)")]
+    pub runaway: Option<VoxCpmRunawayCap>,
+
     /// The language models' caches' storage.
     #[config(default = "KVCacheStorage::Auto")]
     pub storage: KVCacheStorage,
+
+    /// The candidates a take is chosen from, 1 to
+    /// [`MAX_BEST_OF`](Self::MAX_BEST_OF): that many rows of noise in one
+    /// batch (row `k` drawn from the take's seed plus `k`), each rendered and
+    /// scored, the best kept. 1 is the raw first candidate, unscored. The
+    /// release's is 4.
+    ///
+    /// Read by the engine
+    /// ([`VoxCpmEngine`](crate::kits::speech::tts::voxcpm::driver::VoxCpmEngine)),
+    /// which draws the rows and chooses among them
+    /// ([`CaramelBestOfScorer`](crate::kits::speech::tts::voxcpm::driver::CaramelBestOfScorer));
+    /// a [`VoxCpmTake`] runs the rows it is given.
+    #[config(default = 4)]
+    pub best_of: usize,
+}
+
+/// caramel.py's runaway cap over a take of several rows (`_patches_batch`):
+/// once at least half of the rows (rounded up) have stopped, the take ends
+/// at `⌊median · factor⌋ + extra` patches, the median over the stopped rows'
+/// lengths, recomputed as more rows stop; never past the take's own cap. A
+/// row it cuts keeps every patch so far, its stop not counted.
+///
+/// A take of one row never meets it: the row's stop ends the take.
+#[derive(Config, Copy, Debug, PartialEq)]
+pub struct VoxCpmRunawayCap {
+    /// The median length's factor.
+    #[config(default = 1.35)]
+    pub factor: f64,
+
+    /// The patches past the factor's.
+    #[config(default = 4)]
+    pub extra: usize,
+}
+
+impl VoxCpmRunawayCap {
+    /// The release's: `int(median · 1.35) + 4`.
+    pub const RELEASE: Self = Self {
+        factor: 1.35,
+        extra: 4,
+    };
+
+    /// The cap of a take of `rows` rows whose stopped rows have `stopped`
+    /// patches each; `None` while fewer than half of the rows (rounded up)
+    /// have stopped.
+    ///
+    /// The median is numpy's: the middle length, or the mean of the middle
+    /// two.
+    pub fn cap(
+        &self,
+        rows: usize,
+        stopped: &[usize],
+    ) -> Option<usize> {
+        if stopped.is_empty() || stopped.len() < rows.div_ceil(2) {
+            return None;
+        }
+        let mut lengths = stopped.to_vec();
+        lengths.sort_unstable();
+        let n = lengths.len();
+        let median = if n % 2 == 1 {
+            lengths[n / 2] as f64
+        } else {
+            (lengths[n / 2 - 1] + lengths[n / 2]) as f64 / 2.0
+        };
+        Some((median * self.factor) as usize + self.extra)
+    }
 }
 
 /// A take's size: the positions before the first patch, the cap on its
@@ -103,6 +175,40 @@ impl VoxCpmTakeConfig {
         weights: GuidanceWeightSchedule::COSINE125_180,
         combine_widening: Widening::F32,
     };
+    /// The most candidates a take is chosen from
+    /// ([`best_of`](Self::best_of)): the release's batch bound.
+    pub const MAX_BEST_OF: usize = 4;
+
+    /// [`best_of`](Self::best_of), checked.
+    ///
+    /// # Errors
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for 0, or
+    /// more than [`MAX_BEST_OF`](Self::MAX_BEST_OF).
+    pub fn try_best_of(&self) -> BunsenResult<usize> {
+        Self::try_rows(self.best_of, "best_of")
+    }
+
+    /// `rows` candidates, checked: 1 to [`MAX_BEST_OF`](Self::MAX_BEST_OF).
+    ///
+    /// # Errors
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), naming
+    /// `what`, otherwise.
+    pub fn try_rows(
+        rows: usize,
+        what: &'static str,
+    ) -> BunsenResult<usize> {
+        if (1..=Self::MAX_BEST_OF).contains(&rows) {
+            Ok(rows)
+        } else {
+            Err(ConstraintError::out_of_range(
+                "VoxCpmTakeConfig",
+                what,
+                rows,
+                format_args!("1..={}", Self::MAX_BEST_OF),
+            )
+            .into())
+        }
+    }
 
     /// The size of a take of `ids` prompt ids over a voice prefix of
     /// `voice` positions, in caches of at most `max_length` positions.
@@ -181,8 +287,8 @@ pub struct VoxCpmTakeRow {
     /// `[N, P, F]`: the row's patches.
     pub patches: Tensor<3>,
 
-    /// Whether its stop ended it; otherwise the take's cap did, or the take
-    /// was finished early.
+    /// Whether its stop ended it; otherwise the take's cap or its runaway
+    /// cap did, or the take was finished early.
     #[module(skip)]
     pub stopped: bool,
 }
@@ -208,8 +314,9 @@ pub struct VoxCpmTakeRow {
 ///
 /// A row ends after the first patch past the
 /// [minimum](VoxCpmTakeConfig::min_len) whose stop logits choose the stop; a
-/// take ends when every row has, or at its cap. Rows that ended keep running
-/// with the rest, their patches no longer theirs.
+/// take ends when every row has, at its cap, or at the
+/// [runaway cap](VoxCpmRunawayCap) once half of its rows have ended. Rows
+/// that ended keep running with the rest, their patches no longer theirs.
 ///
 /// The noise is the caller's, every patch's drawn up front (`[cap, B, P,
 /// F]`, [`VoxCpmTakeShape::cap`]), so a take is reproducible from it.
@@ -257,6 +364,10 @@ pub struct VoxCpmTake {
     /// The stop rule's minimum.
     #[module(skip)]
     pub min_len: usize,
+
+    /// The runaway cap over the rows.
+    #[module(skip)]
+    pub runaway: Option<VoxCpmRunawayCap>,
 
     /// Each row's patch count, once its stop counted.
     #[module(skip)]
@@ -344,6 +455,7 @@ impl VoxCpmTake {
             patches: Vec::new(),
             plan,
             min_len: config.min_len,
+            runaway: config.runaway,
             lengths: vec![None; b],
         })
     }
@@ -363,10 +475,22 @@ impl VoxCpmTake {
         self.patches.len()
     }
 
-    /// Whether the take has ended: every row's stop counted, or the cap is
-    /// reached.
+    /// The runaway cap the rows' stops have set so far
+    /// ([`VoxCpmTakeConfig::runaway`]), at most the take's cap; `None` before
+    /// half of the rows have stopped, or without one.
+    pub fn runaway_cap(&self) -> Option<usize> {
+        let stopped: Vec<usize> = self.lengths.iter().flatten().copied().collect();
+        self.runaway?
+            .cap(self.rows(), &stopped)
+            .map(|cap| cap.min(self.cap()))
+    }
+
+    /// Whether the take has ended: every row's stop counted, the cap is
+    /// reached, or the runaway cap is.
     pub fn is_done(&self) -> bool {
-        self.index() >= self.cap() || self.lengths.iter().all(Option::is_some)
+        self.index() >= self.cap()
+            || self.lengths.iter().all(Option::is_some)
+            || self.runaway_cap().is_some_and(|cap| self.index() >= cap)
     }
 
     /// Each row's patches so far: its count once its stop counted, else every
@@ -556,6 +680,46 @@ mod tests {
         let err = config.try_shape(41, 7, 48).unwrap_err();
         assert_eq!(err.category(), BunsenErrorCategory::Constraint);
         assert!(config.try_shape(0, 7, 48).is_err());
+    }
+
+    /// The release's runaway cap: none before half of the rows (rounded up)
+    /// have stopped; then `int(median · 1.35) + 4` over the stopped
+    /// lengths, numpy's median (the mean of the middle two of an even
+    /// count).
+    #[test]
+    fn test_runaway_cap() {
+        let cap = VoxCpmRunawayCap::RELEASE;
+        assert_eq!(VoxCpmTakeConfig::new().runaway, Some(cap));
+        // One row: its own stop.
+        assert_eq!(cap.cap(1, &[]), None);
+        assert_eq!(cap.cap(1, &[7]), Some(13));
+        // Two rows: the toy's batch, row 0 at 7: 9.45 → 9, + 4 (derived).
+        assert_eq!(cap.cap(2, &[7]), Some(13));
+        // Four rows: two must stop; the median of 10 and 21 is 15.5, and
+        // 15.5 · 1.35 = 20.925 → 20, + 4 = 24 (derived).
+        assert_eq!(cap.cap(4, &[10]), None);
+        assert_eq!(cap.cap(4, &[21, 10]), Some(24));
+        // Three of four: the middle one, 12 · 1.35 = 16.2 → 16, + 4 = 20
+        // (derived).
+        assert_eq!(cap.cap(4, &[30, 12, 10]), Some(20));
+        // Three rows: two must stop (3 / 2 rounded up).
+        assert_eq!(cap.cap(3, &[10]), None);
+        assert_eq!(cap.cap(3, &[10, 30]), Some(31));
+    }
+
+    /// `best_of` is checked to 1..=4, the release's 4 by default.
+    #[test]
+    fn test_best_of() {
+        let config = VoxCpmTakeConfig::new();
+        assert_eq!(config.try_best_of().unwrap(), 4);
+        for n in 1..=4 {
+            assert_eq!(config.clone().with_best_of(n).try_best_of().unwrap(), n);
+        }
+        for n in [0, 5, 64] {
+            let err = config.clone().with_best_of(n).try_best_of().unwrap_err();
+            assert_eq!(err.category(), BunsenErrorCategory::Constraint);
+            assert!(err.to_string().contains("best_of"), "{err}");
+        }
     }
 
     /// The caramel.py rule the shape stands for: caches of a power of two

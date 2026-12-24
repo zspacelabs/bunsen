@@ -38,6 +38,7 @@ use crate::{
                 TtsEngine,
                 TtsLanguage,
                 TtsSamplingOverrides,
+                TtsStageNote,
                 TtsStreamStep,
                 TtsTakeInfo,
                 TtsTakeRequest,
@@ -54,6 +55,11 @@ use crate::{
                 VoxCpmTakeRow,
                 VoxCpmVoice,
                 blocks::VoxCpmModelMeta,
+                driver::{
+                    CARAMEL_BEST_OF,
+                    CaramelBestOfCandidate,
+                    CaramelBestOfScorer,
+                },
             },
         },
         support::{
@@ -70,9 +76,10 @@ pub type VoxCpmDriver<T> = TtsDriver<VoxCpmEngine<T>>;
 /// The driver of `engine`. Its text is spoken as typed, as the release
 /// speaks it: the release has no normalizer. The engine's declared tags
 /// (Caramel-2's pauses) pass the text stage as written, and no take splits
-/// one. Its takes are the model's raw render, unmastered: a config with the
-/// release's mastering ([`caramel_release_master`](super::caramel_release_master))
-/// masters them.
+/// one. Its takes are the engine's (the best of the take policy's
+/// [`best_of`](crate::kits::speech::tts::voxcpm::VoxCpmTakeConfig::best_of)
+/// candidates), unmastered: a config with the release's mastering
+/// ([`caramel_release_master`](super::caramel_release_master)) masters them.
 ///
 /// # Errors
 /// As [`TtsDriver::try_new`].
@@ -113,8 +120,8 @@ pub struct VoxCpmEngineConfig {
     #[config(default = "CARAMEL_DEFAULT_SEED")]
     pub default_seed: u64,
 
-    /// The take's policy (its flow solve, stop rule and cap); `None`, the
-    /// construct's ([`VoxCpmConstruct::take`], the release's).
+    /// The take's policy (its flow solve, stop rule, cap and candidates);
+    /// `None`, the construct's ([`VoxCpmConstruct::take`], the release's).
     #[config(default = "None")]
     pub take: Option<VoxCpmTakeConfig>,
 }
@@ -170,12 +177,19 @@ pub enum VoxCpmSpeaker {
 ///   Caramel-2's pauses `<p:200>`, `<p:500>`, `<p:900>`) are its
 ///   [`markup`](TtsCapabilities::markup), each read as its own id.
 /// - The take is the release's ([`VoxCpmTakeConfig`]: 16 flow steps, the
-///   `cosine125_180` guidance weights), one row: the raw first attempt, as
-///   `best_of = 1`. Its noise is drawn on the host from the request's seed, or
-///   [`default_seed`](VoxCpmEngineConfig::default_seed) (697, the release's)
-///   without one, by [`SeededNormalNoise`]: the same take for a seed on every
-///   backend, but not the release's take for that seed, as MLX's random numbers
-///   are not drawn here. bunsen's take for a seed is its own.
+///   `cosine125_180` guidance weights), chosen from
+///   [`best_of`](VoxCpmTakeConfig::best_of) candidates (the release's 4): that
+///   many rows of noise in one batch ([`candidates`](Self::candidates)), row
+///   `k` drawn from the take's seed plus `k`, under the release's [runaway
+///   cap](crate::kits::speech::tts::voxcpm::VoxCpmRunawayCap); each rendered,
+///   scored by [`CaramelBestOfScorer`] against the voice's reference latent,
+///   the best kept. At `best_of = 1` the take is the first candidate, the raw
+///   first attempt, unscored. A row's noise is drawn on the host from its seed
+///   (the request's, or [`default_seed`](VoxCpmEngineConfig::default_seed),
+///   697, the release's, without one) by [`SeededNormalNoise`]: the same take
+///   for a seed on every backend, but not the release's take for that seed, as
+///   MLX's random numbers are not drawn here. bunsen's take for a seed is its
+///   own.
 /// - A take ends on the stop head ([`TtsStop::End`]), or at its cap
 ///   ([`TtsStop::Budget`]): the text's allowance, the release's 4096 patches,
 ///   or the request's [`max_seconds`](TtsTakeRequest::max_seconds) at the patch
@@ -183,10 +197,12 @@ pub enum VoxCpmSpeaker {
 ///   frames are patches, one a generation step.
 /// - Sampling overrides are refused: a flow model samples no codes, so none
 ///   applies, and none is ignored.
-/// - A stream ([`start_stream`](TtsEngine::start_stream)) is the same take, a
-///   patch a step: each patch is final once solved (a stop ends the take after
-///   its patch, taking none back), and the final patches go through the
-///   vocoder's stream
+/// - A stream ([`start_stream`](TtsEngine::start_stream)) is the first
+///   candidate's take, a patch a step, as the release's stream is (best-of-N
+///   chooses among whole takes; at `best_of` over 1 the stream's notes say it
+///   was skipped, [`stream_notes`](TtsEngine::stream_notes)): each patch is
+///   final once solved (a stop ends the take after its patch, taking none
+///   back), and the final patches go through the vocoder's stream
 ///   ([`DacDecoder::forward_stream`](crate::blocks::signals::DacDecoder::forward_stream))
 ///   as the chunk policy groups them. Every vocoder layer is causal, so any
 ///   grouping gives the render's samples, to rounding;
@@ -200,6 +216,8 @@ pub struct VoxCpmEngine<T: Tokenizer> {
     tokenizer: T,
     capabilities: TtsCapabilities,
     config: VoxCpmEngineConfig,
+    /// The scorer of a take's candidates, at more than one.
+    scorer: Option<CaramelBestOfScorer>,
 }
 
 impl<T: Tokenizer> VoxCpmEngine<T> {
@@ -210,7 +228,10 @@ impl<T: Tokenizer> VoxCpmEngine<T> {
     /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a default
     /// voice the model does not have;
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no
-    /// languages, or one that is not a language tag.
+    /// languages, or one that is not a language tag; for a take's
+    /// [`best_of`](VoxCpmTakeConfig::best_of) outside 1 to
+    /// [`MAX_BEST_OF`](VoxCpmTakeConfig::MAX_BEST_OF), or over 1 at a sample
+    /// rate the scorer cannot run at ([`CaramelBestOfScorer::try_new`]).
     pub fn try_new(
         construct: Arc<VoxCpmConstruct>,
         tokenizer: T,
@@ -230,6 +251,14 @@ impl<T: Tokenizer> VoxCpmEngine<T> {
             })
             .collect::<BunsenResult<Vec<_>>>()?;
         stock_voice(&construct, &config.default_voice)?;
+        let best_of = config
+            .take
+            .as_ref()
+            .unwrap_or(&construct.take)
+            .try_best_of()?;
+        let scorer = (best_of > 1)
+            .then(|| CaramelBestOfScorer::try_new(construct.sample_rate))
+            .transpose()?;
         let capabilities = TtsCapabilities {
             languages,
             default_voice: Some(config.default_voice.clone()),
@@ -244,6 +273,7 @@ impl<T: Tokenizer> VoxCpmEngine<T> {
             tokenizer,
             capabilities,
             config,
+            scorer,
         })
     }
 
@@ -260,6 +290,12 @@ impl<T: Tokenizer> VoxCpmEngine<T> {
     /// The take's policy: the config's, or the construct's.
     pub fn take_config(&self) -> &VoxCpmTakeConfig {
         self.config.take.as_ref().unwrap_or(&self.construct.take)
+    }
+
+    /// The scorer of a take's candidates; `None` at
+    /// [`best_of`](VoxCpmTakeConfig::best_of) 1.
+    pub fn scorer(&self) -> Option<&CaramelBestOfScorer> {
+        self.scorer.as_ref()
     }
 
     /// The patches a second of output holds: the sample rate over a patch's
@@ -288,10 +324,30 @@ impl<T: Tokenizer> VoxCpmEngine<T> {
             .cast(dtype)
     }
 
+    /// A take's candidates: `rows` rows of noise in one batch, row `k` drawn
+    /// from the take's seed plus `k` (row 0's the take's own noise, a
+    /// one-row take's), run to the take's end (each row's stop, the cap, or
+    /// the [runaway cap](crate::kits::speech::tts::voxcpm::VoxCpmRunawayCap)).
+    /// [`generate`](TtsEngine::generate) chooses among
+    /// [`best_of`](VoxCpmTakeConfig::best_of) of them.
+    ///
+    /// # Errors
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for
+    /// `rows` outside 1 to [`MAX_BEST_OF`](VoxCpmTakeConfig::MAX_BEST_OF); as
+    /// `generate`.
+    pub fn candidates(
+        &self,
+        take: &TtsTakeRequest<'_, VoxCpmSpeaker>,
+        rows: usize,
+    ) -> BunsenResult<Vec<VoxCpmTakeRow>> {
+        let rows = VoxCpmTakeConfig::try_rows(rows, "rows")?;
+        Ok(self.start_take(take, rows)?.run(&self.construct.model))
+    }
+
     /// A take, started: its prompt (the text, its instruction before it),
-    /// its cap (the take's policy, bounded by the request's length), its
-    /// noise from its seed, prefilled over its voice. What
-    /// [`generate`](TtsEngine::generate) and
+    /// its cap (the take's policy, bounded by the request's length), `rows`
+    /// rows of noise (row `k` from its seed plus `k`), prefilled over its
+    /// voice. What [`generate`](TtsEngine::generate) and
     /// [`start_stream`](TtsEngine::start_stream) share.
     ///
     /// # Errors
@@ -302,6 +358,7 @@ impl<T: Tokenizer> VoxCpmEngine<T> {
     fn start_take(
         &self,
         take: &TtsTakeRequest<'_, VoxCpmSpeaker>,
+        rows: usize,
     ) -> BunsenResult<VoxCpmTake> {
         if *take.sampling != TtsSamplingOverrides::default() {
             return Err(BunsenError::unsupported(format!(
@@ -322,12 +379,55 @@ impl<T: Tokenizer> VoxCpmEngine<T> {
             config.max_patches = config.max_patches.min(patches);
         }
         let shape = config.try_shape(ids.len(), voice.len(), model.max_length())?;
-        let noise = SeededNormalNoise::tensor(
-            take.seed.unwrap_or(self.config.default_seed),
-            [shape.cap, 1, model.patch_size(), model.feat_dim()],
-            &self.device(),
+        let seed = take.seed.unwrap_or(self.config.default_seed);
+        let noise = (0..rows as u64)
+            .map(|k| {
+                SeededNormalNoise::tensor(
+                    seed.wrapping_add(k),
+                    [shape.cap, 1, model.patch_size(), model.feat_dim()],
+                    &self.device(),
+                )
+            })
+            .collect();
+        VoxCpmTake::try_start(model, &config, &ids, voice, Tensor::cat(noise, 1))
+    }
+
+    /// The best of a take's `rows` by [`CaramelBestOfScorer`]: each rendered,
+    /// scored against `voice`'s reference latent.
+    ///
+    /// # Errors
+    /// As [`render`](TtsEngine::render).
+    fn choose(
+        &self,
+        scorer: &CaramelBestOfScorer,
+        voice: &VoxCpmVoice,
+        mut rows: Vec<VoxCpmTakeRow>,
+    ) -> BunsenResult<VoxCpmTakeRow> {
+        let candidates = rows
+            .iter()
+            .map(|row| {
+                Ok(CaramelBestOfCandidate {
+                    latents: row.patches.clone().into_data().iter::<f32>().collect(),
+                    samples: self.render(row)?,
+                    stopped: row.stopped,
+                })
+            })
+            .collect::<BunsenResult<Vec<_>>>()?;
+        let reference: Vec<f32> = voice.latent.clone().into_data().iter::<f32>().collect();
+        let pick = scorer.pick(&candidates, &reference, &self.device());
+        log::info!(
+            "{CARAMEL_BEST_OF}: candidate {} of {} (scores {:?}; patches {:?})",
+            pick.chosen,
+            rows.len(),
+            pick.features
+                .iter()
+                .map(|f| f.map(|f| (f.score * 1e4).round() / 1e4))
+                .collect::<Vec<_>>(),
+            rows.iter()
+                .map(|row| (row.patches.dims()[0], row.stopped))
+                .collect::<Vec<_>>(),
         );
-        VoxCpmTake::try_start(model, &config, &ids, voice, noise)
+        Ok(rows.swap_remove(pick.chosen))
     }
 }
 
@@ -423,8 +523,10 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for VoxCpmEngine<T> {
     }
 
     /// The take: its prompt (the text, its instruction before it), its cap
-    /// (the take's policy, bounded by the request's length), its noise from
-    /// its seed, run to its end.
+    /// (the take's policy, bounded by the request's length), its
+    /// [`best_of`](VoxCpmTakeConfig::best_of) candidates from its seed
+    /// ([`candidates`](VoxCpmEngine::candidates)), and the best of them
+    /// ([`CaramelBestOfScorer`]); at `best_of = 1`, the one candidate.
     ///
     /// # Errors
     /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
@@ -435,17 +537,37 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for VoxCpmEngine<T> {
         &self,
         take: &TtsTakeRequest<'_, VoxCpmSpeaker>,
     ) -> BunsenResult<VoxCpmTakeRow> {
-        Ok(self
-            .start_take(take)?
-            .run(&self.construct.model)
-            .into_iter()
-            .next()
-            .expect("a take of one row"))
+        let mut rows = self.candidates(take, self.take_config().best_of)?;
+        match &self.scorer {
+            Some(scorer) => {
+                let VoxCpmSpeaker::Stock(name) = take.voice;
+                self.choose(scorer, stock_voice(&self.construct, name)?, rows)
+            }
+            None => Ok(rows.swap_remove(0)),
+        }
     }
 
-    /// [`generate`](TtsEngine::generate)'s take as a stream: a patch a step,
-    /// the final patches decoded through the vocoder's stream as `chunks`
-    /// groups them.
+    /// At [`best_of`](VoxCpmTakeConfig::best_of) over 1, that a stream
+    /// speaks each take's first candidate: best-of-N chooses among whole
+    /// takes.
+    fn stream_notes(&self) -> Vec<TtsStageNote> {
+        let best_of = self.take_config().best_of;
+        if best_of > 1 {
+            vec![TtsStageNote {
+                stage: CARAMEL_BEST_OF.into(),
+                note: format!(
+                    "a stream speaks each take's first candidate: best of {best_of} chooses \
+                     among whole takes"
+                ),
+            }]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// A take's first candidate as a stream (at `best_of = 1`,
+    /// [`generate`](TtsEngine::generate)'s take): a patch a step, the final
+    /// patches decoded through the vocoder's stream as `chunks` groups them.
     ///
     /// # Errors
     /// As `generate`.
@@ -456,7 +578,7 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for VoxCpmEngine<T> {
     ) -> BunsenResult<Box<dyn TtsTakeStream + 'a>> {
         Ok(Box::new(VoxCpmTakeStream {
             engine: self,
-            run: self.start_take(take)?,
+            run: self.start_take(take, 1)?,
             vocoder: self.construct.vocoder.new_stream_context(),
             decoded: 0,
             chunks,

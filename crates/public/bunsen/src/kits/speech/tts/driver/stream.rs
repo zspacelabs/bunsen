@@ -277,8 +277,10 @@ impl<E: TtsEngine> TtsDriver<E> {
     /// A stream's takes are not mastered: the config's
     /// [`master`](super::TtsDriverConfig::master) works on a whole take (its
     /// loudness, its limiter), and a stream's samples leave before the take
-    /// ends. When the config has one, the stream's notes say it was skipped.
-    /// Joined, the stream's audio is `synthesize`'s without the master.
+    /// ends. When the config has one, the stream's notes say it was skipped,
+    /// as they say what else the engine's streams leave out
+    /// ([`TtsEngine::stream_notes`]). Joined, the stream's audio is
+    /// `synthesize`'s without those.
     ///
     /// # Errors
     /// As `synthesize` prepares a request; and
@@ -297,6 +299,7 @@ impl<E: TtsEngine> TtsDriver<E> {
                 note: "a stream's takes are not mastered: the stage works on whole takes".into(),
             });
         }
+        prepared.notes.extend(self.engine().stream_notes());
         let mut events = VecDeque::new();
         if !prepared.notes.is_empty() {
             events.push_back(TtsEvent::Notes(prepared.notes));

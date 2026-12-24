@@ -11,8 +11,8 @@
 //! voice, no tone and 5 ids, at `stream`'s (7 steps): its stop at patch 0 is
 //! under the minimum, and it runs to its cap, 34 patches. The batch is take
 //! A's request at best of 2 (seeds 697 and 698): its row 0 is take A, its row
-//! 1 is cut at 13 patches by caramel.py's runaway cap (a best-of rule, not a
-//! take's), so it is compared over those.
+//! 1 is cut at 13 patches by caramel.py's runaway cap (row 0 stopped at 7:
+//! `int(7 · 1.35) + 4`, derived), as the take's runaway cap cuts it.
 //!
 //! Every comparison is within the toy tolerance
 //! ([`TOY`](crate::support::testing::TOY): relative `1e-3`, absolute
@@ -29,9 +29,9 @@
 //!   level gap (derived) and off by nothing itself: no level rounds otherwise
 //!   than the reference's, which the free run asserts;
 //! - the batch: row 0 is take A within its free run's gap, row 1 the
-//!   reference's row 1 within `6.7e-6` over its 13 patches (it runs on to the
-//!   take's cap, 21, its stop never counting); each row is its own one-row take
-//!   with no gap.
+//!   reference's row 1 within `6.7e-6` over its 13 patches (alone, it runs on
+//!   to the take's cap, 21, its stop never counting); each row is its own
+//!   one-row take with no gap, over the patches the batch kept.
 
 use alloc::{
     format,
@@ -361,8 +361,10 @@ fn test_toy_takes_prebuilt_rotary() {
 }
 
 /// Take A's request at best of 2, one batch of two rows of noise: row 0 is
-/// take A, row 1 the reference's row 1 (over the 13 patches it kept), and
-/// each row is its own one-row take.
+/// take A, row 1 the reference's row 1, cut where the reference's runaway
+/// cap cut it (13 patches, unstopped), and each row is its own one-row take
+/// over the patches the batch kept. Without the runaway cap, row 1 runs on to
+/// the take's cap.
 #[test]
 #[serial]
 fn test_toy_two_rows() {
@@ -391,30 +393,39 @@ fn test_toy_two_rows() {
     );
     let row1 = io.io::<3>("batch2.patches.1");
     let kept = row1.dims()[0];
+    assert_eq!(kept, 13);
     assert_eq!(io.usizes("batch2.done"), [1, 0]);
-    assert!(rows[1].patches.dims()[0] >= kept);
+    assert_eq!(rows[1].patches.dims()[0], kept, "the runaway cap");
+    assert!(!rows[1].stopped);
     gaps.check(
         "reference",
-        format!("row 1's first {kept} patches"),
-        rows[1].patches.clone().narrow(0, 0, kept),
+        format!("row 1's {kept} patches"),
+        rows[1].patches.clone(),
         row1,
-    );
-    eprintln!(
-        "row 1: {} patches, ended by its stop: {}",
-        rows[1].patches.dims()[0],
-        rows[1].stopped
     );
 
     for (r, row) in rows.iter().enumerate() {
         let alone = start(&toy, &model, take, noise.clone().narrow(1, r, 1)).run(&model);
         assert_eq!(alone[0].stopped, row.stopped, "row {r}: its ending");
+        let n = row.patches.dims()[0];
         gaps.check(
             "one-row take",
             format!("row {r} vs its one-row take"),
             row.patches.clone(),
-            alone[0].patches.clone(),
+            alone[0].patches.clone().narrow(0, 0, n),
         );
     }
+
+    let prompt = ids(&toy, &format!("{}.ids", take.name));
+    let config = take_config(take.steps).with_runaway(None);
+    let rows = VoxCpmTake::try_start(&model, &config, &prompt, &toy.voice(take.voice), noise)
+        .unwrap()
+        .run(&model);
+    assert_eq!(
+        rows[1].patches.dims()[0],
+        21,
+        "no runaway cap: the take's cap"
+    );
     gaps.report();
 }
 

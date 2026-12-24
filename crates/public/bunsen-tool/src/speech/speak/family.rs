@@ -144,7 +144,7 @@ impl TtsFamily {
     /// configured by `driver`: the family's engine at the construct's
     /// settings (the release's, with the model's policy over them), with
     /// `flags`' family flags over its take: Qwen3-TTS's code predictor
-    /// sampling, Caramel's flow solve.
+    /// sampling, Caramel's flow solve and candidates.
     ///
     /// # Errors
     /// As [`TtsFamilyArgs::check`] and [`TtsFlowArgs::take`]; as the
@@ -211,7 +211,7 @@ pub struct TtsFamilyArgs {
     #[clap(flatten)]
     pub predictor: TtsPredictorArgs,
 
-    /// Caramel's tone and flow solve.
+    /// Caramel's tone, flow solve and candidates.
     #[clap(flatten)]
     pub flow: TtsFlowArgs,
 }

@@ -121,9 +121,38 @@ the output's pyloudnorm loudness (measured padded to 0.4 s, as `_master_audio` m
 Its self-check: `opus_round_trip` (this generator's copy of the release's two `ffmpeg` calls)
 after the release's filters, then `limited_normalization`, cast to float32, is
 `_master_audio`'s output, to the bit.
+
+Output, `crates/public/bunsen/testdata/best_of/caramel.safetensors` (bunsen's Caramel-2
+best-of-N scorer, `voxcpm::driver::CaramelBestOfScorer`, is held to it); metadata: the pins,
+`generator`, `seed`, `sample_rate` (48000, the release's), `voiced_margin` (the smallest
+relative distance of a frame's RMS from the voiced threshold, over every scored candidate: a
+port's rounding moves no frame across it), and a JSON map `cases`, each case's candidates in
+order (`audio`, `latents`, `stopped`), `_score_candidates`' chosen index, the median duration
+it measures against, and each candidate's features (`null` for one it does not score: shorter
+than four 30 ms windows, or the only candidate):
+
+- `audio.{name}` `[n]` (I16): a candidate's waveform as 16-bit PCM, the scorer's input its
+  values over 32768 (float32, exactly): speech-like takes at 48 kHz (a harmonic series under a
+  syllable envelope with pauses, over a noise floor), 0.6 s unless named: `clean`, `murmur`
+  (a second voice in the pauses), `fry` (a 72 Hz voice, a lag past the fry lag), `breathy`
+  (strong breath noise), `long` (0.9 s), `brief` (0.3 s: 40 frames or fewer, so no
+  frames are trimmed for the bleed), `hush` (no frame loud enough to be voiced), `too_short`
+  (0.1 s: under four windows, not scored);
+- `latents.{name}` `[rows, 64]` (F32): a candidate's latents, a row per latent frame:
+  `aligned_*` rows along the reference latent under noise, `stray` noise alone, `one_patch`
+  four rows (so every row is averaged);
+- `reference` `[64]` (F32): the voice's reference latent (`vec`).
+
+Each case is `_score_candidates(candidates, reference, 48000)` itself, called on the
+candidates (each `(latents[None], audio / 32768, stopped)`, as `generate` decodes them), its
+per-candidate features read from its own frame by a trace hook at the line that compares each
+score (nothing of the scorer is copied here). Its self-checks: each recorded score is the
+release's weighted sum of the recorded features, and the chosen index is the first best
+score's (0 when none is scored).
 """
 
 import argparse
+import inspect
 import json
 import math
 import os
@@ -146,6 +175,7 @@ IIR_OUT = ROOT / "crates/public/bunsen/testdata/iir/filters.safetensors"
 LOUDNESS_OUT = ROOT / "crates/public/bunsen/testdata/loudness/loudness.safetensors"
 MASTER_OUT = ROOT / "crates/public/bunsen/testdata/mastering/caramel.safetensors"
 OPUS_OUT = ROOT / "crates/public/bunsen/testdata/mastering/caramel_opus.safetensors"
+BEST_OF_OUT = ROOT / "crates/public/bunsen/testdata/best_of/caramel.safetensors"
 
 SEED = 7020
 SAMPLES = 2048
@@ -687,16 +717,206 @@ def write_iir_fixture(pins: dict) -> None:
     print(IIR_OUT, IIR_OUT.stat().st_size, "bytes,", len(tensors), "tensors")
 
 
+BEST_OF_SEED = 7024
+
+BEST_OF_RATE = 48000
+"""The release's sample rate, which `_score_candidates`' windows, lags and bands are set for."""
+
+LATENT_DIM = 64
+"""Caramel-2's latent width (`feat_dim`)."""
+
+SCORE_WEIGHTS = {"hnr": 2.6, "fry_frac": -2.2, "bleed_pen": -3.5, "sim": 1.6, "dur_dev": -2.2,
+                 "stop_pen": -1.0}
+"""`_score_candidates`' score: the weighted sum of these features (the self-check holds each
+recorded score to it)."""
+
+FEATURES = ("dur", "hnr", "fry_frac", "bleed", "bleed_pen", "sim", "dur_dev", "stop_pen",
+            "score")
+"""The features read from `_score_candidates`' frame for each candidate it scores."""
+
+BEST_OF_CASES = {
+    # The four kinds of flaw against a clean take, all stopped: the clean take wins.
+    "flaws": [("clean", "aligned_a", True), ("murmur", "aligned_b", True),
+              ("fry", "aligned_c", True), ("breathy", "aligned_d", True)],
+    # Duration consensus: two takes of one length, a long and a brief one.
+    "consensus": [("long", "aligned_a", True), ("clean", "aligned_b", True),
+                  ("clean", "aligned_c", True), ("brief", "one_patch", True)],
+    # The stop penalty: the cleanest take was cut by the cap.
+    "stops": [("clean", "aligned_a", False), ("breathy", "aligned_b", True),
+              ("murmur", "aligned_c", True)],
+    # No take stopped: the median duration is every take's.
+    "unstopped": [("clean", "aligned_a", False), ("long", "aligned_b", False),
+                  ("fry", "aligned_c", False)],
+    # Speaker match decides between one waveform's two latents.
+    "speaker": [("clean", "stray", True), ("clean", "aligned_a", True)],
+    # A take too short to score, one with no voiced frame, one with no frames trimmed.
+    "skips": [("too_short", "aligned_a", True), ("hush", "aligned_b", True),
+              ("brief", "aligned_c", True)],
+    # Nothing scored: the first.
+    "all_short": [("too_short", "aligned_a", True), ("too_short", "aligned_b", False)],
+    # One candidate: the first, unscored.
+    "single": [("fry", "aligned_a", True)],
+}
+"""Each case's candidates: `(audio, latents, stopped)`."""
+
+
+def best_of_audio(rng: np.random.Generator) -> dict:
+    """Each candidate waveform, by name: 16-bit PCM (int16) at 48 kHz."""
+    rate = BEST_OF_RATE
+
+    def voice(t: np.ndarray, f0: float) -> np.ndarray:
+        contour = f0 * (1.0 + 0.06 * np.sin(2.0 * np.pi * 2.3 * t))
+        phase = 2.0 * np.pi * np.cumsum(contour) / rate
+        harmonics = [k for k in range(1, 40) if k * f0 < 6000.0]
+        offsets = rng.uniform(0.0, 2.0 * np.pi, len(harmonics))
+        v = sum(np.sin(k * phase + o) / k for k, o in zip(harmonics, offsets))
+        return v / np.max(np.abs(v))
+
+    def take(seconds: float, f0: float, level: float = 0.12, floor: float = 0.002,
+             breath: float = 0.0, murmur: float = 0.0) -> np.ndarray:
+        n = int(round(seconds * rate))
+        t = np.arange(n) / rate
+        envelope = (np.clip(np.sin(2.0 * np.pi * 5.0 * t + 0.4) - 0.3, 0.0, None) / 0.7) ** 0.7
+        x = level * voice(t, f0) * envelope
+        x += breath * rng.standard_normal(n) * (0.25 + envelope)
+        x += floor * rng.standard_normal(n)
+        if murmur:
+            x += murmur * voice(t, 233.0) * (envelope == 0.0)
+        return x
+
+    def pcm(x: np.ndarray) -> np.ndarray:
+        return np.clip(np.round(x * 32768.0), -32768, 32767).astype(np.int16)
+
+    return {name: pcm(x) for name, x in {
+        "clean": take(0.6, 165.0),
+        "murmur": take(0.6, 165.0, murmur=0.03),
+        "fry": take(0.6, 72.0),
+        "breathy": take(0.6, 165.0, breath=0.05),
+        "long": take(0.9, 180.0),
+        "brief": take(0.3, 160.0),
+        "hush": take(0.45, 165.0, level=0.004, floor=0.0005),
+        "too_short": take(0.1, 165.0),
+    }.items()}
+
+
+def best_of_latents(rng: np.random.Generator, reference: np.ndarray) -> dict:
+    """Each candidate's latents, by name: float32 `[rows, 64]`."""
+    unit = reference / np.linalg.norm(reference)
+
+    def aligned(rows: int, along: float) -> np.ndarray:
+        scale = rng.uniform(0.5, 1.5, (rows, 1))
+        return (along * scale * unit + rng.standard_normal((rows, LATENT_DIM))).astype(np.float32)
+
+    return {
+        "aligned_a": aligned(12, 3.0),
+        "aligned_b": aligned(12, 2.6),
+        "aligned_c": aligned(16, 3.4),
+        "aligned_d": aligned(12, 2.8),
+        "stray": rng.standard_normal((12, LATENT_DIM)).astype(np.float32),
+        "one_patch": aligned(4, 3.0),
+    }
+
+
+def traced_score_candidates(caramel, candidates: list, reference: np.ndarray) -> tuple:
+    """`_score_candidates(candidates, reference, 48000)` and, for each candidate it scores, its
+    `FEATURES` and the voiced threshold's smallest relative margin, read from the scorer's own
+    frame at the line that compares the candidate's score (a trace hook)."""
+    scorer = caramel._score_candidates
+    lines, first = inspect.getsourcelines(scorer)
+    marks = [first + i for i, line in enumerate(lines) if "if score > best_score:" in line]
+    assert len(marks) == 1, marks
+    records, medians = {}, []
+
+    def local(frame, event, arg):
+        if event == "line" and frame.f_lineno == marks[0]:
+            values = frame.f_locals
+            record = {k: float(values[k]) for k in FEATURES}
+            frms = values["frms"].astype(np.float64)
+            threshold = max(0.012, 0.25 * float(values["p90"]))
+            record["voiced_margin"] = float(np.min(np.abs(frms - threshold)) / threshold)
+            records[int(values["idx"])] = record
+            medians.append(float(values["med_dur"]))
+        return local
+
+    def tracer(frame, event, arg):
+        return local if frame.f_code is scorer.__code__ else None
+
+    sys.settrace(tracer)
+    try:
+        chosen = scorer(candidates, reference, BEST_OF_RATE)
+    finally:
+        sys.settrace(None)
+    return int(chosen), records, (medians[0] if medians else None)
+
+
+def write_best_of_fixture(pins: dict, checkout: pathlib.Path) -> None:
+    """`testdata/best_of/caramel.safetensors`: `_score_candidates` over fixed candidates."""
+    caramel = caramel_ref.load_caramel(checkout, "f32")
+    rng = np.random.default_rng(BEST_OF_SEED)
+    reference = rng.standard_normal(LATENT_DIM).astype(np.float32)
+    audio = best_of_audio(rng)
+    latents = best_of_latents(rng, reference)
+    tensors = {"reference": reference}
+    tensors.update({f"audio.{k}": v for k, v in audio.items()})
+    tensors.update({f"latents.{k}": v for k, v in latents.items()})
+    cases, margin = {}, math.inf
+    for name, spec in BEST_OF_CASES.items():
+        candidates = [(latents[l][None], audio[a].astype(np.float32) / np.float32(32768.0), s)
+                      for a, l, s in spec]
+        assert all(c[1].dtype == np.float32 for c in candidates)
+        chosen, records, median = traced_score_candidates(caramel, candidates, reference)
+        features = []
+        for i in range(len(spec)):
+            record = records.get(i)
+            if record is not None:
+                total = sum(w * record[k] for k, w in SCORE_WEIGHTS.items())
+                assert abs(total - record["score"]) <= 1e-12 * max(1.0, abs(total)), (name, i)
+                margin = min(margin, record.pop("voiced_margin"))
+            features.append(record)
+        scores = [f["score"] if f else -math.inf for f in features]
+        best = max(range(len(scores)), key=lambda i: (scores[i], -i))
+        assert chosen == (best if scores[best] > -1e9 else 0), (name, chosen, scores)
+        cases[name] = {"candidates": [{"audio": a, "latents": l, "stopped": s} for a, l, s in spec],
+                       "chosen": chosen, "median_duration": median, "features": features}
+        print("best_of", name, "chosen", chosen,
+              [None if f is None else round(f["score"], 4) for f in features])
+    assert margin > 1e-3, margin
+    meta = {
+        **pins,
+        "generator": "validation/tools/gen_caramel2_post_fixtures.py",
+        "seed": str(BEST_OF_SEED),
+        "sample_rate": str(BEST_OF_RATE),
+        "voiced_margin": repr(margin),
+        "cases": json.dumps(cases, sort_keys=True, allow_nan=False),
+    }
+    write_safetensors(BEST_OF_OUT, tensors, meta)
+    print(BEST_OF_OUT, BEST_OF_OUT.stat().st_size, "bytes,", len(tensors), "tensors; voiced margin",
+          margin)
+
+
+FIXTURES = ("iir", "loudness", "master", "opus", "best_of")
+"""The fixtures, by `--fixture` name, in the order they are written."""
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     caramel_ref.add_arguments(parser)
+    parser.add_argument("--fixture", choices=FIXTURES, action="append",
+                        help="write only this fixture (repeatable; default: all)")
     args = parser.parse_args()
     pins = caramel_ref.check_pins(args.caramel)
     self_check_release_source(args.caramel)
-    write_iir_fixture(pins)
-    write_loudness_fixture(pins, args.caramel)
-    write_master_fixture(pins, args.caramel)
-    write_opus_master_fixture(pins, args.caramel)
+    chosen = args.fixture or FIXTURES
+    if "iir" in chosen:
+        write_iir_fixture(pins)
+    if "loudness" in chosen:
+        write_loudness_fixture(pins, args.caramel)
+    if "master" in chosen:
+        write_master_fixture(pins, args.caramel)
+    if "opus" in chosen:
+        write_opus_master_fixture(pins, args.caramel)
+    if "best_of" in chosen:
+        write_best_of_fixture(pins, args.caramel)
 
 
 if __name__ == "__main__":
