@@ -19,6 +19,7 @@ use burn::{
 use super::{
     VoxCpmVoice,
     blocks::{
+        VoxCpmBackbone,
         VoxCpmBackboneState,
         VoxCpmBackboneStep,
         VoxCpmModel,
@@ -26,6 +27,7 @@ use super::{
     },
 };
 use crate::{
+    blocks::transformers::embedding::RotarySet,
     burner::tensor::Widening,
     errors::{
         BunsenResult,
@@ -212,6 +214,10 @@ pub struct VoxCpmTakeRow {
 /// The noise is the caller's, every patch's drawn up front (`[cap, B, P,
 /// F]`, [`VoxCpmTakeShape::cap`]), so a take is reproducible from it.
 ///
+/// The local stacks' rotary tables are built once, at the start, for the
+/// lengths every patch's stacks read
+/// ([`dit_rotary`](Self::dit_rotary), [`encoder_rotary`](Self::encoder_rotary)).
+///
 /// Started by [`try_start`](Self::try_start); stepped by
 /// [`step`](Self::step), or, to feed back a patch other than the one it
 /// solves (teacher forcing), by [`patch`](Self::patch) and
@@ -231,6 +237,15 @@ pub struct VoxCpmTake {
 
     /// `[S, H_dit]`: the flow's time conditions, by step.
     pub time_table: Tensor<2>,
+
+    /// The local diffusion transformer's rotary tables over a velocity's
+    /// sequence: `mu`, the time row, the condition patch and the state
+    /// ([`VoxCpmLocalDit::rotary`](super::blocks::VoxCpmLocalDit::rotary)).
+    pub dit_rotary: RotarySet,
+
+    /// The local encoder's rotary tables over a patch and its token
+    /// ([`VoxCpmLocalEncoder::rotary`](super::blocks::VoxCpmLocalEncoder::rotary)).
+    pub encoder_rotary: RotarySet,
 
     /// `[B, P, F]` each: the patches so far.
     pub patches: Vec<Tensor<3>>,
@@ -316,11 +331,16 @@ impl VoxCpmTake {
             .narrow(0, 0, 1)
             .squeeze_dim::<3>(0)
             .zeros_like();
+        let p = model.patch_size();
         Ok(Self {
             state,
             cond,
             noise,
             time_table: model.local_dit.time_table(&plan),
+            dit_rotary: model
+                .local_dit
+                .rotary(VoxCpmBackbone::MU_ROWS, p, p, &device),
+            encoder_rotary: model.local_encoder.rotary(p, &device),
             patches: Vec::new(),
             plan,
             min_len: config.min_len,
@@ -372,11 +392,14 @@ impl VoxCpmTake {
     ) -> Tensor<3> {
         let i = self.index();
         assert!(i < self.cap(), "VoxCpmTake::patch: the take is at its cap");
-        let mut field = model.local_dit.field(
-            model.backbone.mu(&self.state),
-            self.cond.clone(),
-            self.time_table.clone(),
-        );
+        let mut field = model
+            .local_dit
+            .field(
+                model.backbone.mu(&self.state),
+                self.cond.clone(),
+                self.time_table.clone(),
+            )
+            .with_rotary(&self.dit_rotary);
         let x0 = self.noise.clone().narrow(0, i, 1).squeeze_dim::<3>(0);
         self.plan.solve(x0, &mut field)
     }
@@ -433,7 +456,7 @@ impl VoxCpmTake {
 
         let row = model
             .local_encoder
-            .forward(patch.clone().unsqueeze_dim::<4>(1))
+            .forward_with(patch.clone().unsqueeze_dim::<4>(1), &self.encoder_rotary)
             .squeeze_dim::<2>(1);
         let backbone = model.backbone.step(&mut self.state, row);
         self.cond = patch.clone();

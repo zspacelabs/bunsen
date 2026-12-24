@@ -319,6 +319,47 @@ fn test_toy_takes_teacher_forced() {
     gaps.report();
 }
 
+/// Both takes free-running under their prebuilt rotary tables
+/// ([`VoxCpmTake::dit_rotary`], [`VoxCpmTake::encoder_rotary`]) are the
+/// takes that build them at every call, bit for bit: at each step, the patch
+/// is the solve of a field that builds its own, and the local encoder's row
+/// of it is the row that builds its own.
+#[test]
+#[serial]
+fn test_toy_takes_prebuilt_rotary() {
+    let (device, _memory) = guarded_performance_device();
+    let toy = VoxCpmToy::load(testdata!("voxcpm"), &device);
+    let model = toy.model();
+    let io = &toy.io;
+    for take in &TAKES {
+        let mut run = start(&toy, &model, take, io.io(&format!("{}.noise", take.name)));
+        while !run.is_done() {
+            let i = run.index();
+            let what = format!("{} patch {i}", take.name);
+            let mut field = model.local_dit.field(
+                model.backbone.mu(&run.state),
+                run.cond.clone(),
+                run.time_table.clone(),
+            );
+            let x0 = run.noise.clone().narrow(0, i, 1).squeeze_dim::<3>(0);
+            let general = run.plan.solve(x0, &mut field);
+            let patch = run.patch(&model);
+            assert_eq!(
+                patch.to_data(),
+                general.into_data(),
+                "{what}: the patch, bit for bit"
+            );
+            let patches = patch.clone().unsqueeze_dim::<4>(1);
+            model
+                .local_encoder
+                .forward_with(patches.clone(), &run.encoder_rotary)
+                .into_data()
+                .assert_eq(&model.local_encoder.forward(patches).into_data(), true);
+            run.advance(&model, patch);
+        }
+    }
+}
+
 /// Take A's request at best of 2, one batch of two rows of noise: row 0 is
 /// take A, row 1 the reference's row 1 (over the 13 patches it kept), and
 /// each row is its own one-row take.
