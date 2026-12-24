@@ -2,7 +2,7 @@
 use bunsen::{
     data::builds::KitFactory,
     errors::BunsenResult,
-    kits::speech::tts::zonos3::pretrained::DEFAULT_ZONOS3_MODEL,
+    kits::speech::tts::voxcpm::pretrained::DEFAULT_CARAMEL_MODEL,
 };
 use bunsen_app::choose::ModelExample;
 use clap::{
@@ -27,6 +27,10 @@ impl ModelTask for SpeechSpeakTask {
     /// Each release group's newest weighted first, labeled `latest`.
     const DEFAULTS: &'static str = "[{weigh: {by: [{release: latest}]}, as: latest}]";
     const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "caramel-2",
+            what: "Caramel-2, the default",
+        },
         ModelExample {
             model: "zonos3-mini",
             what: "ZONOS3 Mini",
@@ -58,16 +62,18 @@ impl ModelTask for SpeechSpeakTask {
     }
 
     /// The family's default checkpoint, or across families
-    /// [`DEFAULT_ZONOS3_MODEL`].
+    /// [`DEFAULT_CARAMEL_MODEL`].
     fn default_model(family: Option<TtsFamily>) -> BunsenResult<String> {
         Ok(family
-            .map_or(DEFAULT_ZONOS3_MODEL, TtsFamily::default_model)
+            .map_or(DEFAULT_CARAMEL_MODEL, TtsFamily::default_model)
             .to_string())
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use bunsen::kits::speech::tts::zonos3::pretrained::DEFAULT_ZONOS3_MODEL;
+
     use super::*;
     use crate::support::testing::choose_args;
 
@@ -86,13 +92,13 @@ mod tests {
         (choice.spec(), choice.kind)
     }
 
-    /// The default is ZONOS3's, or the family's; every listed checkpoint of
+    /// The default is Caramel-2's, or the family's; every listed checkpoint of
     /// every family, by its name, is itself, of its family.
     #[test]
     fn test_choose() {
         assert_eq!(
             choose(&[]),
-            (DEFAULT_ZONOS3_MODEL.to_string(), TtsFamily::Zonos3)
+            (DEFAULT_CARAMEL_MODEL.to_string(), TtsFamily::Caramel)
         );
         for family in TtsFamily::ALL {
             assert_eq!(
@@ -136,7 +142,12 @@ mod tests {
                 .unwrap()
                 .spec
         };
-        let zonos3 = spec(&["--patch", "{speaker_mode: Embedding}"]);
+        let zonos3 = spec(&[
+            "--model",
+            "zonos3-mini",
+            "--patch",
+            "{speaker_mode: Embedding}",
+        ]);
         let policy = default_zonos3_factory()
             .resolve_presets(&zonos3, &Zonos3Policy::default())
             .unwrap()

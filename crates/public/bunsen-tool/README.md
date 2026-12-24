@@ -3387,18 +3387,19 @@ network target delivers from its own thread, so a slow one never holds the audio
 ## speech speak: text to speech
 
 ```sh
-bunsen-tool speech speak run -o hello.wav "Hello, this is ZONOS3."
+bunsen-tool speech speak run -o hello.wav "Hello, this is Caramel."
 bunsen-tool speech speak run --play "Spoken, not saved."
 bunsen-tool speech speak run --model qwen3-tts --voice ryan -o ryan.wav "Hello from Qwen."
-bunsen-tool speech speak run --family caramel --tone happy -o caramel.wav "Hello from Caramel. <p:500> Bye!"
+bunsen-tool speech speak run --tone happy -o happy.wav "Hello from Caramel. <p:500> Bye!"
+bunsen-tool speech speak run --family zonos3 -o zonos3.wav "Hello, this is ZONOS3."
 bunsen-tool speech speak voices                                   # a model's stock voices
 ```
 
-ZONOS3-Mini is the default; Qwen3-TTS's checkpoints add a style instruction (`--instruct`) and a voice described in
-words (`--describe`). The text is normalized as the model's release normalizes it, so `$12.50` is spoken as "twelve
-dollars fifty cents", and long text is spoken as several takes. A take is sampled (`--temperature`, `--top-k`,
-`--top-p`, and Qwen3-TTS's code predictor's `--predictor-temperature`, `--predictor-top-k`, `--predictor-top-p`);
-`--seed` repeats one.
+Caramel-2 is the default; ZONOS3-Mini is `--family zonos3`, and Qwen3-TTS's checkpoints add a style instruction
+(`--instruct`) and a voice described in words (`--describe`). The text is normalized as the model's release normalizes
+it, so `$12.50` is spoken as "twelve dollars fifty cents", and long text is spoken as several takes. A ZONOS3 or
+Qwen3-TTS take is sampled (`--temperature`, `--top-k`, `--top-p`, and Qwen3-TTS's code predictor's
+`--predictor-temperature`, `--predictor-top-k`, `--predictor-top-p`); `--seed` repeats one.
 
 Caramel-2 (`--family caramel`) speaks English at 48 kHz in two stock voices, `caramel-2-female` (the default) and
 `caramel-2-male`, the text as typed, with its pause tags (`<p:200>`, `<p:500>`, `<p:900>`) passed through. Its
