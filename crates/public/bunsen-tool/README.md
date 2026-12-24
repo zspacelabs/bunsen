@@ -3409,6 +3409,10 @@ the sampling flags are refused, and its take has flags of its own: `--flow-steps
 own flags are refused for another family, never ignored. `--seed` repeats a take, though not the release's take for
 that seed: its noise is drawn by bunsen, not by MLX.
 
+Each take is mastered as the model's release masters it (`--master release`, the default; `--master none` keeps the
+raw render). Caramel-2's release high-passes at 72 Hz, adds +1 dB of presence at 2.7 kHz and normalizes to -16 LUFS
+under a peak limiter, leaving near silence as it is; ZONOS3's and Qwen3-TTS's master nothing.
+
 How a model speaks is its policy, as ASR's is: a patch in `--model`'s expression sets its settings, a YAML mapping
 (quote it), and `--patch` is the same patch as a flag, merged over the expression's.
 
@@ -3427,13 +3431,14 @@ bunsen-tool speech speak run --model 'qwen3-tts{placement: Interleaved}' --voice
 
 ```sh
 bunsen-tool speech speak run --stream --play "Spoken while the rest is still being made."
-bunsen-tool speech speak run --stream -o out.wav "..."      # the same WAV as without --stream
+bunsen-tool speech speak run --stream -o out.wav "..."      # as without --stream, unmastered
 ```
 
 `--stream` speaks each take as it is generated: its frames are decoded as they become final, so `--play` starts once the
 first frames are decoded and `--prebuffer-ms` (200 by default) is queued, rather than after the whole text. A fresh
-process compiles its GPU kernels first, which can take seconds. The audio is the same as without it. When synthesis is
-slower than real time, playback runs dry and fills again; the summary counts the underruns, and a larger
+process compiles its GPU kernels first, which can take seconds. The audio is the same as without it, but unmastered:
+mastering works on whole takes, so a stream skips the release's (with a note) and refuses `--master release`. When
+synthesis is slower than real time, playback runs dry and fills again; the summary counts the underruns, and a larger
 `--prebuffer-ms` waits longer before it starts. `--first-chunk` and `--max-chunk` set how many frames each decode takes
 (1, then up to 15). Caramel-2's frames are its patches (0.16 s each); its release streams with `--flow-steps 7
 --first-chunk 2 --max-chunk 2`.

@@ -166,7 +166,8 @@ pub enum TtsEvent {
 /// A request's speech as a stream: its events, pulled one at a time. The
 /// caller paces it; nothing runs between pulls. Joined, its
 /// [`Audio`](TtsEvent::Audio) is
-/// [`TtsSynthesizer::synthesize`](super::TtsSynthesizer::synthesize)'s samples.
+/// [`TtsSynthesizer::synthesize`](super::TtsSynthesizer::synthesize)'s samples,
+/// but for a driver's master, which a stream skips.
 pub trait TtsSpeechStream: Send {
     /// The samples' rate, in Hz.
     fn sample_rate(&self) -> u32;
@@ -271,8 +272,13 @@ impl<E: TtsEngine> TtsDriver<E> {
     /// `request`, spoken as a stream: as
     /// [`synthesize`](Self::synthesize) prepares it (its voice, its stages,
     /// its takes), each take then streamed by the engine, its final frames
-    /// decoded as `chunks` groups them. Joined, the stream's audio is
-    /// `synthesize`'s.
+    /// decoded as `chunks` groups them.
+    ///
+    /// A stream's takes are not mastered: the config's
+    /// [`master`](super::TtsDriverConfig::master) works on a whole take (its
+    /// loudness, its limiter), and a stream's samples leave before the take
+    /// ends. When the config has one, the stream's notes say it was skipped.
+    /// Joined, the stream's audio is `synthesize`'s without the master.
     ///
     /// # Errors
     /// As `synthesize` prepares a request; and
@@ -284,7 +290,13 @@ impl<E: TtsEngine> TtsDriver<E> {
         chunks: TtsChunkPolicy,
     ) -> BunsenResult<TtsDriverStream<'_, E>> {
         chunks.check()?;
-        let prepared = self.prepare(request)?;
+        let mut prepared = self.prepare(request)?;
+        if let Some(master) = &self.config().master {
+            prepared.notes.push(TtsStageNote {
+                stage: master.name.clone(),
+                note: "a stream's takes are not mastered: the stage works on whole takes".into(),
+            });
+        }
         let mut events = VecDeque::new();
         if !prepared.notes.is_empty() {
             events.push_back(TtsEvent::Notes(prepared.notes));

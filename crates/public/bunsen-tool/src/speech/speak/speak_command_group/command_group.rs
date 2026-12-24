@@ -36,8 +36,8 @@ pub enum SpeechSpeakSubCommand {
     ///
     /// The text, from the arguments or stdin, normalized as the model's
     /// release normalizes it, split into takes at its sentences, each decoded
-    /// whole: written as mono 16-bit audio at the model's rate, played, or
-    /// both.
+    /// whole and mastered as the release masters it: written as mono 16-bit
+    /// audio at the model's rate, played, or both.
     Run(Box<SpeechSpeakRunCommand>),
 
     /// The checkpoint's stock voices: language, style, gender.

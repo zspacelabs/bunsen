@@ -13,6 +13,7 @@ use burn::config::Config;
 
 use super::{
     StripInstruction,
+    TtsAudioStage,
     TtsCapabilities,
     TtsChunkPolicy,
     TtsEngine,
@@ -77,6 +78,15 @@ pub struct TtsDriverConfig {
     /// The silence between takes, in seconds.
     #[config(default = 0.1)]
     pub take_gap_seconds: f64,
+
+    /// The stage each take's samples go through after the engine renders
+    /// them, before the takes are joined: its mastering. A model's release
+    /// has its own (Caramel-2's
+    /// [`caramel_release_master`](crate::kits::speech::tts::voxcpm::driver::caramel_release_master));
+    /// the default is none, the takes as rendered. A stream's takes are not
+    /// mastered ([`TtsDriver::stream`]).
+    #[config(default = "None")]
+    pub master: Option<TtsAudioStage>,
 }
 
 /// What a [`TtsDriver`] spoke.
@@ -125,7 +135,8 @@ pub trait TtsSynthesizer: Debug + Send + Sync {
 
     /// `request`, spoken as a stream of events ([`TtsSpeechStream`]),
     /// each take's final frames decoded as `chunks` groups them; joined, its
-    /// audio is [`synthesize`](Self::synthesize)'s.
+    /// audio is [`synthesize`](Self::synthesize)'s, but for a driver's
+    /// master, which a stream skips with a note.
     ///
     /// The default synthesizes the request whole at the call and says it as
     /// events: a correct stream, not an early one. A [`TtsDriver`]'s is its
@@ -181,7 +192,8 @@ impl<E: TtsEngine> TtsDriver<E> {
     /// passes them through ([`MarkupPassthrough`]).
     ///
     /// # Errors
-    /// The normalizer's, building it;
+    /// The normalizer's, building it; the master's, checked at the engine's
+    /// rate ([`TtsAudioStage::try_check`]);
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for takes of no
     /// characters, or a gap that is negative or not finite.
     pub fn try_new(
@@ -203,6 +215,9 @@ impl<E: TtsEngine> TtsDriver<E> {
                 ">= 0, finite",
             )
             .into());
+        }
+        if let Some(master) = &config.master {
+            master.try_check(engine.sample_rate())?;
         }
         let normalizer = config.normalization.try_init()?;
         let mut stages: Vec<Arc<dyn TtsRequestStage>> =
@@ -292,13 +307,15 @@ impl<E: TtsEngine> TtsDriver<E> {
 
     /// `request`, spoken: its voice resolved, its stages run in its
     /// language, its text split into takes ([`takes`](Self::takes)), then
-    /// each take the engine's, rendered, the takes joined by the config's
-    /// gap. Take `i`'s seed is the request's plus `i`, so a seeded request
-    /// repeats; [`max_seconds`](TtsRequest::max_seconds) bounds each take.
+    /// each take the engine's, rendered, through the config's
+    /// [`master`](TtsDriverConfig::master) when it has one, the takes joined
+    /// by the config's gap. Take `i`'s seed is the request's plus `i`, so a
+    /// seeded request repeats; [`max_seconds`](TtsRequest::max_seconds)
+    /// bounds each take.
     ///
     /// # Errors
     /// The engine's, resolving the voice or the language, generating or
-    /// rendering; a stage's; and
+    /// rendering; a stage's; the master's; and
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no text to
     /// speak, or an instruction to an engine that takes none, naming the
     /// opt-in.
@@ -330,7 +347,11 @@ impl<E: TtsEngine> TtsDriver<E> {
             if i > 0 {
                 samples.resize(samples.len() + gap, 0.0);
             }
-            samples.extend(self.engine.render(&take)?);
+            let rendered = self.engine.render(&take)?;
+            match &self.config.master {
+                Some(master) => samples.extend(master.try_apply(&rendered, sample_rate)?),
+                None => samples.extend(rendered),
+            }
         }
         Ok(TtsSpeech {
             samples,

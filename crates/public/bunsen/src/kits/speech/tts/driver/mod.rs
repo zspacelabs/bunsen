@@ -16,6 +16,12 @@
 //! - Long text: split into takes at sentence, clause and word boundaries
 //!   ([`tts_split_text`]), each take seeded in turn, the takes joined by a
 //!   short gap ([`TtsDriverConfig`]).
+//! - Mastering: an audio stage ([`TtsAudioStage`], the config's
+//!   [`master`](TtsDriverConfig::master)) each take's samples go through after
+//!   the engine renders them, before the takes are joined: a named list of
+//!   steps ([`TtsAudioStep`]: Butterworth filters, a peaking EQ, loudness
+//!   normalization under a peak limiter). A stream is not mastered, and says so
+//!   in a note.
 //! - [`TtsEngine`]: a model's capabilities ([`TtsCapabilities`]), voices
 //!   ([`TtsVoiceInfo`]), its voice and language resolution, its take and its
 //!   render ([`TtsTakeInfo`]).
@@ -36,7 +42,7 @@
 //!   [`TtsEvent`]), each take generated a step at a time by its engine
 //!   ([`TtsEngine::start_stream`], [`TtsTakeStream`]) and its final frames
 //!   decoded in groups ([`TtsChunkPolicy`]). Joined, the stream's audio is the
-//!   whole synthesis'.
+//!   whole synthesis' without the master.
 //!
 //! The engines: ZONOS3's
 //! ([`Zonos3Engine`](crate::kits::speech::tts::zonos3::driver::Zonos3Engine)),
@@ -50,6 +56,7 @@
 //! ([`strip_instruction`](TtsDriverConfig::strip_instruction)): input is
 //! dropped only when asked, and then the speech's notes say so.
 
+mod audio_stage;
 mod engine;
 pub mod interop;
 mod request;
@@ -62,6 +69,7 @@ mod voice_reference;
 #[cfg(all(feature = "audio", feature = "cache"))]
 mod voice_reference_dir;
 
+pub use audio_stage::*;
 pub use engine::*;
 pub use request::*;
 pub use split::*;
