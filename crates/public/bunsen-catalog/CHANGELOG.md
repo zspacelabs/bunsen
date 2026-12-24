@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.0](https://github.com/zspacelabs/bunsen/compare/bunsen-catalog-v0.48.0...bunsen-catalog-v0.49.0) - 2026-12-24
+
+### Added
+
+- *(bunsen, bunsen-tool)* [**breaking**] Caramel-2's community fine-tunes as rows, `pratos/caramel/caramel-2-hindi-marathi` and `ekremcet/caramel/caramel-2-tr`, each validated against its own caramel.py run ([#1605](https://github.com/zspacelabs/bunsen/pull/1605))
+- *(bunsen,bunsen-catalog)* `VoxCpmConstruct`, the `caramel` loader and the `cloudy/caramel/caramel-2` row ([#1586](https://github.com/zspacelabs/bunsen/pull/1586))
+
 ## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-catalog-v0.47.0...bunsen-catalog-v0.48.0) - 2026-12-21
 
 ### Added

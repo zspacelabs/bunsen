@@ -13,7 +13,7 @@ license.workspace = true
 [dependencies]
 # The error model: every fallible function returns a `BunsenResult`, and a
 # network failure's cause, `FetchFailure`, is a `BunsenCause`.
-bunsen-errors = { version = "0.48.0", path = "../bunsen-errors" }
+bunsen-errors = { version = "0.49.0", path = "../bunsen-errors" }
 document-features = { workspace = true }
 sha2 = { workspace = true }
 ureq = { workspace = true, optional = true }

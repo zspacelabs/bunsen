@@ -10,6 +10,18 @@ release (0.41.0), is in [its changelog](https://github.com/zspacelabs/bunsen/blo
 
 ## [Unreleased]
 
+## [0.49.0](https://github.com/zspacelabs/bunsen/compare/bunsen-tool-v0.48.0...bunsen-tool-v0.49.0) - 2026-12-24
+
+### Added
+
+- *(bunsen, bunsen-tool)* [**breaking**] Caramel-2's community fine-tunes as rows, `pratos/caramel/caramel-2-hindi-marathi` and `ekremcet/caramel/caramel-2-tr`, each validated against its own caramel.py run ([#1605](https://github.com/zspacelabs/bunsen/pull/1605))
+- *(bunsen, bunsen-tool)* [**breaking**] Caramel-2's best-of-N in `VoxCpmEngine`: batched candidates, the runaway cap, `CaramelBestOfScorer`; `--best-of` ([#1604](https://github.com/zspacelabs/bunsen/pull/1604))
+- *(bunsen, bunsen-tool)* `OpusRoundTrip`, Caramel-2's release master's Opus step, under `ffmpeg`; skipped with a note without it ([#1603](https://github.com/zspacelabs/bunsen/pull/1603))
+- *(bunsen-tool)* [**breaking**] Caramel-2 is `speech speak`'s default model ([#1601](https://github.com/zspacelabs/bunsen/pull/1601))
+- *(bunsen, bunsen-tool)* [**breaking**] `TtsAudioStage`, the TTS driver's per-take master; Caramel-2's release master less Opus; `speech speak run --master release|none` ([#1600](https://github.com/zspacelabs/bunsen/pull/1600))
+- *(bunsen-tool)* `--family caramel`: Caramel-2 through `speech speak`; `TtsFlowArgs` (`--tone`, `--flow-steps`, `--guidance-schedule`); `speech speak voices` lists Caramel's voices ([#1595](https://github.com/zspacelabs/bunsen/pull/1595))
+- *(bunsen,bunsen-catalog)* `VoxCpmConstruct`, the `caramel` loader and the `cloudy/caramel/caramel-2` row ([#1586](https://github.com/zspacelabs/bunsen/pull/1586))
+
 ## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-tool-v0.47.0...bunsen-tool-v0.48.0) - 2026-12-21
 
 ### Added

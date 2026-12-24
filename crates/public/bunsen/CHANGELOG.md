@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.49.0](https://github.com/zspacelabs/bunsen/compare/bunsen-v0.48.0...bunsen-v0.49.0) - 2026-12-24
+
+### Added
+
+- *(bunsen, bunsen-tool)* [**breaking**] Caramel-2's community fine-tunes as rows, `pratos/caramel/caramel-2-hindi-marathi` and `ekremcet/caramel/caramel-2-tr`, each validated against its own caramel.py run ([#1605](https://github.com/zspacelabs/bunsen/pull/1605))
+- *(bunsen, bunsen-tool)* [**breaking**] Caramel-2's best-of-N in `VoxCpmEngine`: batched candidates, the runaway cap, `CaramelBestOfScorer`; `--best-of` ([#1604](https://github.com/zspacelabs/bunsen/pull/1604))
+- *(bunsen, bunsen-tool)* `OpusRoundTrip`, Caramel-2's release master's Opus step, under `ffmpeg`; skipped with a note without it ([#1603](https://github.com/zspacelabs/bunsen/pull/1603))
+- *(bunsen, bunsen-tool)* [**breaking**] `TtsAudioStage`, the TTS driver's per-take master; Caramel-2's release master less Opus; `speech speak run --master release|none` ([#1600](https://github.com/zspacelabs/bunsen/pull/1600))
+- *(bunsen)* `ops::signal::loudness`: BS.1770 integrated loudness as pyloudnorm, a smooth peak limiter, loudness normalization under it ([#1598](https://github.com/zspacelabs/bunsen/pull/1598))
+- *(bunsen)* `ops::signal::iir`: Butterworth designs to SOS, `sosfilt`, a biquad `lfilter`, the RBJ peaking EQ, as scipy ([#1597](https://github.com/zspacelabs/bunsen/pull/1597))
+- *(bunsen)* `VoxCpmTimedState`, Caramel-2 on the timing surface; `cargo timing` times `voxcpm` ([#1596](https://github.com/zspacelabs/bunsen/pull/1596))
+- *(bunsen-tool)* `--family caramel`: Caramel-2 through `speech speak`; `TtsFlowArgs` (`--tone`, `--flow-steps`, `--guidance-schedule`); `speech speak voices` lists Caramel's voices ([#1595](https://github.com/zspacelabs/bunsen/pull/1595))
+- *(bunsen)* `VoxCpmEngine::start_stream`, a take streamed a patch a step; `CARAMEL_STREAM_CHUNKS`; `stream_synthesis_gap`; a `stream` driver check ([#1594](https://github.com/zspacelabs/bunsen/pull/1594))
+- *(bunsen)* `VoxCpmEngine`, Caramel-2 through the TTS driver; `SeededNormalNoise`; a Whisper round-trip `driver` check ([#1592](https://github.com/zspacelabs/bunsen/pull/1592))
+- *(bunsen)* [**breaking**] inline-markup passthrough: `InlineMarkup`, `MarkupPassthrough`, `TtsCapabilities.markup`; takes never split a declared tag ([#1591](https://github.com/zspacelabs/bunsen/pull/1591))
+- *(bunsen,bunsen-catalog)* `VoxCpmConstruct`, the `caramel` loader and the `cloudy/caramel/caramel-2` row ([#1586](https://github.com/zspacelabs/bunsen/pull/1586))
+- *(bunsen)* `interop::caramel` reads Caramel-2's release whole: `CaramelConfigMirror`, `VoxCpmVocoderConfig`, the vocoder's MLX layouts, `VoxCpmVoice` ([#1585](https://github.com/zspacelabs/bunsen/pull/1585))
+- *(bunsen)* `VoxCpmModel`, `VoxCpmPromptConfig` and `VoxCpmTake`, VoxCPM's prompt and its take loop over B rows ([#1584](https://github.com/zspacelabs/bunsen/pull/1584))
+- *(bunsen)* `VoxCpmBackbone`, VoxCPM's base and residual language models, with the prefill over a voice and one AR step ([#1583](https://github.com/zspacelabs/bunsen/pull/1583))
+- *(bunsen)* `kits::speech::tts::voxcpm`, VoxCPM's local encoder and local DiT, with Caramel-2's names ([#1582](https://github.com/zspacelabs/bunsen/pull/1582))
+- *(bunsen)* `ops::flow`, the Euler flow-matching solve with its time schedule and guidance as policy ([#1581](https://github.com/zspacelabs/bunsen/pull/1581))
+- *(bunsen)* [**breaking**] `DacDecoder` options for VoxCPM's vocoder: Snake kind, depthwise residuals, a separable input, a per-block affine, an output `tanh` ([#1580](https://github.com/zspacelabs/bunsen/pull/1580))
+- *(bunsen)* `ScalarQuantizationBottleneck`, the FSQ bottleneck: a tanh latent rounded to fixed levels and projected back ([#1579](https://github.com/zspacelabs/bunsen/pull/1579))
+- *(bunsen)* [**breaking**] `TimestepEmbeddingConfig`, the sinusoidal timestep embedding with its order, divisor and input scale as options ([#1578](https://github.com/zspacelabs/bunsen/pull/1578))
+- *(bunsen)* [**breaking**] `RopeScaling::LongRope`, a factor per frequency from a short or long list, and the `longrope` reader ([#1576](https://github.com/zspacelabs/bunsen/pull/1576))
+
+### Other
+
+- *(bunsen)* Caramel-2's local stacks take rotary tables built once per take ([#1602](https://github.com/zspacelabs/bunsen/pull/1602))
+- *(bunsen)* VoxCPM in the modelopedia, `f-voxcpm`; citations for VoxCPM, CFG-Zero*, sway sampling and LongRoPE; Caramel-2's NOTICE credit ([#1589](https://github.com/zspacelabs/bunsen/pull/1589))
+- *(voxcpm)* the Caramel-2 reference runtime and the voxcpm toy fixtures ([#1575](https://github.com/zspacelabs/bunsen/pull/1575))
+
 ## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-v0.47.0...bunsen-v0.48.0) - 2026-12-21
 
 ### Added
