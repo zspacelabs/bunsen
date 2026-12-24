@@ -1,6 +1,7 @@
-//! The TTS driver over Caramel-2, judged by speech recognition: the
-//! release's sample prompts in both voices, each at its tone, transcribed by
-//! Whisper.
+//! The TTS driver over each Caramel row, judged by speech recognition: the
+//! release's sample prompts in each voice, each at its tone, transcribed by
+//! Whisper ([`RoundTripPlan`]: Caramel-2's and its Hindi + Marathi
+//! fine-tune's in English, Caramel-2 TR's own in Turkish).
 //!
 //! A take's noise is bunsen's own for its seed (the release's MLX draws are
 //! not reproduced), so a take matches the release's in distribution, never
@@ -8,17 +9,18 @@
 //! here over the release's 4: [`raw_take`]; the release's seed 697) to what
 //! a take must be. It ends on the stop head,
 //! within a plausible length, its samples bounded; and what it says is
-//! understood: Whisper (`openai/base`, English, f32) transcribes the takes
-//! within [`ROUND_TRIP_WER`], pooled over both voices ([`round_trip`]). Each
+//! understood: Whisper (`openai/base`, f32) transcribes the takes within
+//! the row's bound, pooled over its voices ([`round_trip`]). Each
 //! take's length and RMS are printed, a check that needs no listening.
 //!
-//! The texts are the release's web page's examples (`web.py`'s `SAMPLES`):
-//! each with its tone, three with a pause tag, which the driver passes to
-//! the prompt whole and the transcript is not held to (the words are).
+//! The texts are the release's web page's examples (`web.py`'s `SAMPLES`;
+//! Caramel-2 TR's, its card's, [`TR_SAMPLES`]): each with its tone, some
+//! with a pause tag, which the driver passes to the prompt whole and the
+//! transcript is not held to (the words are).
 //!
-//! The stream twin ([`stream_gaps`]): a take streamed a patch a step, its
-//! patches decoded through the vocoder's stream as a chunk policy groups
-//! them, is the synthesis: the same take, and its samples within
+//! The stream twin ([`stream_gaps`], on Caramel-2): a take streamed a patch
+//! a step, its patches decoded through the vocoder's stream as a chunk
+//! policy groups them, is the synthesis: the same take, and its samples within
 //! [`STREAM_SAMPLE`]. At the release's take under the driver's default
 //! chunks, and at the release's stream (caramel.py's `stream`: 7 flow steps,
 //! 2 patches a decode).
@@ -53,14 +55,10 @@ use bunsen::{
                     TtsVoiceChoice,
                     testing::stream_synthesis_gap,
                 },
-                voxcpm::{
-                    CARAMEL_VOICES,
-                    driver::{
-                        CARAMEL_STREAM_CHUNKS,
-                        VoxCpmEngine,
-                        VoxCpmEngineConfig,
-                        voxcpm_driver,
-                    },
+                voxcpm::driver::{
+                    CARAMEL_STREAM_CHUNKS,
+                    VoxCpmEngine,
+                    voxcpm_driver,
                 },
             },
         },
@@ -111,15 +109,124 @@ pub const SAMPLES: [(&str, &str, &str); 6] = [
     ),
 ];
 
-/// The pooled word error rate the round trip holds to, over both voices'
-/// takes of [`SAMPLES`] (220 words).
+/// Caramel-2 TR's release samples (its card's), each with its voice and
+/// tone: name, voice, tone and text. Its sample of numbers and dates is left
+/// out, as the release's Turkish normalizer spells those out before
+/// synthesis and bunsen speaks the text as typed.
+pub const TR_SAMPLES: [(&str, &str, &str, &str); 6] = [
+    (
+        "conversational",
+        "caramel-2-tr-female-2",
+        "normal",
+        "Merhaba, bugün nasılsın? Uzun zamandır görüşemedik, biraz sohbet edelim mi?",
+    ),
+    (
+        "conversational_male",
+        "caramel-2-tr-male",
+        "normal",
+        "İstanbul'da trafik bugün yine çok yoğun, o yüzden toplantıya on dakika geç kalabilirim.",
+    ),
+    (
+        "narrator",
+        "caramel-2-tr-narrator",
+        "normal",
+        "Hafta sonu hava güneşli olacakmış, sahilde yürüyüş yapmak harika olur.",
+    ),
+    (
+        "pause_hesitation",
+        "caramel-2-tr-assistant-m",
+        "normal",
+        "Bir saniye, <p:500> şimdi hatırladım! Şey... anahtarları mutfak masasının üstünde \
+         bırakmışım.",
+    ),
+    (
+        "happy",
+        "caramel-2-tr-female-2",
+        "happy",
+        "Harika bir haber bu! Senin adına gerçekten çok sevindim, bunu sonuna kadar hak ettin!",
+    ),
+    (
+        "serious",
+        "caramel-2-tr-male",
+        "serious",
+        "Bu kararın uzun vadeli sonuçlarını dikkatle değerlendirmemiz gerekiyor, acele edemeyiz.",
+    ),
+];
+
+/// The pooled word error rate an English round trip holds to, over a row's
+/// voices' takes of [`SAMPLES`] (220 words for two voices).
 ///
-/// Measured: 0.086 on wgpu f32 and 0.086 on CUDA with the model in bf16
-/// (19 word errors each, derived; the female voice 0.036 and 0.064, the male
-/// 0.136 and 0.109). Most errors are the texts' disfluencies, which Whisper
-/// writes down cleaned up (`um`, `I... I`); the rest are words the male
-/// voice drops or slurs (the opening of `honest`, `shout`'s `Hey!`).
+/// Measured on Caramel-2: 0.086 on wgpu f32 and 0.086 on CUDA with the
+/// model in bf16 (19 word errors each, derived; the female voice 0.036 and
+/// 0.064, the male 0.136 and 0.109). Most errors are the texts'
+/// disfluencies, which Whisper writes down cleaned up (`um`, `I... I`); the
+/// rest are words the male voice drops or slurs (the opening of `honest`,
+/// `shout`'s `Hey!`). Caramel-2 Hindi + Marathi in English: 0.041 on wgpu
+/// f32 (9 word errors, derived; the female voice 0.036, the male 0.045),
+/// the same kind of errors, and within Caramel-2's on CUDA in bf16.
 pub const ROUND_TRIP_WER: NamedBound = NamedBound::new("round trip WER", 0.15);
+
+/// The pooled word error rate Caramel-2 TR's Turkish round trip holds to,
+/// over [`TR_SAMPLES`] (67 words), transcribed by the same Whisper
+/// (`openai/base`) in Turkish.
+///
+/// Measured: 0.045 on wgpu f32 and on CUDA with the model in bf16 (3 word
+/// errors, derived; on wgpu the narrator's `yürüyüş` heard as `yürü iş`,
+/// the assistant's `anahtarları` as `anahtarların`, the female and male
+/// voices' takes exact).
+pub const TR_ROUND_TRIP_WER: NamedBound = NamedBound::new("turkish round trip WER", 0.15);
+
+/// A row's round trip ([`round_trip`]): the language Whisper hears its
+/// takes in, and its cases, each a voice, a sample's name, its tone and its
+/// text.
+///
+/// Caramel-2 and its Hindi + Marathi fine-tune speak [`SAMPLES`] in each of
+/// their two voices, in English ([`ROUND_TRIP_WER`]); Caramel-2 TR speaks
+/// [`TR_SAMPLES`], each in its card's voice, in Turkish
+/// ([`TR_ROUND_TRIP_WER`]). The Hindi + Marathi fine-tune's Hindi and
+/// Marathi are not transcribed: Whisper `openai/base`, the round trip's
+/// transcriber, is weak in both (Marathi most), so a word error rate there
+/// would judge the transcriber more than the take; its takes in those
+/// languages are held to caramel.py's step by step (`take`).
+#[derive(Clone, Debug)]
+pub struct RoundTripPlan {
+    /// The language Whisper transcribes in.
+    pub language: &'static str,
+
+    /// The word error rate the takes hold to, pooled.
+    pub bound: NamedBound,
+
+    /// The cases: voice, sample, tone, text.
+    pub cases: Vec<(&'static str, &'static str, &'static str, &'static str)>,
+}
+
+impl RoundTripPlan {
+    /// The round trip of `row`, one of [`ROWS`].
+    pub fn of(row: &str) -> Self {
+        if row_voices(row).contains(&TR_SAMPLES[0].1) {
+            return Self {
+                language: "tr",
+                bound: TR_ROUND_TRIP_WER,
+                cases: TR_SAMPLES
+                    .iter()
+                    .map(|&(sample, voice, tone, text)| (voice, sample, tone, text))
+                    .collect(),
+            };
+        }
+        Self {
+            language: "en",
+            bound: ROUND_TRIP_WER,
+            cases: row_voices(row)
+                .iter()
+                .flat_map(|voice| {
+                    SAMPLES
+                        .iter()
+                        .map(move |&(sample, tone, text)| (*voice, sample, tone, text))
+                })
+                .collect(),
+        }
+    }
+}
 
 /// One take of the round trip.
 #[derive(Clone, Debug)]
@@ -144,10 +251,12 @@ pub struct DriverTake {
     pub case: RoundTripCase,
 }
 
-/// Whisper (`openai/base`, English, f32) on `device`, as a round trip's
-/// transcriber: 16 kHz mono samples to their committed text.
-pub fn english_whisper(
-    device: &Device
+/// Whisper (`openai/base`, f32) on `device`, transcribing in `language`,
+/// as a round trip's transcriber: 16 kHz mono samples to their committed
+/// text.
+pub fn whisper(
+    device: &Device,
+    language: &str,
 ) -> impl FnMut(&[f32]) -> bunsen::errors::BunsenResult<String> {
     let whisper = default_whisper_factory()
         .load_construct(
@@ -158,7 +267,7 @@ pub fn english_whisper(
         )
         .unwrap();
     let asr = WhisperEngineConfig::new()
-        .with_language(Some("en".to_string()))
+        .with_language(Some(language.to_string()))
         .try_init(whisper, device)
         .and_then(|engine| AsrStreamDriver::try_new(engine, EmissionPolicy::offline()))
         .unwrap();
@@ -183,81 +292,86 @@ pub fn raw_take(construct: &VoxCpmConstruct) -> VoxCpmTakeConfig {
     construct.take.clone().with_best_of(1)
 }
 
-/// Every sample of [`SAMPLES`] in each of Caramel-2's voices
-/// ([`CARAMEL_VOICES`]), through `construct`'s driver at the release's
-/// settings but its first candidate alone ([`raw_take`]; unseeded: seed
-/// 697), each at its tone, transcribed by [`english_whisper`] on `device`.
+/// Every case of `row`'s [`RoundTripPlan`], through `construct`'s driver
+/// at the release's settings (its
+/// [`engine_config`](VoxCpmConstruct::engine_config)) but its first
+/// candidate alone ([`raw_take`]; unseeded: seed 697), each at its tone,
+/// transcribed by [`whisper`] in the plan's language on `device`.
 pub fn round_trip(
+    row: &str,
     construct: Arc<VoxCpmConstruct>,
     device: &Device,
 ) -> Vec<DriverTake> {
+    let plan = RoundTripPlan::of(row);
     let tokenizer = BunsenTokenizer::from_file(&construct.tokenizer).expect("the tokenizer");
     let markup = construct.prompt.markup();
-    let config = VoxCpmEngineConfig::new().with_take(Some(raw_take(&construct)));
+    let config = construct
+        .engine_config()
+        .with_take(Some(raw_take(&construct)));
     let engine = VoxCpmEngine::try_new(construct, tokenizer, config).expect("the engine");
     let driver = voxcpm_driver(engine).expect("the driver");
-    let mut transcribe = english_whisper(device);
+    let mut transcribe = whisper(device, plan.language);
     let mut takes = Vec::new();
-    for (voice, _) in CARAMEL_VOICES {
-        for (sample, tone, text) in SAMPLES {
-            let mut request =
-                TtsRequest::new(text).with_voice(TtsVoiceChoice::Stock(voice.to_string()));
-            let instruction = caramel_tone(tone).expect("a release tone");
-            if !instruction.is_empty() {
-                request = request.with_instruction(instruction);
-            }
-            let speech = driver.synthesize(&request).expect("the take");
-            let [info] = speech.takes.as_slice() else {
-                panic!("{voice} {sample}: one take, not {:?}", speech.takes);
-            };
-            let samples = &speech.samples;
-            let rms = (samples.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>()
-                / samples.len() as f64)
-                .sqrt();
-            let peak = samples.iter().fold(0f32, |m, x| m.max(x.abs()));
-            let words: Vec<&str> = markup
-                .split(text)
-                .into_iter()
-                .filter_map(|span| match span {
-                    InlineMarkupSpan::Text(words) => Some(words),
-                    InlineMarkupSpan::Tag(_) => None,
-                })
-                .collect();
-            let report = tts_asr_round_trip(
-                &[&words.join(" ")],
-                |_| Ok((samples.clone(), speech.sample_rate as usize)),
-                16_000,
-                &mut transcribe,
-            )
-            .expect("the round trip");
-            let case = report.cases.into_iter().next().expect("one case");
-            eprintln!(
-                "{voice} {sample} ({tone}): {} patches, {:?}, {:.2} s, rms {rms:.4}, peak \
-                 {peak:.3}, WER {:.3}: {:?} heard as {:?}",
-                info.frames,
-                info.stop,
-                case.seconds,
-                case.word_error_rate(),
-                case.text,
-                case.transcript
-            );
-            takes.push(DriverTake {
-                voice,
-                sample,
-                info: info.clone(),
-                rms,
-                peak,
-                case,
-            });
+    for (voice, sample, tone, text) in plan.cases {
+        let mut request =
+            TtsRequest::new(text).with_voice(TtsVoiceChoice::Stock(voice.to_string()));
+        let instruction = caramel_tone(tone).expect("a release tone");
+        if !instruction.is_empty() {
+            request = request.with_instruction(instruction);
         }
+        let speech = driver.synthesize(&request).expect("the take");
+        let [info] = speech.takes.as_slice() else {
+            panic!("{voice} {sample}: one take, not {:?}", speech.takes);
+        };
+        let samples = &speech.samples;
+        let rms = (samples.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>()
+            / samples.len() as f64)
+            .sqrt();
+        let peak = samples.iter().fold(0f32, |m, x| m.max(x.abs()));
+        let words: Vec<&str> = markup
+            .split(text)
+            .into_iter()
+            .filter_map(|span| match span {
+                InlineMarkupSpan::Text(words) => Some(words),
+                InlineMarkupSpan::Tag(_) => None,
+            })
+            .collect();
+        let report = tts_asr_round_trip(
+            &[&words.join(" ")],
+            |_| Ok((samples.clone(), speech.sample_rate as usize)),
+            16_000,
+            &mut transcribe,
+        )
+        .expect("the round trip");
+        let case = report.cases.into_iter().next().expect("one case");
+        eprintln!(
+            "{voice} {sample} ({tone}): {} patches, {:?}, {:.2} s, rms {rms:.4}, peak \
+             {peak:.3}, WER {:.3}: {:?} heard as {:?}",
+            info.frames,
+            info.stop,
+            case.seconds,
+            case.word_error_rate(),
+            case.text,
+            case.transcript
+        );
+        takes.push(DriverTake {
+            voice,
+            sample,
+            info: info.clone(),
+            rms,
+            peak,
+            case,
+        });
     }
     takes
 }
 
-/// The round trip's takes, checked: each ends on the stop head, between one
-/// and twenty seconds long, bounded and not silent; the pooled word error
-/// rate (each voice's printed) within [`ROUND_TRIP_WER`].
+/// The round trip's takes of `row`, checked: each ends on the stop head,
+/// between one and twenty seconds long, bounded and not silent; the pooled
+/// word error rate (each voice's printed) within the row's
+/// [`RoundTripPlan`]'s bound.
 pub fn check_round_trip(
+    row: &str,
     takes: &[DriverTake],
     device: &Device,
 ) {
@@ -271,13 +385,13 @@ pub fn check_round_trip(
         }
         .word_error_rate()
     };
-    for (voice, _) in CARAMEL_VOICES {
-        eprintln!("{voice}: pooled WER {:.4}", pooled(Some(voice)));
+    for voice in row_voices(row) {
+        eprintln!("{row} {voice}: pooled WER {:.4}", pooled(Some(voice)));
     }
     let wer = pooled(None);
-    eprintln!("both voices: pooled WER {wer:.4}");
+    eprintln!("{row}, every voice: pooled WER {wer:.4}");
     for take in takes {
-        let what = format!("{} {}", take.voice, take.sample);
+        let what = format!("{row} {} {}", take.voice, take.sample);
         assert_eq!(take.info.stop, TtsStop::End, "{what}: ended by its stop");
         assert!(
             (1.0..20.0).contains(&take.case.seconds),
@@ -287,7 +401,9 @@ pub fn check_round_trip(
         assert!(take.peak <= 1.0, "{what}: peak {}", take.peak);
         assert!(take.rms > 1e-3, "{what}: rms {}", take.rms);
     }
-    ROUND_TRIP_WER.assert_holds("pooled over both voices", wer, device);
+    RoundTripPlan::of(row)
+        .bound
+        .assert_holds(&format!("{row}, pooled"), wer, device);
 }
 
 /// The most a streamed sample may stray from the synthesis': about twice
@@ -332,7 +448,7 @@ pub fn stream_gaps(construct: Arc<VoxCpmConstruct>) -> Vec<(&'static str, f32)> 
         let engine = VoxCpmEngine::try_new(
             construct.clone(),
             tokenizer,
-            VoxCpmEngineConfig::new().with_take(Some(take)),
+            construct.engine_config().with_take(Some(take)),
         )
         .expect("the engine");
         let driver = voxcpm_driver(engine).expect("the driver");
@@ -359,30 +475,41 @@ pub fn check_stream(
     }
 }
 
+/// The round trip of `row` in f32 ([`round_trip`], [`check_round_trip`]).
 #[cfg(test)]
-mod caramel_2 {
+fn check_row_round_trip(row: &str) {
+    use bunsen::support::testing::guarded_performance_device;
+
+    let (device, _memory) = guarded_performance_device();
+    let takes = round_trip(row, load_construct(row, &device), &device);
+    check_round_trip(row, &takes, &device);
+}
+
+/// Each row's round trip in f32, transcribed by Whisper: within its plan's
+/// bound, pooled ([`RoundTripPlan`]).
+#[cfg(test)]
+mod round_trip {
+    use super::*;
+
+    crate::voxcpm_rows!(check_row_round_trip);
+}
+
+/// The stream twin in f32, on Caramel-2 (the fine-tunes' takes stream
+/// through the same engine and vocoder): each of [`stream_cases`] streamed is
+/// the synthesis, within [`STREAM_SAMPLE`].
+#[cfg(test)]
+mod stream {
     use bunsen::support::testing::guarded_performance_device;
     use serial_test::serial;
 
     use super::*;
 
-    /// [`SAMPLES`] in both voices, in f32, transcribed by Whisper: within
-    /// [`ROUND_TRIP_WER`], pooled.
+    /// The stream twin on Caramel-2.
     #[test]
     #[serial]
-    fn round_trip() {
+    fn caramel_2() {
         let (device, _memory) = guarded_performance_device();
-        let takes = super::round_trip(load_construct(&device), &device);
-        check_round_trip(&takes, &device);
-    }
-
-    /// The stream twin in f32: each of [`stream_cases`] streamed is the
-    /// synthesis, within [`STREAM_SAMPLE`].
-    #[test]
-    #[serial]
-    fn stream() {
-        let (device, _memory) = guarded_performance_device();
-        let gaps = stream_gaps(load_construct(&device));
+        let gaps = stream_gaps(load_construct(MODEL, &device));
         check_stream(&gaps, &device);
     }
 }

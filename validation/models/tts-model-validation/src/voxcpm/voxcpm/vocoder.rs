@@ -83,7 +83,7 @@ mod caramel_2 {
     #[serial]
     fn vocoder() {
         let (device, _memory) = guarded_performance_device();
-        let construct = load_construct(&device);
+        let construct = load_construct(MODEL, &device);
         let fixture = FixtureFile::load(VOCODER);
         let audio = construct.vocoder.forward(latents(&fixture, &device));
         check_audio(&fixture, "audio", &host(&audio), &device);
@@ -96,7 +96,7 @@ mod caramel_2 {
     #[serial]
     fn vocoder_stream() {
         let (device, _memory) = guarded_performance_device();
-        let construct = load_construct(&device);
+        let construct = load_construct(MODEL, &device);
         let fixture = FixtureFile::load(VOCODER);
         let z = latents(&fixture, &device);
         let t = z.dims()[2];

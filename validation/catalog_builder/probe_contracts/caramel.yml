@@ -59,3 +59,124 @@ cloudy:
         $format: safetensors
         # bf16 key/value prefixes and f32 reference latents.
         $dtype: bfloat16
+pratos:
+  $kind: namespace
+  $facet: publisher
+  $description: pratos, who publish a community fine-tune of Caramel-2.
+  caramel:
+    $kind: namespace
+    $facet: family
+    $description: >-
+      pratos' fine-tunes of Cloudy's Caramel text-to-speech models: Caramel's release layout and
+      geometry, its own weights and voices.
+    $requires:
+      - parameters
+    caramel-2-hindi-marathi:
+      $kind: build
+      $description: >-
+        Caramel-2 Hindi + Marathi: Caramel-2 fully fine-tuned on about 19 hours of Hindi and
+        Marathi speech (AI4Bharat's Rasa and IndicVoices-R, CC-BY-4.0) with English kept; 48 kHz,
+        Caramel-2's 2 stock voices, a tone instruction and pause tags. A pilot: its male voice
+        drifts toward the training speakers in Hindi and Marathi.
+      $license: Apache-2.0
+      $origin: https://huggingface.co/pratos/caramel-2-hindi-marathi
+      $contract: caramel-tts
+      parameters: 1100000000
+      instruction: true
+      language:
+        - hi
+        - mr
+        - en
+      $hub:
+        $repo: pratos/caramel-2-hindi-marathi
+        $revision: c56203963a856888d6dd9b62b09086bb52af3172
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        vocoder: vocoder
+        voices: voices
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+        # config.json, in Caramel's own schema, names no dtype.
+        $dtype: bfloat16
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      vocoder:
+        $kind: resource
+        $file: vocoder.safetensors
+        $format: safetensors
+        $dtype: float32
+      voices:
+        $kind: resource
+        $file: voices.safetensors
+        $format: safetensors
+        # bf16 key/value prefixes and f32 reference latents.
+        $dtype: bfloat16
+ekremcet:
+  $kind: namespace
+  $facet: publisher
+  $description: Ekrem Çetinkaya, who publishes a community fine-tune of Caramel-2.
+  caramel:
+    $kind: namespace
+    $facet: family
+    $description: >-
+      Ekrem Çetinkaya's fine-tunes of Cloudy's Caramel text-to-speech models: Caramel's release
+      layout and geometry, their own weights and voices.
+    $requires:
+      - parameters
+    caramel-2-tr:
+      $kind: build
+      $description: >-
+        Caramel-2 TR (v4.1): Caramel-2 fine-tuned (LoRA, with its embeddings, quantizer, stop head
+        and projections trained) on about 135 hours of Turkish speech; 48 kHz Turkish speech, 4
+        stock voices of its own, a tone instruction and pause tags.
+      $license: Apache-2.0
+      $origin: https://huggingface.co/ekremcet/caramel-2-tr
+      $contract: caramel-tts
+      parameters: 1100000000
+      instruction: true
+      language:
+        - tr
+      $hub:
+        $repo: ekremcet/caramel-2-tr
+        $revision: 30fe07056aabfc4e2a23eba188b5e128fde1df52
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        vocoder: vocoder
+        voices: voices
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+        # config.json, in Caramel's own schema, names no dtype.
+        $dtype: bfloat16
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      vocoder:
+        $kind: resource
+        $file: vocoder.safetensors
+        $format: safetensors
+        $dtype: float32
+      voices:
+        $kind: resource
+        $file: voices.safetensors
+        $format: safetensors
+        # bf16 key/value prefixes and f32 reference latents.
+        $dtype: bfloat16

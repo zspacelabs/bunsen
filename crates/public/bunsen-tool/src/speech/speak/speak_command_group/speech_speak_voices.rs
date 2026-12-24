@@ -35,6 +35,7 @@ use bunsen::{
             pretrained::{
                 CONFIG as CARAMEL_CONFIG,
                 VOICES as CARAMEL_VOICE_FILE,
+                caramel_languages,
                 default_caramel_factory,
             },
         },
@@ -200,15 +201,16 @@ impl SpeechSpeakVoicesCommand {
 
     /// Caramel's voices, from its `config.json` and its voices' file alone:
     /// the voices' names, from the file's header, said as the engine says
-    /// them ([`VoxCpmEngineConfig::voice_list`]).
+    /// them ([`VoxCpmEngineConfig::voice_list`]) in the row's languages
+    /// ([`caramel_languages`]).
     fn caramel_voices(
         &self,
         model: &str,
         cache: &ResourceCache,
     ) -> BunsenResult<Vec<TtsVoiceInfo>> {
-        let plan = default_caramel_factory()
-            .resolve(model, cache)?
-            .plan(cache)?;
+        let build = default_caramel_factory().resolve(model, cache)?;
+        let languages = caramel_languages(&build.model)?;
+        let plan = build.plan(cache)?;
         let mut set = ResourceSet::new(plan.name.clone());
         for key in [CARAMEL_CONFIG, CARAMEL_VOICE_FILE] {
             set.insert(plan.try_get(key)?.clone());
@@ -224,7 +226,9 @@ impl SpeechSpeakVoicesCommand {
             &model_config,
         )
         .map_err(|e| e.context(voices_path.display()))?;
-        Ok(VoxCpmEngineConfig::new().voice_list(voices.keys().map(String::as_str)))
+        Ok(VoxCpmEngineConfig::new()
+            .with_languages(languages)
+            .voice_list(voices.keys().map(String::as_str)))
     }
 }
 

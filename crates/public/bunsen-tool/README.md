@@ -3268,6 +3268,23 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * cloudy/caramel/caramel-2: [2.39 GB bf16 f32]
   Caramel-2: 1.1 B parameters, 48 kHz English speech, 2 stock voices, a
   tone instruction and pause tags.
+
+# publisher: pratos - pratos, who publish a community fine-tune of Caramel-2.
+
+* pratos/caramel/caramel-2-hindi-marathi: [2.39 GB bf16 f32]
+  Caramel-2 Hindi + Marathi: Caramel-2 fully fine-tuned on about 19 hours
+  of Hindi and Marathi speech (AI4Bharat's Rasa and IndicVoices-R,
+  CC-BY-4.0) with English kept; 48 kHz, Caramel-2's 2 stock voices, a tone
+  instruction and pause tags. A pilot: its male voice drifts toward the
+  training speakers in Hindi and Marathi.
+
+# publisher: ekremcet - Ekrem Çetinkaya, who publishes a community fine-tune of Caramel-2.
+
+* ekremcet/caramel/caramel-2-tr: [2.39 GB bf16 f32]
+  Caramel-2 TR (v4.1): Caramel-2 fine-tuned (LoRA, with its embeddings,
+  quantizer, stop head and projections trained) on about 135 hours of
+  Turkish speech; 48 kHz Turkish speech, 4 stock voices of its own, a tone
+  instruction and pause tags.
 ```
 
 <!-- /card -->
@@ -3412,6 +3429,14 @@ as the release scores them (harmonic clarity, vocal fry, murmur in the pauses, s
 `--best-of 1` is the first candidate alone, about a quarter of the work. A family's own flags are refused for another
 family, never ignored. `--seed` repeats a take, though not the release's take for that seed: its noise is drawn by
 bunsen, not by MLX.
+
+The `caramel` family also has two community fine-tunes of Caramel-2, each its own weights and voices in Caramel-2's
+layout: `caramel-2-hindi-marathi` (`pratos/caramel/caramel-2-hindi-marathi`) speaks Hindi, Marathi and English in
+Caramel-2's two voices, and `caramel-2-tr` (`ekremcet/caramel/caramel-2-tr`) speaks Turkish in four voices of its own,
+`caramel-2-tr-female-2` (the default), `caramel-2-tr-male`, `caramel-2-tr-narrator` and `caramel-2-tr-assistant-m`
+(`speech speak voices --model caramel-2-tr` lists them). Each takes Caramel-2's tones, pause tags and flags;
+`--language` is one of the row's (`hi`, `mr`, `en`; `tr`). Caramel-2 TR's release spells out Turkish numbers, dates
+and currency before synthesis; bunsen speaks its text as typed, so write numbers as words.
 
 Each take is mastered as the model's release masters it (`--master release`, the default; `--master none` keeps the
 raw render). Caramel-2's release high-passes at 72 Hz, adds +1 dB of presence at 2.7 kHz, round-trips the take through

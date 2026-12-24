@@ -39,8 +39,9 @@
 //!   per step (the flow solve, the stop rule, the local encoder and the
 //!   language models' step).
 //! - [`VoxCpmConstruct`]: a loaded model, its acoustic model and vocoder with
-//!   their configs, the prompt layout, the release's take settings, the voices
-//!   and the tokenizer's file.
+//!   their configs, the prompt layout, the release's take settings, the voices,
+//!   the languages and the tokenizer's file; its release's engine config
+//!   ([`engine_config`](VoxCpmConstruct::engine_config)).
 //! - [`driver`]: the model as a TTS engine,
 //!   [`VoxCpmEngine`](driver::VoxCpmEngine): its stock voices
 //!   ([`CARAMEL_VOICES`]), a tone as its instruction, its pause tags as its
@@ -50,8 +51,10 @@
 //!   patch a step through the vocoder's stream;
 //!   [`VoxCpmDriver`](driver::VoxCpmDriver) is the [TTS driver](super::driver)
 //!   over it.
-//! - [`pretrained`] (features `store` and `cache`): the named checkpoint,
-//!   `cloudy/caramel/caramel-2`, and the factory that loads it into a
+//! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
+//!   `cloudy/caramel/caramel-2` and its community fine-tunes
+//!   (`pratos/caramel/caramel-2-hindi-marathi`,
+//!   `ekremcet/caramel/caramel-2-tr`), and the factory that loads one into a
 //!   construct, one loader per upstream layout (`caramel`).
 //! - [`interop`]: its checkpoints' ecosystems. [`interop::caramel`] reads
 //!   Caramel-2's release: its `config.json`, its model's and vocoder's names

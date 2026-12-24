@@ -73,40 +73,73 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::kits::speech::tts::voxcpm::pretrained::caramel_languages;
 
-    /// The one row, by its qualified and short names, every file pinned to
-    /// one URL on Cloudy's repo at its revision.
+    /// The rows: Caramel-2 (the default) and its community fine-tunes, each
+    /// by its qualified and short names, every file pinned to one URL on its
+    /// own repo at its revision.
     #[test]
-    fn test_the_row_is_pinned_and_named() {
+    fn test_the_rows_are_pinned_and_named() {
         let factory = default_caramel_factory();
         assert_eq!(factory.kit(), VOXCPM_KIT);
-        assert_eq!(factory.ids(), ["catalog:cloudy/caramel/caramel-2"]);
-        for spec in ["cloudy/caramel/caramel-2", "cloudy/caramel-2", "caramel-2"] {
-            assert_eq!(
-                factory.lookup(spec).unwrap().1.name,
+        assert_eq!(
+            factory.ids(),
+            [
+                "catalog:cloudy/caramel/caramel-2",
+                "catalog:pratos/caramel/caramel-2-hindi-marathi",
+                "catalog:ekremcet/caramel/caramel-2-tr",
+            ]
+        );
+        for (row, specs, repo) in [
+            (
                 DEFAULT_CARAMEL_MODEL,
-                "{spec}"
-            );
+                ["cloudy/caramel-2", "caramel-2"],
+                "naklecha/caramel-2/resolve/c9d3330b16626cbbf49339387c67386326aed792/",
+            ),
+            (
+                "pratos/caramel/caramel-2-hindi-marathi",
+                ["pratos/caramel-2-hindi-marathi", "caramel-2-hindi-marathi"],
+                "pratos/caramel-2-hindi-marathi/resolve/c56203963a856888d6dd9b62b09086bb52af3172/",
+            ),
+            (
+                "ekremcet/caramel/caramel-2-tr",
+                ["ekremcet/caramel-2-tr", "caramel-2-tr"],
+                "ekremcet/caramel-2-tr/resolve/30fe07056aabfc4e2a23eba188b5e128fde1df52/",
+            ),
+        ] {
+            for spec in [row].into_iter().chain(specs) {
+                assert_eq!(factory.lookup(spec).unwrap().1.name, row, "{spec}");
+            }
+            let map = factory.lookup(row).unwrap().1.resource_set();
+            map.validate();
+            for key in [CHECKPOINT, CONFIG, TOKENIZER, VOCODER, VOICES] {
+                let resource = map.get(key).unwrap_or_else(|| panic!("{row} {key}"));
+                assert!(resource.is_pinned(), "{row} {key}");
+                let urls = resource.urls();
+                assert_eq!(urls.len(), 1, "{row} {key}");
+                assert!(urls[0].contains(repo), "{}", urls[0]);
+            }
         }
-        let map = factory
-            .lookup(DEFAULT_CARAMEL_MODEL)
-            .unwrap()
-            .1
-            .resource_set();
-        map.validate();
-        for key in [CHECKPOINT, CONFIG, TOKENIZER, VOCODER, VOICES] {
-            let resource = map.get(key).unwrap_or_else(|| panic!("{key}"));
-            assert!(resource.is_pinned(), "{key}");
-            let urls = resource.urls();
-            assert_eq!(urls.len(), 1, "{key}");
-            assert!(
-                urls[0].contains(
-                    "naklecha/caramel-2/resolve/c9d3330b16626cbbf49339387c67386326aed792/"
-                ),
-                "{}",
-                urls[0]
-            );
+    }
+
+    /// Each row's languages are its catalog row's `language` tag, the first
+    /// its default; a given resource set's, Caramel-2's `en`.
+    #[test]
+    fn test_the_rows_languages() {
+        use crate::data::builds::BuildRef;
+
+        let factory = default_caramel_factory();
+        for (row, languages) in [
+            (DEFAULT_CARAMEL_MODEL, &["en"][..]),
+            ("caramel-2-hindi-marathi", &["hi", "mr", "en"]),
+            ("caramel-2-tr", &["tr"]),
+        ] {
+            let (provider, build) = factory.lookup(row).unwrap();
+            let model = BuildRef::named(provider, build, Default::default());
+            assert_eq!(caramel_languages(&model).unwrap(), languages, "{row}");
         }
+        let given = BuildRef::Given(crate::data::resources::ResourceSet::new("given"));
+        assert_eq!(caramel_languages(&given).unwrap(), ["en"]);
     }
 
     /// `contract.yml` loads as a base catalog's contracts, and its slots are

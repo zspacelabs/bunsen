@@ -104,7 +104,9 @@ pub const CARAMEL_DEFAULT_SEED: u64 = 697;
 /// the take it generates.
 pub const CARAMEL_STREAM_CHUNKS: TtsChunkPolicy = TtsChunkPolicy { first: 2, max: 2 };
 
-/// Config for [`VoxCpmEngine`]; its defaults are Caramel-2's release.
+/// Config for [`VoxCpmEngine`]; its defaults are Caramel-2's release. A
+/// release's own (its default voice and languages) is its construct's
+/// [`engine_config`](VoxCpmConstruct::engine_config).
 #[derive(Config, Debug)]
 pub struct VoxCpmEngineConfig {
     /// The stock voice a request that names none speaks in.
@@ -129,8 +131,8 @@ pub struct VoxCpmEngineConfig {
 impl VoxCpmEngineConfig {
     /// What the engine says of the stock voices `names`: each a stock voice
     /// of the default language (the first of
-    /// [`languages`](Self::languages)); Caramel-2's with the gender its name
-    /// says ([`CARAMEL_VOICES`]).
+    /// [`languages`](Self::languages)); a Caramel release's with its gender
+    /// ([`CARAMEL_VOICES`]).
     ///
     /// A listing that reads a release's voice names without loading its model
     /// says the same of them as the engine.
@@ -167,9 +169,13 @@ pub enum VoxCpmSpeaker {
 ///
 /// - A voice is a stock voice of the construct's
 ///   [`voices`](VoxCpmConstruct::voices) (Caramel-2's `caramel-2-female`, the
-///   default, and `caramel-2-male`); it clones none.
+///   default, and `caramel-2-male`; a release's default is
+///   [`VoxCpmConstruct::default_voice`], which its
+///   [`engine_config`](VoxCpmConstruct::engine_config) sets); it clones none.
 /// - A language is one of the config's
-///   [`languages`](VoxCpmEngineConfig::languages) (`en` for Caramel-2).
+///   [`languages`](VoxCpmEngineConfig::languages) (`en` for Caramel-2; a
+///   release's, its construct's [`languages`](VoxCpmConstruct::languages),
+///   through its [`engine_config`](VoxCpmConstruct::engine_config)).
 /// - An instruction is free text, a tone, put before the text in parentheses
 ///   ([`VoxCpmPromptConfig::ids`]); the release's named tones are
 ///   [`CARAMEL_TONES`](crate::kits::speech::tts::voxcpm::CARAMEL_TONES).

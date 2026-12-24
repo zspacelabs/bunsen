@@ -1759,206 +1759,206 @@
       bound: 0.07
       measured: 0.03522
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::components
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::components::caramel_2
+      date: "2026-12-24"
   bf16 free-run levels:
     Cuda bf16:
       used: 0.625
       bound: 0.3
       measured: 0.1875
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::free_run
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::free_run::caramel_2
+      date: "2026-12-24"
   bf16 free-run patch:
     Cuda bf16:
       used: 0.4286
       bound: 0.05
       measured: 0.02143
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::free_run
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::free_run::caramel_2
+      date: "2026-12-24"
   bf16 level flips:
     Cuda bf16:
-      used: 0.4443
+      used: 0.498
       bound: 0.05
-      measured: 0.02222
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::ar_steps
-      date: "2026-12-23"
+      measured: 0.0249
+      row: pratos/caramel/caramel-2-hindi-marathi
+      test: voxcpm::voxcpm::ar_steps::caramel_2_hindi_marathi
+      date: "2026-12-24"
   bf16 prefill:
     Cuda bf16:
-      used: 0.5025
+      used: 0.6705
       bound: 0.03
-      measured: 0.01508
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::prefill
-      date: "2026-12-23"
+      measured: 0.02011
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::prefill::caramel_2_tr
+      date: "2026-12-24"
   bf16 prefill sums:
     Cuda bf16:
       used: 0.5026
       bound: 0.005
       measured: 0.002513
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::prefill
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::prefill::caramel_2
+      date: "2026-12-24"
   bf16 step hidden:
     Cuda bf16:
-      used: 0.4219
+      used: 0.5597
       bound: 0.03
-      measured: 0.01266
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::ar_steps
-      date: "2026-12-23"
+      measured: 0.01679
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::ar_steps::caramel_2_tr
+      date: "2026-12-24"
   bf16 step levels:
     Cuda bf16:
-      used: 0.7552
+      used: 0.9375
       bound: 0.3
-      measured: 0.2266
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::ar_steps
-      date: "2026-12-23"
+      measured: 0.2812
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::ar_steps::caramel_2_tr
+      date: "2026-12-24"
   bf16 step patch:
     Cuda bf16:
       used: 0.5367
       bound: 0.1
       measured: 0.05367
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::ar_steps
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::ar_steps::caramel_2
+      date: "2026-12-24"
   bf16 step stop logits:
     Cuda bf16:
-      used: 0.4141
+      used: 0.5698
       bound: 0.03
-      measured: 0.01242
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::caramel_2::ar_steps
-      date: "2026-12-23"
+      measured: 0.01709
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::ar_steps::caramel_2_tr
+      date: "2026-12-24"
   flow patch:
     WgpuVulkan f32:
       used: 0.4763
       bound: 0.000012
       measured: 5.716e-6
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::components::caramel_2::flow_patch
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::components::flow_patch::caramel_2
+      date: "2026-12-24"
   free-run levels:
     WgpuVulkan f32:
-      used: 0.4752
-      bound: 0.0005
-      measured: 0.0002376
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::take::caramel_2::free_run
-      date: "2026-12-23"
+      used: 0.4723
+      bound: 0.001
+      measured: 0.0004723
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::take::free_run::caramel_2_tr
+      date: "2026-12-24"
   free-run patch:
     WgpuVulkan f32:
       used: 0.4466
       bound: 0.0006
       measured: 0.000268
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::take::caramel_2::free_run
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::take::free_run::caramel_2
+      date: "2026-12-24"
   local encoder:
     WgpuVulkan f32:
       used: 0.3313
       bound: 2.0e-6
       measured: 6.627e-7
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::components::caramel_2::local_encoder
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::components::local_encoder::caramel_2
+      date: "2026-12-24"
   prefill:
     WgpuVulkan f32:
-      used: 0.5085
-      bound: 3.0e-6
-      measured: 1.526e-6
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::take::caramel_2::prefill
-      date: "2026-12-23"
+      used: 0.4999
+      bound: 7.5e-6
+      measured: 3.749e-6
+      row: pratos/caramel/caramel-2-hindi-marathi
+      test: voxcpm::voxcpm::take::prefill::caramel_2_hindi_marathi
+      date: "2026-12-24"
   prefill sums:
     WgpuVulkan f32:
       used: 0.3886
       bound: 2.0e-6
       measured: 7.771e-7
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::take::caramel_2::prefill
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::take::prefill::caramel_2
+      date: "2026-12-24"
   round trip WER:
     Cuda bf16:
       used: 0.5758
       bound: 0.15
       measured: 0.08636
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::driver::caramel_2::round_trip
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::driver::round_trip::caramel_2
+      date: "2026-12-24"
     WgpuVulkan f32:
       used: 0.5758
       bound: 0.15
       measured: 0.08636
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::driver::caramel_2::round_trip
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::driver::round_trip::caramel_2
+      date: "2026-12-24"
   schedule times:
     WgpuVulkan f32:
       used: 0.6954
       bound: 1.5e-7
       measured: 1.043e-7
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::components::caramel_2::schedule
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::components::schedule::caramel_2
+      date: "2026-12-24"
   step hidden:
     WgpuVulkan f32:
-      used: 0.5386
+      used: 0.676
       bound: 3.0e-6
-      measured: 1.616e-6
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::take::caramel_2::ar_steps
-      date: "2026-12-23"
+      measured: 2.028e-6
+      row: pratos/caramel/caramel-2-hindi-marathi
+      test: voxcpm::voxcpm::take::ar_steps::caramel_2_hindi_marathi
+      date: "2026-12-24"
   step levels:
     WgpuVulkan f32:
-      used: 0.457
+      used: 0.9219
       bound: 0.00006
-      measured: 0.00002742
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::take::caramel_2::ar_steps
-      date: "2026-12-23"
+      measured: 0.00005531
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::take::ar_steps::caramel_2_tr
+      date: "2026-12-24"
   step patch:
     WgpuVulkan f32:
-      used: 0.4811
-      bound: 0.000015
-      measured: 7.217e-6
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::take::caramel_2::ar_steps
-      date: "2026-12-23"
+      used: 0.5132
+      bound: 0.00003
+      measured: 0.0000154
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::take::ar_steps::caramel_2_tr
+      date: "2026-12-24"
   step stop logits:
     WgpuVulkan f32:
-      used: 0.3577
+      used: 0.5101
       bound: 2.0e-6
-      measured: 7.154e-7
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::take::caramel_2::ar_steps
-      date: "2026-12-23"
+      measured: 1.02e-6
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::take::ar_steps::caramel_2_tr
+      date: "2026-12-24"
   stream sample:
     Cuda bf16:
       used: 0.4806
       bound: 2.0e-6
       measured: 9.611e-7
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::driver::caramel_2::stream
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::driver::stream::caramel_2
+      date: "2026-12-24"
     WgpuVulkan f32:
       used: 0.3353
       bound: 2.0e-6
       measured: 6.706e-7
       row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::driver::caramel_2::stream
-      date: "2026-12-23"
+      test: voxcpm::voxcpm::driver::stream::caramel_2
+      date: "2026-12-24"
   time table:
     WgpuVulkan f32:
-      used: 0.4563
+      used: 0.4837
       bound: 1.0e-6
-      measured: 4.563e-7
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::components::caramel_2::schedule
-      date: "2026-12-23"
+      measured: 4.837e-7
+      row: pratos/caramel/caramel-2-hindi-marathi
+      test: voxcpm::voxcpm::components::schedule::caramel_2_hindi_marathi
+      date: "2026-12-24"
   torch flat125 patch:
     WgpuVulkan f32:
       used: 0.5012
@@ -1999,14 +1999,29 @@
       row: cloudy/caramel/caramel-2
       test: voxcpm::voxcpm::voxcpm_torch::caramel_2::velocity
       date: "2026-12-23"
+  turkish round trip WER:
+    Cuda bf16:
+      used: 0.2985
+      bound: 0.15
+      measured: 0.04478
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::driver::round_trip::caramel_2_tr
+      date: "2026-12-24"
+    WgpuVulkan f32:
+      used: 0.2985
+      bound: 0.15
+      measured: 0.04478
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::driver::round_trip::caramel_2_tr
+      date: "2026-12-24"
   velocity:
     WgpuVulkan f32:
-      used: 0.4492
+      used: 0.4938
       bound: 5.0e-6
-      measured: 2.246e-6
-      row: cloudy/caramel/caramel-2
-      test: voxcpm::voxcpm::components::caramel_2::velocity
-      date: "2026-12-23"
+      measured: 2.469e-6
+      row: ekremcet/caramel/caramel-2-tr
+      test: voxcpm::voxcpm::components::velocity::caramel_2_tr
+      date: "2026-12-24"
 "tts::zonos3::zonos3":
   audio sample:
     Cuda f32:

@@ -38,13 +38,15 @@ use burn::store::burn_pack::Tensor as PackTensor;
 
 use super::*;
 
-/// The tensors of the file `key` of `map`, from its header alone.
+/// The tensors of the file `key` of `map` (the row `row`'s), from its header
+/// alone.
 fn file_header(
+    row: &str,
     map: &ResourceSet,
     key: &str,
 ) -> Vec<PackTensor> {
     let entries = read_checkpoint_headers(&weights_cache(), map, key)
-        .unwrap_or_else(|e| panic!("{MODEL} {key}: {e}"))
+        .unwrap_or_else(|e| panic!("{row} {key}: {e}"))
         .into_iter()
         .map(|(name, entry)| {
             let dtype = dtype_from_str(&entry.dtype)
@@ -56,45 +58,52 @@ fn file_header(
 
 /// The row's files, from their headers: the model's every parameter loaded
 /// by the checkpoint and every tensor of it used; the vocoder's, at the
-/// width the vocoder file gives; the voices whole, every shape the model's.
-fn check_row_header() {
+/// width the vocoder file gives; the voices whole, every shape the model's,
+/// the release's voices by name ([`row_voices`]).
+fn check_row_header(row: &str) {
     let device = cpu_device();
     let map = default_caramel_factory()
-        .resolve(MODEL, &weights_cache())
-        .unwrap_or_else(|e| panic!("{MODEL}: {e}"))
+        .resolve(row, &weights_cache())
+        .unwrap_or_else(|e| panic!("{row}: {e}"))
         .model
         .to_resource_set();
     let config =
         ResourceSet::new(map.name.clone()).with_resource(map.try_get(CONFIG).unwrap().clone());
     let loaded = weights_cache()
         .load(&config)
-        .unwrap_or_else(|e| panic!("{MODEL}: {e}"));
+        .unwrap_or_else(|e| panic!("{row}: {e}"));
     let mirror = CaramelConfigMirror::from_path(loaded.try_path(CONFIG).unwrap()).unwrap();
     let config = mirror.model_config().unwrap();
 
     let model: VoxCpmModel = config.init(&device);
-    let checked = check_caramel_model_tensors(&model, file_header(&map, CHECKPOINT))
-        .unwrap_or_else(|e| panic!("{MODEL} model: {e:#}"));
-    eprintln!("model: {} parameters checked", checked.applied.len());
+    let checked = check_caramel_model_tensors(&model, file_header(row, &map, CHECKPOINT))
+        .unwrap_or_else(|e| panic!("{row} model: {e:#}"));
+    eprintln!("{row} model: {} parameters checked", checked.applied.len());
 
-    let tensors = file_header(&map, VOCODER);
+    let tensors = file_header(row, &map, VOCODER);
     let vocoder = caramel_vocoder_config(&mirror, &tensors).unwrap();
     let checked = check_caramel_vocoder_tensors(&vocoder.init(&device), tensors)
-        .unwrap_or_else(|e| panic!("{MODEL} vocoder: {e:#}"));
-    eprintln!("vocoder: {} parameters checked", checked.applied.len());
+        .unwrap_or_else(|e| panic!("{row} vocoder: {e:#}"));
+    eprintln!(
+        "{row} vocoder: {} parameters checked",
+        checked.applied.len()
+    );
 
-    let voices = check_caramel_voices(file_header(&map, VOICES), &config)
-        .unwrap_or_else(|e| panic!("{MODEL} voices: {e:#}"));
-    eprintln!("voices: {voices:?}");
-    assert_eq!(voices.len(), 2, "the stock voices");
+    let voices = check_caramel_voices(file_header(row, &map, VOICES), &config)
+        .unwrap_or_else(|e| panic!("{row} voices: {e:#}"));
+    eprintln!("{row} voices: {voices:?}");
+    let mut want: Vec<&str> = row_voices(row).to_vec();
+    want.sort_unstable();
+    assert_eq!(
+        voices.keys().map(String::as_str).collect::<Vec<_>>(),
+        want,
+        "{row}: the stock voices"
+    );
 }
 
+/// [`check_row_header`] on each row.
 mod header {
     use super::*;
 
-    /// [`check_row_header`] on Caramel-2.
-    #[test]
-    fn caramel_2() {
-        check_row_header();
-    }
+    crate::voxcpm_rows!(check_row_header);
 }

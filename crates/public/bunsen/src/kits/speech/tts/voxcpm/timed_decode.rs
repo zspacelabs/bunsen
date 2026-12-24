@@ -8,7 +8,6 @@ use burn::{
 };
 
 use super::{
-    CARAMEL_VOICES,
     VoxCpmConstruct,
     VoxCpmTake,
     VoxCpmVoice,
@@ -49,8 +48,8 @@ pub struct VoxCpmTimedState {
 }
 
 /// A take's phases, as the engine runs them ([`VoxCpmTake`]), over the
-/// construct's default voice (the first of [`CARAMEL_VOICES`] it has, else
-/// its first) and under its take's policy:
+/// construct's [default voice](VoxCpmConstruct::default_voice) and under its
+/// take's policy:
 ///
 /// - the prefill: the voice's key/value prefixes written into the language
 ///   models' caches, then `len` synthetic prompt ids through both models, and
@@ -149,16 +148,14 @@ impl TimedDecode for VoxCpmConstruct {
 }
 
 impl VoxCpmConstruct {
-    /// The voice a timed take reads: the first of [`CARAMEL_VOICES`] the
-    /// construct has, else its first.
+    /// The voice a timed take reads: the construct's
+    /// [`default_voice`](Self::default_voice).
     ///
     /// # Panics
     /// For a construct without voices.
     fn timed_voice(&self) -> &VoxCpmVoice {
-        CARAMEL_VOICES
-            .iter()
-            .find_map(|(name, _)| self.voices.get(*name))
-            .or_else(|| self.voices.values().next())
+        self.default_voice()
+            .map(|name| &self.voices[name])
             .expect("a timed VoxCPM take reads a stored voice")
     }
 }
@@ -172,6 +169,7 @@ mod tests {
     use super::*;
     use crate::{
         kits::speech::tts::voxcpm::{
+            CARAMEL_VOICES,
             VoxCpmPromptConfig,
             VoxCpmTakeConfig,
             testing::VoxCpmToy,
@@ -197,6 +195,7 @@ mod tests {
             take: VoxCpmTakeConfig::new(),
             sample_rate: toy.config.sample_rate,
             voices: toy.voices.clone(),
+            languages: vec!["en".into()],
             tokenizer: dir.join("toy.tokenizer.json"),
         }
     }

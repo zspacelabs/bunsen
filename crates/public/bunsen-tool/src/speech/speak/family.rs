@@ -33,7 +33,6 @@ use bunsen::{
             voxcpm::{
                 driver::{
                     VoxCpmEngine,
-                    VoxCpmEngineConfig,
                     caramel_release_master,
                 },
                 pretrained::{
@@ -193,7 +192,9 @@ impl TtsFamily {
                 let construct =
                     default_caramel_factory().load_construct(model, cache, device, policy)?;
                 let tokenizer = BunsenTokenizer::from_file(&construct.tokenizer)?;
-                let config = VoxCpmEngineConfig::new().with_take(flow.take(&construct.take)?);
+                let config = construct
+                    .engine_config()
+                    .with_take(flow.take(&construct.take)?);
                 let engine = VoxCpmEngine::try_new(construct, tokenizer, config)?;
                 Ok(Arc::new(TtsDriver::try_new(engine, driver)?))
             }

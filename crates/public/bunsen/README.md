@@ -3226,6 +3226,23 @@ run them.
 * cloudy/caramel/caramel-2: [2.39 GB bf16 f32]
   Caramel-2: 1.1 B parameters, 48 kHz English speech, 2 stock voices, a
   tone instruction and pause tags.
+
+# publisher: pratos - pratos, who publish a community fine-tune of Caramel-2.
+
+* pratos/caramel/caramel-2-hindi-marathi: [2.39 GB bf16 f32]
+  Caramel-2 Hindi + Marathi: Caramel-2 fully fine-tuned on about 19 hours
+  of Hindi and Marathi speech (AI4Bharat's Rasa and IndicVoices-R,
+  CC-BY-4.0) with English kept; 48 kHz, Caramel-2's 2 stock voices, a tone
+  instruction and pause tags. A pilot: its male voice drifts toward the
+  training speakers in Hindi and Marathi.
+
+# publisher: ekremcet - Ekrem Çetinkaya, who publishes a community fine-tune of Caramel-2.
+
+* ekremcet/caramel/caramel-2-tr: [2.39 GB bf16 f32]
+  Caramel-2 TR (v4.1): Caramel-2 fine-tuned (LoRA, with its embeddings,
+  quantizer, stop head and projections trained) on about 135 hours of
+  Turkish speech; 48 kHz Turkish speech, 4 stock voices of its own, a tone
+  instruction and pause tags.
 ```
 
 <!-- /card -->
