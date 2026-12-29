@@ -25,7 +25,10 @@ use alloc::collections::{
     BTreeMap,
     BTreeSet,
 };
-use core::cell::RefCell;
+use core::cell::{
+    OnceCell,
+    RefCell,
+};
 use std::path::{
     Path,
     PathBuf,
@@ -166,6 +169,15 @@ pub struct BunsenCatalogStack {
     resolved: BTreeMap<(CatalogName, CatalogRef), CatalogName>,
     /// While a catalog is validated, the references it resolves.
     recording: RefCell<Option<BTreeMap<(CatalogName, CatalogRef), CatalogName>>>,
+    /// The Hub mirror set ([`hub_origins`](Self::hub_origins)) of the
+    /// state, computed on first use; [`forget_memos`](Self::forget_memos)
+    /// drops it when the state changes.
+    hub_origins_memo: OnceCell<Vec<String>>,
+    /// The aliases of each entry an alias names
+    /// ([`aliases_by_target`](Self::aliases_by_target)) in the state,
+    /// computed on first use; [`forget_memos`](Self::forget_memos) drops it
+    /// when the state changes.
+    aliases_memo: OnceCell<BTreeMap<CatalogName, Vec<CatalogName>>>,
 }
 
 impl BunsenCatalogStack {
@@ -246,6 +258,9 @@ impl BunsenCatalogStack {
         }
         if errors.is_empty() {
             next.forget_replaced();
+            // The validation computes the memos again, so the references
+            // they resolve are recorded with the rest.
+            next.forget_memos();
             *next.recording.borrow_mut() = Some(BTreeMap::new());
             errors = next.validate_top();
             let recorded = next.recording.borrow_mut().take().unwrap_or_default();
@@ -379,6 +394,38 @@ impl BunsenCatalogStack {
                 })
             })
             .collect()
+    }
+
+    /// Drops what the state's memos computed: the state changes, or its
+    /// validation is to record the references they resolve.
+    fn forget_memos(&mut self) {
+        self.hub_origins_memo.take();
+        self.aliases_memo.take();
+    }
+
+    /// Every entry an alias names, with the aliases that name it in
+    /// declaration order; computed once per state.
+    ///
+    /// Computing it resolves every alias's reference, as a scan of the
+    /// aliases does, so a validation that computes it records each one
+    /// ([`resolve_ref`](Self::resolve_ref)); the push that validates a
+    /// state drops the memo first.
+    pub(crate) fn aliases_by_target(&self) -> &BTreeMap<CatalogName, Vec<CatalogName>> {
+        self.aliases_memo.get_or_init(|| {
+            let mut index: BTreeMap<CatalogName, Vec<CatalogName>> = BTreeMap::new();
+            for alias in self.of_kind(EntryKind::Alias) {
+                let CatalogEntry::Alias(a) = alias.body() else {
+                    continue;
+                };
+                if let Some(target) = self.resolve_ref(alias.name(), &a.target.path) {
+                    index
+                        .entry(target.name().clone())
+                        .or_default()
+                        .push(alias.name().clone());
+                }
+            }
+            index
+        })
     }
 
     /// Drops the recorded references of the entries the top catalog
@@ -782,6 +829,7 @@ impl BunsenCatalogStack {
 
     /// Applies the top catalog's occurrences, in order, to the state.
     fn apply_top(&mut self) -> Vec<BunsenError> {
+        self.forget_memos();
         let top = self.layers.len() - 1;
         let occurrences: Vec<LayerEntry> = self.layers[top].entries().to_vec();
         let mut errors = Vec::new();
@@ -1440,7 +1488,16 @@ impl BunsenCatalogStack {
     /// in the catalog's order, so a layer that declares a mirror adds it after
     /// the ones below it. Read from the builds' declarations, each naming the
     /// contract itself; empty when the catalog has no such contract.
+    /// Computed once per state.
     pub fn hub_origins(&self) -> Vec<String> {
+        self.hub_origins_memo
+            .get_or_init(|| self.scan_hub_origins())
+            .clone()
+    }
+
+    /// The Hub mirror set ([`hub_origins`](Self::hub_origins)), read from
+    /// every build.
+    fn scan_hub_origins(&self) -> Vec<String> {
         use crate::data::resources::hub::{
             HF_MIRROR_CATALOG_CONTRACT,
             HF_MIRROR_ORIGIN,
@@ -3371,5 +3428,297 @@ r: { $kind: resource, $file: a/../b, $format: "", $sha256: ABC, $sources: [] }
         }
         assert!(!errors.mentions("`notes`"), "{errors}");
         assert!(!errors.mentions("`nothing`"), "{errors}");
+    }
+
+    /// The aliases that name `name`, by a scan of every alias: what the
+    /// alias index answers.
+    fn scanned_aliases_of(
+        stack: &BunsenCatalogStack,
+        name: &CatalogName,
+    ) -> Vec<CatalogName> {
+        stack
+            .of_kind(EntryKind::Alias)
+            .into_iter()
+            .filter(|alias| {
+                let CatalogEntry::Alias(a) = alias.body() else {
+                    return false;
+                };
+                stack
+                    .resolve_ref(alias.name(), &a.target.path)
+                    .is_some_and(|t| t.name() == name)
+            })
+            .map(|alias| alias.name().clone())
+            .collect()
+    }
+
+    /// The alias index, computed afresh over the stack's state.
+    fn fresh_alias_index(stack: &BunsenCatalogStack) -> BTreeMap<CatalogName, Vec<CatalogName>> {
+        let mut fresh = stack.clone();
+        fresh.forget_memos();
+        fresh.aliases_by_target().clone()
+    }
+
+    /// `aliases_of` answers from the alias index as a scan of the aliases
+    /// does, for aliases to builds and to groups, in declaration order; a
+    /// push drops the index, so a later catalog's aliases are found.
+    #[test]
+    fn test_aliases_of_answers_as_a_scan_does() {
+        let mut stack = aliased_stack();
+        let v3 = n("openai/whisper/large/large-v3");
+        let whisper = n("openai/whisper");
+        // Computed in the state below the push.
+        assert_eq!(stack.aliases_of(&v3), [n("large")]);
+        assert!(stack.aliases_of(&whisper).is_empty());
+        stack
+            .push_yaml(
+                "more-aliases",
+                r#"
+every-whisper: { $kind: alias, $ref: { $path: openai/whisper, $kind: namespace } }
+also-large: { $kind: alias, $ref: { $path: openai/whisper/large/large-v3, $kind: build } }
+openai:
+  $kind: namespace
+  $merge: update
+  whisper:
+    $kind: namespace
+    $merge: update
+    the-family: { $kind: alias, $ref: { $path: whisper, $kind: namespace } }
+"#,
+            )
+            .unwrap();
+        assert_eq!(stack.aliases_of(&v3), [n("large"), n("also-large")]);
+        assert_eq!(
+            stack.aliases_of(&whisper),
+            [n("every-whisper"), n("openai/whisper/the-family")]
+        );
+        assert_eq!(
+            stack.aliases_of(&n("openai/whisper/large/large-v3-turbo")),
+            [n("openai/whisper/turbo")]
+        );
+        for entry in stack.declarations() {
+            assert_eq!(
+                stack.aliases_of(entry.name()),
+                scanned_aliases_of(&stack, entry.name()),
+                "{}",
+                entry.name()
+            );
+        }
+    }
+
+    /// The `hf-mirror` contract's text, as a `$contracts` entry.
+    fn hf_mirror_contract() -> String {
+        crate::data::resources::hub::HF_MIRROR_CONTRACT
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .map(|l| format!("  {l}\n"))
+            .collect()
+    }
+
+    /// A build `name` of the `hf-mirror` contract, serving at `origin`.
+    fn mirror_build(
+        name: &str,
+        origin: &str,
+    ) -> String {
+        format!(
+            "{name}:\n  $kind: build\n  $description: \"A mirror.\"\n  $contract: hf-mirror\n  \
+             $args: {{ origin: \"{origin}\" }}\n"
+        )
+    }
+
+    /// A base catalog declaring the `hf-mirror` contract, and a catalog
+    /// over it with the Hub's mirror, a build `m` and an alias `em` to it.
+    fn mirrored_stack() -> BunsenCatalogStack {
+        let mut stack = BunsenCatalogStack::new();
+        stack
+            .push_yaml(
+                "prelude",
+                &format!(
+                    r#"
+$formats:
+  json: {{ $description: "A JSON document.", $files: ["*.json"] }}
+$contracts:
+{}
+  one-file:
+    $kind: contract
+    $description: "One file."
+    $resources: {{ file: {{ $format: [json] }} }}
+template_class_root: {{ $kind: template_class, $description: "The root." }}
+"#,
+                    hf_mirror_contract()
+                ),
+            )
+            .unwrap();
+        assert!(stack.hub_origins().is_empty());
+        stack
+            .push_yaml(
+                "hub",
+                &format!(
+                    "{}m:\n  $kind: build\n  $description: \"M.\"\n  $contract: one-file\n  \
+                     $resources: {{ file: file }}\n  file:\n    $kind: resource\n    $file: \
+                     config.json\n    $format: json\n    $sources: [{{ $hub: {{ $repo: o/m, \
+                     $revision: abc }} }}]\nem: {{ $kind: alias, $ref: {{ $path: m, $kind: build \
+                     }} }}\n",
+                    mirror_build("hub", "https://huggingface.co")
+                ),
+            )
+            .unwrap();
+        stack
+    }
+
+    /// The Hub mirror set is computed once per state, and a push drops it:
+    /// after each push it is what a scan of the builds reads.
+    #[test]
+    fn test_the_hub_mirror_set_is_computed_once_per_state() {
+        let mut stack = mirrored_stack();
+        assert_eq!(stack.hub_origins(), ["https://huggingface.co"]);
+        assert_eq!(
+            stack.hub_origins_memo.get(),
+            Some(&stack.scan_hub_origins())
+        );
+        stack
+            .push_yaml("mirror", &mirror_build("other", "https://mirror.example"))
+            .unwrap();
+        assert_eq!(
+            stack.hub_origins(),
+            ["https://huggingface.co", "https://mirror.example"]
+        );
+        assert_eq!(stack.hub_origins(), stack.scan_hub_origins());
+        // A push that declares no mirror computes the set again, the same.
+        stack
+            .push_yaml(
+                "plain",
+                "plain: { $kind: alias, $ref: { $path: m, $kind: build } }\n",
+            )
+            .unwrap();
+        assert_eq!(stack.hub_origins_memo.get(), None);
+        assert_eq!(stack.hub_origins(), stack.scan_hub_origins());
+        assert_eq!(stack.hub_origins().len(), 2);
+    }
+
+    /// A refused import leaves the memos as they were: they answer as a
+    /// fresh computation over the state, which the import left as it was.
+    #[test]
+    fn test_a_refused_import_leaves_the_memos_as_they_were() {
+        let mut stack = mirrored_stack();
+        let m = n("m");
+        let origins = stack.hub_origins();
+        let aliases = stack.aliases_of(&m);
+        assert_eq!(aliases, [n("em")]);
+        let index = stack.aliases_by_target().clone();
+        // A mirror and an alias that would be fine on their own, and a
+        // conflict.
+        let errors = stack
+            .push_yaml(
+                "half-good",
+                &format!(
+                    "{}em2: {{ $kind: alias, $ref: {{ $path: m, $kind: build }} }}\nm: {{ $kind: \
+                     namespace, $description: \"A conflict.\" }}\n",
+                    mirror_build("third", "https://third.example")
+                ),
+            )
+            .unwrap_err();
+        assert!(errors.has(CatalogRule::Conflict), "{errors}");
+        assert!(stack.declaration(&n("em2")).is_none());
+        assert_eq!(stack.hub_origins_memo.get(), Some(&origins));
+        assert_eq!(stack.aliases_memo.get(), Some(&index));
+        assert_eq!(stack.hub_origins(), stack.scan_hub_origins());
+        assert_eq!(stack.aliases_of(&m), scanned_aliases_of(&stack, &m));
+        assert_eq!(stack.aliases_by_target(), &fresh_alias_index(&stack));
+        // A catalog refused by its validation, after it was applied, too.
+        let errors = stack
+            .push_yaml(
+                "dangling",
+                &format!(
+                    "{}em3: {{ $kind: alias, $ref: {{ $path: nothing, $kind: build }} }}\n",
+                    mirror_build("fourth", "https://fourth.example")
+                ),
+            )
+            .unwrap_err();
+        assert!(errors.has(CatalogRule::Reference), "{errors}");
+        assert_eq!(stack.hub_origins(), origins);
+        assert_eq!(stack.aliases_of(&m), aliases);
+        assert_eq!(stack.aliases_by_target(), &fresh_alias_index(&stack));
+    }
+
+    /// An alias's reference is one a later catalog can't capture, and the
+    /// validation that computes the alias index records every alias's
+    /// reference, as a scan of the aliases does, though the state below had
+    /// computed the index already.
+    #[test]
+    fn test_a_later_catalog_cannot_capture_an_alias_reference() {
+        let deep_alias = r#"
+openai:
+  $kind: namespace
+  $merge: update
+  whisper:
+    $kind: namespace
+    $merge: update
+    small-qwen: { $kind: alias, $ref: { $path: qwen/qwen3/qwen3-0.6b, $kind: build } }
+"#;
+        // Nearer to the alias than the root's `qwen`.
+        let capture = r#"
+openai:
+  $kind: namespace
+  $merge: update
+  qwen:
+    $kind: namespace
+    $description: "Nearer."
+    qwen3:
+      $kind: namespace
+      $description: "Nearer."
+      qwen3-0.6b: { $kind: namespace, $description: "Nearer." }
+"#;
+        let captured = "it would capture `qwen/qwen3/qwen3-0.6b`, written in \
+                        `openai/whisper/small-qwen`";
+        let mut stack = fixtures::example_stack().unwrap();
+        stack.push_yaml("deep-alias", deep_alias).unwrap();
+        let errors = stack.clone().push_yaml("capture", capture).unwrap_err();
+        assert!(errors.mentions(captured), "{errors}");
+
+        // Drop the record the alias's own check made, and compute the index
+        // outside a validation, which records nothing.
+        let from = n("openai/whisper/small-qwen");
+        stack
+            .resolved
+            .retain(|(written_in, _), _| written_in != &from);
+        assert_eq!(
+            stack.aliases_of(&n("qwen/qwen3/qwen3-0.6b")),
+            [from.clone()]
+        );
+        assert!(
+            !stack
+                .resolved
+                .keys()
+                .any(|(written_in, _)| written_in == &from)
+        );
+        // A catalog declaring a build: its validation resolves the build,
+        // which computes the index again and records the alias's reference.
+        stack
+            .push_yaml(
+                "a-build",
+                r#"
+qwen:
+  $kind: namespace
+  $merge: update
+  qwen3:
+    $kind: namespace
+    $merge: update
+    qwen3-0.6b-again:
+      $kind: build
+      $description: "Qwen3-0.6B, declared again under another name."
+      $license: Apache-2.0
+      $template_class: hybrid
+      $resources: { checkpoint: qwen3-0.6b/checkpoint, config: qwen3-0.6b/config, tokenizer: qwen3-0.6b/tokenizer }
+      parameters: 600000000
+"#,
+            )
+            .unwrap();
+        assert!(
+            stack
+                .resolved
+                .keys()
+                .any(|(written_in, _)| written_in == &from)
+        );
+        let errors = stack.push_yaml("capture", capture).unwrap_err();
+        assert!(errors.mentions(captured), "{errors}");
     }
 }

@@ -197,17 +197,10 @@ impl BunsenCatalogStack {
         &self,
         name: &CatalogName,
     ) -> Vec<CatalogName> {
-        self.of_kind(EntryKind::Alias)
-            .into_iter()
-            .filter(|alias| {
-                let CatalogEntry::Alias(a) = alias.body() else {
-                    return false;
-                };
-                self.resolve_ref(alias.name(), &a.target.path)
-                    .is_some_and(|t| t.name() == name)
-            })
-            .map(|alias| alias.name().clone())
-            .collect()
+        self.aliases_by_target()
+            .get(name)
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// Resolves `query` to one entry of `kinds`.
