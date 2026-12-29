@@ -215,11 +215,11 @@ strips.
 ## The stack
 
 `BunsenCatalogStack` imports catalogs one after another into one materialized state.
-Importing a catalog applies its occurrences, in order, to a copy of the state, then validates
-the copy as a whole, and commits it only if it is clean. The state before was valid, so any
-problem is the importing catalog's, and it is refused whole. Queries read the state. The
-imported catalogs are kept as provenance: each entry records the catalogs that declared,
-updated and replaced it.
+Importing a catalog applies its occurrences, in order, to the state, then validates the state
+as a whole, and keeps the import only if it is clean. The state before was valid, so any
+problem is the importing catalog's, and it is refused whole: the import is undone, and the
+state is as it was. Queries read the state. The imported catalogs are kept as provenance: each
+entry records the catalogs that declared, updated and replaced it.
 
 An occurrence's `$merge` says how it meets an existing entry of its name:
 

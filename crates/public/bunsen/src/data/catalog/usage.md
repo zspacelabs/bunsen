@@ -67,9 +67,9 @@ every key the catalog language defines starts with `$`, and a bare key is a name
 tag, or a preset).
 
 `BunsenCatalogStack` imports catalogs one after another. A push applies the catalog's
-entries, in order, to a copy of the state, validates the whole copy, and commits it only if
-nothing is wrong. A refused catalog leaves the stack as it was, and the error lists every
-problem found.
+entries, in order, to the state, validates the whole state, and keeps the import only if
+nothing is wrong. A refused catalog is undone, leaving the stack as it was, and the error
+lists every problem found.
 
 ```rust
 use bunsen::data::catalog::{

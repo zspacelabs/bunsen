@@ -1,13 +1,14 @@
 //! [`BunsenCatalogStack`]: catalogs imported one after another into one
 //! materialized state.
 //!
-//! Importing a catalog applies its occurrences, in order, to a copy of the
-//! state: `$merge: deny` declares a name (an existing one is a conflict),
+//! Importing a catalog applies its occurrences, in order, to the state:
+//! `$merge: deny` declares a name (an existing one is a conflict),
 //! `$merge: update` updates it as its kind defines, and `$merge: replace`
 //! substitutes the occurrence's own fields for the entry's ([`MergeMode`]).
-//! The copy is then validated as a whole, and committed only if it is
-//! clean. The state before the import was valid, so every problem found is
-//! the importing catalog's, and it is refused whole.
+//! The state is then validated as a whole, and the import kept only if it
+//! is clean. The state before the import was valid, so every problem found
+//! is the importing catalog's, and it is refused whole: the import is
+//! undone, and the state is as it was.
 //!
 //! Queries read the state. References ([`CatalogRef`]) resolve from the
 //! entry they are written in, climbing the namespace to the root; the
@@ -170,14 +171,43 @@ pub struct BunsenCatalogStack {
     /// While a catalog is validated, the references it resolves.
     recording: RefCell<Option<BTreeMap<(CatalogName, CatalogRef), CatalogName>>>,
     /// The Hub mirror set ([`hub_origins`](Self::hub_origins)) of the
-    /// state, computed on first use; [`forget_memos`](Self::forget_memos)
-    /// drops it when the state changes.
+    /// state, computed on first use; an import takes it out of the state
+    /// ([`begin_push`](Self::begin_push)), and puts it back if refused.
     hub_origins_memo: OnceCell<Vec<String>>,
     /// The aliases of each entry an alias names
     /// ([`aliases_by_target`](Self::aliases_by_target)) in the state,
-    /// computed on first use; [`forget_memos`](Self::forget_memos) drops it
-    /// when the state changes.
+    /// computed on first use; an import takes it out of the state
+    /// ([`begin_push`](Self::begin_push)), and puts it back if refused.
     aliases_memo: OnceCell<BTreeMap<CatalogName, Vec<CatalogName>>>,
+}
+
+/// What an import changes in the state, to undo it when the import is
+/// refused ([`BunsenCatalogStack::roll_back`]).
+struct PushUndo {
+    /// The number of entries before the import: the ones after it are the
+    /// import's declarations.
+    entries: usize,
+    /// The earlier entries the import updates or replaces, by index, as
+    /// they were.
+    changed: BTreeMap<usize, MaterializedEntry>,
+    /// The state's Hub mirror set memo.
+    hub_origins_memo: OnceCell<Vec<String>>,
+    /// The state's alias index memo.
+    aliases_memo: OnceCell<BTreeMap<CatalogName, Vec<CatalogName>>>,
+}
+
+impl PushUndo {
+    /// Keeps entry `i` as it is, before the import first changes it; an
+    /// entry the import declares needs nothing kept.
+    fn keep(
+        &mut self,
+        i: usize,
+        entries: &[MaterializedEntry],
+    ) {
+        if i < self.entries {
+            self.changed.entry(i).or_insert_with(|| entries[i].clone());
+        }
+    }
 }
 
 impl BunsenCatalogStack {
@@ -250,28 +280,74 @@ impl BunsenCatalogStack {
                 .map(|e| e.in_layer(&label))
                 .collect(),
         )?;
-        let mut next = self.clone();
-        next.layers.push(layer);
-        let mut errors = next.apply_top();
+        let mut undo = self.begin_push(layer);
+        let mut errors = self.apply_top(&mut undo);
         if errors.is_empty() {
-            errors = next.check_captures();
+            errors = self.check_captures();
         }
+        let mut recorded = BTreeMap::new();
         if errors.is_empty() {
-            next.forget_replaced();
             // The validation computes the memos again, so the references
             // they resolve are recorded with the rest.
-            next.forget_memos();
-            *next.recording.borrow_mut() = Some(BTreeMap::new());
-            errors = next.validate_top();
-            let recorded = next.recording.borrow_mut().take().unwrap_or_default();
-            next.resolved.extend(recorded);
+            self.forget_memos();
+            *self.recording.borrow_mut() = Some(BTreeMap::new());
+            errors = self.validate_top();
+            recorded = self.recording.borrow_mut().take().unwrap_or_default();
         }
-        catalog_errors(
+        if let Err(refusal) = catalog_errors(
             format!("the catalog `{label}` is not valid"),
             errors.into_iter().map(|e| e.in_layer(&label)).collect(),
-        )?;
-        *self = next;
+        ) {
+            self.roll_back(undo);
+            return Err(refusal);
+        }
+        // Only `check_captures` reads the record, so the replaced entries'
+        // references are dropped, and the validation's kept, once the
+        // import is.
+        self.forget_replaced();
+        self.resolved.extend(recorded);
         Ok(())
+    }
+
+    /// Starts an import: takes the state's memos out of it (its entries are
+    /// to change) and puts `layer` on top. The returned record holds what
+    /// [`roll_back`](Self::roll_back) needs to undo both, and
+    /// [`apply_top`](Self::apply_top) adds the earlier entries it changes.
+    fn begin_push(
+        &mut self,
+        layer: BunsenCatalogLayer,
+    ) -> PushUndo {
+        let undo = PushUndo {
+            entries: self.entries.len(),
+            changed: BTreeMap::new(),
+            hub_origins_memo: core::mem::take(&mut self.hub_origins_memo),
+            aliases_memo: core::mem::take(&mut self.aliases_memo),
+        };
+        self.layers.push(layer);
+        undo
+    }
+
+    /// Undoes a refused import: the stack is as it was before
+    /// [`begin_push`](Self::begin_push).
+    ///
+    /// The import added its layer, its declarations (each with its index
+    /// key) and changed the earlier entries it updates or replaces; it
+    /// dropped the memos. The reference record (`resolved`) changes only
+    /// once an import is kept, and `recording` is unset after every
+    /// validation.
+    fn roll_back(
+        &mut self,
+        undo: PushUndo,
+    ) {
+        self.layers.pop();
+        for declared in self.entries.drain(undo.entries..) {
+            self.index.remove(&declared.name);
+        }
+        for (i, entry) in undo.changed {
+            self.entries[i] = entry;
+        }
+        self.hub_origins_memo = undo.hub_origins_memo;
+        self.aliases_memo = undo.aliases_memo;
     }
 
     /// Parses `yaml` and [`push`](Self::push)es it.
@@ -396,8 +472,8 @@ impl BunsenCatalogStack {
             .collect()
     }
 
-    /// Drops what the state's memos computed: the state changes, or its
-    /// validation is to record the references they resolve.
+    /// Drops what the state's memos computed: the state's validation is to
+    /// record the references they resolve.
     fn forget_memos(&mut self) {
         self.hub_origins_memo.take();
         self.aliases_memo.take();
@@ -827,9 +903,13 @@ impl BunsenCatalogStack {
         errors
     }
 
-    /// Applies the top catalog's occurrences, in order, to the state.
-    fn apply_top(&mut self) -> Vec<BunsenError> {
-        self.forget_memos();
+    /// Applies the top catalog's occurrences, in order, to the state, and
+    /// keeps in `undo` each earlier entry as it was before it changes.
+    /// [`begin_push`](Self::begin_push) has taken the state's memos out.
+    fn apply_top(
+        &mut self,
+        undo: &mut PushUndo,
+    ) -> Vec<BunsenError> {
         let top = self.layers.len() - 1;
         let occurrences: Vec<LayerEntry> = self.layers[top].entries().to_vec();
         let mut errors = Vec::new();
@@ -900,13 +980,17 @@ impl BunsenCatalogStack {
                         )));
                         continue;
                     }
+                    undo.keep(i, &self.entries);
                     self.entries[i].entry = fields;
                     self.entries[i].history.push(change);
                 }
-                (MergeMode::Update, Some(i)) => match update(&mut self.entries[i].entry, &fields) {
-                    Ok(()) => self.entries[i].history.push(change),
-                    Err(e) => errors.push(at(e)),
-                },
+                (MergeMode::Update, Some(i)) => {
+                    undo.keep(i, &self.entries);
+                    match update(&mut self.entries[i].entry, &fields) {
+                        Ok(()) => self.entries[i].history.push(change),
+                        Err(e) => errors.push(at(e)),
+                    }
+                }
             }
         }
         errors
@@ -2067,9 +2151,9 @@ mod tests {
     /// and checks the stack was left as it was.
     fn refused(yaml: &str) -> BunsenError {
         let mut stack = fixtures::example_stack().unwrap();
-        let before = stack.layers().len();
+        let before = format!("{stack:?}");
         let errors = stack.push_yaml("bad", yaml).unwrap_err();
-        assert_eq!(stack.layers().len(), before);
+        assert_eq!(format!("{stack:?}"), before);
         assert!(
             errors
                 .problems()
@@ -2458,6 +2542,100 @@ qwen: { $kind: namespace, $description: "A conflict." }
         let after: Vec<String> = stack.declarations().map(|e| e.name().to_string()).collect();
         assert_eq!(before, after);
         assert!(stack.declaration(&n("fine")).is_none());
+    }
+
+    /// A refused import is undone wherever it is refused: before it is
+    /// applied, by a conflict as it is applied, by a capture, and by its
+    /// validation. The stack is as it was, every field (its `Debug` form),
+    /// the memos the state had computed too, and takes a later import as
+    /// the stack that never saw the refused one does.
+    #[test]
+    fn test_a_refused_import_is_undone_at_each_failure_point() {
+        let mut stack = fixtures::example_stack().unwrap();
+        stack.hub_origins();
+        stack.aliases_by_target();
+        assert!(stack.hub_origins_memo.get().is_some());
+        assert!(stack.aliases_memo.get().is_some());
+        let untouched = stack.clone();
+        let before = format!("{stack:?}");
+        // Changes fine on their own: a declaration, namespace updates with a
+        // new child, and a resource update (its new sources first). Each
+        // case adds what refuses it.
+        let changes = r#"
+fine: { $kind: namespace, $description: "Would be fine on its own." }
+openai:
+  $kind: namespace
+  $merge: update
+  whisper:
+    $kind: namespace
+    $merge: update
+    extra: { $kind: namespace, $description: "Would be fine on its own." }
+    vocabulary:
+      $kind: resource
+      $merge: update
+      $file: multilingual.tiktoken
+      $format: tiktoken
+      $sha256: "2000000000000000000000000000000000000000000000000000000000000001"
+      $sources: [{ $url: "https://mirror.example/multilingual.tiktoken" }]
+"#;
+        let cases = [
+            // Refused before it is applied: names differing in case.
+            (
+                "case",
+                format!("{changes}QWEN: {{ $kind: namespace, $description: \"Q.\" }}\n"),
+                CatalogRule::Conflict,
+            ),
+            // Refused as it is applied: a name declared again.
+            (
+                "conflict",
+                format!(
+                    "{changes}qwen: {{ $kind: namespace, $merge: replace, $facet: publisher, \
+                     $description: \"Replaced.\" }}\nfamily: {{ $kind: facet, $description: \
+                     \"Again.\" }}\n"
+                ),
+                CatalogRule::Conflict,
+            ),
+            // Refused by a capture: a tag nearer to an earlier reference.
+            (
+                "capture",
+                format!(
+                    "{changes}qwen:\n  $kind: namespace\n  $merge: update\n  qwen3:\n    \
+                     $kind: namespace\n    $merge: update\n    parameters: {{ $kind: tag, \
+                     $type: $count, $description: \"Nearer.\" }}\n"
+                ),
+                CatalogRule::Conflict,
+            ),
+            // Refused by its validation: the replacement drops the facet,
+            // and the validation resolves every build, computing the memos
+            // over the changed state.
+            (
+                "validation",
+                format!(
+                    "{changes}qwen: {{ $kind: namespace, $merge: replace, $description: \"No \
+                     facet.\" }}\n"
+                ),
+                CatalogRule::Facet,
+            ),
+        ];
+        for (label, yaml, rule) in &cases {
+            let errors = stack.push_yaml(*label, yaml).unwrap_err();
+            assert!(errors.has(*rule), "{label}: {errors}");
+            assert_eq!(format!("{stack:?}"), before, "{label}");
+        }
+        let later = r#"
+fine: { $kind: namespace, $description: "Fine." }
+openai:
+  $kind: namespace
+  $merge: update
+  whisper:
+    $kind: namespace
+    $merge: update
+    extra: { $kind: namespace, $description: "Fine." }
+"#;
+        let mut fresh = untouched;
+        stack.push_yaml("later", later).unwrap();
+        fresh.push_yaml("later", later).unwrap();
+        assert_eq!(format!("{stack:?}"), format!("{fresh:?}"));
     }
 
     /// A replacing entry takes the original's place for every reference, below
