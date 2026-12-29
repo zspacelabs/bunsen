@@ -8,7 +8,7 @@ use bunsen::{
         catalog::{
             CatalogRef,
             document::OrderedNode,
-            process_stack,
+            process_catalog,
         },
     },
     errors::{
@@ -92,7 +92,7 @@ impl SpeechProbeCommand {
                     .into_iter()
                     .filter_map(|(_, row)| row.contract.as_ref().and_then(|c| c.contract_path()))
                     .collect();
-                let stack = process_stack()?;
+                let stack = process_catalog()?;
                 let declared =
                     |c: &str| CatalogRef::parse(c).is_ok_and(|r| stack.try_contract(&r).is_ok());
                 contract_of(&contracts, probe.has("config.json"), declared)

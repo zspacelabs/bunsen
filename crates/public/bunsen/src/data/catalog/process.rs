@@ -14,16 +14,19 @@
 use alloc::{
     collections::BTreeMap,
     format,
-    rc::Rc,
     string::{
         String,
         ToString,
     },
+    sync::Arc,
     vec::Vec,
 };
-use std::path::{
-    Path,
-    PathBuf,
+use std::{
+    path::{
+        Path,
+        PathBuf,
+    },
+    sync::OnceLock,
 };
 
 use crate::{
@@ -156,13 +159,17 @@ pub fn extend_stack(
 
 /// The installed extensions, fixed at the first install or the first read,
 /// whichever comes first.
-static EXTENSIONS: std::sync::OnceLock<Vec<CatalogExtension>> = std::sync::OnceLock::new();
+static EXTENSIONS: OnceLock<Vec<CatalogExtension>> = OnceLock::new();
+
+/// The process catalog's one import ([`process_catalog`]).
+static PROCESS_STACK: OnceLock<BunsenResult<Arc<BunsenCatalogStack>>> = OnceLock::new();
 
 /// Installs `extensions` over the built-in catalog, in order, as the
 /// process catalog: what every later read sees.
 ///
 /// Each is imported here, so a bad one is refused now, naming its layer,
-/// rather than at the first load.
+/// rather than at the first load; the import is the process catalog's
+/// ([`process_catalog`]).
 ///
 /// # Errors
 /// - As [`extend_stack`], over [`builtin_stack`].
@@ -171,13 +178,17 @@ static EXTENSIONS: std::sync::OnceLock<Vec<CatalogExtension>> = std::sync::OnceL
 ///   the process catalog, or extensions were installed already: its extensions
 ///   are fixed by then.
 pub fn install_catalog_extensions(extensions: Vec<CatalogExtension>) -> BunsenResult<()> {
-    extend_stack(builtin_stack()?, &extensions)?;
+    let stack = extend_stack(builtin_stack()?, &extensions)?;
     EXTENSIONS.set(extensions).map_err(|_| {
         BunsenError::constraint(
             "the process catalog's extensions are installed before its first read, and once: \
              it was read, or extended, already",
         )
-    })
+    })?;
+    // A read since the extensions were set imported them too, the same
+    // stack: either import serves.
+    let _ = PROCESS_STACK.set(Ok(Arc::new(stack)));
+    Ok(())
 }
 
 /// The process catalog's extensions, in import order; none when none were
@@ -188,7 +199,9 @@ pub fn catalog_extensions() -> &'static [CatalogExtension] {
 
 /// The process catalog, as a stack imported anew: the built-in catalog
 /// ([`builtin_stack`]), then the installed extensions
-/// ([`install_catalog_extensions`]).
+/// ([`install_catalog_extensions`]). What reads the catalog takes the one
+/// import [`process_catalog`] shares; this is for a stack of one's own, to
+/// import more catalogs over.
 ///
 /// # Errors
 /// As [`builtin_stack`]; as [`extend_stack`], which an installed extension
@@ -197,18 +210,18 @@ pub fn process_stack() -> BunsenResult<BunsenCatalogStack> {
     extend_stack(builtin_stack()?, catalog_extensions())
 }
 
-/// The process catalog's stack ([`process_stack`]), imported once per
-/// thread: what the commands choose among. (A stack is not `Sync`, so it is
-/// not shared across threads.)
+/// The process catalog's stack ([`process_stack`]), imported once in a
+/// process and shared by every thread: what the commands choose among, and
+/// what [`ProcessCatalog`] resolves. The import is
+/// [`install_catalog_extensions`]'s, or else the first call's, which fixes
+/// the extensions.
 ///
 /// # Errors
-/// As [`process_stack`]: the error the import gave, on every call in the
-/// thread.
-pub fn process_catalog() -> BunsenResult<Rc<BunsenCatalogStack>> {
-    std::thread_local! {
-        static STACK: BunsenResult<Rc<BunsenCatalogStack>> = process_stack().map(Rc::new);
-    }
-    STACK.with(Clone::clone)
+/// As [`process_stack`]: the error the import gave, on every call.
+pub fn process_catalog() -> BunsenResult<Arc<BunsenCatalogStack>> {
+    PROCESS_STACK
+        .get_or_init(|| process_stack().map(Arc::new))
+        .clone()
 }
 
 /// The architectures of `contract` (`resnet-classifier`) in the process
@@ -295,7 +308,7 @@ pub fn build_geometry<C: serde::de::DeserializeOwned>(name: &str) -> BunsenResul
 /// The process catalog, resolved once in a process: every build with its
 /// aliases, every template class's presets, every contract's description,
 /// and every resource, of the built-in layers and the installed extensions
-/// ([`process_stack`]). A stack is not shared between threads; this is.
+/// ([`process_catalog`], whose stack it keeps).
 ///
 /// ```rust
 /// # #[cfg(feature = "kits")] {
@@ -310,6 +323,8 @@ pub fn build_geometry<C: serde::de::DeserializeOwned>(name: &str) -> BunsenResul
 /// ```
 #[derive(Debug)]
 pub struct ProcessCatalog {
+    /// The stack it resolves.
+    stack: Arc<BunsenCatalogStack>,
     builds: Vec<ResolvedBuild>,
     /// The Hub mirror set, in the catalog's order.
     hub_origins: Vec<String>,
@@ -342,23 +357,23 @@ pub struct CatalogArchitecture {
 }
 
 impl ProcessCatalog {
-    /// The process catalog, imported ([`process_stack`]) and resolved the
-    /// first time it is asked for; that read fixes its extensions
-    /// ([`install_catalog_extensions`]).
+    /// The process catalog, resolved from its one import
+    /// ([`process_catalog`]) the first time it is asked for; that read fixes
+    /// its extensions ([`install_catalog_extensions`]).
     ///
     /// # Errors
-    /// As [`process_stack`] and [`BunsenCatalogStack::resolve_build`], under
-    /// the frame "the process catalog", on every call.
+    /// As [`process_catalog`] and [`BunsenCatalogStack::resolve_build`],
+    /// under the frame "the process catalog", on every call.
     pub fn get() -> BunsenResult<&'static ProcessCatalog> {
-        static PROCESS: std::sync::OnceLock<BunsenResult<ProcessCatalog>> =
-            std::sync::OnceLock::new();
+        static PROCESS: OnceLock<BunsenResult<ProcessCatalog>> = OnceLock::new();
         PROCESS
-            .get_or_init(|| process_stack().and_then(|stack| Self::resolve(&stack)))
+            .get_or_init(|| process_catalog().and_then(Self::resolve))
             .as_ref()
             .map_err(|e| e.clone().context("the process catalog"))
     }
 
-    fn resolve(stack: &BunsenCatalogStack) -> BunsenResult<Self> {
+    /// `stack`, resolved.
+    fn resolve(stack: Arc<BunsenCatalogStack>) -> BunsenResult<Self> {
         let mut builds = Vec::new();
         let mut names = Vec::new();
         for build in stack.of_kind(EntryKind::Build) {
@@ -405,8 +420,9 @@ impl ProcessCatalog {
             }
         }
         Ok(Self {
-            builds,
             hub_origins: stack.hub_origins(),
+            stack,
+            builds,
             names,
             classes,
             contracts,
@@ -430,13 +446,10 @@ impl ProcessCatalog {
             .map_or(&[], Vec::as_slice)
     }
 
-    /// The process catalog as a stack, imported anew: a stack is not shared
-    /// between threads.
-    ///
-    /// # Errors
-    /// As [`process_stack`].
-    pub fn stack(&self) -> BunsenResult<BunsenCatalogStack> {
-        process_stack()
+    /// The stack it resolves: the process catalog's one import
+    /// ([`process_catalog`]).
+    pub fn stack(&self) -> &Arc<BunsenCatalogStack> {
+        &self.stack
     }
 
     /// Every build, resolved, in the catalog's order.
@@ -576,7 +589,7 @@ qwen:
         .unwrap();
         let labels: Vec<&str> = stack.layers()[layers..].iter().map(|l| l.label()).collect();
         assert_eq!(labels, ["local", "more"]);
-        let resolved = ProcessCatalog::resolve(&stack).unwrap();
+        let resolved = ProcessCatalog::resolve(Arc::new(stack)).unwrap();
         let provider = resolved.provider("qwen3-lm").unwrap();
         assert_eq!(
             provider
@@ -634,6 +647,19 @@ qwen:
             .frame_contains("the catalog layer `missing`")
             .has_cause::<std::io::Error>()
             .assert_err(&CatalogExtension::from_path(dir.path().join("missing.yml")));
+    }
+
+    /// The process catalog is imported once in a process: every thread's
+    /// [`process_catalog`] is the one stack, and [`ProcessCatalog`] resolves
+    /// that stack.
+    #[test]
+    fn test_the_process_catalog_is_imported_once() {
+        let stack = process_catalog().unwrap();
+        let other = std::thread::spawn(|| process_catalog().unwrap())
+            .join()
+            .unwrap();
+        assert!(Arc::ptr_eq(&stack, &other));
+        assert!(Arc::ptr_eq(&stack, ProcessCatalog::get().unwrap().stack()));
     }
 
     /// Once the process catalog is read, its extensions are fixed: an

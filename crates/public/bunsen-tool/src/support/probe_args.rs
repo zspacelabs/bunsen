@@ -6,7 +6,7 @@ use bunsen::{
     data::catalog::{
         BunsenCatalog,
         document::OrderedNode,
-        process_stack,
+        process_catalog,
     },
     errors::{
         BunsenBlame,
@@ -171,7 +171,7 @@ impl ProbeArgs {
             BunsenError::constraint(format!("`{}`: a repo is `hf:org/repo`", self.repo))
                 .with_blame(BunsenBlame::User)
         })?;
-        let stack = process_stack()?;
+        let stack = process_catalog()?;
         let probe = HubProbe::open(&HttpRemote, &stack, repo, &self.revision)?;
         log::info!("{repo} at {}", probe.repo().revision);
         let target = target_for(&probe)?;

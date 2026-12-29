@@ -41,7 +41,7 @@ use bunsen::{
             ResolvedBuild,
             document::CatalogEntry,
             presets::ResolvedPresetSet,
-            process_stack,
+            process_catalog,
         },
     },
     errors::{
@@ -161,7 +161,7 @@ impl SummaryCommand {
         if let Some(only) = self.kind {
             kinds.retain(|k| k.kind == only);
         }
-        let text = summary(&kinds, &process_stack()?, self.width);
+        let text = summary(&kinds, &*process_catalog()?, self.width);
         use std::io::Write;
         std::io::stdout()
             .write_all(text.as_bytes())
@@ -552,7 +552,7 @@ mod tests {
     #[test]
     fn test_summary() {
         let kinds = kinds().unwrap();
-        let text = summary(&kinds, &process_stack().unwrap(), 75);
+        let text = summary(&kinds, &*process_catalog().unwrap(), 75);
         for kind in &kinds {
             let head = format!("# bunsen-tool {} ...\n# {}\n", kind.command, kind.title);
             let start = text.find(&head).unwrap_or_else(|| panic!("{head}: {text}"));
