@@ -16,16 +16,19 @@ use crate::{
 
 /// The fit of the device `backend` selects, loading under `policy`, for a
 /// command that chooses before it loads anything (`--model list`, `fetch`):
-/// the device is opened only to read its memory
-/// ([`ModelFit::for_device`]).
+/// the device is built only to read its memory, and its runtime is not
+/// started where its backend cannot report it ([`ModelFit::for_device`]).
+/// Reading memory queues no work, so no
+/// [`DeviceSession`](bunsen::burner::device::DeviceSession) waits on the
+/// device: waiting would start the runtime the read skipped.
 ///
 /// # Errors
-/// As [`BackendArgs::open`].
+/// As [`BackendArgs::try_init`].
 pub fn open_model_fit(
     backend: &BackendArgs,
     policy: LoadPolicy,
 ) -> BunsenResult<Option<ModelFit>> {
-    let device = backend.open()?;
+    let device = backend.try_init()?;
     Ok(ModelFit::for_device(&device, policy))
 }
 
