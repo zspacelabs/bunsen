@@ -151,7 +151,8 @@ pub struct SpeechSpeakRunCommand {
     /// `release` is the model's release's chain: Caramel's high-passes at
     /// 72 Hz, adds +1 dB of presence at 2.7 kHz, round-trips the take
     /// through Opus (by an `ffmpeg` with libopus on the PATH, in a build with
-    /// the `video` feature; else skipped, with a note) and normalizes to
+    /// the `video` feature; else skipped, with a note, logged at `-v` when
+    /// `--master` is left out and a warning when it is named) and normalizes to
     /// -16 LUFS under a peak limiter; ZONOS3's and Qwen3-TTS's releases
     /// master nothing. A stream is not mastered: with `--stream` the
     /// release's chain is skipped, with a note, and `--master release` is
@@ -240,7 +241,9 @@ impl SpeechSpeakRunCommand {
         }
         let text = self.read_text()?;
         let TtsLoaded {
-            synthesizer, model, ..
+            synthesizer,
+            model,
+            family,
         } = self
             .model
             .load(|family| self.driver_config(family), &self.family_args)?;
@@ -304,8 +307,20 @@ impl SpeechSpeakRunCommand {
             synthesizer.synthesize(&request)?
         };
         let spoken = started.elapsed().as_secs_f64();
+        // The release's own master, applied because `--master` was left out:
+        // its notes (a step a build cannot run, a stream left unmastered) are
+        // info; asked for by name, or any other stage's, they are warnings.
+        let default_master = self
+            .master
+            .is_none()
+            .then(|| family.release_master().map(|master| master.name))
+            .flatten();
         for note in &speech.notes {
-            log::warn!("{}: {}", note.stage, note.note);
+            if default_master.as_deref() == Some(note.stage.as_str()) {
+                log::info!("{}: {}", note.stage, note.note);
+            } else {
+                log::warn!("{}: {}", note.stage, note.note);
+            }
         }
         if speech.takes.iter().any(|take| take.stop == TtsStop::Budget) {
             log::warn!("a take ran out of frames before it ended: raise --max-seconds");
