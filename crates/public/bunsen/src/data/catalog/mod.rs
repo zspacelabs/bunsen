@@ -24,8 +24,9 @@
 //! - [`builtin`]: the built-in catalog, `bunsen-catalog`'s layers, imported
 //!   ([`builtin_stack`]).
 //! - [`process`]: the process catalog, the built-in one with the extensions a
-//!   program installs over it ([`ProcessCatalog`], [`process_stack`]): what
-//!   every kit's provider and every menu reads.
+//!   program installs over it, imported once in a process ([`process_catalog`])
+//!   and resolved ([`ProcessCatalog`]): what every kit's provider and every
+//!   menu reads.
 //! - `testing::fixtures` (the `testing` feature): example catalogs, for tests,
 //!   examples and these docs.
 //! - [`release_time`], [`tags`], [`name`]: the value types and rules the rest

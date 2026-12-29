@@ -26,13 +26,16 @@ use alloc::collections::{
     BTreeMap,
     BTreeSet,
 };
-use core::cell::{
-    OnceCell,
-    RefCell,
-};
-use std::path::{
-    Path,
-    PathBuf,
+use std::{
+    path::{
+        Path,
+        PathBuf,
+    },
+    sync::{
+        Mutex,
+        OnceLock,
+        PoisonError,
+    },
 };
 
 use crate::{
@@ -160,6 +163,11 @@ pub struct TemplateLink<'a> {
 pub const RESERVED_ROOTS: [&str; 1] = ["given"];
 
 /// Catalogs imported in order, and the state they materialize.
+///
+/// A stack is `Send` and `Sync`: one imported stack serves every thread's
+/// queries (the process catalog's, [`process_catalog`]).
+///
+/// [`process_catalog`]: crate::data::catalog::process_catalog
 #[derive(Clone, Debug, Default)]
 pub struct BunsenCatalogStack {
     layers: Vec<BunsenCatalogLayer>,
@@ -169,16 +177,74 @@ pub struct BunsenCatalogStack {
     /// entry it is written in, and the entry it resolved to.
     resolved: BTreeMap<(CatalogName, CatalogRef), CatalogName>,
     /// While a catalog is validated, the references it resolves.
-    recording: RefCell<Option<BTreeMap<(CatalogName, CatalogRef), CatalogName>>>,
+    recording: ResolveRecording,
     /// The Hub mirror set ([`hub_origins`](Self::hub_origins)) of the
     /// state, computed on first use; an import takes it out of the state
     /// ([`begin_push`](Self::begin_push)), and puts it back if refused.
-    hub_origins_memo: OnceCell<Vec<String>>,
+    hub_origins_memo: OnceLock<Vec<String>>,
     /// The aliases of each entry an alias names
     /// ([`aliases_by_target`](Self::aliases_by_target)) in the state,
     /// computed on first use; an import takes it out of the state
     /// ([`begin_push`](Self::begin_push)), and puts it back if refused.
-    aliases_memo: OnceCell<BTreeMap<CatalogName, Vec<CatalogName>>>,
+    aliases_memo: OnceLock<BTreeMap<CatalogName, Vec<CatalogName>>>,
+}
+
+/// The references a catalog's validation resolves
+/// ([`BunsenCatalogStack::resolve_ref`]), by the entry each is written in,
+/// and the entry it resolved to; off outside a validation.
+///
+/// Only [`push`](BunsenCatalogStack::push), which holds the stack mutably,
+/// turns it on, so a query of a stack shared between threads finds it off
+/// and takes no lock.
+#[derive(Debug, Default)]
+struct ResolveRecording(Option<Mutex<BTreeMap<(CatalogName, CatalogRef), CatalogName>>>);
+
+impl ResolveRecording {
+    /// Starts recording, empty.
+    fn start(&mut self) {
+        self.0 = Some(Mutex::new(BTreeMap::new()));
+    }
+
+    /// Stops recording, and gives what it recorded; none when it was off.
+    fn finish(&mut self) -> BTreeMap<(CatalogName, CatalogRef), CatalogName> {
+        self.0
+            .take()
+            .map(|recorded| {
+                recorded
+                    .into_inner()
+                    .unwrap_or_else(PoisonError::into_inner)
+            })
+            .unwrap_or_default()
+    }
+
+    /// Records that `reference`, written in `from`, resolved to `found`,
+    /// when on.
+    fn record(
+        &self,
+        from: &CatalogName,
+        reference: &CatalogRef,
+        found: &CatalogName,
+    ) {
+        if let Some(recorded) = &self.0 {
+            recorded
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert((from.clone(), reference.clone()), found.clone());
+        }
+    }
+}
+
+impl Clone for ResolveRecording {
+    fn clone(&self) -> Self {
+        Self(self.0.as_ref().map(|recorded| {
+            Mutex::new(
+                recorded
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone(),
+            )
+        }))
+    }
 }
 
 /// What an import changes in the state, to undo it when the import is
@@ -191,9 +257,9 @@ struct PushUndo {
     /// they were.
     changed: BTreeMap<usize, MaterializedEntry>,
     /// The state's Hub mirror set memo.
-    hub_origins_memo: OnceCell<Vec<String>>,
+    hub_origins_memo: OnceLock<Vec<String>>,
     /// The state's alias index memo.
-    aliases_memo: OnceCell<BTreeMap<CatalogName, Vec<CatalogName>>>,
+    aliases_memo: OnceLock<BTreeMap<CatalogName, Vec<CatalogName>>>,
 }
 
 impl PushUndo {
@@ -290,9 +356,9 @@ impl BunsenCatalogStack {
             // The validation computes the memos again, so the references
             // they resolve are recorded with the rest.
             self.forget_memos();
-            *self.recording.borrow_mut() = Some(BTreeMap::new());
+            self.recording.start();
             errors = self.validate_top();
-            recorded = self.recording.borrow_mut().take().unwrap_or_default();
+            recorded = self.recording.finish();
         }
         if let Err(refusal) = catalog_errors(
             format!("the catalog `{label}` is not valid"),
@@ -445,8 +511,8 @@ impl BunsenCatalogStack {
             .candidates(Some(from))
             .into_iter()
             .find_map(|candidate| self.declaration(&candidate));
-        if let (Some(found), Some(recording)) = (found, self.recording.borrow_mut().as_mut()) {
-            recording.insert((from.clone(), reference.clone()), found.name().clone());
+        if let Some(found) = found {
+            self.recording.record(from, reference, found.name());
         }
         found
     }
