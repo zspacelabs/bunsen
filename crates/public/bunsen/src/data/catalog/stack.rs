@@ -187,6 +187,11 @@ pub struct BunsenCatalogStack {
     /// computed on first use; an import takes it out of the state
     /// ([`begin_push`](Self::begin_push)), and puts it back if refused.
     aliases_memo: OnceLock<BTreeMap<CatalogName, Vec<CatalogName>>>,
+    /// The entries in each scope ([`children`](Self::children)) of the
+    /// state, by index, computed on first use; an import takes it out of
+    /// the state ([`begin_push`](Self::begin_push)), and puts it back if
+    /// refused.
+    children_memo: OnceLock<BTreeMap<CatalogName, Vec<usize>>>,
 }
 
 /// The references a catalog's validation resolves
@@ -260,6 +265,8 @@ struct PushUndo {
     hub_origins_memo: OnceLock<Vec<String>>,
     /// The state's alias index memo.
     aliases_memo: OnceLock<BTreeMap<CatalogName, Vec<CatalogName>>>,
+    /// The state's scope index memo.
+    children_memo: OnceLock<BTreeMap<CatalogName, Vec<usize>>>,
 }
 
 impl PushUndo {
@@ -388,6 +395,7 @@ impl BunsenCatalogStack {
             changed: BTreeMap::new(),
             hub_origins_memo: core::mem::take(&mut self.hub_origins_memo),
             aliases_memo: core::mem::take(&mut self.aliases_memo),
+            children_memo: core::mem::take(&mut self.children_memo),
         };
         self.layers.push(layer);
         undo
@@ -414,6 +422,7 @@ impl BunsenCatalogStack {
         }
         self.hub_origins_memo = undo.hub_origins_memo;
         self.aliases_memo = undo.aliases_memo;
+        self.children_memo = undo.children_memo;
     }
 
     /// Parses `yaml` and [`push`](Self::push)es it.
@@ -540,6 +549,9 @@ impl BunsenCatalogStack {
 
     /// Drops what the state's memos computed: the state's validation is to
     /// record the references they resolve.
+    ///
+    /// The scope index ([`children`](Self::children)) resolves no reference,
+    /// and is kept.
     fn forget_memos(&mut self) {
         self.hub_origins_memo.take();
         self.aliases_memo.take();
@@ -647,14 +659,41 @@ impl BunsenCatalogStack {
         self.declarations().filter(|e| e.kind() == kind).collect()
     }
 
-    /// The direct children of `name`: the entries in its scope.
+    /// The direct children of `name`: the entries in its scope, in
+    /// declaration order.
     pub fn children(
         &self,
         name: &CatalogName,
     ) -> Vec<EntryRef<'_>> {
-        self.declarations()
-            .filter(|e| e.name().scope().as_ref() == Some(name))
-            .collect()
+        self.children_by_scope()
+            .get(name)
+            .map(|kids| {
+                kids.iter()
+                    .map(|&i| EntryRef {
+                        entry: &self.entries[i],
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The entries in each scope, by index into the state's entries, in
+    /// declaration order; computed once per state. A root entry is in no
+    /// scope.
+    ///
+    /// It is computed from the entries' names alone, which only an import
+    /// adds to (and a refused import's undo takes away), so the push that
+    /// changes the state takes the memo out first.
+    fn children_by_scope(&self) -> &BTreeMap<CatalogName, Vec<usize>> {
+        self.children_memo.get_or_init(|| {
+            let mut index: BTreeMap<CatalogName, Vec<usize>> = BTreeMap::new();
+            for (i, entry) in self.entries.iter().enumerate() {
+                if let Some(scope) = entry.name.scope() {
+                    index.entry(scope).or_default().push(i);
+                }
+            }
+            index
+        })
     }
 
     /// The facet a group declares itself in, resolved from the group.
@@ -2348,6 +2387,106 @@ acme:
         assert_eq!(names(stack.children(&qwen)), ["qwen/qwen3"]);
     }
 
+    /// The direct children of `name`, by a scan of every declaration: what
+    /// the scope index answers.
+    fn scanned_children<'a>(
+        stack: &'a BunsenCatalogStack,
+        name: &CatalogName,
+    ) -> Vec<EntryRef<'a>> {
+        stack
+            .declarations()
+            .filter(|e| e.name().scope().as_ref() == Some(name))
+            .collect()
+    }
+
+    /// Checks `children` answers as a scan does for every declaration, root
+    /// and nested, the `$contracts` section and a name nothing declares.
+    fn assert_children_as_scanned(stack: &BunsenCatalogStack) {
+        let asked = stack
+            .declarations()
+            .map(|e| e.name().clone())
+            .chain([CatalogName::contracts_root(), n("nothing/declared")]);
+        for name in asked {
+            assert_eq!(
+                names(stack.children(&name)),
+                names(scanned_children(stack, &name)),
+                "{name}"
+            );
+        }
+    }
+
+    /// `children` answers from the scope index as a scan does, in
+    /// declaration order; a push takes the index out, so a later catalog's
+    /// children are found after the earlier ones, and a refused import
+    /// leaves it as it was.
+    #[test]
+    fn test_children_answer_as_a_scan_does() {
+        let mut stack = fixtures::supplemented_example_stack().unwrap();
+        assert!(stack.children_memo.get().is_none());
+        assert_children_as_scanned(&stack);
+        assert!(!stack.children(&CatalogName::contracts_root()).is_empty());
+        let whisper = n("openai/whisper");
+        let before = names(stack.children(&whisper));
+        stack
+            .push_yaml(
+                "more",
+                r#"
+fine:
+  $kind: namespace
+  $description: "Fine."
+  inner: { $kind: namespace, $description: "Inner." }
+openai:
+  $kind: namespace
+  $merge: update
+  whisper:
+    $kind: namespace
+    $merge: update
+    extra: { $kind: namespace, $description: "Extra." }
+"#,
+            )
+            .unwrap();
+        assert!(stack.children_memo.get().is_none());
+        assert_children_as_scanned(&stack);
+        let mut expected = before;
+        expected.push("openai/whisper/extra".to_string());
+        assert_eq!(names(stack.children(&whisper)), expected);
+        assert_eq!(names(stack.children(&n("fine"))), ["fine/inner"]);
+        let index = stack.children_memo.get().cloned().unwrap();
+        // Refused as it is applied (a conflict), and by its validation
+        // (the replacement drops the facet), each adding a child first.
+        let refusals = [
+            (
+                "conflict",
+                r#"
+fine:
+  $kind: namespace
+  $merge: update
+  more: { $kind: namespace, $description: "More." }
+qwen: { $kind: namespace, $description: "Again." }
+"#,
+                CatalogRule::Conflict,
+            ),
+            (
+                "validation",
+                r#"
+fine:
+  $kind: namespace
+  $merge: update
+  more: { $kind: namespace, $description: "More." }
+qwen: { $kind: namespace, $merge: replace, $description: "No facet." }
+"#,
+                CatalogRule::Facet,
+            ),
+        ];
+        for (label, yaml, rule) in refusals {
+            let errors = stack.push_yaml(label, yaml).unwrap_err();
+            assert!(errors.has(rule), "{label}: {errors}");
+            assert_eq!(stack.children_memo.get(), Some(&index), "{label}");
+            assert_children_as_scanned(&stack);
+            assert_eq!(names(stack.children(&n("fine"))), ["fine/inner"]);
+        }
+    }
+
     /// A contract's builds come through their template classes, a group's
     /// members through placement and joins, and a release group placed in a
     /// family puts its members there too.
@@ -2620,8 +2759,10 @@ qwen: { $kind: namespace, $description: "A conflict." }
         let mut stack = fixtures::example_stack().unwrap();
         stack.hub_origins();
         stack.aliases_by_target();
+        stack.children(&n("openai/whisper"));
         assert!(stack.hub_origins_memo.get().is_some());
         assert!(stack.aliases_memo.get().is_some());
+        assert!(stack.children_memo.get().is_some());
         let untouched = stack.clone();
         let before = format!("{stack:?}");
         // Changes fine on their own: a declaration, namespace updates with a
