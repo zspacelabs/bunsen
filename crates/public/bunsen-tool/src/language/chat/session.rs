@@ -485,7 +485,7 @@ mod tests {
             },
         };
         let mut bundle = construct
-            .with_max_positions(Some(256))
+            .with_max_positions(Some(1024))
             .with_policy(policy, Default::default());
         for (key, name, body) in files {
             let path = dir.join(name);
@@ -546,7 +546,7 @@ mod tests {
         let chat = toy_chat(&dir);
         let config = ChatSessionConfig::new().with_max_new_tokens(6);
         let mut session = chat.session(config, &cpu_device());
-        assert_eq!(session.context(), 256);
+        assert_eq!(session.context(), 1024);
 
         let mut streamed = String::new();
         let first = session
@@ -588,7 +588,7 @@ mod tests {
         );
         let config = ChatSessionConfig::new().with_max_new_tokens(6);
         let mut session = chat.session(config, &cpu_device());
-        assert_eq!(session.context(), 256);
+        assert_eq!(session.context(), 1024);
 
         let first = session.send("hello", &mut |_| {}).unwrap();
         assert_eq!(first.prefilled_tokens, first.prompt_tokens, "a cold cache");
