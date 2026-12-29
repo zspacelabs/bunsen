@@ -3426,9 +3426,10 @@ the sampling flags are refused, and its take has flags of its own: `--flow-steps
 `--guidance-schedule PRESET` (`cosine125_180`, the release's; `cosine130_185`, `linear120_185`, `flat125`). Each take
 is the best of `--best-of N` candidates (1 to 4; the release's 4), run as one batch from consecutive seeds and scored
 as the release scores them (harmonic clarity, vocal fry, murmur in the pauses, speaker match, pace, a clean stop);
-`--best-of 1` is the first candidate alone, about a quarter of the work. A family's own flags are refused for another
-family, never ignored. `--seed` repeats a take, though not the release's take for that seed: its noise is drawn by
-bunsen, not by MLX.
+`--best-of 1` is the first candidate alone (the batch shares its work: four candidates took about 1.14 times one's
+synthesis on wgpu). For speed, `--best-of 1 --flow-steps 10` (the release's faster setting) solves each patch in 9
+flow steps rather than 15. A family's own flags are refused for another family, never ignored. `--seed` repeats a
+take, though not the release's take for that seed: its noise is drawn by bunsen, not by MLX.
 
 The `caramel` family also has two community fine-tunes of Caramel-2, each its own weights and voices in Caramel-2's
 layout: `caramel-2-hindi-marathi` (`pratos/caramel/caramel-2-hindi-marathi`) speaks Hindi, Marathi and English in

@@ -1,5 +1,36 @@
 # Each named tolerance's worst observed measurement, by scope, name, and backend and
 # dtype: written by `cargo validate run` (tools/validate/src/ledger.rs). Do not edit.
+"asr::parakeet::parakeet":
+  onnx encoder:
+    WgpuVulkan f32:
+      used: 0.00009907
+      relative: 0.01
+      absolute: 0.002
+      max_abs: 2.016e-7
+      row: nvidia/parakeet-tdt-0.6b-v3
+      test: >-
+        parakeet::parakeet::reference_tests::parakeet_tdt_0_6b_v3::encoder_matches_onnxruntime
+      date: "2026-12-29"
+  onnx joint logits:
+    WgpuVulkan f32:
+      used: 0.005334
+      relative: 0.001
+      absolute: 0.001
+      max_abs: 0.0005493
+      row: nvidia/parakeet-tdt-0.6b-v3
+      test: >-
+        parakeet::parakeet::reference_tests::parakeet_tdt_0_6b_v3::decoder_joint_matches_onnxruntime
+      date: "2026-12-29"
+  onnx states:
+    WgpuVulkan f32:
+      used: 0.02435
+      relative: 0.001
+      absolute: 0.0001
+      max_abs: 2.861e-6
+      row: nvidia/parakeet-tdt-0.6b-v3
+      test: >-
+        parakeet::parakeet::reference_tests::parakeet_tdt_0_6b_v3::decoder_joint_matches_onnxruntime
+      date: "2026-12-29"
 "asr::qwen3_asr::qwen3_asr":
   embedding rows:
     WgpuVulkan f32:
@@ -153,31 +184,31 @@
 "classification::conv_net::regnet":
   timm conv net:
     WgpuVulkan f32:
-      used: 0.01093
+      used: 0.03441
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 7.629e-6
-      row: timm/regnety_032.ra_in1k
-      test: conv_net::regnet::regnety_032_ra_in1k
-      date: "2026-12-17"
+      max_abs: 0.00001907
+      row: timm/regnety_160.swag_ft_in1k
+      test: conv_net::regnet::regnety_160_swag_ft_in1k
+      date: "2026-12-29"
   timm preprocess mean:
     WgpuVulkan f32:
-      used: 0.327
+      used: 0.368
       bound: 0.01
-      measured: 0.00327
-      row: timm/regnety_032.ra_in1k
-      test: conv_net::regnet::regnety_032_ra_in1k
-      date: "2026-12-17"
+      measured: 0.00368
+      row: timm/regnety_160.swag_ft_in1k
+      test: conv_net::regnet::regnety_160_swag_ft_in1k
+      date: "2026-12-29"
 "classification::conv_net::res2net":
   timm conv net:
     WgpuVulkan f32:
-      used: 0.01908
+      used: 0.02288
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 0.00001335
-      row: timm/res2net50_26w_4s.in1k
-      test: conv_net::res2net::res2net50_26w_4s_in1k
-      date: "2026-12-17"
+      max_abs: 0.00001764
+      row: timm/res2next50.in1k
+      test: conv_net::res2net::res2next50_in1k
+      date: "2026-12-29"
   timm preprocess mean:
     WgpuVulkan f32:
       used: 0.3121
@@ -189,21 +220,21 @@
 "classification::conv_net::resnest":
   timm conv net:
     WgpuVulkan f32:
-      used: 0.01652
+      used: 0.01957
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 6.676e-6
-      row: timm/resnest50d.in1k
-      test: conv_net::resnest::resnest50d_in1k
-      date: "2026-12-17"
+      max_abs: 9.537e-6
+      row: timm/resnest14d.gluon_in1k
+      test: conv_net::resnest::resnest14d_gluon_in1k
+      date: "2026-12-29"
   timm preprocess mean:
     WgpuVulkan f32:
-      used: 0.3121
+      used: 0.34
       bound: 0.01
-      measured: 0.003121
-      row: timm/resnest50d.in1k
-      test: conv_net::resnest::resnest50d_in1k
-      date: "2026-12-17"
+      measured: 0.0034
+      row: timm/resnest50d_1s4x24d.in1k
+      test: conv_net::resnest::resnest50d_1s4x24d_in1k
+      date: "2026-12-29"
 "classification::conv_net::resnet":
   timm conv net:
     WgpuVulkan f32:
@@ -269,13 +300,13 @@
       test: conv_net::yolo_cls::yolo26x_cls
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.05634
+      used: 0.06045
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 0.00002861
-      row: ultralytics/yolov8n-cls
-      test: conv_net::yolo_cls::yolov8n_cls
-      date: "2026-12-17"
+      max_abs: 0.0000248
+      row: ultralytics/yolov8m-cls
+      test: conv_net::yolo_cls::yolov8m_cls
+      date: "2026-12-29"
   timm f16 logits:
     Cuda f16:
       used: 0.5241
@@ -290,36 +321,37 @@
       used: 0.06575
       bound: 0.01
       measured: 0.0006575
-      row: ultralytics/yolo11m-cls
-      test: conv_net::yolo_cls::yolo11m_cls
-      date: "2026-12-17"
+      row: ultralytics/yolo11l-cls
+      test: conv_net::yolo_cls::yolo11l_cls
+      date: "2026-12-29"
 "classification::staged_vision_encoder::swin_v1":
   timm preprocess mean:
     WgpuVulkan f32:
-      used: 0.3345
+      used: 0.368
       bound: 0.01
-      measured: 0.003345
-      row: timm/swin_tiny_patch4_window7_224.ms_in1k
-      test: staged_vision_encoder::swin_v1::swin_tiny_patch4_window7_224_ms_in1k
-      date: "2026-12-17"
+      measured: 0.00368
+      row: timm/swin_base_patch4_window12_384.ms_in22k_ft_in1k
+      test: staged_vision_encoder::swin_v1::swin_base_patch4_window12_384_ms_in22k_ft_in1k
+      date: "2026-12-29"
   timm staged vision encoder:
     WgpuVulkan f32:
-      used: 0.02541
+      used: 0.06349
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 9.537e-6
-      row: timm/swin_tiny_patch4_window7_224.ms_in1k
-      test: staged_vision_encoder::swin_v1::swin_tiny_patch4_window7_224_ms_in1k
-      date: "2026-12-17"
+      max_abs: 0.00001705
+      row: timm/swin_base_patch4_window12_384.ms_in22k_ft_in1k
+      test: staged_vision_encoder::swin_v1::swin_base_patch4_window12_384_ms_in22k_ft_in1k
+      date: "2026-12-29"
 "classification::staged_vision_encoder::swin_v2":
   timm preprocess mean:
     WgpuVulkan f32:
       used: 0.3519
       bound: 0.01
       measured: 0.003519
-      row: timm/swinv2_tiny_window8_256.ms_in1k
-      test: staged_vision_encoder::swin_v2::swinv2_tiny_window8_256_ms_in1k
-      date: "2026-12-17"
+      row: timm/swinv2_base_window12to16_192to256.ms_in22k_ft_in1k
+      test: >-
+        staged_vision_encoder::swin_v2::swinv2_base_window12to16_192to256_ms_in22k_ft_in1k
+      date: "2026-12-29"
   timm staged vision encoder:
     Cuda f32:
       used: 0.5567
@@ -341,57 +373,57 @@
 "classification::vision_encoder::beit":
   timm preprocess mean:
     WgpuVulkan f32:
-      used: 0.1512
+      used: 0.3345
       bound: 0.01
-      measured: 0.001512
-      row: timm/beit_base_patch16_224.in22k_ft_in22k_in1k
-      test: vision_encoder::beit::beit_base_patch16_224_in22k_ft_in22k_in1k
-      date: "2026-12-17"
+      measured: 0.003345
+      row: timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k
+      test: vision_encoder::beit::beitv2_base_patch16_224_in1k_ft_in22k_in1k
+      date: "2026-12-29"
   timm vision encoder:
     WgpuVulkan f32:
-      used: 0.0844
+      used: 0.1007
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 0.00002408
-      row: timm/beit_base_patch16_224.in22k_ft_in22k_in1k
-      test: vision_encoder::beit::beit_base_patch16_224_in22k_ft_in22k_in1k
-      date: "2026-12-17"
+      max_abs: 0.00002298
+      row: timm/beit_base_patch16_384.in22k_ft_in22k_in1k
+      test: vision_encoder::beit::beit_base_patch16_384_in22k_ft_in22k_in1k
+      date: "2026-12-29"
 "classification::vision_encoder::cait":
   timm preprocess mean:
     WgpuVulkan f32:
-      used: 0.318
+      used: 0.368
       bound: 0.01
-      measured: 0.00318
-      row: timm/cait_xxs24_224.fb_dist_in1k
-      test: vision_encoder::cait::cait_xxs24_224_fb_dist_in1k
-      date: "2026-12-17"
+      measured: 0.00368
+      row: timm/cait_xs24_384.fb_dist_in1k
+      test: vision_encoder::cait::cait_xs24_384_fb_dist_in1k
+      date: "2026-12-29"
   timm vision encoder:
     WgpuVulkan f32:
-      used: 0.102
+      used: 0.1331
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 0.00003469
-      row: timm/cait_xxs24_224.fb_dist_in1k
-      test: vision_encoder::cait::cait_xxs24_224_fb_dist_in1k
-      date: "2026-12-17"
+      max_abs: 0.00004613
+      row: timm/cait_s24_224.fb_dist_in1k
+      test: vision_encoder::cait::cait_s24_224_fb_dist_in1k
+      date: "2026-12-29"
 "classification::vision_encoder::deit":
   timm preprocess mean:
     WgpuVulkan f32:
       used: 0.3345
       bound: 0.01
       measured: 0.003345
-      row: timm/deit_base_distilled_patch16_224.fb_in1k
-      test: vision_encoder::deit::deit_base_distilled_patch16_224_fb_in1k
-      date: "2026-12-17"
+      row: timm/deit3_small_patch16_224.fb_in1k
+      test: vision_encoder::deit::deit3_small_patch16_224_fb_in1k
+      date: "2026-12-29"
   timm vision encoder:
     WgpuVulkan f32:
-      used: 0.1032
+      used: 0.3093
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 0.00002527
-      row: timm/deit_base_distilled_patch16_224.fb_in1k
-      test: vision_encoder::deit::deit_base_distilled_patch16_224_fb_in1k
-      date: "2026-12-17"
+      max_abs: 0.00009298
+      row: timm/deit3_small_patch16_224.fb_in1k
+      test: vision_encoder::deit::deit3_small_patch16_224_fb_in1k
+      date: "2026-12-29"
 "classification::vision_encoder::vit":
   timm preprocess mean:
     Cuda f32:
@@ -428,21 +460,21 @@
 "classification::vision_encoder::xcit":
   timm preprocess mean:
     WgpuVulkan f32:
-      used: 0.318
+      used: 0.368
       bound: 0.01
-      measured: 0.00318
-      row: timm/xcit_nano_12_p16_224.fb_in1k
-      test: vision_encoder::xcit::xcit_nano_12_p16_224_fb_in1k
-      date: "2026-12-17"
+      measured: 0.00368
+      row: timm/xcit_small_24_p16_384.fb_dist_in1k
+      test: vision_encoder::xcit::xcit_small_24_p16_384_fb_dist_in1k
+      date: "2026-12-29"
   timm vision encoder:
     WgpuVulkan f32:
-      used: 0.1199
+      used: 0.1307
       relative: 0.0001
       absolute: 0.0002
-      max_abs: 0.00005412
-      row: timm/xcit_nano_12_p16_224.fb_in1k
-      test: vision_encoder::xcit::xcit_nano_12_p16_224_fb_in1k
-      date: "2026-12-17"
+      max_abs: 0.00002933
+      row: timm/xcit_tiny_12_p8_224.fb_dist_in1k
+      test: vision_encoder::xcit::xcit_tiny_12_p8_224_fb_dist_in1k
+      date: "2026-12-29"
 "decision::laya::laya":
   encoder:
     Cuda f32:
@@ -454,13 +486,13 @@
       test: laya::laya::upstream::laya_multilingual
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.01037
+      used: 0.0342
       relative: 0.001
       absolute: 0.005
-      max_abs: 0.0001273
-      row: laya
-      test: laya::laya::upstream::laya
-      date: "2026-12-17"
+      max_abs: 0.0003409
+      row: laya-typed-decisions
+      test: laya::laya::upstream::laya_typed_decisions
+      date: "2026-12-29"
 "depth::dense_prediction::depth_anything":
   depth_anything map:
     Cuda f32:
@@ -1065,13 +1097,13 @@
       test: sortformer::sortformer::speech::sortformer_v2_1::low_latency_diarizes_like_nemo
       date: "2026-12-18"
     WgpuVulkan f32:
-      used: 0.007038
+      used: 0.01229
       relative: 0.0
       absolute: 0.002
-      max_abs: 1.818e-6
-      row: sortformer-v2.1
-      test: sortformer::sortformer::speech::sortformer_v2_1::low_latency_diarizes_like_nemo
-      date: "2026-12-18"
+      max_abs: 1.669e-6
+      row: sortformer-v2
+      test: sortformer::sortformer::speech::sortformer_v2::low_latency_diarizes_like_nemo
+      date: "2026-12-29"
 "generation::lm_decoder::gemma":
   bf16 logits:
     Cuda bf16:
@@ -1187,13 +1219,13 @@
       test: lm_decoder::llama::large::smoke::llama_2_13b_chat
       date: "2026-12-21"
     WgpuVulkan f32:
-      used: 0.004062
+      used: 0.005208
       relative: 0.01
       absolute: 0.005
-      max_abs: 0.00003338
-      row: llama-guard-3-1b
-      test: lm_decoder::llama::greedy::llama_guard_3_1b
-      date: "2026-12-17"
+      max_abs: 0.0000391
+      row: llama-3.2-1b
+      test: lm_decoder::llama::greedy::llama_3_2_1b
+      date: "2026-12-29"
 "generation::lm_decoder::olmo::olmicro":
   bf16 logits:
     Cuda bf16:
@@ -1206,14 +1238,14 @@
       date: "2026-12-17"
   bf16 near tie:
     Cuda bf16:
-      used: 0.0
+      used: 0.1182
       bound: 0.5
-      largest_parting_margin: 0.0
-      parted: 12
-      steps: 384
-      row: olmicro-275m-base
-      test: lm_decoder::olmo::olmicro::bf16::olmicro_275m_base
-      date: "2026-12-17"
+      largest_parting_margin: 0.05908
+      parted: 28
+      steps: 1920
+      row: olmicro-1.4b-base
+      test: lm_decoder::olmo::olmicro::bf16::olmicro_1_4b_base
+      date: "2026-12-29"
   near tie:
     Cuda f32:
       bound: 0.02
@@ -1237,13 +1269,13 @@
       test: lm_decoder::olmo::olmicro::greedy::olmicro_810m_base
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.002705
+      used: 0.005933
       relative: 0.01
       absolute: 0.005
-      max_abs: 0.00003338
-      row: olmicro-810m-base
-      test: lm_decoder::olmo::olmicro::greedy::olmicro_810m_base
-      date: "2026-12-17"
+      max_abs: 0.00005054
+      row: olmicro-810m-base@stage1-step0269926
+      test: lm_decoder::olmo::olmicro::chunks::olmicro_810m_base__stage1_step0269926
+      date: "2026-12-29"
 "generation::lm_decoder::olmo::olmoe":
   bf16 logits:
     Cuda bf16:
@@ -1412,13 +1444,13 @@
       test: lm_decoder::qwen3::large::smoke::qwen3_30b_a3b
       date: "2026-12-21"
     WgpuVulkan f32:
-      used: 0.02373
+      used: 0.03531
       relative: 0.01
       absolute: 0.005
-      max_abs: 0.0001692
-      row: qwen3-0.6b
-      test: lm_decoder::qwen3::long::qwen3_0_6b
-      date: "2026-12-17"
+      max_abs: 0.0003223
+      row: qwen3-4b
+      test: lm_decoder::qwen3::long::qwen3_4b
+      date: "2026-12-29"
 "generation::lm_decoder::qwen3_5":
   bf16 logits:
     Cuda bf16:
@@ -1476,13 +1508,13 @@
       test: lm_decoder::qwen3_5::chunks::qwen3_5_0_8b
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.002517
+      used: 0.004933
       relative: 0.01
       absolute: 0.005
-      max_abs: 0.00002134
-      row: qwen3.5-0.8b
-      test: lm_decoder::qwen3_5::chunks::qwen3_5_0_8b
-      date: "2026-12-17"
+      max_abs: 0.00003886
+      row: qwen3.5-4b
+      test: lm_decoder::qwen3_5::chunks::qwen3_5_4b
+      date: "2026-12-29"
 "generation::mllama::mllama":
   bf16 logits:
     Cuda bf16:
@@ -1558,13 +1590,13 @@
       test: nanochat::nanochat::greedy::nanochat_d20_rl
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.02235
+      used: 0.02459
       relative: 0.001
       absolute: 0.001
-      max_abs: 0.00003433
-      row: nanochat-d20-rl
-      test: nanochat::nanochat::greedy::nanochat_d20_rl
-      date: "2026-12-17"
+      max_abs: 0.0000366
+      row: nanochat-d20-base
+      test: nanochat::nanochat::greedy::nanochat_d20_base
+      date: "2026-12-29"
 "segmentation::dense_prediction::yolo_sem":
   segmentation class map:
     Cuda f32:
