@@ -64,9 +64,9 @@ version_group = "bunsen"
 # every check from 2026-12-15). A feature newer than the release has no baseline
 # to compare; add it here once it is published.
 semver_check_features = [[
-    "audio", "audit", "cache", "default", "fetch", "flex", "images", "indicatif", "kits",
-    "metal", "reflection", "sims", "speech", "std", "store", "testing", "tokenizer", "train",
-    "vulkan", "wgpu", "zyphra-textnorm",
+    "audio", "audit", "cache", "catalog-build", "cube-kernels", "default", "fetch", "ffmpeg",
+    "flex", "fusion", "images", "indicatif", "kits", "metal", "reflection", "sims", "speech",
+    "std", "store", "testing", "tokenizer", "train", "vulkan", "wgpu", "zyphra-textnorm",
 ]]
 
 [[package]]
@@ -109,7 +109,7 @@ name = "bunsen-app"
 release = true
 version_group = "bunsen"
 # As `bunsen`'s: every published feature but `cuda`.
-semver_check_features = [["metal", "tui", "vulkan", "wgpu"]]
+semver_check_features = [["fusion", "metal", "tui", "vulkan", "wgpu"]]
 
 [[package]]
 name = "bunsen-tool"
@@ -117,5 +117,5 @@ release = true
 version_group = "bunsen"
 # As `bunsen`'s: every published feature but `cuda`.
 semver_check_features = [[
-    "default", "live", "metal", "mqtt", "speech", "vulkan", "webhook", "wgpu",
+    "default", "fusion", "live", "metal", "mqtt", "speech", "video", "vulkan", "webhook", "wgpu",
 ]]
