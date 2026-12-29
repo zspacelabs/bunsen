@@ -157,6 +157,28 @@ mod tests {
         assert_eq!(stack.layers()[0].label(), "prelude");
     }
 
+    /// Every entry's children are the entries one segment below it, in
+    /// declaration order, as a scan of every declaration finds them.
+    #[test]
+    fn test_the_builtin_children_are_the_entries_one_segment_below() {
+        let stack = builtin_stack().unwrap();
+        let asked = stack
+            .declarations()
+            .map(|e| e.name().clone())
+            .chain([CatalogName::contracts_root()]);
+        for name in asked {
+            let depth = name.segments().len() + 1;
+            let scanned: Vec<&CatalogName> = stack
+                .declarations()
+                .map(|e| e.name())
+                .filter(|child| child.segments().len() == depth && child.is_within(&name))
+                .collect();
+            let children = stack.children(&name);
+            let found: Vec<&CatalogName> = children.iter().map(|e| e.name()).collect();
+            assert_eq!(found, scanned, "{name}");
+        }
+    }
+
     /// Its contracts are the compiled kits' own, as their fragments write
     /// them: a kit's changed `contract.yml` needs a `cargo catalog update`.
     #[cfg(all(feature = "kits", feature = "store"))]
