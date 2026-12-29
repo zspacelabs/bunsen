@@ -85,7 +85,8 @@ pub struct ModelFit {
 
 impl ModelFit {
     /// The fit of `device`, loading under `policy`; `None` where the device
-    /// reports no memory.
+    /// reports no memory ([`device_memory_bytes`], which does not open a
+    /// device whose backend cannot report it in this build).
     pub fn for_device(
         device: &Device,
         policy: LoadPolicy,

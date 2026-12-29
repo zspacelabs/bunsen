@@ -264,6 +264,40 @@ impl DeviceRuntime {
     pub const fn max_buffer_bytes(self) -> Option<u64> {
         MAX_BUFFER_BYTES.get(self)
     }
+
+    /// Whether a device of this backend can report its memory in this build
+    /// ([`device_memory_bytes`]); `false` where the answer is `None` whatever
+    /// the device.
+    ///
+    /// | backend | reports | figure |
+    /// |---------|---------|--------|
+    /// | [`Cuda`](Self::Cuda), [`Hip`](Self::Hip) | always | the device's total memory |
+    /// | [`CubeCpu`](Self::CubeCpu) | always | the system's memory |
+    /// | [`Flex`](Self::Flex), [`NdArray`](Self::NdArray) | with `std` | Linux's `MemTotal` |
+    /// | [`WgpuVulkan`](Self::WgpuVulkan) | with bunsen's `vulkan` | the largest device-local heap |
+    /// | [`WgpuMetal`](Self::WgpuMetal) | with bunsen's `metal`, on macOS | the recommended working set |
+    /// | [`WgpuDx12`](Self::WgpuDx12), [`WgpuGl`](Self::WgpuGl), [`WgpuWebGpu`](Self::WgpuWebGpu) | never | |
+    /// | [`LibTorch`](Self::LibTorch), [`Other`](Self::Other) | never | |
+    ///
+    /// cubecl's wgpu runtime reads a capacity only where it compiles to the
+    /// graphics API's own shader language: SPIR-V on Vulkan, which burn's
+    /// `vulkan` feature builds, and MSL on Metal, which its `metal` feature
+    /// builds (macOS only). WGSL, the one compiler of bunsen's `wgpu` feature
+    /// alone and the one of every other API, states none. The runtime's
+    /// compilers are burn's features, unified across the build, so a build
+    /// that turns on burn's `vulkan` or `metal` only through another crate,
+    /// without bunsen's, reads as one without them.
+    pub const fn reports_memory(self) -> bool {
+        match self {
+            Self::Cuda | Self::Hip | Self::CubeCpu => true,
+            Self::Flex | Self::NdArray => cfg!(feature = "std"),
+            Self::WgpuVulkan => cfg!(feature = "vulkan"),
+            Self::WgpuMetal => cfg!(all(feature = "metal", target_os = "macos")),
+            Self::WgpuDx12 | Self::WgpuGl | Self::WgpuWebGpu | Self::LibTorch | Self::Other => {
+                false
+            }
+        }
+    }
 }
 
 /// The buffer cap of each backend ([`DeviceRuntime::max_buffer_bytes`]).
@@ -640,6 +674,13 @@ pub fn is_cubecl_device(device: &Device) -> bool {
 /// largest device-local heap, CUDA's total memory, Metal's recommended
 /// working set). A CPU backend's ([`BackendSet::CPU`]) is the system's
 /// memory (Linux's `MemTotal`), which it works in.
+///
+/// Reading a cubecl device's memory opens its client, which a run that uses
+/// the device opens anyway (cubecl keeps one per device), but a command that
+/// stops before it (`--model list`) would open only to ask. A wgpu device in
+/// a build where no graphics API reports memory
+/// ([`DeviceRuntime::reports_memory`]: bunsen's `wgpu` without `vulkan` or
+/// `metal`) is `None` without opening it.
 pub fn device_memory_bytes(device: &Device) -> Option<u64> {
     #[cfg(any(
         feature = "cuda",
@@ -647,11 +688,23 @@ pub fn device_memory_bytes(device: &Device) -> Option<u64> {
         feature = "vulkan",
         feature = "wgpu"
     ))]
-    // A build whose only backend is a cube runtime (`metal` alone) has no
-    // other dispatch variant, so the pattern is irrefutable there.
-    #[allow(irrefutable_let_patterns)]
-    if let burn_dispatch::DispatchDevice::Cube(cube) = device.as_dispatch() {
-        return cube.client().properties().memory.max_memory();
+    {
+        use burn_dispatch::{
+            DispatchDevice,
+            devices::CubeDevice,
+        };
+
+        // A build whose only backend is a cube runtime (`metal` alone) has no
+        // other dispatch variant, so the pattern is irrefutable there.
+        #[allow(irrefutable_let_patterns)]
+        if let DispatchDevice::Cube(cube) = device.as_dispatch() {
+            if matches!(cube, CubeDevice::Wgpu(_))
+                && !BackendSet::WGPU.iter().any(DeviceRuntime::reports_memory)
+            {
+                return None;
+            }
+            return cube.client().properties().memory.max_memory();
+        }
     }
     // A CPU backend by its runtime: their dispatch variants exist only in a
     // build with the burn feature that names each.
@@ -956,6 +1009,65 @@ mod tests {
     #[test]
     fn test_is_cubecl_device() {
         assert!(!is_cubecl_device(&cpu_device()));
+    }
+
+    /// Which backends report memory: cubecl's CUDA, HIP and CPU runtimes
+    /// always, the CPU backends with `std`, wgpu on Vulkan and Metal only
+    /// with the compiler that reads it, and nothing else.
+    #[test]
+    fn test_reports_memory() {
+        use DeviceRuntime::*;
+        let expected = [
+            (Flex, cfg!(feature = "std")),
+            (NdArray, cfg!(feature = "std")),
+            (CubeCpu, true),
+            (Hip, true),
+            (Cuda, true),
+            (WgpuVulkan, cfg!(feature = "vulkan")),
+            (WgpuMetal, cfg!(all(feature = "metal", target_os = "macos"))),
+            (WgpuDx12, false),
+            (WgpuGl, false),
+            (WgpuWebGpu, false),
+            (LibTorch, false),
+            (Other, false),
+        ];
+        assert_eq!(expected.len(), DeviceRuntime::ALL.len());
+        for (runtime, reports) in expected {
+            assert_eq!(runtime.reports_memory(), reports, "{runtime:?}");
+        }
+    }
+
+    /// The performance device's memory is what its cubecl client reports,
+    /// whether or not [`device_memory_bytes`] opened the client to read it;
+    /// a backend that does not report memory reports none.
+    #[test]
+    #[serial]
+    fn test_device_memory_bytes_agrees_with_the_client() {
+        let (device, _memory) = guarded_performance_device();
+        let bytes = device_memory_bytes(&device);
+        let runtime = DeviceRuntime::of(&device);
+        println!("{runtime:?}: {bytes:?}");
+        #[cfg(any(
+            feature = "cuda",
+            feature = "metal",
+            feature = "vulkan",
+            feature = "wgpu"
+        ))]
+        {
+            use burn_dispatch::DispatchDevice;
+
+            #[allow(irrefutable_let_patterns)]
+            if let DispatchDevice::Cube(cube) = device.as_dispatch() {
+                assert_eq!(
+                    bytes,
+                    cube.client().properties().memory.max_memory(),
+                    "{runtime:?}"
+                );
+            }
+        }
+        if !runtime.reports_memory() {
+            assert_eq!(bytes, None, "{runtime:?}");
+        }
     }
 
     /// The performance device on wgpu (Vulkan, on Linux) reads as its graphics
