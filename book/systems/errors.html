@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../searchindex-b5684675.js";
+            window.path_to_searchindex_js = "../searchindex-e7e564df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-cb0295e5.js"></script>
@@ -183,8 +183,8 @@
                         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.4/dist/katex.min.css">
 <h1 id="errors"><a class="header" href="#errors">Errors</a></h1>
 <p>Every fallible bunsen function returns a
-<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/bunsen_error/type.BunsenResult.html" title="type bunsen_errors::bunsen_error::BunsenResult"><code>BunsenResult</code></a>, and every failure is a
-<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/bunsen_error/struct.BunsenError.html" title="struct bunsen_errors::bunsen_error::BunsenError"><code>BunsenError</code></a>. This section explains how the
+<a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/bunsen_error/type.BunsenResult.html" title="type bunsen_errors::bunsen_error::BunsenResult"><code>BunsenResult</code></a>, and every failure is a
+<a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/bunsen_error/struct.BunsenError.html" title="struct bunsen_errors::bunsen_error::BunsenError"><code>BunsenError</code></a>. This section explains how the
 error is shaped and why, from three points of view, one per chapter:</p>
 <ul>
 <li><a href="./errors/consumers.html">Consuming errors</a>: code that calls bunsen and
@@ -198,17 +198,17 @@ strategy of their own, such as the cache that tries another mirror. They
 need typed facts that generic code never reads.</li>
 </ul>
 <p>The reference for all of it, with compiled examples, is the docs of
-<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/index.html" title="mod bunsen_errors"><code>bunsen_errors</code></a>, the burn-free crate that holds the error model.
-<a href="https://docs.rs/bunsen/0.48.0/bunsen/errors/index.html" title="mod bunsen::errors"><code>bunsen::errors</code></a> re-exports it, the same types under both paths, and adds
+<a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/index.html" title="mod bunsen_errors"><code>bunsen_errors</code></a>, the burn-free crate that holds the error model.
+<a href="https://docs.rs/bunsen/0.49.0/bunsen/errors/index.html" title="mod bunsen::errors"><code>bunsen::errors</code></a> re-exports it, the same types under both paths, and adds
 bunsen’s own cause types and <code>try_x</code> pairs.</p>
 <h2 id="the-shape-of-an-error"><a class="header" href="#the-shape-of-an-error">The shape of an error</a></h2>
 <p>An error has six parts:</p>
 <ul>
 <li>a <strong>category</strong>, a
-<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/category/enum.BunsenErrorCategory.html" title="enum bunsen_errors::category::BunsenErrorCategory"><code>BunsenErrorCategory</code></a>, which says
+<a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/category/enum.BunsenErrorCategory.html" title="enum bunsen_errors::category::BunsenErrorCategory"><code>BunsenErrorCategory</code></a>, which says
 what happened: a rule broke, a key is absent, a resource is malformed, the
 network is down;</li>
-<li>a <strong>blame</strong>, a <a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/blame/enum.BunsenBlame.html" title="enum bunsen_errors::blame::BunsenBlame"><code>BunsenBlame</code></a>, which says who
+<li>a <strong>blame</strong>, a <a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/blame/enum.BunsenBlame.html" title="enum bunsen_errors::blame::BunsenBlame"><code>BunsenBlame</code></a>, which says who
 must change for the operation to succeed: the calling code, bunsen, the
 user, a resource, the environment;</li>
 <li>a one-line <strong>message</strong>, which says what went wrong;</li>

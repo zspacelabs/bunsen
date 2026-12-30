@@ -35,7 +35,7 @@
             const path_to_root = "../../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../../searchindex-b5684675.js";
+            window.path_to_searchindex_js = "../../searchindex-e7e564df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-cb0295e5.js"></script>
@@ -192,7 +192,7 @@ chapter is about that code.</p>
 <ul>
 <li>the <strong>category</strong>, which it shares with every other consumer;</li>
 <li>a <strong>cause type</strong> it knows, which it reaches with
-<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/bunsen_error/struct.BunsenError.html#method.find" title="method bunsen_errors::bunsen_error::BunsenError::find"><code>find</code></a>. <code>find</code> walks the cause chain
+<a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/bunsen_error/struct.BunsenError.html#method.find" title="method bunsen_errors::bunsen_error::BunsenError::find"><code>find</code></a>. <code>find</code> walks the cause chain
 and returns the first error of the requested type.</li>
 </ul>
 <p>The category keeps the ontology small. Generic consumers never see a
@@ -202,7 +202,7 @@ specialist a precise vocabulary that only it reads.</p>
 <h2 id="the-caches-mirror-loop"><a class="header" href="#the-caches-mirror-loop">The cache’s mirror loop</a></h2>
 <p>The cache fetches a file from one or more URLs, through <code>bunsen-fetch</code>. Each
 failure is a <code>BunsenError</code> whose cause is that crate’s
-<a href="https://docs.rs/bunsen-fetch/0.48.0/bunsen_fetch/fetch_failure/enum.FetchFailure.html" title="enum bunsen_fetch::fetch_failure::FetchFailure"><code>FetchFailure</code></a>, and the loop reads category and
+<a href="https://docs.rs/bunsen-fetch/0.49.0/bunsen_fetch/fetch_failure/enum.FetchFailure.html" title="enum bunsen_fetch::fetch_failure::FetchFailure"><code>FetchFailure</code></a>, and the loop reads category and
 cause together:</p>
 <ul>
 <li>A <code>Transient</code> failure, such as a timeout, a server error or a
@@ -228,7 +228,7 @@ help.</p>
 the code that uses it:</p>
 <ul>
 <li><strong>It owns its category mapping.</strong> It implements
-<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/bunsen_cause/trait.BunsenCause.html" title="trait bunsen_errors::bunsen_cause::BunsenCause"><code>BunsenCause</code></a>, whose <code>category</code> (and
+<a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/bunsen_cause/trait.BunsenCause.html" title="trait bunsen_errors::bunsen_cause::BunsenCause"><code>BunsenCause</code></a>, whose <code>category</code> (and
 <code>blame</code>, where it is not the category’s default) is chosen from the variant
 in one place. Every <code>BunsenCause</code> converts into a <code>BunsenError</code> with
 <code>From</code>, so <code>?</code> works, and a site cannot build an error whose category and
@@ -239,20 +239,20 @@ line is its <code>details</code>, which become the error’s details.</li>
 <li><strong>It is public, <code>#[non_exhaustive]</code>, and documented</strong> in the <code># Errors</code>
 sections of the functions that return it, so callers can find it.</li>
 </ul>
-<p>The shared cause types in <a href="https://docs.rs/bunsen/0.48.0/bunsen/errors/index.html" title="mod bunsen::errors"><code>bunsen::errors</code></a>, such as
-<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/lookup_error/struct.LookupError.html" title="struct bunsen_errors::lookup_error::LookupError"><code>LookupError</code></a> and
-<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/digest_mismatch/struct.DigestMismatch.html" title="struct bunsen_errors::digest_mismatch::DigestMismatch"><code>DigestMismatch</code></a>, follow the same rules.</p>
+<p>The shared cause types in <a href="https://docs.rs/bunsen/0.49.0/bunsen/errors/index.html" title="mod bunsen::errors"><code>bunsen::errors</code></a>, such as
+<a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/lookup_error/struct.LookupError.html" title="struct bunsen_errors::lookup_error::LookupError"><code>LookupError</code></a> and
+<a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/digest_mismatch/struct.DigestMismatch.html" title="struct bunsen_errors::digest_mismatch::DigestMismatch"><code>DigestMismatch</code></a>, follow the same rules.</p>
 <h2 id="aggregates"><a class="header" href="#aggregates">Aggregates</a></h2>
 <p>A batch that goes on past its first failure records each one against its
-subject in a <a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/violations/struct.Violations.html" title="struct bunsen_errors::violations::Violations"><code>Violations</code></a>, and reports them with
-<a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/multiple/struct.Multiple.html#method.collect" title="associated function bunsen_errors::multiple::Multiple::collect"><code>Multiple::collect</code></a>, under a summary the
+subject in a <a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/violations/struct.Violations.html" title="struct bunsen_errors::violations::Violations"><code>Violations</code></a>, and reports them with
+<a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/multiple/struct.Multiple.html#method.collect" title="associated function bunsen_errors::multiple::Multiple::collect"><code>Multiple::collect</code></a>, under a summary the
 caller writes: what the batch could not do, with no count in it. One collapse
 rule applies everywhere:</p>
 <ul>
 <li>no failure is <code>Ok(())</code>;</li>
 <li>one failure is that error itself, under frames of its subject and the
 summary, with its own category, blame and cause;</li>
-<li>more are one error with a <a href="https://docs.rs/bunsen-errors/0.48.0/bunsen_errors/multiple/struct.Multiple.html" title="struct bunsen_errors::multiple::Multiple"><code>Multiple</code></a> cause,
+<li>more are one error with a <a href="https://docs.rs/bunsen-errors/0.49.0/bunsen_errors/multiple/struct.Multiple.html" title="struct bunsen_errors::multiple::Multiple"><code>Multiple</code></a> cause,
 whose members are the <code>BunsenError</code>s themselves, each labelled by its
 subject, and whose message is the summary.</li>
 </ul>
