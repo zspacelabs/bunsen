@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.0](https://github.com/zspacelabs/bunsen/compare/bunsen-app-v0.48.0...bunsen-app-v0.49.0) - 2026-12-30
+
+### Other
+
+- *(bunsen, bunsen-app)* a wgpu listing does not start the runtime to ask memory it cannot report ([#1612](https://github.com/zspacelabs/bunsen/pull/1612))
+
 ## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-app-v0.47.0...bunsen-app-v0.48.0) - 2026-12-21
 
 ### Added
