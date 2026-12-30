@@ -110,8 +110,7 @@ jobs:
       # it behind. `cargo metadata` rewrites those lines (it builds nothing);
       # the change goes onto the release PR's branch, again after each time
       # release-plz regenerates it. The commit takes the author of release-plz's
-      # own commit: GitHub holds the workflows of a `github-actions[bot]` commit
-      # for approval, which left the release PR's head unbuilt.
+      # own commit, and is pushed with release-plz's token.
       - name: Advance validation/Cargo.lock on the release PR
         if: steps.release-plz.outputs.pr != '' && steps.release-plz.outputs.pr != '{}'
         env:
@@ -129,5 +128,9 @@ jobs:
           git config user.email "$(git log -1 --format=%ae)"
           git commit -m "chore(validation): the lock takes the release's versions" \
             -- validation/Cargo.lock
+          # Push as the release-plz token, as release-plz pushes: checkout's
+          # stored credential (the workflow's own token) would otherwise win,
+          # and GitHub holds the runs of a `github-actions[bot]` push for
+          # approval. An empty extraheader resets the stored one.
           ORIGIN="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push "$ORIGIN" "HEAD:$PR_BRANCH"
+          git -c "http.https://github.com/.extraheader=" push "$ORIGIN" "HEAD:$PR_BRANCH"
