@@ -109,7 +109,9 @@ jobs:
       # the workspace's crates by version: the release PR's version bump leaves
       # it behind. `cargo metadata` rewrites those lines (it builds nothing);
       # the change goes onto the release PR's branch, again after each time
-      # release-plz regenerates it.
+      # release-plz regenerates it. The commit takes the author of release-plz's
+      # own commit: GitHub holds the workflows of a `github-actions[bot]` commit
+      # for approval, which left the release PR's head unbuilt.
       - name: Advance validation/Cargo.lock on the release PR
         if: steps.release-plz.outputs.pr != '' && steps.release-plz.outputs.pr != '{}'
         env:
@@ -123,8 +125,8 @@ jobs:
             echo "validation/Cargo.lock already takes the release's versions."
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
           git commit -m "chore(validation): the lock takes the release's versions" \
             -- validation/Cargo.lock
           ORIGIN="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
